@@ -294,8 +294,29 @@ export const setCards = pgTable(
     cardId: integer('card_id')
       .notNull()
       .references(() => cards.id),
+    /** Rareté de la carte, recopiée pour tirer les packs de set sans copier le pool. */
+    rarity: text('rarity'),
+    /** 1..n par set et rareté, sans trou ; `null` si la carte n'est pas tirable. */
+    drawIdx: integer('draw_idx'),
   },
-  (t) => [primaryKey({ columns: [t.setId, t.cardId] }), index('set_cards_card_idx').on(t.cardId)],
+  (t) => [
+    primaryKey({ columns: [t.setId, t.cardId] }),
+    index('set_cards_card_idx').on(t.cardId),
+    index('set_cards_draw_idx').on(t.setId, t.rarity, t.drawIdx),
+  ],
+);
+
+/** Cartes tirables par set et rareté : le tirage des packs de set (spec §5.5, §8.3). */
+export const setDrawCounts = pgTable(
+  'set_draw_counts',
+  {
+    setId: integer('set_id')
+      .notNull()
+      .references(() => sets.id, { onDelete: 'cascade' }),
+    rarity: text('rarity').notNull(),
+    n: integer('n').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.setId, t.rarity] })],
 );
 
 /* ---------- Packs et tirage (spec §5.4, §8) ---------- */
@@ -305,7 +326,10 @@ export const packTypes = pgTable('pack_types', {
   /** standard, n64, rpg, 1990s… */
   code: text('code').notNull().unique(),
   name: text('name').notNull(),
-  /** Filtre sur le pool de tirage, `{}` pour le pack standard (packs thématiques en phase 5). */
+  /**
+   * `{}` : pack standard, tiré dans `draw_pool`. `{ set: { type, key } }` : pack de set, tiré
+   * directement dans `set_cards` du set de la série en cours (pas de copie du pool).
+   */
   filter: jsonb('filter').notNull().default({}),
   /** Coût en éclats, 0 = pack rechargeable gratuit. */
   cost: integer('cost').notNull().default(0),
@@ -322,6 +346,9 @@ export const packTypes = pgTable('pack_types', {
    */
   bindsCards: boolean('binds_cards').notNull().default(false),
   isActive: boolean('is_active').notNull().default(true),
+  /** Pack de set : type du set (rayon de la boutique) et nombre de cartes tirables. */
+  category: text('category'),
+  size: integer('size').notNull().default(0),
 });
 
 /** Événements (spec §18). Pour l'instant : le nom affiché sur les Éditions Arène. */

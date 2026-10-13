@@ -66,11 +66,28 @@ export async function rebuildSets(tx: Tx, seriesId: number): Promise<SetsSummary
     group by r.type, r.key, m.min_size
     having count(distinct r.card_id) >= m.min_size
   `);
+  // Rareté et index de tirage (1..n par set et rareté, cartes tirables seulement) : les packs
+  // de la boutique tirent directement ici, sans copie du pool (spec §5.5).
   await tx.execute(sql`
-    insert into set_cards (set_id, card_id)
-    select distinct s.id, r.card_id
-    from tmp_set_rows r
-    join sets s on s.series_id = ${seriesId} and s.type = r.type and s.key = r.key
+    insert into set_cards (set_id, card_id, rarity, draw_idx)
+    select x.set_id, x.card_id, x.rarity,
+           case when x.drawable then
+             row_number() over (partition by x.set_id, x.rarity, x.drawable order by x.card_id)
+           end
+    from (
+      select distinct s.id as set_id, r.card_id, c.rarity, g.is_drawable as drawable
+      from tmp_set_rows r
+      join sets s on s.series_id = ${seriesId} and s.type = r.type and s.key = r.key
+      join cards c on c.id = r.card_id
+      join games g on g.id = c.game_id
+    ) x
+  `);
+  await tx.execute(sql`
+    insert into set_draw_counts (set_id, rarity, n)
+    select sc.set_id, sc.rarity, count(*)
+    from set_cards sc join sets s on s.id = sc.set_id and s.series_id = ${seriesId}
+    where sc.draw_idx is not null
+    group by sc.set_id, sc.rarity
   `);
 
   const { rows } = await tx.execute<{ type: SetType; n: number }>(

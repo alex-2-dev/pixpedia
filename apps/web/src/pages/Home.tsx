@@ -137,7 +137,6 @@ function PackHome() {
   }, []);
   if (!me) return null;
   const standard = packs.find((p) => p.code === 'standard');
-  const thematic = packs.filter((p) => p.cost > 0);
   const canOpen = me.packsAvailable > 0 && standard;
   /** `paid` : pack payé en éclats, l'écran d'ouverture ne propose pas d'en rouvrir un. */
   // Une seule ouverture par clic : le pack et les boutons sont désactivés dès le premier
@@ -212,31 +211,18 @@ function PackHome() {
         </p>
       </div>
 
-      {thematic.length > 0 && (
-        <div className="thematic">
-          <h2>Packs thématiques</h2>
+      <div className="panel shop-teaser">
+        <div>
+          <h2>Boutique</h2>
           <p className="muted small">
-            Un pack de 5 cartes tirées dans un seul set, contre des éclats. Mêmes taux de drop que
-            le pack standard.
+            Plus de 300 packs thématiques (époques, genres, plateformes, franchises, studios),
+            achetés avec tes éclats.
           </p>
-          <ul className="thematic-list">
-            {thematic.map((p) => (
-              <li key={p.id} className="panel thematic-pack">
-                <span className="thematic-name">{p.name}</span>
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={me.shards < p.cost}
-                  onClick={() => go(p.id, false, true)}
-                  aria-label={`Ouvrir le ${p.name} pour ${p.cost} éclats`}
-                >
-                  {p.cost} éclats
-                </button>
-              </li>
-            ))}
-          </ul>
         </div>
-      )}
+        <Link to="/boutique" className="btn">
+          Voir la boutique
+        </Link>
+      </div>
       {standard && <DropRates pack={standard} />}
     </section>
   );

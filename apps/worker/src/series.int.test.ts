@@ -95,17 +95,49 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
     // L'éditeur « Solo » n'a qu'un jeu : sous le minimum de 5, pas de set.
     expect(summary.sets).toMatchObject({ developer: 1, publisher: 0, franchise: 1 });
 
-    // Pack thématique FromSoftware : son pool est le set ; Final Fantasy n'existe pas, il est désactivé.
-    const packs = await db.execute<{ code: string; is_active: boolean; n: number }>(sql`
-      select p.code, p.is_active, coalesce(sum(c.n), 0)::int as n
-      from pack_types p left join draw_pool_counts c on c.pack_type_id = p.id
-      where p.code in ('developer-fromsoftware', 'franchise-final-fantasy')
-      group by p.code, p.is_active order by p.code
+    // Boutique (seuils de prod) : aucun set de test n'atteint 30 cartes, aucun pack créé.
+    expect(summary.shopPacks).toBe(0);
+    // Index de tirage dans set_cards : 1..n par set et rareté, sans copie dans draw_pool.
+    const draw = await db.execute<{ ok: boolean }>(sql`
+      select bool_and(c.n = x.n and x.max = x.n) as ok
+      from set_draw_counts c
+      join (select set_id, rarity, count(*)::int n, max(draw_idx) max from set_cards
+            where draw_idx is not null group by 1, 2) x using (set_id, rarity)
     `);
+    expect(draw.rows[0]!.ok).toBe(true);
+  });
+
+  it('crée un pack de boutique par set assez grand, prix selon la taille', async () => {
+    const min = {
+      decade: 3,
+      year: 2,
+      genre: 2,
+      theme: 99,
+      platform: 99,
+      franchise: 3,
+      developer: 5,
+      publisher: 99,
+    };
+    const summary = await printSeries(db, 'S0', log, { shopMinCards: min });
+    const packs = await db.execute<{
+      code: string;
+      cost: number;
+      size: number;
+      category: string;
+    }>(sql`
+      select code, cost, size, category from pack_types
+      where filter ? 'set' and is_active order by code
+    `);
+    expect(summary.shopPacks).toBe(packs.rows.length);
+    // 5 cartes au moins (un pack = 5 cartes différentes) : seul FromSoftware passe.
     expect(packs.rows).toEqual([
-      { code: 'developer-fromsoftware', is_active: true, n: 5 },
-      { code: 'franchise-final-fantasy', is_active: false, n: 0 },
+      { code: 'developer-fromsoftware', cost: 150, size: 5, category: 'developer' },
     ]);
+    // Plus assez de cartes : le pack est désactivé, pas supprimé.
+    await printSeries(db, 'S0', log);
+    const after = await db.execute(sql`select count(*)::int n from pack_types
+      where filter ? 'set' and is_active`);
+    expect(after.rows[0]).toEqual({ n: 0 });
   });
 
   it('se recalcule alors que des joueurs possèdent des cartes, sans changer leurs id', async () => {

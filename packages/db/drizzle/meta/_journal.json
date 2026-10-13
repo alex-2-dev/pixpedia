@@ -113,6 +113,13 @@
       "when": 1791920255715,
       "tag": "0015_search_unaccent",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1791928516864,
+      "tag": "0016_shop",
+      "breakpoints": true
     }
   ]
 }

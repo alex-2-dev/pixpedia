@@ -9,8 +9,9 @@ import {
   computeStats,
   familyFromGenres,
   type Rarity,
+  type SetType,
 } from '@pixpedia/shared';
-import { rebuildDrawPool, type PoolSummary } from './pool';
+import { rebuildDrawPool, rebuildShopPacks, type PoolSummary } from './pool';
 import { rebuildSets, type SetsSummary } from './sets';
 import type { SeriesSummary } from './report';
 
@@ -33,6 +34,7 @@ export async function printSeries(
   db: Db,
   code: string,
   log: (m: string) => void,
+  opts: { shopMinCards?: Record<SetType, number> } = {},
 ): Promise<SeriesSummary> {
   const [existing] = await db.select().from(series).where(eq(series.code, code));
   if (existing?.releasedAt) {
@@ -87,6 +89,7 @@ export async function printSeries(
     .map((c, i) => ({ ...c, number: i + 1 }));
 
   let pools: PoolSummary[] = [];
+  let shopPacks = 0;
   let sets = {} as SetsSummary;
   await db.transaction(async (tx) => {
     const [s] = existing
@@ -149,6 +152,7 @@ export async function printSeries(
 
     sets = await rebuildSets(tx, seriesId);
     pools = await rebuildDrawPool(tx, seriesId);
+    shopPacks = await rebuildShopPacks(tx, seriesId, opts.shopMinCards);
   });
 
   const distribution = Object.fromEntries(RARITY_KEYS.map((k) => [k, 0])) as Record<Rarity, number>;
@@ -161,6 +165,7 @@ export async function printSeries(
     catalogueMean: catalogueMean(rated.map((g) => g.total_rating as number)),
     distribution,
     pools,
+    shopPacks,
     sets,
   };
 }

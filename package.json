@@ -20,6 +20,7 @@
     "worker:import": "pnpm --filter @pixpedia/worker cli import",
     "worker:sync": "pnpm --filter @pixpedia/worker cli sync",
     "worker:series": "pnpm --filter @pixpedia/worker cli series",
+    "worker:shop": "pnpm --filter @pixpedia/worker cli shop",
     "test:e2e": "docker run --rm --network host --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$PWD\":/repo -w /repo/e2e mcr.microsoft.com/playwright:v1.64.0-noble /repo/node_modules/.bin/playwright test"
   },
   "devDependencies": {

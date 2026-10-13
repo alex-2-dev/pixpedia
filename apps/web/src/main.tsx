@@ -13,6 +13,7 @@ import { Gallery } from './pages/Gallery';
 import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
 import { Sets } from './pages/Sets';
+import { Shop } from './pages/Shop';
 import { Home } from './pages/Home';
 import { OpenPack } from './pages/OpenPack';
 import { PackClockProvider } from './packClock';
@@ -90,6 +91,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
               <Route path="carte/:id" element={<CardDetail />} />
               <Route path="sets" element={<Sets />} />
               <Route path="catalogue" element={<Catalogue />} />
+              <Route path="boutique" element={<Shop />} />
               <Route path="sets/:type/:key" element={<SetDetail />} />
               {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
               {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}

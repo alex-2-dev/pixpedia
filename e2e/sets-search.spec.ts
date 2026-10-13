@@ -14,6 +14,8 @@ test('recherche de jeu dans les sets, tri par rareté conservé au rafraîchisse
 
   await results.locator('.chip-link').first().click();
   await expect(page).toHaveURL(/\/sets\/[a-z]+\/[^/?]+/);
+  // Page du set chargée (la liste des sets a aussi des barres de progression).
+  await expect(page.getByTestId('set-results')).toBeVisible();
   const total = await page
     .getByRole('progressbar')
     .first()

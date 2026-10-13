@@ -1,0 +1,210 @@
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { SHOP_CATEGORIES, type SetType } from '@pixpedia/shared';
+import { api, errorMessage } from '../api';
+import { ResetButton, SearchField } from '../components/ListControls';
+import { PackArt } from '../features/pack-opening/PackStack';
+import { useSession } from '../session';
+import { useListState } from '../useListState';
+import { openPackState } from './OpenPack';
+import '../features/pack-opening/opening.css';
+
+interface ShopPack {
+  id: number;
+  code: string;
+  name: string;
+  category: SetType;
+  cost: number;
+  size: number;
+  set: { type: SetType; key: string; name: string; total: number; owned: number };
+}
+interface ShopResponse {
+  shards: number;
+  featured: string[];
+  packs: ShopPack[];
+}
+
+/** Couleur de chaque rayon (bordure et bandes du pack). */
+const ACCENT: Record<SetType, string> = {
+  decade: '#FF8A3D',
+  year: '#FF8A3D',
+  genre: '#3D8BFF',
+  theme: '#A05CFF',
+  platform: '#4FE3D1',
+  franchise: '#FF4FB0',
+  developer: '#3FB27F',
+  publisher: '#3FB27F',
+};
+
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function PackTile({
+  pack,
+  shards,
+  pending,
+  onBuy,
+}: {
+  pack: ShopPack;
+  shards: number;
+  pending: boolean;
+  onBuy: () => void;
+}) {
+  const label = pack.name.replace(/^Pack /, '');
+  const affordable = shards >= pack.cost;
+  return (
+    <li
+      className="panel shop-pack"
+      style={{ '--pack-accent': ACCENT[pack.category] } as CSSProperties}
+      data-testid={`shop-pack-${pack.code}`}
+    >
+      <div className="shop-pack-art" aria-hidden="true">
+        <div className="shop-pack-scale">
+          <PackArt label={`${label.toUpperCase()} · 5 CARTES`} />
+        </div>
+      </div>
+      <div className="shop-pack-info">
+        <Link
+          to={`/sets/${pack.set.type}/${encodeURIComponent(pack.set.key)}`}
+          className="shop-pack-name"
+        >
+          {label}
+        </Link>
+        <span className="px-label muted">{pack.size.toLocaleString('fr-FR')} cartes</span>
+        <span className="px-label muted" title="Cartes du set dans ton codex">
+          Codex {pack.set.owned}/{pack.set.total}
+        </span>
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={!affordable || pending}
+          onClick={onBuy}
+          aria-label={`Ouvrir le ${pack.name} pour ${pack.cost} éclats`}
+        >
+          ◆ {pack.cost}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Boutique d'éclats (spec §5.5) : un pack par set assez grand, rangé par rayon, avec la
+ * progression du joueur dans le set et les packs « À la une » de la semaine. Les éclats se
+ * gagnent en jouant (jamais achetés) : les cartes de ces packs restent libres.
+ */
+export function Shop() {
+  const navigate = useNavigate();
+  const { me } = useSession();
+  const list = useListState('shop');
+  const { state, update } = list;
+  const [data, setData] = useState<ShopResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    api<ShopResponse>('/shop').then(setData, (err) => setError(errorMessage(err)));
+  }, []);
+
+  const shards = me?.shards ?? 0;
+  const visible = useMemo(() => {
+    if (!data) return [];
+    const q = fold(state.q ?? '');
+    return data.packs.filter(
+      (p) => (!q || fold(p.name).includes(q)) && (!state.missing || p.set.owned < p.set.total),
+    );
+  }, [data, state.q, state.missing]);
+
+  const buy = (pack: ShopPack) => {
+    if (!me) {
+      navigate('/connexion');
+      return;
+    }
+    if (pending) return;
+    setPending(true);
+    navigate('/ouverture', { state: openPackState(pack.id, { paid: true }) });
+  };
+
+  const tiles = (packs: ShopPack[]) => (
+    <ul className="shop-grid">
+      {packs.map((p) => (
+        <PackTile key={p.id} pack={p} shards={shards} pending={pending} onBuy={() => buy(p)} />
+      ))}
+    </ul>
+  );
+  const filtered = Boolean(state.q || state.missing);
+  const featured = data
+    ? data.featured.map((c) => visible.find((p) => p.code === c)).filter((p) => p !== undefined)
+    : [];
+
+  return (
+    <section className="shop">
+      <header className="collection-head">
+        <h1>Boutique</h1>
+        {me && (
+          <span className="px-label shards" data-testid="shop-shards">
+            ◆ {shards} éclats
+          </span>
+        )}
+      </header>
+      <p className="muted">
+        5 cartes tirées dans un seul set, avec les mêmes taux de drop que le pack standard. Les
+        éclats se gagnent en transformant tes doublons ; les cartes obtenues sont libres.
+      </p>
+
+      <div className="filters filters-2" role="search">
+        <SearchField
+          label="Chercher un pack (zelda, ps1, horreur…)"
+          value={state.q ?? ''}
+          onChange={(q) => update({ q: q || undefined })}
+        />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={state.missing ?? false}
+            onChange={(e) => update({ missing: e.target.checked || undefined })}
+          />
+          Packs où il me manque des cartes
+        </label>
+      </div>
+      <div className="filters-chips">
+        <ResetButton disabled={list.isDefault} onReset={list.reset} />
+        {data && (
+          <span className="px-label muted" data-testid="shop-count">
+            {visible.length} pack{visible.length > 1 ? 's' : ''}
+          </span>
+        )}
+      </div>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {!data && !error && <p className="muted">Chargement…</p>}
+
+      {featured.length > 0 && (
+        <section className="shop-aisle shop-featured" aria-labelledby="aisle-featured">
+          <h2 id="aisle-featured">À la une cette semaine</h2>
+          {tiles(featured)}
+        </section>
+      )}
+      {SHOP_CATEGORIES.map((cat) => {
+        const packs = visible.filter((p) => cat.types.includes(p.category));
+        if (!packs.length) return null;
+        return (
+          <section key={cat.label} className="shop-aisle" aria-labelledby={`aisle-${cat.label}`}>
+            <h2 id={`aisle-${cat.label}`}>
+              {cat.label} <span className="px-label muted">{packs.length}</span>
+            </h2>
+            {tiles(packs)}
+          </section>
+        );
+      })}
+      {data && visible.length === 0 && (
+        <p className="muted">
+          {filtered ? 'Aucun pack ne correspond.' : 'Aucun pack pour l’instant.'}
+        </p>
+      )}
+    </section>
+  );
+}

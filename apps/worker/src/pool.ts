@@ -4,7 +4,9 @@ import {
   DEFAULT_PACK_ODDS,
   PACK_SIZE,
   RARITY_KEYS,
-  THEMATIC_PACK_SHARDS,
+  SHOP_MIN_CARDS,
+  setPackCode,
+  thematicPackCost,
   type Rarity,
   type SetType,
 } from '@pixpedia/shared';
@@ -21,74 +23,73 @@ export interface PackFilter {
   set?: { type: SetType; key: string };
 }
 
-/** Packs thématiques de départ (spec §5.5), achetables en éclats. */
-export const THEMATIC_PACKS: { code: string; name: string; filter: Required<PackFilter> }[] = [
-  { code: 'decade-1980', name: 'Pack années 80', filter: { set: { type: 'decade', key: '1980' } } },
-  { code: 'decade-1990', name: 'Pack années 90', filter: { set: { type: 'decade', key: '1990' } } },
-  {
-    code: 'decade-2000',
-    name: 'Pack années 2000',
-    filter: { set: { type: 'decade', key: '2000' } },
-  },
-  {
-    code: 'genre-rpg',
-    name: 'Pack RPG',
-    filter: { set: { type: 'genre', key: 'role-playing-rpg' } },
-  },
-  {
-    code: 'genre-platform',
-    name: 'Pack Plateforme',
-    filter: { set: { type: 'genre', key: 'platform' } },
-  },
-  { code: 'theme-horror', name: 'Pack Horreur', filter: { set: { type: 'theme', key: 'horror' } } },
-  {
-    code: 'platform-n64',
-    name: 'Pack Nintendo 64',
-    filter: { set: { type: 'platform', key: 'n64' } },
-  },
-  {
-    code: 'platform-ps2',
-    name: 'Pack PlayStation 2',
-    filter: { set: { type: 'platform', key: 'ps2' } },
-  },
-  {
-    code: 'franchise-final-fantasy',
-    name: 'Pack Final Fantasy',
-    filter: { set: { type: 'franchise', key: 'final-fantasy' } },
-  },
-  {
-    code: 'developer-fromsoftware',
-    name: 'Pack FromSoftware',
-    filter: { set: { type: 'developer', key: 'fromsoftware' } },
-  },
-];
-
-/** Crée le pack standard et les packs thématiques de départ s'ils n'existent pas. */
+/** Crée le pack standard s'il n'existe pas. */
 export async function ensurePackTypes(db: Db | Tx): Promise<void> {
   await db
     .insert(packTypes)
-    .values([
-      { code: 'standard', name: 'Pack standard', odds: DEFAULT_PACK_ODDS },
-      ...THEMATIC_PACKS.map((p) => ({
-        code: p.code,
-        name: p.name,
-        filter: p.filter,
-        cost: THEMATIC_PACK_SHARDS,
-        odds: DEFAULT_PACK_ODDS,
-      })),
-    ])
+    .values({ code: 'standard', name: 'Pack standard', odds: DEFAULT_PACK_ODDS })
     .onConflictDoNothing({ target: packTypes.code });
+}
+
+/**
+ * Boutique (spec §5.5) : un pack par set assez grand de la série (seuils `SHOP_MIN_CARDS`, en
+ * cartes tirables), prix selon la taille (`thematicPackCost`). Code stable « type-clé » : un
+ * pack garde son id (et son historique) d'une série à l'autre. Les packs dont le set est
+ * devenu trop petit ou a disparu sont désactivés, jamais supprimés.
+ */
+export async function rebuildShopPacks(
+  tx: Tx,
+  seriesId: number,
+  minCards: Record<SetType, number> = SHOP_MIN_CARDS,
+): Promise<number> {
+  const { rows } = await tx.execute<{ type: SetType; key: string; name: string; n: number }>(sql`
+    select s.type, s.key, s.name, coalesce(sum(d.n), 0)::int as n
+    from sets s left join set_draw_counts d on d.set_id = s.id
+    where s.series_id = ${seriesId}
+    group by s.id
+  `);
+  const chosen = rows.filter((r) => r.n >= Math.max(PACK_SIZE, minCards[r.type] ?? Infinity));
+  await tx.execute(sql`update pack_types set is_active = false where filter ? 'set'`);
+  for (let i = 0; i < chosen.length; i += 500) {
+    await tx
+      .insert(packTypes)
+      .values(
+        chosen.slice(i, i + 500).map((r) => ({
+          code: setPackCode(r.type, r.key),
+          name: `Pack ${r.name}`,
+          filter: { set: { type: r.type, key: r.key } },
+          cost: thematicPackCost(r.n),
+          odds: DEFAULT_PACK_ODDS,
+          category: r.type,
+          size: r.n,
+          isActive: true,
+        })),
+      )
+      // Le nom d'un pack déjà créé est gardé (il a pu être retouché à la main).
+      .onConflictDoUpdate({
+        target: packTypes.code,
+        set: {
+          filter: sql`excluded.filter`,
+          cost: sql`excluded.cost`,
+          category: sql`excluded.category`,
+          size: sql`excluded.size`,
+          isActive: true,
+        },
+      });
+  }
+  return chosen.length;
 }
 
 /**
  * Reconstruit `draw_pool` et `draw_pool_counts` à partir des cartes de la série `seriesId`
  * dont le jeu est tirable. À appeler dans la transaction qui modifie les cartes et les sets :
  * les lecteurs voient l'ancien pool jusqu'au COMMIT, jamais un pool vide (spec §8.4).
- * Un pack thématique dont le set n'existe pas ou compte moins de 5 cartes est désactivé.
+ * Seuls les packs sans set (le pack standard) ont un pool copié ici.
  */
 export async function rebuildDrawPool(tx: Tx, seriesId: number): Promise<PoolSummary[]> {
   await ensurePackTypes(tx);
-  const types = await tx.select().from(packTypes);
+  // Les packs de set tirent directement dans `set_cards` (index `draw_idx`) : pas de copie.
+  const types = (await tx.select().from(packTypes)).filter((t) => !(t.filter as PackFilter).set);
   const summaries: PoolSummary[] = [];
 
   for (const type of types) {

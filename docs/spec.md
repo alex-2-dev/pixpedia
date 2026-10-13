@@ -385,6 +385,16 @@ Les taux de drop sont **publiés dans le jeu**. Toute modification ne s'applique
 
 Un pack thématique est un pack standard avec un filtre sur le pool de tirage. Il s'achète avec la monnaie du jeu (5.6).
 
+**Boutique** (14 octobre 2026) : page `/boutique`, un pack pour chaque set assez grand, créé automatiquement à chaque calcul de série (environ 350 packs). Seuil en cartes tirables : 30 pour les époques, genres, thèmes et plateformes, 50 pour les franchises, 80 pour les développeurs, 150 pour les éditeurs. Rayons : Époques, Genres, Thèmes, Plateformes, Franchises, Studios, plus « À la une » (6 packs, renouvelés chaque lundi, les mêmes pour tous). Prix selon la taille du set :
+
+| Set | Prix |
+|---|---|
+| Plus de 1 000 cartes | 75 éclats |
+| 200 à 1 000 cartes | 100 éclats |
+| Moins de 200 cartes | 150 éclats |
+
+Mêmes taux de drop que le pack standard ; payés en éclats (jamais en éclats liés), les cartes obtenues sont libres. Un pack dont le set devient trop petit est désactivé, jamais supprimé.
+
 ### 5.6 Doublons et monnaie
 
 > Mis à jour le 14 octobre 2026 : nouvelles raretés, cartes liées et disponibilité à l'échange.

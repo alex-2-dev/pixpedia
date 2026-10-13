@@ -625,7 +625,9 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       // Set « Bonus » : les 6 cartes Bonus du pool de test (ids 13 à 18).
       await db.execute(sql`
         insert into sets (series_id, type, key, name, total) values (1, 'genre', 'bonus', 'Genre Bonus', 6);
-        insert into set_cards select 1, id from cards where rarity = 'bonus';
+        insert into set_cards (set_id, card_id, rarity, draw_idx)
+          select 1, id, rarity, row_number() over (order by id) from cards where rarity = 'bonus';
+        insert into set_draw_counts values (1, 'bonus', 6);
       `);
     });
 
@@ -706,11 +708,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
                   ${JSON.stringify(DEFAULT_PACK_ODDS)}::jsonb)
           returning id`)
       ).rows;
-      await db.execute(sql`
-        insert into draw_pool (pack_type_id, rarity, idx, card_id)
-        select ${themed!.id}, 'bonus', row_number() over (order by id), id from cards where rarity = 'bonus'
-      `);
-      await db.execute(sql`insert into draw_pool_counts values (${themed!.id}, 'bonus', 6)`);
+      // Pas de copie dans draw_pool : le pack tire dans set_cards (index draw_idx).
       const cookie = await register();
       await db.execute(sql`update users set shards = 150`);
       const res = await open(cookie, randomUUID(), themed!.id);
@@ -719,6 +717,38 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       // Starter et Combo tirés n'existent pas dans ce pool : on obtient des Bonus.
       expect(body.cards.map((c: { rarity: string }) => c.rarity)).toEqual(Array(5).fill('bonus'));
       expect(body).toMatchObject({ shards: 50, packsAvailable: 10 });
+      // Jamais payé en éclats liés (règle JONUM).
+      await db.execute(sql`update users set shards = 0, bound_shards = 1000`);
+      const bound = await open(cookie, randomUUID(), themed!.id);
+      expect(bound.json()).toEqual({ error: 'not_enough_shards' });
+    });
+
+    it('boutique : packs par rayon, progression du joueur et « À la une »', async () => {
+      await db.execute(sql`insert into pack_types (code, name, filter, cost, odds, category, size)
+        values ('genre-bonus', 'Pack Genre Bonus', '{"set":{"type":"genre","key":"bonus"}}', 150,
+                ${JSON.stringify(DEFAULT_PACK_ODDS)}::jsonb, 'genre', 6)`);
+      const cookie = await register();
+      await open(cookie); // 1 carte Bonus
+      try {
+        const shop = (await app.inject({ url: '/shop', headers: { cookie } })).json();
+        expect(shop.packs).toEqual([
+          expect.objectContaining({
+            code: 'genre-bonus',
+            name: 'Pack Genre Bonus',
+            category: 'genre',
+            cost: 150,
+            size: 6,
+            set: { type: 'genre', key: 'bonus', name: 'Genre Bonus', total: 6, owned: 1 },
+          }),
+        ]);
+        expect(shop.featured).toEqual(['genre-bonus']);
+        expect(shop.shards).toBe(0);
+        expect(shop.extraStandardPackShards).toBe(50);
+        const anonymous = (await app.inject({ url: '/shop' })).json();
+        expect(anonymous.packs[0].set.owned).toBe(0);
+      } finally {
+        await db.execute(sql`delete from pack_types where code = 'genre-bonus'`);
+      }
     });
   });
 

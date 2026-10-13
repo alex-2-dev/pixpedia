@@ -57,6 +57,10 @@ export const LISTS = {
     },
     defaults: { sort: 'number', show: 'all' },
   },
+  shop: {
+    fields: { q: text, missing: flag },
+    defaults: {},
+  },
   catalogue: {
     fields: {
       sort: one(['name', 'rarity', 'year']),

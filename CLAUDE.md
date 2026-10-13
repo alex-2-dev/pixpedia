@@ -27,7 +27,10 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
   Cycle Action > Stratégie > Vitesse > Aventure > RPG > Action, +20 % de dégâts.
 - Le **système de combat n'est pas tranché** : ne pas le coder. Champ `cards.combat` (jsonb) réservé.
 - Tirage : taux par emplacement dans `pack_types.odds`, `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
-- Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) et packs thématiques (pool = un set) reconstruits avec la série.
+- Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) reconstruits avec la série.
+  **Boutique** : un pack par set assez grand (`SHOP_MIN_CARDS`, prix `thematicPackCost`, shared `shop.ts`), généré par
+  `rebuildShopPacks` (série, ou `pnpm worker:shop`). Les packs de set tirent **directement dans `set_cards`**
+  (`rarity`, `draw_idx`, compteurs `set_draw_counts`) : jamais de copie dans `draw_pool`, réservé au pack standard.
 - Éclats : gagnés en recyclant des doublons, jamais achetés ni convertis en coins ou en argent. Barème et règles : spec §5.6.
   Une carte liée recyclée donne des **éclats liés** (`users.bound_shards`), qui n'achètent **jamais** un pack (règle JONUM).
   L'Arène ne se recycle pas ; le dernier exemplaire, les doublons marqués pour l'échange (`for_trade`) et les exemplaires

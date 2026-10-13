@@ -173,7 +173,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         bindsCards: packTypes.bindsCards,
       })
       .from(packTypes)
-      .where(eq(packTypes.isActive, true))
+      // Packs hors boutique (pack standard…) ; les packs de set sont listés par `/shop`.
+      .where(and(eq(packTypes.isActive, true), sql`not (${packTypes.filter} ? 'set')`))
       .orderBy(asc(packTypes.id));
     return { packs: types, extraStandardPackShards: EXTRA_STANDARD_PACK_SHARDS };
   });

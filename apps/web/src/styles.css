@@ -1200,3 +1200,77 @@ h2 {
 .chip-link:hover {
   border-color: var(--rune);
 }
+
+/* ---------- Boutique ---------- */
+.shop-aisle {
+  margin-top: 28px;
+}
+.shop-aisle h2 {
+  margin-bottom: 12px;
+}
+.shop-featured {
+  padding: 16px;
+  border: 2px solid var(--rune);
+  box-shadow: 6px 6px 0 0 var(--hard);
+}
+.shop-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.shop-pack {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  border-color: var(--shadow);
+}
+.shop-pack-art {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 112px;
+}
+.shop-pack-scale {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 180px;
+  height: 280px;
+  transform: scale(0.4);
+  transform-origin: top left;
+}
+.shop-pack-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.shop-pack-name {
+  font-family: Cinzel, serif;
+  font-weight: 700;
+  color: var(--parch);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.shop-pack-name:hover {
+  color: var(--pack-accent, var(--rune));
+}
+.shop-pack .btn {
+  margin-top: 4px;
+}
+.shop-teaser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.shop-teaser h2 {
+  margin: 0 0 4px;
+}

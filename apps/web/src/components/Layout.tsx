@@ -12,6 +12,7 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/codex', label: 'Classeur', icon: 'navCodex' },
   { to: '/sets', label: 'Sets', icon: 'navSets' },
   { to: '/catalogue', label: 'Catalogue', icon: 'navCatalogue' },
+  { to: '/boutique', label: 'Boutique', icon: 'navShop' },
   { to: '/reglages', label: 'Profil', icon: 'navProfile' },
 ];
 

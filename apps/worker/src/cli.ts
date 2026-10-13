@@ -1,8 +1,10 @@
 import { parseArgs } from 'node:util';
-import { createDb } from '@pixpedia/db';
+import { desc } from 'drizzle-orm';
+import { createDb, series } from '@pixpedia/db';
 import { loadIgdbEnv } from './config';
 import { IgdbClient } from './igdb/client';
 import { runImport } from './import';
+import { rebuildShopPacks } from './pool';
 import { probe } from './probe';
 import { formatReport, emptyReport } from './report';
 import { runSchedule } from './schedule';
@@ -17,6 +19,7 @@ const USAGE = `Usage : cli <commande> [options]
                                 Import complet du catalogue (pagination par id)
   sync [--no-series]            Synchronisation incrémentale (updated_at)
   series [--code S0]            Recalcule une série brouillon (rareté + stats figées)
+  shop                          Régénère les packs de la boutique (un par set assez grand)
   schedule                      Lance la sync incrémentale chaque jour à WORKER_SYNC_HOUR`;
 
 function makeIgdb(): IgdbClient {
@@ -85,6 +88,15 @@ async function main(): Promise<void> {
         report.series = await printSeries(db, values.code, log);
         report.durationMs = Date.now() - started;
         log(formatReport(report));
+        break;
+      }
+      case 'shop': {
+        const n = await db.transaction(async (tx) => {
+          const [latest] = await tx.select().from(series).orderBy(desc(series.id)).limit(1);
+          if (!latest) throw new Error('Aucune série : lancer « series » d’abord.');
+          return rebuildShopPacks(tx, latest.id);
+        });
+        log(`Boutique : ${n} packs actifs.`);
         break;
       }
       default:

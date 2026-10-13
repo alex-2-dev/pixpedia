@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   cards,
   currencyLedger,
@@ -6,6 +6,9 @@ import {
   drawPoolCounts,
   packOpenings,
   packTypes,
+  setCards,
+  setDrawCounts,
+  sets,
   userCards,
   users,
   type Db,
@@ -123,14 +126,60 @@ export async function openPack(
     }
     if (user.shards < shardCost) throw new ApiError(409, 'not_enough_shards');
 
+    // Pool : `draw_pool` pour le pack standard ; pour un pack de set, les cartes du set de la
+    // série en cours, directement dans `set_cards` (spec §5.5, aucune copie du pool).
+    const setFilter = (type.filter as { set?: { type: string; key: string } }).set;
+    let setId: number | null = null;
+    if (setFilter) {
+      const [found] = await tx
+        .select({ id: sets.id })
+        .from(sets)
+        .where(
+          and(
+            eq(sets.type, setFilter.type),
+            eq(sets.key, setFilter.key),
+            eq(sets.seriesId, sql`(select id from series order by id desc limit 1)`),
+          ),
+        );
+      if (!found) throw new ApiError(404, 'pack_type_not_found');
+      setId = found.id;
+    }
     const counts = new Map(
-      (
-        await tx
-          .select({ rarity: drawPoolCounts.rarity, n: drawPoolCounts.n })
-          .from(drawPoolCounts)
-          .where(eq(drawPoolCounts.packTypeId, type.id))
+      (setId
+        ? await tx
+            .select({ rarity: setDrawCounts.rarity, n: setDrawCounts.n })
+            .from(setDrawCounts)
+            .where(eq(setDrawCounts.setId, setId))
+        : await tx
+            .select({ rarity: drawPoolCounts.rarity, n: drawPoolCounts.n })
+            .from(drawPoolCounts)
+            .where(eq(drawPoolCounts.packTypeId, type.id))
       ).map((c) => [c.rarity as Rarity, c.n]),
     );
+    const cardAt = async (rarity: Rarity, idx: number) => {
+      const [row] = setId
+        ? await tx
+            .select({ cardId: setCards.cardId })
+            .from(setCards)
+            .where(
+              and(
+                eq(setCards.setId, setId),
+                eq(setCards.rarity, rarity),
+                eq(setCards.drawIdx, idx),
+              ),
+            )
+        : await tx
+            .select({ cardId: drawPool.cardId })
+            .from(drawPool)
+            .where(
+              and(
+                eq(drawPool.packTypeId, type.id),
+                eq(drawPool.rarity, rarity),
+                eq(drawPool.idx, idx),
+              ),
+            );
+      return row;
+    };
 
     // 4. Tirage des 5 emplacements. Si une rareté manque au pool (ou n'a plus de carte
     // différente), on essaie en dessous puis au-dessus : utile aux packs thématiques.
@@ -144,16 +193,7 @@ export async function openPack(
         const n = counts.get(rarity) ?? 0;
         for (let attempt = 0; n > 0 && !pick && attempt < MAX_REDRAWS; attempt++) {
           const idx = randomInt(n) + 1;
-          const [row] = await tx
-            .select({ cardId: drawPool.cardId })
-            .from(drawPool)
-            .where(
-              and(
-                eq(drawPool.packTypeId, type.id),
-                eq(drawPool.rarity, rarity),
-                eq(drawPool.idx, idx),
-              ),
-            );
+          const row = await cardAt(rarity, idx);
           if (row && !drawn.some((d) => d.cardId === row.cardId))
             pick = { cardId: row.cardId, rarity };
         }

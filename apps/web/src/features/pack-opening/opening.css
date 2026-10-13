@@ -120,7 +120,7 @@
   inset: 0;
   border-radius: 12px;
   background: linear-gradient(160deg, #3a3147 0%, #1e1828 55%, #120e1a 100%);
-  border: 2px solid #4fe3d1;
+  border: 2px solid var(--pack-accent, #4fe3d1);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -134,7 +134,7 @@
   right: 0;
   height: 16px;
   opacity: 0.6;
-  background: repeating-linear-gradient(90deg, #4fe3d1 0 7px, #2e2639 7px 14px);
+  background: repeating-linear-gradient(90deg, var(--pack-accent, #4fe3d1) 0 7px, #2e2639 7px 14px);
 }
 .op-pack-shine {
   position: absolute;

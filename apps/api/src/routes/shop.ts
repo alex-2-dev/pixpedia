@@ -1,0 +1,94 @@
+import { and, eq, sql } from 'drizzle-orm';
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { packTypes, users, type Db } from '@pixpedia/db';
+import { EXTRA_STANDARD_PACK_SHARDS, featuredPacks, shopWeek } from '@pixpedia/shared';
+import { sendInvalid } from '../errors';
+
+const packParams = z.object({ id: z.coerce.number().int().positive() });
+
+/**
+ * Boutique d'éclats (spec §5.5) : tous les packs de set actifs, avec la progression du joueur
+ * dans chaque set et les packs « À la une » de la semaine. Achat : `POST /packs/open`
+ * (payé en éclats, jamais en éclats liés ; cartes libres).
+ */
+export const shopRoutes: FastifyPluginAsync<{ db: Db; now?: () => Date }> = async (
+  app,
+  { db, now = () => new Date() },
+) => {
+  app.get('/shop', async (req) => {
+    const userId = req.user?.id ?? 0;
+    const { rows } = await db.execute<{
+      id: number;
+      code: string;
+      name: string;
+      category: string;
+      cost: number;
+      size: number;
+      set_type: string;
+      set_key: string;
+      set_name: string;
+      total: number;
+      owned: number;
+    }>(sql`
+      with s as (
+        select * from sets where series_id = (select id from series order by id desc limit 1)
+      ),
+      oc as (
+        select sc.set_id, count(distinct sc.card_id)::int as n
+        from user_cards uc join set_cards sc on sc.card_id = uc.card_id
+        join s on s.id = sc.set_id
+        where uc.user_id = ${userId}
+        group by sc.set_id
+      )
+      select p.id, p.code, p.name, p.category, p.cost, p.size,
+             s.type as set_type, s.key as set_key, s.name as set_name, s.total,
+             coalesce(oc.n, 0)::int as owned
+      from pack_types p
+      join s on s.type = p.filter->'set'->>'type' and s.key = p.filter->'set'->>'key'
+      left join oc on oc.set_id = s.id
+      where p.is_active and p.filter ? 'set'
+      order by p.size desc, p.name
+    `);
+    const [user] = req.user
+      ? await db.select({ shards: users.shards }).from(users).where(eq(users.id, req.user.id))
+      : [];
+    return {
+      shards: user?.shards ?? 0,
+      extraStandardPackShards: EXTRA_STANDARD_PACK_SHARDS,
+      featured: featuredPacks(
+        rows.map((r) => r.code),
+        shopWeek(now()),
+      ),
+      packs: rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        category: r.category,
+        cost: r.cost,
+        size: r.size,
+        set: { type: r.set_type, key: r.set_key, name: r.set_name, total: r.total, owned: r.owned },
+      })),
+    };
+  });
+
+  /** Un type de pack (nom, taux de drop) : l'écran d'ouverture n'a pas à charger tout le catalogue. */
+  app.get('/packs/:id', async (req, reply) => {
+    const parsed = packParams.safeParse(req.params);
+    if (!parsed.success) return sendInvalid(reply, parsed.error);
+    const [type] = await db
+      .select({
+        id: packTypes.id,
+        code: packTypes.code,
+        name: packTypes.name,
+        cost: packTypes.cost,
+        odds: packTypes.odds,
+        finishOdds: packTypes.finishOdds,
+        bindsCards: packTypes.bindsCards,
+      })
+      .from(packTypes)
+      .where(and(eq(packTypes.id, parsed.data.id), eq(packTypes.isActive, true)));
+    if (!type) return reply.code(404).send({ error: 'pack_type_not_found' });
+    return type;
+  });
+};

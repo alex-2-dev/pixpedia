@@ -7,7 +7,7 @@ import {
   type Rarity,
   type SlotOdds,
 } from '@pixpedia/shared';
-import { api, errorMessage, type DrawnCard, type OpenResult, type PacksResponse } from '../api';
+import { api, errorMessage, type DrawnCard, type OpenResult, type PackType } from '../api';
 import { toCardData } from '../card/adapt';
 import { PackOpening } from '../features/pack-opening/PackOpening';
 import type { OpeningCard, RevealSource } from '../features/pack-opening/types';
@@ -74,11 +74,8 @@ export function OpenPack() {
 
   useEffect(() => {
     if (!packTypeId) return;
-    api<PacksResponse>('/packs').then(
-      (r) => {
-        const p = r.packs.find((x) => x.id === packTypeId);
-        if (p) setPack({ name: p.name, odds: p.odds });
-      },
+    api<PackType>(`/packs/${packTypeId}`).then(
+      (p) => setPack({ name: p.name, odds: p.odds }),
       () => {},
     );
   }, [packTypeId]);

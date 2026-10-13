@@ -9,6 +9,8 @@ export interface SeriesSummary {
   catalogueMean: number;
   distribution: Record<Rarity, number>;
   pools: PoolSummary[];
+  /** Packs de la boutique actifs (un par set assez grand). */
+  shopPacks: number;
   sets: SetsSummary;
 }
 
@@ -128,6 +130,7 @@ export function formatReport(r: RunReport): string {
       const total = Object.values(pool.counts).reduce((a, b) => a + b, 0);
       lines.push(`  Pool de tirage « ${pool.packType} »  ${fr(total)} cartes tirables`);
     }
+    lines.push(`  Boutique             ${fr(r.series.shopPacks)} packs`);
   }
   return lines.join('\n');
 }

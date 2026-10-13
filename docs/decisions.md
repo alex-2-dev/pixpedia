@@ -2,6 +2,14 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-14 — Boutique d'éclats
+
+- Validé avec Alexis : une page Boutique et un pack par set assez grand, prix « option B » (plus de 1 000 cartes : 75 éclats ; 200 à 1 000 : 100 ; moins de 200 : 150). 356 packs en dev (6 décennies, 51 années, 23 genres, 21 thèmes, 58 plateformes, 64 franchises, 71 développeurs, 62 éditeurs).
+- Les 10 packs écrits à la main sont remplacés par la génération (`rebuildShopPacks`) ; ils gardent leur id et leur nom (code stable « type-clé », le pack RPG est renommé `genre-role-playing-rpg` par la migration 0016).
+- **Tirage sans copie** : avant, chaque pack thématique recopiait son set dans `draw_pool` ; à 350 packs, plus d'un million de lignes de plus à chaque calcul de série. Les packs de set tirent maintenant dans `set_cards` (colonnes `rarity` et `draw_idx`, 1..n par set et rareté, `null` si la carte n'est pas tirable) avec les compteurs `set_draw_counts`. `draw_pool` ne garde que le pack standard (196 057 lignes).
+- `/packs` ne liste plus que les packs hors boutique ; `GET /shop` (packs, progression du joueur dans chaque set, « À la une ») et `GET /packs/:id` (écran d'ouverture).
+- « À la une » : 6 packs tirés de façon stable à partir du numéro de semaine (lundi 0 h UTC), les mêmes pour tous les joueurs.
+
 ## 2026-10-14 — Retours de test iPhone
 
 ### 1. Rareté visible avant la révélation
@@ -9,21 +17,25 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - **Cause** : l'ancienne carte se retournait en 3D (`preserve-3d`, `rotateY(180deg)`, faces en `backface-visibility: hidden`). Les enfants du recto créent leurs propres calques (`filter: drop-shadow`, reflet `.c-sheen::after` animé, feuille holo, étincelles) : WebKit, et parfois Chrome selon le GPU pendant une animation, aplatit ces calques et n'applique plus `backface-visibility`, d'où le recto en miroir à travers le dos. Seconde fuite : l'ancien `/packs/open` renvoyait toutes les raretés.
 - **Correction** (en ligne depuis le 13/10 au soir, complétée ici) : une seule face rendue, recto monté à 90° ; révélation carte par carte côté serveur (`POST /packs/openings/:id/reveal`, un aller-retour par toucher) ; clé React `${ouverture}-${index}` par carte, qui remet tout à zéro entre deux cartes.
 - Test `e2e/anti-leak.spec.ts` sur WebKit (iPhone 13), Chromium et Firefox : 50 ouvertures d'affilée (1 et 7 packs), le DOM de l'écran d'ouverture ne contient ni texte, ni classe, ni `data-*`, ni couleur de rareté tant que la carte est cachée.
+
 ### 2. Dos spécial seulement si la carte est découverte
 
 - `discovered` = une ligne `user_cards` existe pour le joueur et la carte (les lignes ne sont jamais supprimées : le recyclage garde un exemplaire, un échange futur gardera la ligne). Calculé côté serveur dans `/cards/:id` (exemplaires possédés), `/sets/:type/:key` (possédée) et `/collection` (toujours vrai).
 - L'API n'envoie aucun type de dos : le front le calcule avec `getCardBack(card, { special, discovered })`, qui renvoie `standard` sans découverte. Une carte tirée mais pas encore révélée n'est pas découverte (elle n'est pas encore dans `user_cards`).
 - Les drops du catalogue gardent le dos standard dans tous les cas.
+
 ### 3. Stock de packs figé à 0
 
 - **Cause** : l'accueil appelait `/me` une seule fois quand son décompte (calculé avec l'horloge du téléphone) passait à 0. Téléphone en avance sur le serveur : `/me` renvoyait encore l'ancien stock et le même `nextPackAt`, le décompte restait à 0 et rien ne relançait l'appel. Onglet en arrière-plan sur iOS : minuteries gelées, aucune resynchronisation au retour.
 - **Correction** : `/me` renvoie `serverTime` ; le front mesure le décalage au milieu de l'aller-retour (`clockOffset`, shared) et décompte à l'heure du serveur. `PackClockProvider` (contexte à part pour ne pas re-rendre toute l'application chaque seconde) redemande `/me` à 0, puis réessaie à 2 s, 5 s et toutes les 15 s tant que le pack n'est pas là ; resynchronisation sur `visibilitychange` et `focus`. Le front ne s'ajoute jamais de pack. Arrivée d'un ou plusieurs packs : pulsation du compteur et toast « +N packs » (sans animation en mode réduit). L'accueil relit le stock à chaque arrivée sur la page.
+
 ### 4. Tri et filtres conservés
 
 - Une description par liste (`LISTS` dans `packages/shared/src/lists.ts` : Codex, sets, détail d'un set, catalogue) sert à lire l'URL, l'écrire et valider ce que le serveur enregistre. Priorité : paramètres de l'URL > préférences du profil > défauts. Une valeur inconnue dans l'URL est ignorée (le reste du lien s'applique), plus d'erreur 400 sur `/collection`.
 - Préférences dans `users.preferences` (jsonb : `lists.<liste>` et `sidebarCollapsed`), qui remplace `collection_filters` (migration 0012 qui recopie les anciens filtres, 0013 qui supprime la colonne). Routes `PUT` / `DELETE /me/preferences/lists/:list` et `PATCH /me/preferences`.
 - Codex : raretés, familles, finitions et plateformes en choix multiple (pastilles), doublons seulement, tri par nombre d'exemplaires, sens du tri. Chaque tri a un sens naturel (nom A → Z, rareté la plus rare d'abord…), `dir` sert seulement à l'inverser.
 - Hook `useListState` : réécrit l'URL sans nouvelle entrée d'historique et enregistre côté serveur 500 ms plus tard. Il garde la dernière URL écrite (la navigation de React Router est asynchrone : deux choix rapprochés s'écrasaient) et un état affiché tout de suite (sinon une case cochée revenait décochée le temps de la transition).
+
 ### 5. Ouverture interrompue
 
 - **Constat** : le tirage part dès l'arrivée sur l'écran d'ouverture (stock débité, clé d'idempotence), mais aucune page ne proposait de reprendre un tirage non révélé, et l'accueil gardait un stock périmé. Les cartes, qui n'entrent au classeur qu'à leur révélation (règle anti-fuite), restaient inaccessibles dans `pack_openings`.
@@ -31,6 +43,7 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - `GET /openings/pending` et `GET /packs/openings/:id` ne décrivent que les cartes déjà révélées. Accueil : encart « Tu as un tirage à révéler » avec « Reprendre » (première carte non révélée) et « Tout révéler » (récap direct). Stock relu sur le serveur à chaque arrivée sur l'accueil.
 - Après l'ouverture, l'URL devient `/ouverture?reprise=<ids>` (`history.replaceState`, sans remonter l'écran) : un rafraîchissement, une fermeture d'onglet ou un autre appareil reprennent au même endroit, et le retour depuis la fiche d'une carte retrouve le récap.
 - Tests e2e : la limite de 5 inscriptions par heure et par IP visant `CF-Connecting-IP`, chaque compte de test envoie une IP fictive (dev seulement ; en prod l'en-tête vient de Cloudflare, Nginx n'acceptant que ses IP).
+
 ### 6. Doublons : garder ou transformer en éclats
 
 - Barème des nouvelles raretés (Starter 1, Bonus 3, Combo 10, Boss 40, Boss final 150, Hall of Fame 500), déjà dans `SHARDS_PER_DUPLICATE` ; spec §5.6 mise à jour.
@@ -40,18 +53,21 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - Codex : résumé « X doublons · Y éclats possibles », filtre « Doublons seulement » et tri par nombre d'exemplaires (point 4). Écran `/codex/doublons` : liste, total, action groupée filtrable par rareté, confirmation obligatoire avec récapitulatif. Fiche carte : quantité à transformer, confirmation avec le gain, « Garder pour échange ».
 - Réglage « Recycler automatiquement les doublons Starter » (désactivé par défaut), appliqué à la révélation dans la même transaction.
 - Échange et marché ne sont pas codés : seul l'état « disponible à l'échange » existe.
+
 ### 7. Menu à gauche
 
 - `components/Layout.tsx` : barre latérale (logo, Accueil, Classeur, Sets, Catalogue, Profil ; en bas stock, prochain pack, éclats et éclats liés, pseudo). Desktop ≥ 1024 px : 240 px, repliable en icônes (72 px), choix dans `users.preferences.sidebarCollapsed`. Tablette : icônes par défaut, dépliable. Mobile : barre du haut et tiroir (fond assombri, Échap, clic dehors, glissé vers la gauche, focus gardé dans le tiroir, `aria-current` sur le lien actif). Liens non déplaçables, sinon le glisser-déposer natif d'un lien interrompt le geste.
 - Boutique, Événements et Admin n'existent pas encore : ils apparaîtront avec leurs pages (décidé avec Alexis). Ajout d'une page **Catalogue** (`/catalogue`, route `GET /catalogue`) : toutes les cartes de la série, dos standard tant qu'une carte n'est pas découverte.
 - Recherche tolérante (sans accents ni casse) : extension `unaccent`, fonction immuable `px_unaccent` et index trigramme `games_name_unaccent_trgm_idx` (migration 0015), via `nameMatches` (catalogue, Codex, sets).
 - Le menu n'est pas rendu sur `/ouverture` (plein écran).
+
 ### 8. Accueil, fiche carte et ouverture (8.1 à 8.4)
 
 - **Retour depuis la fiche** : « ← Retour » (et Échap sur desktop, sauf fenêtre ouverte) revient à la page précédente, sinon au classeur. Les filtres sont dans l'URL ; la position de défilement est notée par entrée d'historique (`useScrollRestoration`, BrowserRouter n'ayant pas de ScrollRestoration) au `pointerdown` ou à Entrée qui précèdent la navigation (un événement de défilement arrivé après le changement de page écrasait la bonne valeur), et le nombre de pages chargées (« Afficher plus ») est rechargé au retour.
 - **Pack de l'accueil** (`components/HomePack.tsx`) à la place des 3 dos : visuel du design qui flotte, suit la souris ou l'inclinaison (Android, sans autorisation), pastille ×N ; un clic ouvre tout le stock, « Ouvrir 1 » reste à côté ; grisé avec le décompte quand le stock est vide. Pack et boutons désactivés dès le premier clic (une seule série de clés d'idempotence).
 - **« Déchirer » visible sans défiler** : bouton juste sous le pack ; échelle de la scène calculée sur `visualViewport` (la hauteur réellement visible sous la barre de Safari), écran en `100dvh`, marge `safe-area-inset-bottom`. Vérifié en 375 × 667, 390 × 844 et 1440 × 900.
 - **Récap** : sorti de la scène « téléphone » mise à l'échelle, en plein écran ; toutes les cartes (et non plus les seules meilleures au-delà d'un pack), de la plus rare à la plus commune, NEW visibles ; largeur de carte calculée pour tout faire tenir (`recapCardWidth` : 5 sur une ligne sur desktop, 3 + 2 sur téléphone, 4 colonnes et défilement vertical pour 7 packs), jamais de défilement horizontal (marge pour le halo des cartes rares). Clic sur une carte : sa fiche, et le retour ramène au récap (`/ouverture?reprise=`).
+
 ### 8.5 Sets : recherche et tri
 
 - Liste des sets : « Dans quels sets est ce jeu ? » (`GET /sets/search?q=`, dès 2 caractères, debounce 250 ms, sans accents ni casse) : les 20 meilleures cartes, chacune avec ses sets et un lien vers chacun. Recherche gardée dans l'URL (`game`). La recherche d'un set par son nom devient elle aussi tolérante.
