@@ -387,16 +387,28 @@ Un pack thématique est un pack standard avec un filtre sur le pool de tirage. I
 
 ### 5.6 Doublons et monnaie
 
-Les doublons sont comptés (`quantity`) et recyclables en **éclats** :
+> Mis à jour le 14 octobre 2026 : nouvelles raretés, cartes liées et disponibilité à l'échange.
 
-| Rareté | Éclats par doublon recyclé |
+Les doublons sont comptés par finition (`quantity`). Pour chaque doublon, le joueur choisit de le **garder** (marqué « disponible à l'échange » pour plus tard) ou de le **transformer en éclats** :
+
+| Rareté | Éclats par doublon |
 |---|---|
-| C | 1 |
-| U | 3 |
-| R | 10 |
-| E | 40 |
-| UR | 150 |
-| L | 500 |
+| Starter | 1 |
+| Bonus | 3 |
+| Combo | 10 |
+| Boss | 40 |
+| Boss final | 150 |
+| Hall of Fame | 500 |
+
+Règles :
+
+- Le dernier exemplaire d'une carte ne se transforme jamais.
+- Une carte **liée** (`is_bound`) donne des **éclats liés**, au même barème : une monnaie à part, jamais utilisable pour un pack (sinon une carte payée redeviendrait des cartes libres revendables, règle JONUM) et réservée au cosmétique. Elle ne peut pas être marquée pour l'échange ni vendue.
+- Une **Édition Arène** ne se recycle pas.
+- Un exemplaire marqué pour l'échange, ou engagé dans une annonce ou un échange (à venir), est verrouillé : il ne se transforme pas.
+- Les éclats ne s'achètent pas et ne se convertissent jamais en coins ni en argent.
+- Chaque transformation se fait dans une transaction SQL, tracée dans `currency_ledger` (`reason = 'recycle'`), avec une clé d'idempotence contre les doubles clics.
+- Réglage du profil, désactivé par défaut : recycler automatiquement les doublons Starter à leur révélation.
 
 | Dépense | Coût de départ |
 |---|---|
@@ -1055,7 +1067,7 @@ C'est le mécanisme qui permet de garder à la fois le marché et un pack dans l
 
 **Pièges à éviter** (aucun chemin détourné ne doit rendre vendable une carte liée) :
 
-- Une carte liée ne se recycle pas en éclats, sinon l'abonné recycle, rachète un pack et obtient des cartes libres.
+- Une carte liée recyclée donne des **éclats liés**, jamais des éclats normaux : sinon l'abonné recycle, rachète un pack et obtient des cartes libres. Les éclats liés n'achètent aucun pack (cosmétique seulement).
 - Une carte liée le reste pour toujours, même si l'abonnement s'arrête.
 - Exemplaires liés et libres d'une même carte sont comptés à part (`user_cards.is_bound`).
 

@@ -44,8 +44,14 @@ interface Copy {
   isBound: boolean;
 }
 
-/** Une carte liée, et toute Édition Arène, ne se recycle jamais en éclats (spec §17.4). */
-export const canRecycle = (c: Copy) => !c.isBound && c.finish !== 'arena';
+/**
+ * Une Édition Arène ne se recycle jamais. Une carte liée se recycle, mais en éclats liés, qui
+ * n'achètent aucun pack (spec §5.6 et §17.4, voir `recycleCurrency`).
+ */
+export const canRecycle = (c: Copy) => c.finish !== 'arena';
+/** Monnaie gagnée en recyclant : une carte liée ne redevient jamais des éclats normaux. */
+export const recycleCurrency = (c: Pick<Copy, 'isBound'>) =>
+  c.isBound ? ('bound_shards' as const) : ('shards' as const);
 /** Échange entre joueurs (V2) : mêmes règles. */
 export const canTrade = (c: Copy) => !c.isBound && c.finish !== 'arena';
 /** Vente sur le marché (V2) : mêmes règles. */

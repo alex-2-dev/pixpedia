@@ -4,6 +4,7 @@ import { FINISHES } from './finishes';
 import { SET_TYPE_KEYS } from './progression';
 
 export const raritySchema = z.enum(RARITY_KEYS);
+export const finishSchema = z.enum(FINISHES);
 export const familySchema = z.enum(FAMILY_KEYS);
 export const gameStatusSchema = z.enum(GAME_STATUSES);
 
@@ -92,9 +93,35 @@ export const openPackSchema = z.object({
 
 export const recycleSchema = z.object({
   cardId: z.number().int().positive(),
-  finish: z.string().min(1).max(40),
-  /** Exemplaires à recycler ; un exemplaire est toujours gardé. */
+  finish: finishSchema,
+  /** Exemplaires liés : transformés en éclats liés. */
+  isBound: z.boolean().default(false),
+  /** Exemplaires à transformer ; un exemplaire est toujours gardé. */
   quantity: z.number().int().positive(),
+  /** Contre les doubles clics : même clé = même résultat, rien de recyclé deux fois. */
+  idempotencyKey: z.uuid(),
+});
+
+/** « Garder 1 exemplaire de chaque, transformer le reste », éventuellement par rareté. */
+export const recycleDuplicatesSchema = z.object({
+  rarities: z.array(raritySchema).max(6).optional(),
+  idempotencyKey: z.uuid(),
+});
+
+export const duplicatesQuerySchema = z.object({
+  /** Raretés séparées par des virgules (ex. « starter,bonus »). */
+  rarity: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(',') : undefined))
+    .pipe(z.array(raritySchema).optional()),
+});
+
+/** « Garder pour échange » : nombre de doublons marqués disponibles à l'échange. */
+export const tradeMarkSchema = z.object({
+  cardId: z.number().int().positive(),
+  finish: finishSchema,
+  quantity: z.number().int().min(0),
 });
 
 export const setsQuerySchema = z.object({
@@ -112,7 +139,6 @@ export const setCardsQuerySchema = z.object({
   missing: z.enum(['all', 'owned', 'missing']).default('all'),
 });
 
-export const finishSchema = z.enum(FINISHES);
 
 /* ---------- Vue d'une carte (tous les écrans du jeu) ---------- */
 
@@ -145,9 +171,13 @@ export function cardNumber(number: number): string {
 
 /* ---------- Réglages du profil et annonces ---------- */
 
-export const settingsSchema = z.object({
-  reducedMotion: z.boolean(),
-});
+export const settingsSchema = z
+  .object({
+    reducedMotion: z.boolean(),
+    /** Recycler automatiquement les doublons Starter à leur révélation (désactivé par défaut). */
+    autoRecycleStarter: z.boolean(),
+  })
+  .partial();
 
 export const hofDropsQuerySchema = z.object({
   /** Ne renvoie que les annonces postérieures (ISO 8601). */

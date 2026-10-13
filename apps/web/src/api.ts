@@ -1,4 +1,4 @@
-import type { CardView, Preferences, Finish, SetType, SlotOdds } from '@pixpedia/shared';
+import type { CardView, Preferences, Finish, Rarity, SetType, SlotOdds } from '@pixpedia/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -66,6 +66,9 @@ export interface Me {
   nextPackAt: string | null;
   pityCounter: number;
   shards: number;
+  /** Éclats liés (recyclage de cartes liées) : cosmétique seulement, jamais de packs. */
+  boundShards: number;
+  autoRecycleStarter: boolean;
   coins: number;
   reducedMotion: boolean;
   preferences: Preferences;
@@ -133,6 +136,10 @@ export type CardDetail = CardView & {
     finish: string;
     isBound: boolean;
     quantity: number;
+    /** Doublons marqués disponibles à l'échange. */
+    forTrade: number;
+    /** Exemplaires engagés dans une annonce ou un échange (à venir). */
+    locked: number;
     firstObtainedAt: string;
     eventName: string | null;
   }[];
@@ -177,5 +184,27 @@ export interface SetDetail {
 export interface RecycleResult {
   copies: number;
   shardsGained: number;
-  shards: number | null;
+  boundShardsGained: number;
+  shards: number;
+  boundShards: number;
+  replayed: boolean;
+}
+
+export interface DuplicateItem {
+  cardId: number;
+  name: string;
+  finish: Finish;
+  isBound: boolean;
+  /** Doublons transformables (un exemplaire toujours gardé, réservés exclus). */
+  quantity: number;
+  rarity: Rarity;
+  value: number;
+  currency: 'shards' | 'bound_shards';
+}
+
+export interface DuplicatesResponse {
+  items: DuplicateItem[];
+  copies: number;
+  shards: number;
+  boundShards: number;
 }

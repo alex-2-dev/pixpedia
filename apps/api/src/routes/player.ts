@@ -20,7 +20,10 @@ import {
   decodeList,
   sortDir,
   listSchema,
+  duplicatesQuerySchema,
+  recycleDuplicatesSchema,
   recycleSchema,
+  tradeMarkSchema,
   type ListKey,
   settingsSchema,
 } from '@pixpedia/shared';
@@ -30,7 +33,7 @@ import { ApiError, sendInvalid } from '../errors';
 import { escapeLike } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
 import { revealOpening } from '../services/reveal';
-import { listDuplicates, recycle } from '../services/recycle';
+import { listDuplicates, markForTrade, recycle } from '../services/recycle';
 
 export interface PlayerRouteOptions {
   db: Db;
@@ -89,6 +92,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       nextPackAt: stock.nextPackAt,
       pityCounter: u!.pityCounter,
       shards: u!.shards,
+      boundShards: u!.boundShards,
+      autoRecycleStarter: u!.autoRecycleStarter,
       coins: u!.coins,
       reducedMotion: u!.reducedMotion,
       preferences: u!.preferences,
@@ -100,7 +105,9 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   app.patch('/me/settings', { preHandler: requireUser }, async (req, reply) => {
     const parsed = settingsSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
-    await db.update(users).set(parsed.data).where(eq(users.id, req.user!.id));
+    if (Object.keys(parsed.data).length) {
+      await db.update(users).set(parsed.data).where(eq(users.id, req.user!.id));
+    }
     return parsed.data;
   });
 
@@ -172,27 +179,61 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   });
 
   /** Doublons recyclables : nombre d'exemplaires et éclats qu'ils rapporteraient. */
-  app.get('/collection/duplicates', { preHandler: requireUser }, async (req) => {
-    const { copies, shards } = await listDuplicates(db, req.user!.id);
-    return { copies, shards };
+  /** Doublons transformables, avec le total d'éclats (et d'éclats liés) possibles. */
+  app.get('/collection/duplicates', { preHandler: requireUser }, async (req, reply) => {
+    const parsed = duplicatesQuerySchema.safeParse(req.query);
+    if (!parsed.success) return sendInvalid(reply, parsed.error);
+    const list = await listDuplicates(db, req.user!.id, parsed.data.rarity);
+    const views = await loadCardViews(
+      db,
+      list.items.map((i) => i.cardId),
+    );
+    return {
+      ...list,
+      items: list.items.map((i) => ({ ...i, name: views.get(i.cardId)?.name ?? '' })),
+    };
   });
 
   app.post('/cards/recycle', { preHandler: requireUser }, async (req, reply) => {
     const parsed = recycleSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
+    const { idempotencyKey, ...item } = parsed.data;
     try {
-      return await recycle(db, req.user!.id, [parsed.data]);
+      return await recycle(db, req.user!.id, [item], idempotencyKey);
     } catch (err) {
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
       throw err;
     }
   });
 
+  /** Action groupée : un exemplaire de chaque gardé, le reste transformé (par rareté). */
   app.post('/cards/recycle-duplicates', { preHandler: requireUser }, async (req, reply) => {
-    const { items } = await listDuplicates(db, req.user!.id);
-    if (!items.length) return { copies: 0, shardsGained: 0, shards: null };
+    const parsed = recycleDuplicatesSchema.safeParse(req.body);
+    if (!parsed.success) return sendInvalid(reply, parsed.error);
+    const { items } = await listDuplicates(db, req.user!.id, parsed.data.rarities);
     try {
-      return await recycle(db, req.user!.id, items);
+      return await recycle(
+        db,
+        req.user!.id,
+        items.map(({ cardId, finish, isBound, quantity }) => ({
+          cardId,
+          finish,
+          isBound,
+          quantity,
+        })),
+        parsed.data.idempotencyKey,
+      );
+    } catch (err) {
+      if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+      throw err;
+    }
+  });
+
+  app.post('/cards/trade-mark', { preHandler: requireUser }, async (req, reply) => {
+    const parsed = tradeMarkSchema.safeParse(req.body);
+    if (!parsed.success) return sendInvalid(reply, parsed.error);
+    try {
+      return await markForTrade(db, req.user!.id, parsed.data);
     } catch (err) {
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
       throw err;
@@ -430,6 +471,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
             finish: userCards.finish,
             isBound: userCards.isBound,
             quantity: userCards.quantity,
+            forTrade: userCards.forTrade,
+            locked: userCards.lockedQuantity,
             firstObtainedAt: userCards.firstObtainedAt,
             eventName: events.name,
           })

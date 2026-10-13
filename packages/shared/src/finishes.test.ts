@@ -4,6 +4,7 @@ import {
   DEFAULT_FINISH_ODDS,
   FINISHES,
   canRecycle,
+  recycleCurrency,
   canSell,
   canTrade,
   finishOddsSchema,
@@ -72,8 +73,13 @@ describe('règles Arène et cartes liées', () => {
     expect(canSell(free)).toBe(true);
   });
 
-  it('une carte liée ne l’est jamais', () => {
-    expect(canRecycle({ finish: 'holo', isBound: true })).toBe(false);
+  it('une carte liée se recycle, mais en éclats liés (règle JONUM)', () => {
+    expect(canRecycle({ finish: 'holo', isBound: true })).toBe(true);
+    expect(recycleCurrency({ isBound: true })).toBe('bound_shards');
+    expect(recycleCurrency({ isBound: false })).toBe('shards');
+  });
+
+  it('une carte liée ne s’échange ni ne se vend jamais', () => {
     expect(canTrade({ finish: 'normal', isBound: true })).toBe(false);
     expect(canSell({ finish: 'fullart', isBound: true })).toBe(false);
   });

@@ -1,5 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { dropEvents, packOpenings, packTypes, type Db } from '@pixpedia/db';
+import { currencyLedger, dropEvents, packOpenings, packTypes, users, type Db } from '@pixpedia/db';
+import { recycleCurrency, recycleValue, recyclableCopies, type Finish } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import type { DrawnCard } from './open-pack';
 
@@ -39,14 +40,54 @@ export async function revealOpening(
         .select({ bindsCards: packTypes.bindsCards })
         .from(packTypes)
         .where(eq(packTypes.id, opening.packTypeId));
+      const [settings] = await tx
+        .select({ autoRecycleStarter: users.autoRecycleStarter })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
       for (const card of newly) {
         const isBound = card.isBound ?? packType?.bindsCards ?? false;
-        await tx.execute(sql`
+        const { rows } = await tx.execute<{
+          quantity: number;
+          for_trade: number;
+          locked: number;
+        }>(sql`
           insert into user_cards (user_id, card_id, finish, is_bound, first_obtained_at)
           values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${opening.openedAt})
           on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)))
           do update set quantity = user_cards.quantity + 1
+          returning quantity, for_trade, locked_quantity as locked
         `);
+        // Réglage du profil : un doublon Starter part directement en éclats (spec §5.6).
+        const row = rows[0]!;
+        const copy = { ...row, forTrade: row.for_trade, isBound, finish: card.finish as Finish };
+        if (
+          settings?.autoRecycleStarter &&
+          card.rarity === 'starter' &&
+          recyclableCopies(copy) >= 1
+        ) {
+          const currency = recycleCurrency(copy);
+          await tx.execute(sql`
+            update user_cards set quantity = quantity - 1
+            where user_id = ${userId} and card_id = ${card.cardId} and finish = ${card.finish}
+              and is_bound = ${isBound} and event_id is null
+          `);
+          await tx.insert(currencyLedger).values({
+            userId,
+            currency,
+            delta: recycleValue('starter', 1),
+            reason: 'recycle',
+            refId: card.cardId,
+          });
+          await tx
+            .update(users)
+            .set(
+              currency === 'shards'
+                ? { shards: sql`${users.shards} + ${recycleValue('starter', 1)}` }
+                : { boundShards: sql`${users.boundShards} + ${recycleValue('starter', 1)}` },
+            )
+            .where(eq(users.id, userId));
+        }
       }
       const hofs = newly.filter((c) => c.rarity === 'hof');
       if (hofs.length) {

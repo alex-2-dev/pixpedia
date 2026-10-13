@@ -9,12 +9,12 @@ export function Settings() {
   const [pending, setPending] = useState(false);
   if (!me) return null;
 
-  const toggle = async (reducedMotion: boolean) => {
+  const toggle = async (patch: { reducedMotion?: boolean; autoRecycleStarter?: boolean }) => {
     setPending(true);
     setError(null);
     try {
-      await api('/me/settings', { method: 'PATCH', body: { reducedMotion } });
-      setMe({ ...me, reducedMotion });
+      await api('/me/settings', { method: 'PATCH', body: patch });
+      setMe({ ...me, ...patch });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -30,7 +30,7 @@ export function Settings() {
           type="checkbox"
           checked={me.reducedMotion}
           disabled={pending}
-          onChange={(e) => void toggle(e.target.checked)}
+          onChange={(e) => void toggle({ reducedMotion: e.target.checked })}
           data-testid="setting-reduced"
         />
         Animations réduites
@@ -38,6 +38,20 @@ export function Settings() {
       <p className="muted small">
         Pas de secousse, de flash ni de rotation : les révélations et les drops passent par un
         simple fondu. Activé automatiquement si ton appareil demande moins d’animations.
+      </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={me.autoRecycleStarter}
+          disabled={pending}
+          onChange={(e) => void toggle({ autoRecycleStarter: e.target.checked })}
+          data-testid="setting-auto-recycle"
+        />
+        Recycler automatiquement les doublons Starter
+      </label>
+      <p className="muted small">
+        À l’ouverture des packs, chaque Starter déjà possédé part directement en éclats (1 éclat).
+        Un exemplaire est toujours gardé. Désactivé par défaut.
       </p>
       {error && (
         <p className="error" role="alert">

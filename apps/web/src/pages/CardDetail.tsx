@@ -6,12 +6,12 @@ import {
   getRevealAnimation,
   normalizeFinish,
   perCardChance,
-  recycleValue,
   type SlotOdds,
 } from '@pixpedia/shared';
 import { api, errorMessage, type CardDetail as Detail, type PacksResponse } from '../api';
 import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
+import { CopyActions } from '../components/CopyActions';
 import { RevealOverlay } from '../components/reveal/RevealOverlay';
 import { useSession } from '../session';
 import { useCardWidth } from '../useCardWidth';
@@ -59,12 +59,6 @@ export function CardDetail() {
       cancelled = true;
     };
   }, [id, version]);
-
-  const recycleCopies = async (finish: string, quantity: number) => {
-    await api('/cards/recycle', { method: 'POST', body: { cardId: Number(id), finish, quantity } });
-    await refresh();
-    setVersion((v) => v + 1);
-  };
 
   if (error) {
     return (
@@ -191,16 +185,16 @@ export function CardDetail() {
                   {o.isBound ? ' · liée au compte' : ''} · depuis le{' '}
                   {new Date(o.firstObtainedAt).toLocaleDateString('fr-FR')}
                   {o.eventName ? ` · ${o.eventName}` : ''}
-                  {!o.isBound && o.quantity > 1 && (
-                    <button
-                      type="button"
-                      className="btn-link recycle"
-                      onClick={() => void recycleCopies(o.finish, o.quantity - 1)}
-                    >
-                      Recycler {o.quantity - 1} doublon{o.quantity > 2 ? 's' : ''} (+
-                      {recycleValue(card.rarity, o.quantity - 1)} éclats)
-                    </button>
-                  )}
+                  <CopyActions
+                    cardId={card.cardId}
+                    name={card.name}
+                    rarity={card.rarity}
+                    copy={o}
+                    onChanged={() => {
+                      void refresh();
+                      setVersion((v) => v + 1);
+                    }}
+                  />
                 </li>
               ))}
             </ul>

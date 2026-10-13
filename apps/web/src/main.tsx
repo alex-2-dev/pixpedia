@@ -6,6 +6,7 @@ import { Login, Register } from './pages/Auth';
 import { CardDetail } from './pages/CardDetail';
 import { Collection } from './pages/Collection';
 import { DevAnimations } from './pages/DevAnimations';
+import { Duplicates } from './pages/Duplicates';
 import { Gallery } from './pages/Gallery';
 import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
@@ -53,6 +54,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 element={
                   <Private>
                     <Collection />
+                  </Private>
+                }
+              />
+              <Route
+                path="codex/doublons"
+                element={
+                  <Private>
+                    <Duplicates />
                   </Private>
                 }
               />

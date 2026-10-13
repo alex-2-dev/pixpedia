@@ -450,23 +450,129 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       const preview = (
         await app.inject({ url: '/collection/duplicates', headers: { cookie } })
       ).json();
-      expect(preview).toEqual({ copies: 5, shards: 3 * 1 + 3 + 10 });
+      expect(preview).toMatchObject({ copies: 5, shards: 3 * 1 + 3 + 10, boundShards: 0 });
 
-      const res = await app.inject({
-        method: 'POST',
-        url: '/cards/recycle-duplicates',
-        headers: { cookie },
+      const key = randomUUID();
+      const bulk = () =>
+        app.inject({
+          method: 'POST',
+          url: '/cards/recycle-duplicates',
+          headers: { cookie },
+          payload: { idempotencyKey: key },
+        });
+      const res = await bulk();
+      expect(res.json()).toMatchObject({
+        copies: 5,
+        shardsGained: 16,
+        shards: 16,
+        replayed: false,
       });
-      expect(res.json()).toEqual({ copies: 5, shardsGained: 16, shards: 16 });
+      // Double clic : même clé, même résultat, rien de recyclé deux fois.
+      expect((await bulk()).json()).toMatchObject({ copies: 5, shards: 16, replayed: true });
       expect((await me(cookie)).shards).toBe(16);
       const q = await db.execute(
         sql`select sum(quantity)::int n, count(*)::int rows from user_cards`,
       );
       expect(q.rows[0]).toEqual({ n: 5, rows: 5 });
       const ledger = await db.execute(
-        sql`select sum(delta)::int s from currency_ledger where reason = 'recycle'`,
+        sql`select sum(delta)::int s, count(*)::int n from currency_ledger where reason = 'recycle'`,
       );
-      expect(ledger.rows[0]).toEqual({ s: 16 });
+      // Une ligne par carte transformée (3 Starter, 1 Bonus, 1 Combo).
+      expect(ledger.rows[0]).toEqual({ s: 16, n: 5 });
+    });
+
+    it('filtre l’action groupée par rareté', async () => {
+      const cookie = await register();
+      await open(cookie);
+      counter = 0;
+      await open(cookie);
+      const starters = (
+        await app.inject({ url: '/collection/duplicates?rarity=starter', headers: { cookie } })
+      ).json();
+      expect(starters).toMatchObject({ copies: 3, shards: 3 });
+      const res = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle-duplicates',
+        headers: { cookie },
+        payload: { idempotencyKey: randomUUID(), rarities: ['starter', 'bonus'] },
+      });
+      expect(res.json()).toMatchObject({ copies: 4, shardsGained: 3 + 3 });
+      const left = (
+        await app.inject({ url: '/collection/duplicates', headers: { cookie } })
+      ).json();
+      expect(left).toMatchObject({ copies: 1, shards: 10 });
+    });
+
+    it('carte liée : éclats liés, jamais des éclats normaux ; doublons marqués pour l’échange intouchables', async () => {
+      const cookie = await register();
+      const card = (await open(cookie)).json().cards[0];
+      const userId = (await me(cookie)).id;
+      await db.execute(sql`insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+        values (${userId}, ${card.cardId}, 'normal', true, 4)`);
+      const recycleOne = (payload: Record<string, unknown>) =>
+        app.inject({
+          method: 'POST',
+          url: '/cards/recycle',
+          headers: { cookie },
+          payload: {
+            cardId: card.cardId,
+            finish: 'normal',
+            idempotencyKey: randomUUID(),
+            ...payload,
+          },
+        });
+      const bound = (await recycleOne({ isBound: true, quantity: 3 })).json();
+      expect(bound).toMatchObject({ copies: 3, shardsGained: 0, boundShardsGained: 3, shards: 0 });
+      expect(await me(cookie)).toMatchObject({ shards: 0, boundShards: 3 });
+      const ledger = await db.execute(
+        sql`select currency, sum(delta)::int s from currency_ledger group by currency`,
+      );
+      expect(ledger.rows).toEqual([{ currency: 'bound_shards', s: 3 }]);
+
+      // Une carte liée ne se marque jamais pour l'échange.
+      await db.execute(sql`update user_cards set quantity = 3 where user_id = ${userId}
+        and card_id = ${card.cardId} and is_bound = false`);
+      const markBound = await app.inject({
+        method: 'POST',
+        url: '/cards/trade-mark',
+        headers: { cookie },
+        payload: { cardId: card.cardId, finish: 'holo', quantity: 1 },
+      });
+      expect(markBound.statusCode).toBe(409);
+      // Carte libre : 2 doublons marqués, plus rien à transformer ; démarqués, ils repartent.
+      const mark = (quantity: number) =>
+        app.inject({
+          method: 'POST',
+          url: '/cards/trade-mark',
+          headers: { cookie },
+          payload: { cardId: card.cardId, finish: card.finish, quantity },
+        });
+      expect((await mark(3)).statusCode).toBe(409);
+      expect((await mark(2)).json()).toEqual({ forTrade: 2, max: 2 });
+      expect((await recycleOne({ finish: card.finish, quantity: 1 })).json()).toEqual({
+        error: 'not_enough_duplicates',
+      });
+      await db.execute(sql`update user_cards set locked_quantity = 1, for_trade = 0
+        where user_id = ${userId} and card_id = ${card.cardId} and is_bound = false`);
+      // Verrouillé (annonce à venir) : un seul doublon transformable sur deux.
+      expect((await recycleOne({ finish: card.finish, quantity: 2 })).statusCode).toBe(409);
+      expect((await recycleOne({ finish: card.finish, quantity: 1 })).statusCode).toBe(200);
+    });
+
+    it('recycle automatiquement les doublons Starter à la révélation si le joueur le veut', async () => {
+      const cookie = await register();
+      await app.inject({
+        method: 'PATCH',
+        url: '/me/settings',
+        headers: { cookie },
+        payload: { autoRecycleStarter: true },
+      });
+      await open(cookie);
+      counter = 0;
+      await open(cookie); // 3 Starter en double, recyclés à la révélation
+      expect(await me(cookie)).toMatchObject({ shards: 3, autoRecycleStarter: true });
+      const dup = (await app.inject({ url: '/collection/duplicates', headers: { cookie } })).json();
+      expect(dup).toMatchObject({ copies: 2 });
     });
 
     it('refuse de recycler le dernier exemplaire ou une carte liée', async () => {
@@ -476,25 +582,17 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
         method: 'POST',
         url: '/cards/recycle',
         headers: { cookie },
-        payload: { cardId: card.cardId, finish: card.finish, quantity: 1 },
+        payload: {
+          cardId: card.cardId,
+          finish: card.finish,
+          quantity: 1,
+          idempotencyKey: randomUUID(),
+        },
       });
       expect(last.json()).toEqual({ error: 'not_enough_duplicates' });
-
-      await db.execute(sql`insert into user_cards (user_id, card_id, finish, is_bound, quantity)
-        values (1, ${card.cardId}, 'normal', true, 5)`);
-      const bound = await app.inject({
-        method: 'POST',
-        url: '/cards/recycle',
-        headers: { cookie },
-        payload: { cardId: card.cardId, finish: 'normal', quantity: 1 },
-      });
-      expect(bound.statusCode).toBe(409);
       expect(
         (await app.inject({ url: '/collection/duplicates', headers: { cookie } })).json(),
-      ).toEqual({
-        copies: 0,
-        shards: 0,
-      });
+      ).toMatchObject({ copies: 0, shards: 0, boundShards: 0 });
     });
 
     it('achète un pack standard en éclats quand le stock est vide (50 éclats)', async () => {
@@ -904,10 +1002,14 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
         sql`select bool_and(is_bound) b, count(*)::int n from user_cards`,
       );
       expect(rows.rows[0]).toEqual({ b: true, n: 5 });
-      // Rien de recyclable : les cartes liées n'entrent jamais dans les doublons.
+      // Doublons liés : ils ne donnent que des éclats liés (règle JONUM).
+      counter = 0;
       await openType(cookie, bound);
       const dup = (await app.inject({ url: '/collection/duplicates', headers: { cookie } })).json();
-      expect(dup).toEqual({ copies: 0, shards: 0 });
+      expect(dup.shards).toBe(0);
+      expect(dup.items.every((i: { currency: string }) => i.currency === 'bound_shards')).toBe(
+        true,
+      );
     });
 
     it('une Édition Arène est toujours liée et rattachée à un événement', async () => {
@@ -944,7 +1046,13 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
         method: 'POST',
         url: '/cards/recycle',
         headers: { cookie },
-        payload: { cardId: card.cardId, finish: 'arena', quantity: 1 },
+        payload: {
+          cardId: card.cardId,
+          finish: 'arena',
+          isBound: true,
+          quantity: 1,
+          idempotencyKey: randomUUID(),
+        },
       });
       expect(recycle.statusCode).toBe(409);
 

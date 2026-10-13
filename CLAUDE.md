@@ -28,7 +28,10 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
 - Le **système de combat n'est pas tranché** : ne pas le coder. Champ `cards.combat` (jsonb) réservé.
 - Tirage : taux par emplacement dans `pack_types.odds`, `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
 - Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) et packs thématiques (pool = un set) reconstruits avec la série.
-- Éclats : gagnés en recyclant des doublons libres, jamais achetés. Une carte liée ne se recycle jamais.
+- Éclats : gagnés en recyclant des doublons, jamais achetés ni convertis en coins ou en argent. Barème et règles : spec §5.6.
+  Une carte liée recyclée donne des **éclats liés** (`users.bound_shards`), qui n'achètent **jamais** un pack (règle JONUM).
+  L'Arène ne se recycle pas ; le dernier exemplaire, les doublons marqués pour l'échange (`for_trade`) et les exemplaires
+  verrouillés (`locked_quantity`) non plus.
 - Exclusion du contenu sexuel (spec §4) : `eligible` / `quarantine` / `excluded`, en cas de doute quarantaine.
 
 ## Argent — non négociable

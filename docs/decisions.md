@@ -31,6 +31,15 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - `GET /openings/pending` et `GET /packs/openings/:id` ne décrivent que les cartes déjà révélées. Accueil : encart « Tu as un tirage à révéler » avec « Reprendre » (première carte non révélée) et « Tout révéler » (récap direct). Stock relu sur le serveur à chaque arrivée sur l'accueil.
 - Après l'ouverture, l'URL devient `/ouverture?reprise=<ids>` (`history.replaceState`, sans remonter l'écran) : un rafraîchissement, une fermeture d'onglet ou un autre appareil reprennent au même endroit, et le retour depuis la fiche d'une carte retrouve le récap.
 - Tests e2e : la limite de 5 inscriptions par heure et par IP visant `CF-Connecting-IP`, chaque compte de test envoie une IP fictive (dev seulement ; en prod l'en-tête vient de Cloudflare, Nginx n'acceptant que ses IP).
+### 6. Doublons : garder ou transformer en éclats
+
+- Barème des nouvelles raretés (Starter 1, Bonus 3, Combo 10, Boss 40, Boss final 150, Hall of Fame 500), déjà dans `SHARDS_PER_DUPLICATE` ; spec §5.6 mise à jour.
+- **Cartes liées (décidé avec Alexis)** : le point 6 demandait de pouvoir les transformer en éclats, ce que la spec §17.4 interdisait (un abonné recyclerait ses cartes payées, achèterait des packs en éclats et obtiendrait des cartes libres revendables : contournement JONUM). Retenu : elles donnent des **éclats liés** (`users.bound_shards`, `currency_ledger.currency = 'bound_shards'`), au même barème, qui n'achètent jamais un pack (cosmétique, plus tard). L'Arène ne se recycle toujours pas.
+- `user_cards.for_trade` (doublons « gardés pour échange », cartes libres hors Arène) et `user_cards.locked_quantity` (verrou des annonces et échanges à venir) : jamais recyclés ; contrainte SQL `for_trade + locked_quantity < quantity` (le dernier exemplaire n'est jamais engagé).
+- Idempotence : table `recycle_requests` (clé par joueur, résultat d'origine renvoyé au double clic).
+- Codex : résumé « X doublons · Y éclats possibles », filtre « Doublons seulement » et tri par nombre d'exemplaires (point 4). Écran `/codex/doublons` : liste, total, action groupée filtrable par rareté, confirmation obligatoire avec récapitulatif. Fiche carte : quantité à transformer, confirmation avec le gain, « Garder pour échange ».
+- Réglage « Recycler automatiquement les doublons Starter » (désactivé par défaut), appliqué à la révélation dans la même transaction.
+- Échange et marché ne sont pas codés : seul l'état « disponible à l'échange » existe.
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 

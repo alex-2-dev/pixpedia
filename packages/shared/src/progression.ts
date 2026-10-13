@@ -1,5 +1,5 @@
 import { RARITY_KEYS, rarityRank, type Rarity } from './constants';
-import { canRecycle, type Finish } from './finishes';
+import { canRecycle, canTrade, type Finish } from './finishes';
 
 export const SET_TYPE_KEYS = [
   'platform',
@@ -51,18 +51,30 @@ export function recycleValue(rarity: Rarity, copies: number): number {
   return SHARDS_PER_DUPLICATE[rarity] * copies;
 }
 
-/**
- * Exemplaires recyclables d'une ligne de collection : on garde toujours un exemplaire,
- * et une carte liée ne se recycle jamais, sinon elle redeviendrait un pack de cartes libres (spec §17.4).
- */
-export function recyclableCopies(row: {
+interface CopyRow {
   quantity: number;
   isBound: boolean;
   finish?: Finish;
-}): number {
-  return canRecycle({ finish: row.finish ?? 'normal', isBound: row.isBound })
-    ? Math.max(0, row.quantity - 1)
-    : 0;
+  /** Doublons marqués « disponibles à l'échange ». */
+  forTrade?: number;
+  /** Exemplaires engagés dans une annonce ou un échange (à venir). */
+  locked?: number;
+}
+
+/**
+ * Exemplaires recyclables d'une ligne de collection (spec §5.6) : on garde toujours un
+ * exemplaire, et ni les doublons marqués pour l'échange ni les exemplaires verrouillés ne
+ * partent. L'Arène ne se recycle pas ; une carte liée donne des éclats liés.
+ */
+export function recyclableCopies(row: CopyRow): number {
+  if (!canRecycle({ finish: row.finish ?? 'normal', isBound: row.isBound })) return 0;
+  return Math.max(0, row.quantity - 1 - (row.forTrade ?? 0) - (row.locked ?? 0));
+}
+
+/** Doublons qu'on peut marquer « disponibles à l'échange » : cartes libres, hors Arène. */
+export function tradeableCopies(row: CopyRow): number {
+  if (!canTrade({ finish: row.finish ?? 'normal', isBound: row.isBound })) return 0;
+  return Math.max(0, row.quantity - 1 - (row.locked ?? 0));
 }
 
 /**

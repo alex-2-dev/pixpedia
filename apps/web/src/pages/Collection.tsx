@@ -11,61 +11,39 @@ import {
   encodeList,
   type Finish,
 } from '@pixpedia/shared';
-import { api, errorMessage, type RecycleResult, type CollectionPage, type OwnedCard } from '../api';
+import {
+  api,
+  errorMessage,
+  type CollectionPage,
+  type DuplicatesResponse,
+  type OwnedCard,
+} from '../api';
 import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
+import { shardsLabel } from '../components/CopyActions';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
-import { useSession } from '../session';
 import { useListState } from '../useListState';
 import { useCardWidth } from '../useCardWidth';
 
 const PAGE_SIZE = 40;
 
-/** Bandeau de recyclage : tous les doublons libres en éclats, en un clic (spec §5.6). */
-function Duplicates({ onRecycled }: { onRecycled: () => void }) {
-  const { refresh } = useSession();
-  const [info, setInfo] = useState<{ copies: number; shards: number } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const [version, setVersion] = useState(0);
-
+/** En haut du Codex : « X doublons · Y éclats possibles », et lien vers l'écran des doublons. */
+function DuplicatesSummary() {
+  const [info, setInfo] = useState<DuplicatesResponse | null>(null);
   useEffect(() => {
-    api<{ copies: number; shards: number }>('/collection/duplicates').then(setInfo, () =>
-      setInfo(null),
-    );
-  }, [version]);
-
-  if (!info || (info.copies === 0 && !message)) return null;
-  const recycleAll = async () => {
-    setPending(true);
-    try {
-      const r = await api<RecycleResult>('/cards/recycle-duplicates', { method: 'POST' });
-      setMessage(`${r.copies} doublons recyclés : +${r.shardsGained} éclats.`);
-      await refresh();
-      onRecycled();
-      setVersion((v) => v + 1);
-    } catch (err) {
-      setMessage(errorMessage(err));
-    } finally {
-      setPending(false);
-    }
-  };
+    api<DuplicatesResponse>('/collection/duplicates').then(setInfo, () => setInfo(null));
+  }, []);
+  if (!info || info.copies === 0) return null;
   return (
-    <div className="panel duplicates" aria-live="polite">
-      {info.copies > 0 ? (
-        <>
-          <p>
-            <strong>{info.copies}</strong> doublon{info.copies > 1 ? 's' : ''} recyclable
-            {info.copies > 1 ? 's' : ''} contre <strong>{info.shards}</strong> éclats. Un exemplaire
-            de chaque carte est toujours gardé.
-          </p>
-          <button type="button" className="btn btn-small" disabled={pending} onClick={recycleAll}>
-            Recycler les doublons
-          </button>
-        </>
-      ) : (
-        <p>{message}</p>
-      )}
+    <div className="panel duplicates" data-testid="duplicates-summary">
+      <p>
+        <strong>{info.copies}</strong> doublon{info.copies > 1 ? 's' : ''} ·{' '}
+        <strong>{info.shards}</strong> éclats possibles
+        {info.boundShards > 0 ? ` · ${shardsLabel(info.boundShards, true)}` : ''}
+      </p>
+      <Link to="/codex/doublons" className="btn btn-small">
+        Gérer les doublons
+      </Link>
     </div>
   );
 }
@@ -93,7 +71,6 @@ const PLATFORM_GROUPS = PLATFORM_FAMILIES.map((family) => ({
 
 export function Collection() {
   const navigate = useNavigate();
-  const { refresh } = useSession();
   const list = useListState('codex');
   const { state, value, update, ready } = list;
   const width = useCardWidth(180, 2);
@@ -101,11 +78,10 @@ export function Collection() {
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
   /** Requête dont le résultat est affiché : le chargement en découle, sans état en plus. */
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const filterQuery = encodeList('codex', state).toString();
-  const currentQuery = `${filterQuery}&page=${page}&pageSize=${PAGE_SIZE}&v=${version}`;
+  const currentQuery = `${filterQuery}&page=${page}&pageSize=${PAGE_SIZE}`;
   const loading = loadedQuery !== currentQuery;
 
   // Nouveaux filtres : on repart de la première page.
@@ -143,12 +119,7 @@ export function Collection() {
         {total !== null && <span className="px-label muted">{total} cartes</span>}
       </header>
 
-      <Duplicates
-        onRecycled={() => {
-          void refresh();
-          setVersion((v) => v + 1);
-        }}
-      />
+      <DuplicatesSummary />
 
       <div className="filters" role="search">
         <SearchField

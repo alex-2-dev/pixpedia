@@ -1,0 +1,172 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { RARITIES, RARITY_KEYS, type Rarity } from '@pixpedia/shared';
+import { api, errorMessage, type DuplicatesResponse, type RecycleResult } from '../api';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { shardsLabel } from '../components/CopyActions';
+import { ChipFilter } from '../components/ListControls';
+import { useSession } from '../session';
+
+const FINISH_LABEL: Record<string, string> = {
+  normal: 'Normale',
+  holo: 'Holo',
+  fullart: 'Full art',
+};
+
+/**
+ * Tous les doublons transformables, avec le total d'éclats possibles, et l'action groupée
+ * « Garder 1 exemplaire de chaque, transformer le reste » (filtrable par rareté), toujours
+ * confirmée avec un récapitulatif (spec §5.6).
+ */
+export function Duplicates() {
+  const { refresh } = useSession();
+  const [rarities, setRarities] = useState<Rarity[]>([]);
+  const [data, setData] = useState<DuplicatesResponse | null>(null);
+  const [version, setVersion] = useState(0);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const query = rarities.length ? `?rarity=${rarities.join(',')}` : '';
+
+  useEffect(() => {
+    let cancelled = false;
+    api<DuplicatesResponse>(`/collection/duplicates${query}`).then(
+      (r) => !cancelled && setData(r),
+      (err) => !cancelled && setMessage(errorMessage(err)),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [query, version]);
+
+  const recycleAll = async (key: string) => {
+    setPending(true);
+    try {
+      const r = await api<RecycleResult>('/cards/recycle-duplicates', {
+        method: 'POST',
+        body: { idempotencyKey: key, rarities: rarities.length ? rarities : undefined },
+      });
+      setConfirm(null);
+      const gains = [
+        r.shardsGained ? shardsLabel(r.shardsGained, false) : null,
+        r.boundShardsGained ? shardsLabel(r.boundShardsGained, true) : null,
+      ].filter(Boolean);
+      setMessage(
+        `${r.copies} doublon${r.copies > 1 ? 's' : ''} transformé${r.copies > 1 ? 's' : ''} : +${gains.join(' et +')}.`,
+      );
+      await refresh();
+      setVersion((v) => v + 1);
+    } catch (err) {
+      setMessage(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const byRarity = RARITY_KEYS.map((r) => ({
+    rarity: r,
+    copies: data?.items.filter((i) => i.rarity === r).reduce((a, i) => a + i.quantity, 0) ?? 0,
+  })).filter((r) => r.copies > 0);
+
+  return (
+    <section className="collection">
+      <header className="collection-head">
+        <h1>Doublons</h1>
+        <Link to="/codex" className="btn-link">
+          ← Codex
+        </Link>
+      </header>
+      <p className="muted">
+        Un exemplaire de chaque carte est toujours gardé. Les doublons gardés pour l’échange et les
+        Éditions Arène ne sont jamais transformés. Les cartes liées donnent des éclats liés, qui ne
+        servent jamais à acheter des packs.
+      </p>
+
+      <div className="filters-chips">
+        <ChipFilter
+          label="Rareté"
+          options={[...RARITY_KEYS].reverse().map((r) => ({
+            value: r,
+            label: RARITIES[r].label,
+            color: RARITIES[r].color ?? '#FFD23F',
+          }))}
+          selected={rarities}
+          onChange={setRarities}
+        />
+      </div>
+
+      {message && (
+        <p className="panel" role="status">
+          {message}
+        </p>
+      )}
+
+      {data && (
+        <div className="panel duplicates" data-testid="duplicates-total">
+          <p>
+            <strong>{data.copies}</strong> doublon{data.copies > 1 ? 's' : ''} ·{' '}
+            <strong>{data.shards}</strong> éclats possibles
+            {data.boundShards > 0 ? ` · ${shardsLabel(data.boundShards, true)}` : ''}
+          </p>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={!data.copies}
+            onClick={() => setConfirm(crypto.randomUUID())}
+          >
+            Garder 1 exemplaire de chaque, transformer le reste
+          </button>
+        </div>
+      )}
+
+      {data && data.items.length > 0 && (
+        <ul className="dup-list">
+          {data.items.map((i) => (
+            <li key={`${i.cardId}-${i.finish}-${i.isBound}`}>
+              <Link to={`/carte/${i.cardId}`}>{i.name}</Link>
+              <span className="px-label" style={{ color: RARITIES[i.rarity].color ?? '#FFD23F' }}>
+                {RARITIES[i.rarity].label}
+              </span>
+              <span className="muted small">
+                {FINISH_LABEL[i.finish] ?? i.finish}
+                {i.isBound ? ' · liée' : ''}
+              </span>
+              <span className="px-label">×{i.quantity}</span>
+              <span className="small">+{shardsLabel(i.value, i.currency === 'bound_shards')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && data.items.length === 0 && <p className="muted">Aucun doublon à transformer.</p>}
+
+      {confirm && data && (
+        <ConfirmDialog
+          title={'Transformer les doublons\u00a0?'}
+          confirmLabel="Transformer"
+          pending={pending}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void recycleAll(confirm)}
+        >
+          <p>Un exemplaire de chaque carte est gardé. Seront transformés :</p>
+          <ul className="small">
+            {byRarity.map((r) => (
+              <li key={r.rarity}>
+                {RARITIES[r.rarity].label} : {r.copies} doublon{r.copies > 1 ? 's' : ''}
+              </li>
+            ))}
+          </ul>
+          <p>
+            Gain : <strong>{shardsLabel(data.shards, false)}</strong>
+            {data.boundShards > 0 && (
+              <>
+                {' '}
+                et <strong>{shardsLabel(data.boundShards, true)}</strong>
+              </>
+            )}
+            .
+          </p>
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}

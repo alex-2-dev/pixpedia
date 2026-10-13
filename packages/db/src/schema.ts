@@ -392,6 +392,13 @@ export const users = pgTable(
     shards: integer('shards').notNull().default(0),
     /** Monnaie payante : prévue dès le départ, aucun paiement actif. */
     coins: integer('coins').notNull().default(0),
+    /**
+     * Éclats liés : issus du recyclage de cartes liées. Jamais utilisables pour un pack (sinon une
+     * carte payée redeviendrait des cartes libres revendables, règle JONUM) ; cosmétique seulement.
+     */
+    boundShards: integer('bound_shards').notNull().default(0),
+    /** Réglage : recycler automatiquement les doublons Starter à leur révélation. */
+    autoRecycleStarter: boolean('auto_recycle_starter').notNull().default(false),
     /** Option « Animations réduites » du profil (en plus de prefers-reduced-motion). */
     reducedMotion: boolean('reduced_motion').notNull().default(false),
     /**
@@ -407,7 +414,10 @@ export const users = pgTable(
     uniqueIndex('users_username_lower_idx').on(sql`lower(${t.username})`),
     uniqueIndex('users_email_lower_idx').on(sql`lower(${t.email})`),
     check('users_role_check', sql`${t.role} in ('player', 'admin')`),
-    check('users_currencies_check', sql`${t.shards} >= 0 and ${t.coins} >= 0`),
+    check(
+      'users_currencies_check',
+      sql`${t.shards} >= 0 and ${t.coins} >= 0 and ${t.boundShards} >= 0`,
+    ),
   ],
 );
 
@@ -437,11 +447,15 @@ export const userCards = pgTable(
       .references(() => cards.id),
     /** normal | holo | fullart | arena (apparence seulement). */
     finish: text('finish').notNull().default('normal'),
-    /** true = liée au compte : ni vendable, ni échangeable, ni recyclable (règle JONUM, spec §17.4). */
+    /** true = liée au compte : ni vendable ni échangeable ; recyclée, elle donne des éclats liés (spec §17.4). */
     isBound: boolean('is_bound').notNull().default(false),
     /** Événement d'une Édition Arène (obligatoire pour arena, vide sinon). */
     eventId: integer('event_id').references(() => events.id),
     quantity: integer('quantity').notNull().default(1),
+    /** Doublons marqués « disponibles à l'échange » (cartes libres seulement) : jamais recyclés. */
+    forTrade: integer('for_trade').notNull().default(0),
+    /** Exemplaires engagés dans une annonce ou un échange (à venir) : ni recyclés ni démarqués. */
+    lockedQuantity: integer('locked_quantity').notNull().default(0),
     isFavorite: boolean('is_favorite').notNull().default(false),
     /** Date d'obtention du premier exemplaire (« Tirée le … », date de l'Édition Arène). */
     firstObtainedAt: timestamptz('first_obtained_at').notNull().defaultNow(),
@@ -456,6 +470,15 @@ export const userCards = pgTable(
       sql`coalesce(${t.eventId}, 0)`,
     ),
     check('user_cards_quantity_check', sql`${t.quantity} > 0`),
+    // Le dernier exemplaire n'est jamais échangé, vendu ni recyclé.
+    check(
+      'user_cards_reserved_check',
+      sql`${t.forTrade} >= 0 and ${t.lockedQuantity} >= 0 and ${t.forTrade} + ${t.lockedQuantity} < ${t.quantity}`,
+    ),
+    check(
+      'user_cards_trade_check',
+      sql`(${t.forTrade} = 0 and ${t.lockedQuantity} = 0) or (not ${t.isBound} and ${t.finish} <> 'arena')`,
+    ),
     check('user_cards_finish_check', sql`${t.finish} in ('normal', 'holo', 'fullart', 'arena')`),
     // Une Édition Arène est toujours liée au compte et rattachée à son événement.
     check(
@@ -498,7 +521,7 @@ export const currencyLedger = pgTable(
     userId: integer('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** shards | coins */
+    /** shards | bound_shards | coins */
     currency: text('currency').notNull(),
     delta: integer('delta').notNull(),
     /** recycle | pack_purchase | reward… */
@@ -507,9 +530,29 @@ export const currencyLedger = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
-    check('currency_ledger_currency_check', sql`${t.currency} in ('shards', 'coins')`),
+    check(
+      'currency_ledger_currency_check',
+      sql`${t.currency} in ('shards', 'bound_shards', 'coins')`,
+    ),
     index('currency_ledger_user_idx').on(t.userId, t.createdAt),
   ],
+);
+
+/**
+ * Recyclages déjà traités, par clé d'idempotence : un double clic ou un rejeu renvoie le même
+ * résultat sans recycler deux fois.
+ */
+export const recycleRequests = pgTable(
+  'recycle_requests',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    result: jsonb('result').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.idempotencyKey] })],
 );
 
 /**
