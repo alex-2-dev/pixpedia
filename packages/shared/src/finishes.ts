@@ -56,13 +56,14 @@ export type CardBackKind =
 
 /**
  * Dos d'une carte. Priorité : Arène > Full art > Holo > VIP / événement > rareté > standard.
- * `special: false` (ouverture de packs) : toujours le dos standard, pour ne rien trahir avant la révélation.
+ * Le dos spécial ne s'affiche que si `special` (jamais pendant l'ouverture de packs, pour ne
+ * rien trahir avant la révélation) **et** `discovered` : le joueur possède ou a possédé la carte.
  */
 export function getCardBack(
   card: { rarity: Rarity; finish: Finish; variant?: 'normal' | 'vip' | 'event' },
-  { special = true }: { special?: boolean } = {},
+  { special = true, discovered }: { special?: boolean; discovered: boolean },
 ): CardBackKind {
-  if (!special) return 'standard';
+  if (!special || !discovered) return 'standard';
   if (card.finish === 'arena') return 'arena';
   if (card.finish === 'fullart') return 'fullart';
   if (card.finish === 'holo') return 'holo';

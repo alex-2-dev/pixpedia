@@ -56,6 +56,10 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
   de `backface-visibility`, que Safari iOS ne respecte pas sur les calques du recto). Clé React par carte
   (`${ouverture}-${index}`). Le tremblement Boss et plus ne commence qu'avec le drop, après le toucher. S'applique à tout
   dos spécial ou finition ajouté plus tard. Test `e2e/anti-leak.spec.ts` (WebKit, Chromium, Firefox, 50 ouvertures).
+- **Dos spécial = carte découverte** : une carte n'affiche son dos spécial (Boss, Boss final, Hall of Fame, Holo, Full art,
+  Arène, VIP, Événement) que si `specialBack && discovered`, où `discovered` (calculé par le serveur dans `/cards/:id`,
+  `/sets/:type/:key`, `/collection`) = le joueur a une ligne `user_cards` pour la carte. Sinon dos standard partout :
+  catalogue, fiche, silhouettes des sets, drops du catalogue. `getCardBack(card, { special, discovered })` (shared).
 - **Anti-fuite des packs** : le tirage complet reste privé dans `pack_openings`. `/packs/open` ne renvoie que l'identifiant et le nombre ; ne crée pas l'exemplaire dans `user_cards` et ne révèle pas son lien au joueur via `/collection` ou les exemplaires de `/cards/:id` avant la révélation serveur. L'upsert `user_cards` se fait dans la transaction de reveal. Garder le test WebKit `e2e/anti-leak.spec.ts` vert.
 - Ombres dures en pixel, pas de halos flous.
 - **Animations** : référence exacte `docs/design/pixpedia-animations.html`. Ouverture dans `apps/web/src/features/pack-opening/` (keyframes `op-`), révélations plein écran dans `apps/web/src/components/reveal/` (`RevealOverlay` enchaîne drop puis finition ; préfixes `bs-`, `ff-`, `hf-` pour les drops, `hl-`, `fa-`, `ae-` pour les finitions, jamais de nom de keyframe sans préfixe). Rareté + finition → étapes : `getRevealAnimation(rarity, finish)` (shared). Uniquement `transform` et `opacity` (sauf halos flous et holo), 40 particules max, tout démonté à la fin, pas de `will-change` permanent.

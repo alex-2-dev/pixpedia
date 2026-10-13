@@ -89,6 +89,7 @@ export function SetDetail() {
               <Card
                 data={toCardData(c)}
                 width={width}
+                specialBack
                 onActivate={() => navigate(`/carte/${c.cardId}`)}
               />
             ) : (

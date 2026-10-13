@@ -15,6 +15,8 @@ export const demoCard = (
   isBound: false,
   variant: 'normal',
   finish: 'normal',
+  // Démo : les cartes sont « découvertes », pour voir leurs dos spéciaux.
+  discovered: true,
   ...o,
 });
 

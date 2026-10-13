@@ -8,6 +8,8 @@ export interface CopyInfo {
   isBound?: boolean;
   eventName?: string | null;
   obtainedAt?: string | null;
+  /** Calculé par le serveur : possédée ou déjà possédée (sinon, dos standard). */
+  discovered?: boolean;
 }
 
 /** Convertit la vue carte de l'API vers les données du composant (PV = hp, VIT = spd). */
@@ -31,5 +33,6 @@ export function toCardData(v: CardView & CopyInfo): CardData {
     eventName: v.eventName,
     obtainedAt: v.obtainedAt,
     variant: 'normal',
+    discovered: v.discovered ?? false,
   };
 }

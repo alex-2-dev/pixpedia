@@ -9,6 +9,11 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - **Cause** : l'ancienne carte se retournait en 3D (`preserve-3d`, `rotateY(180deg)`, faces en `backface-visibility: hidden`). Les enfants du recto créent leurs propres calques (`filter: drop-shadow`, reflet `.c-sheen::after` animé, feuille holo, étincelles) : WebKit, et parfois Chrome selon le GPU pendant une animation, aplatit ces calques et n'applique plus `backface-visibility`, d'où le recto en miroir à travers le dos. Seconde fuite : l'ancien `/packs/open` renvoyait toutes les raretés.
 - **Correction** (en ligne depuis le 13/10 au soir, complétée ici) : une seule face rendue, recto monté à 90° ; révélation carte par carte côté serveur (`POST /packs/openings/:id/reveal`, un aller-retour par toucher) ; clé React `${ouverture}-${index}` par carte, qui remet tout à zéro entre deux cartes.
 - Test `e2e/anti-leak.spec.ts` sur WebKit (iPhone 13), Chromium et Firefox : 50 ouvertures d'affilée (1 et 7 packs), le DOM de l'écran d'ouverture ne contient ni texte, ni classe, ni `data-*`, ni couleur de rareté tant que la carte est cachée.
+### 2. Dos spécial seulement si la carte est découverte
+
+- `discovered` = une ligne `user_cards` existe pour le joueur et la carte (les lignes ne sont jamais supprimées : le recyclage garde un exemplaire, un échange futur gardera la ligne). Calculé côté serveur dans `/cards/:id` (exemplaires possédés), `/sets/:type/:key` (possédée) et `/collection` (toujours vrai).
+- L'API n'envoie aucun type de dos : le front le calcule avec `getCardBack(card, { special, discovered })`, qui renvoie `standard` sans découverte. Une carte tirée mais pas encore révélée n'est pas découverte (elle n'est pas encore dans `user_cards`).
+- Les drops du catalogue gardent le dos standard dans tous les cas.
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 

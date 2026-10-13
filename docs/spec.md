@@ -1805,7 +1805,7 @@ Priorité quand plusieurs dos s'appliquent : **Arène > Full art > Holo > VIP / 
 
 Pendant l'ouverture de packs, **rien ne trahit la rareté ni la finition avant le toucher** : toutes les cartes face cachée ont le dos standard, sans reflet, couleur, halo ni tremblement. Le recto n'est pas rendu tant que la carte est face cachée. L'API n'envoie pas les cartes cachées, et les tirages ne sont pas encore présents dans `/collection` ou dans les exemplaires de `/cards/:id` ; la rareté et la finition arrivent seulement à la révélation serveur.
 
-Les dos spéciaux ne s'affichent que sur une carte révélée : classeur, fiche catalogue, vitrine de profil.
+Les dos spéciaux ne s'affichent que sur une carte **découverte**, c'est-à-dire possédée ou déjà possédée par le joueur (calcul serveur, champ `discovered`) : classeur, fiche catalogue, sets, vitrine de profil. Une carte jamais obtenue garde le dos standard partout, même dans le catalogue ; le bouton « ▶ Voir l'animation » reste disponible, avec le dos standard.
 
 ### 24.5 Révélation
 

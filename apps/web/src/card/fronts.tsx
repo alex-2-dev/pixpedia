@@ -725,16 +725,19 @@ export function CardBack({
   data,
   special = false,
 }: {
-  data?: Pick<CardData, 'rarity' | 'finish' | 'variant' | 'event' | 'eventName'>;
+  data?: Pick<CardData, 'rarity' | 'finish' | 'variant' | 'event' | 'eventName' | 'discovered'>;
   special?: boolean;
 }) {
   const kind =
     data && special
-      ? getCardBack({
-          rarity: data.rarity,
-          finish: data.finish ?? 'normal',
-          variant: data.event ? 'event' : data.variant,
-        })
+      ? getCardBack(
+          {
+            rarity: data.rarity,
+            finish: data.finish ?? 'normal',
+            variant: data.event ? 'event' : data.variant,
+          },
+          { discovered: data.discovered ?? false },
+        )
       : 'standard';
   return (
     <div style={{ position: 'absolute', inset: 0 }} data-back={kind}>

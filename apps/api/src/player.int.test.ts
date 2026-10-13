@@ -396,6 +396,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
         platform: null,
         igdbUrl: 'https://www.igdb.com/games/jeu-1',
         owned: [],
+        discovered: false,
       });
     });
 
@@ -407,6 +408,27 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(res.owned).toEqual([
         expect.objectContaining({ finish: first.finish, isBound: false, quantity: 1 }),
       ]);
+      expect(res.discovered).toBe(true);
+    });
+
+    it('une carte tirée mais pas encore révélée n’est pas découverte (dos standard)', async () => {
+      const cookie = await register();
+      const opened = (
+        await app.inject({
+          method: 'POST',
+          url: '/packs/open',
+          headers: { cookie },
+          payload: { packTypeId, idempotencyKey: randomUUID() },
+        })
+      ).json();
+      const { rows } = await db.execute<{ card_id: number }>(
+        sql`select (c->>'cardId')::int as card_id from pack_openings, jsonb_array_elements(cards) c
+            where id = ${opened.openingId} limit 1`,
+      );
+      const card = (
+        await app.inject({ url: `/cards/${rows[0]!.card_id}`, headers: { cookie } })
+      ).json();
+      expect(card.discovered).toBe(false);
     });
 
     it('cache un jeu sorti du catalogue à ceux qui ne le possèdent pas', async () => {
@@ -746,6 +768,63 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(replay.revealed).toHaveLength(2);
     });
 
+    it('liste les tirages à révéler, sans rien dévoiler des cartes cachées', async () => {
+      const cookie = await register();
+      const key = randomUUID();
+      const first = (await rawOpen(cookie, key)).json();
+      const second = (await rawOpen(cookie)).json();
+      await reveal(cookie, first.openingId, 0);
+      // Même clé d'idempotence : aucun second tirage, aucun pack débité en plus.
+      expect((await rawOpen(cookie, key)).json()).toMatchObject({
+        openingId: first.openingId,
+        replayed: true,
+      });
+
+      const pending = await app.inject({ url: '/openings/pending', headers: { cookie } });
+      expect(pending.statusCode).toBe(200);
+      const { openings } = pending.json();
+      expect(openings.map((o: { openingId: number }) => o.openingId)).toEqual([
+        first.openingId,
+        second.openingId,
+      ]);
+      expect(openings[0]).toMatchObject({
+        total: 5,
+        revealedCount: 1,
+        packName: expect.any(String),
+      });
+      expect(openings[0].revealed).toHaveLength(1);
+      expect(openings[1].revealed).toEqual([]);
+      // Rien sur les cartes non révélées : ni rareté, ni finition, ni identifiant.
+      const hidden = JSON.stringify({ ...openings[1], packName: '' });
+      expect(hidden).not.toMatch(/rarity|finish|cardId|starter|bonus|combo|holo/i);
+
+      const one = await app.inject({
+        url: `/packs/openings/${first.openingId}`,
+        headers: { cookie },
+      });
+      expect(one.json()).toMatchObject({ openingId: first.openingId, revealedCount: 1 });
+
+      // Tout révélé : l'ouverture quitte la liste, ses cartes sont au classeur.
+      await app.inject({
+        method: 'POST',
+        url: `/packs/openings/${first.openingId}/reveal-all`,
+        headers: { cookie },
+      });
+      const after = (await app.inject({ url: '/openings/pending', headers: { cookie } })).json();
+      expect(after.openings.map((o: { openingId: number }) => o.openingId)).toEqual([
+        second.openingId,
+      ]);
+      const other = await register({ ...account, username: 'Ganon', email: 'ganon@hyrule.fr' });
+      expect(
+        (
+          await app.inject({
+            url: `/packs/openings/${first.openingId}`,
+            headers: { cookie: other },
+          })
+        ).statusCode,
+      ).toBe(404);
+    });
+
     it('n’ouvre pas les cartes d’un autre joueur', async () => {
       const cookie = await register();
       const { openingId } = (await rawOpen(cookie)).json();
@@ -858,12 +937,12 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(detail.owned.map((o: { finish: string }) => o.finish)).toContain('arena');
       expect(detail.owned).toEqual(
         expect.arrayContaining([
-        expect.objectContaining({
-          copyId: expect.any(Number),
-          finish: 'arena',
-          eventName: 'Worlds 2026',
-          firstObtainedAt: expect.any(String),
-        }),
+          expect.objectContaining({
+            copyId: expect.any(Number),
+            finish: 'arena',
+            eventName: 'Worlds 2026',
+            firstObtainedAt: expect.any(String),
+          }),
         ]),
       );
     });

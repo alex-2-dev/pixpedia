@@ -108,6 +108,8 @@ export type OwnedCard = CardView & {
   quantity: number;
   isFavorite: boolean;
   firstObtainedAt: string;
+  /** Toujours vrai dans le classeur. */
+  discovered: boolean;
 };
 
 export interface CollectionPage {
@@ -124,6 +126,8 @@ export type CardDetail = CardView & {
   developer: string | null;
   platforms: string[];
   igdbUrl: string;
+  /** Possédée ou déjà possédée : sinon, dos standard (le dos spécial n'est pas dévoilé). */
+  discovered: boolean;
   owned: {
     copyId: number;
     finish: string;
@@ -167,7 +171,7 @@ export interface SetDetail {
   page: number;
   pageSize: number;
   matching: number;
-  cards: (CardView & { owned: boolean })[];
+  cards: (CardView & { owned: boolean; discovered: boolean })[];
 }
 
 export interface RecycleResult {

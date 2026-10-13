@@ -33,6 +33,8 @@ export interface CardData {
   variant?: 'normal' | 'vip';
   /** Carte d'événement (prévue, pas encore attribuée). */
   event?: CardEvent;
+  /** Le joueur possède ou a possédé la carte : condition pour afficher son dos spécial. */
+  discovered?: boolean;
 }
 
 export interface RarityStyle {

@@ -80,29 +80,47 @@ describe('règles Arène et cartes liées', () => {
 });
 
 describe('getCardBack (priorité des dos)', () => {
+  it('dos spécial seulement si specialBack et carte découverte', () => {
+    const boss = { rarity: 'boss', finish: 'holo' } as const;
+    expect(getCardBack(boss, { special: true, discovered: true })).toBe('holo');
+    expect(getCardBack(boss, { special: true, discovered: false })).toBe('standard');
+    expect(getCardBack(boss, { special: false, discovered: true })).toBe('standard');
+    expect(getCardBack(boss, { special: false, discovered: false })).toBe('standard');
+  });
+
   it('Arène > Full art > Holo > VIP / événement > rareté > standard', () => {
-    expect(getCardBack({ rarity: 'hof', finish: 'arena', variant: 'vip' })).toBe('arena');
-    expect(getCardBack({ rarity: 'hof', finish: 'fullart', variant: 'vip' })).toBe('fullart');
-    expect(getCardBack({ rarity: 'hof', finish: 'holo', variant: 'vip' })).toBe('holo');
-    expect(getCardBack({ rarity: 'hof', finish: 'normal', variant: 'vip' })).toBe('vip');
-    expect(getCardBack({ rarity: 'hof', finish: 'normal', variant: 'event' })).toBe('event');
-    expect(getCardBack({ rarity: 'hof', finish: 'normal' })).toBe('hof');
-    expect(getCardBack({ rarity: 'final', finish: 'normal' })).toBe('final');
-    expect(getCardBack({ rarity: 'boss', finish: 'normal' })).toBe('boss');
+    expect(
+      getCardBack({ rarity: 'hof', finish: 'arena', variant: 'vip' }, { discovered: true }),
+    ).toBe('arena');
+    expect(
+      getCardBack({ rarity: 'hof', finish: 'fullart', variant: 'vip' }, { discovered: true }),
+    ).toBe('fullart');
+    expect(
+      getCardBack({ rarity: 'hof', finish: 'holo', variant: 'vip' }, { discovered: true }),
+    ).toBe('holo');
+    expect(
+      getCardBack({ rarity: 'hof', finish: 'normal', variant: 'vip' }, { discovered: true }),
+    ).toBe('vip');
+    expect(
+      getCardBack({ rarity: 'hof', finish: 'normal', variant: 'event' }, { discovered: true }),
+    ).toBe('event');
+    expect(getCardBack({ rarity: 'hof', finish: 'normal' }, { discovered: true })).toBe('hof');
+    expect(getCardBack({ rarity: 'final', finish: 'normal' }, { discovered: true })).toBe('final');
+    expect(getCardBack({ rarity: 'boss', finish: 'normal' }, { discovered: true })).toBe('boss');
   });
 
   it('Starter, Bonus et Combo ont le dos standard', () => {
     for (const rarity of ['starter', 'bonus', 'combo'] as const) {
-      expect(getCardBack({ rarity, finish: 'normal' })).toBe('standard');
+      expect(getCardBack({ rarity, finish: 'normal' }, { discovered: true })).toBe('standard');
     }
   });
 
   it('pendant l’ouverture, toujours le dos standard (règle anti-fuite)', () => {
     for (const rarity of RARITY_KEYS) {
       for (const finish of FINISHES) {
-        expect(getCardBack({ rarity, finish, variant: 'vip' }, { special: false })).toBe(
-          'standard',
-        );
+        expect(
+          getCardBack({ rarity, finish, variant: 'vip' }, { special: false, discovered: true }),
+        ).toBe('standard');
       }
     }
   });

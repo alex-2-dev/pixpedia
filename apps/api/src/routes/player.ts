@@ -2,7 +2,16 @@ import { randomInt } from 'node:crypto';
 import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { cards, events, games, packTypes, userCards, users, type Db } from '@pixpedia/db';
+import {
+  cards,
+  events,
+  games,
+  packOpenings,
+  packTypes,
+  userCards,
+  users,
+  type Db,
+} from '@pixpedia/db';
 import {
   EXTRA_STANDARD_PACK_SHARDS,
   collectionFiltersSchema,
@@ -52,12 +61,15 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
 
   app.get('/me', { preHandler: requireUser }, async (req) => {
     const [u] = await db.select().from(users).where(eq(users.id, req.user!.id));
+    const at = now();
     const stock = computePackStock(
       { available: u!.packsAvailable, updatedAt: u!.packsUpdatedAt },
-      now(),
+      at,
       pack,
     );
     return {
+      /** Heure du serveur : le front cale son décompte dessus (horloge du téléphone décalée). */
+      serverTime: at.toISOString(),
       id: u!.id,
       username: u!.username,
       role: u!.role,
@@ -179,6 +191,60 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     },
   );
 
+  /**
+   * Vue d'une ouverture pour la reprendre : seules les cartes déjà révélées sont décrites,
+   * les autres ne sont qu'un nombre (règle anti-fuite).
+   */
+  const describeOpening = async (o: typeof packOpenings.$inferSelect & { packName: string }) => {
+    const all = o.cards as DrawnCard[];
+    return {
+      openingId: o.id,
+      packTypeId: o.packTypeId,
+      packName: o.packName,
+      openedAt: o.openedAt,
+      total: all.length,
+      revealedCount: o.revealedCount,
+      revealed: await describeDrawn(all.slice(0, o.revealedCount)),
+    };
+  };
+  const openingsQuery = (where: SQL | undefined) =>
+    db
+      .select({ opening: packOpenings, packName: packTypes.name })
+      .from(packOpenings)
+      .innerJoin(packTypes, eq(packTypes.id, packOpenings.packTypeId))
+      .where(where);
+
+  /**
+   * Tirages à révéler : ouverts (stock débité) mais pas encore vus jusqu'au bout. Les cartes
+   * n'entrent au classeur qu'à leur révélation ; ces ouvertures n'expirent jamais.
+   */
+  app.get('/openings/pending', { preHandler: requireUser }, async (req) => {
+    const rows = await openingsQuery(
+      and(
+        eq(packOpenings.userId, req.user!.id),
+        sql`${packOpenings.revealedCount} < jsonb_array_length(${packOpenings.cards})`,
+      ),
+    )
+      .orderBy(asc(packOpenings.openedAt), asc(packOpenings.id))
+      .limit(50);
+    return {
+      openings: await Promise.all(
+        rows.map((r) => describeOpening({ ...r.opening, packName: r.packName })),
+      ),
+    };
+  });
+
+  /** Une ouverture du joueur (reprise, ou retour au récap depuis la fiche d'une carte). */
+  app.get('/packs/openings/:id', { preHandler: requireUser }, async (req, reply) => {
+    const params = openingParams.safeParse(req.params);
+    if (!params.success) return sendInvalid(reply, params.error);
+    const [row] = await openingsQuery(
+      and(eq(packOpenings.userId, req.user!.id), eq(packOpenings.id, params.data.id)),
+    );
+    if (!row) return reply.code(404).send({ error: 'opening_not_found' });
+    return describeOpening({ ...row.opening, packName: row.packName });
+  });
+
   /** Révèle la carte `index` d'une ouverture (dans l'ordre : pas de saut en avant). */
   app.post(
     '/packs/openings/:id/reveal',
@@ -286,7 +352,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       page: q.page,
       pageSize: q.pageSize,
       total: total!.n,
-      cards: rows.map((r) => ({ ...views.get(r.cardId)!, ...r })),
+      // Toute carte du classeur est découverte : son dos spécial peut s'afficher.
+      cards: rows.map((r) => ({ ...views.get(r.cardId)!, ...r, discovered: true })),
     };
   });
 
@@ -338,6 +405,11 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       // Attribution et lien vers la fiche IGDB (spec §20.2).
       igdbUrl: `https://www.igdb.com/games/${game!.slug}`,
       owned,
+      /**
+       * Découverte = au moins un exemplaire possédé (les lignes user_cards ne sont jamais
+       * supprimées). Sans découverte, le front n'affiche que le dos standard (spec §24.4).
+       */
+      discovered: owned.length > 0,
     };
   });
 };

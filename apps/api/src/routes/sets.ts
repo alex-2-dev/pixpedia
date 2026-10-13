@@ -131,7 +131,7 @@ export const setsRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
       page: q.page,
       pageSize: q.pageSize,
       matching: rows[0]?.matching ?? 0,
-      cards: rows.map((r) => ({ ...views.get(r.card_id)!, owned: r.owned })),
+      cards: rows.map((r) => ({ ...views.get(r.card_id)!, owned: r.owned, discovered: r.owned })),
     };
   });
 };
