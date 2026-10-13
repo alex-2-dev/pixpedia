@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_PACK_ODDS,
   formatChance,
@@ -24,6 +24,35 @@ const FINISH_LABEL: Record<string, string> = {
   full_art: 'Full art',
   arena: 'Édition Arène',
 };
+
+/**
+ * « ← Retour » : page précédente (classeur, catalogue, sets, récap), avec ses filtres (dans
+ * l'URL) et sa position de défilement ; arrivée directe (lien partagé) : le classeur.
+ * Échap fait de même sur desktop, sauf si une fenêtre (confirmation, animation) est ouverte.
+ */
+function BackButton() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const fromSite = location.key !== 'default';
+  const back = useCallback(
+    () => (fromSite ? navigate(-1) : navigate('/codex')),
+    [fromSite, navigate],
+  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [back]);
+  return (
+    <button type="button" className="btn-back" onClick={back} data-testid="back">
+      ← Retour
+    </button>
+  );
+}
 
 export function CardDetail() {
   const { id } = useParams();
@@ -95,6 +124,7 @@ export function CardDetail() {
 
   return (
     <article className="detail">
+      <BackButton />
       <div className="detail-card">
         <Card data={cardData} width={width} specialBack />
         <p className="muted small center">Touchez la carte pour la retourner</p>

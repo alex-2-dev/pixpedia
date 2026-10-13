@@ -7,6 +7,7 @@ import { Card } from '../card/Card';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { useCardWidth } from '../useCardWidth';
 import { useListState } from '../useListState';
+import { usePagesMemory } from '../useScrollRestoration';
 
 const PAGE_SIZE = 40;
 const SORTS = [
@@ -33,6 +34,8 @@ export function Catalogue() {
   const [cards, setCards] = useState<CataloguePage['cards']>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
+  const pages = usePagesMemory();
+  const pageTarget = pages.target;
   const [error, setError] = useState<string | null>(null);
   const filterQuery = encodeList('catalogue', state).toString();
   const [lastFilters, setLastFilters] = useState(filterQuery);
@@ -48,6 +51,8 @@ export function Catalogue() {
       (r) => {
         if (cancelled) return;
         setCards((prev) => (r.page === 1 ? r.cards : [...prev, ...r.cards]));
+        // Retour arrière : on recharge les pages qui étaient affichées.
+        if (r.page < pageTarget && r.page * PAGE_SIZE < r.total) setPage(r.page + 1);
         setTotal(r.total);
         setError(null);
       },
@@ -56,7 +61,7 @@ export function Catalogue() {
     return () => {
       cancelled = true;
     };
-  }, [filterQuery, page, ready]);
+  }, [filterQuery, page, ready, pageTarget]);
 
   return (
     <section className="collection">
@@ -105,7 +110,14 @@ export function Catalogue() {
       </ul>
       {total !== null && cards.length < total && (
         <div className="center">
-          <button type="button" className="btn btn-ghost" onClick={() => setPage((p) => p + 1)}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              pages.remember(page + 1);
+              setPage(page + 1);
+            }}
+          >
             Afficher plus
           </button>
         </div>

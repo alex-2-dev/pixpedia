@@ -59,7 +59,7 @@ test('retour à l’accueil pendant la déchirure : encart, puis « Reprendre »
 }) => {
   await newPlayer(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Ouvrir un pack', exact: true }).click();
+  await page.getByRole('button', { name: 'Ouvrir 1', exact: true }).click();
   await page.getByTestId('tear').click();
   await expect.poll(async () => (await pending(page)).length).toBe(1);
   const [opening] = await pending(page);
@@ -83,7 +83,7 @@ test('retour à l’accueil pendant la déchirure : encart, puis « Reprendre »
 test('rafraîchissement en pleine révélation : on reprend à la carte suivante', async ({ page }) => {
   await newPlayer(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Ouvrir un pack', exact: true }).click();
+  await page.getByRole('button', { name: 'Ouvrir 1', exact: true }).click();
   await page.getByTestId('tear').click();
   await expect(page.getByTestId('reveal-down').locator('.op-card')).toBeVisible({ timeout: 8000 });
   await revealOne(page);

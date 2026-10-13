@@ -25,7 +25,9 @@ function me(serverTime: number, packsAvailable: number, nextPackAt: number | nul
     shards: 0,
     coins: 0,
     reducedMotion: false,
-    collectionFilters: { sort: 'recent' },
+    preferences: {},
+    boundShards: 0,
+    autoRecycleStarter: false,
     hofSeen: true,
   };
 }

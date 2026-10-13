@@ -5,6 +5,7 @@ import { api } from '../api';
 import { Logo, Px, Wordmark, type PxName } from '../card/pixel';
 import { usePackClock } from '../packClock';
 import { useSession } from '../session';
+import { useScrollRestoration } from '../useScrollRestoration';
 
 const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/', label: 'Accueil', icon: 'navHome', end: true },
@@ -34,7 +35,7 @@ function useMode(): Mode {
 }
 
 /** Stock, prochain pack, éclats et pseudo, en bas du menu. */
-function Account({ collapsed }: { collapsed: boolean }) {
+function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean }) {
   const { me, logout } = useSession();
   const { remaining, pulse } = usePackClock();
   const navigate = useNavigate();
@@ -54,7 +55,8 @@ function Account({ collapsed }: { collapsed: boolean }) {
         key={pulse}
         className={`px-label packs-pill${pulse ? ' stock-pulse' : ''}`}
         title="Packs disponibles"
-        data-testid="packs-pill"
+        // Sur mobile, le compteur de référence est celui de la barre du haut.
+        data-testid={drawer ? undefined : 'packs-pill'}
       >
         {me.packsAvailable}/{me.packsMax}
       </span>
@@ -124,6 +126,7 @@ export function Layout() {
   const { me, setMe } = useSession();
   const location = useLocation();
   const mode = useMode();
+  useScrollRestoration();
   const [tabletOpen, setTabletOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -216,7 +219,7 @@ export function Layout() {
       </Link>
       {me && <Nav collapsed={collapsed} onNavigate={() => setDrawer(false)} />}
       <div className="sb-bottom">
-        <Account collapsed={collapsed} />
+        <Account collapsed={collapsed} drawer={mode === 'mobile'} />
         {mode !== 'mobile' && (
           <button
             type="button"
@@ -251,7 +254,7 @@ export function Layout() {
             <Wordmark fs={12} />
           </Link>
           {me && (
-            <span className="px-label packs-pill mobile-pill">
+            <span className="px-label packs-pill mobile-pill" data-testid="packs-pill">
               {me.packsAvailable}/{me.packsMax}
             </span>
           )}

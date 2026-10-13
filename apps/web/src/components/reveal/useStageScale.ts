@@ -4,10 +4,16 @@ import { useEffect, useState } from 'react';
 export const STAGE_W = 390;
 export const STAGE_H = 844;
 
+/**
+ * Hauteur réellement visible : sur iPhone, `innerHeight` peut compter la zone cachée par la
+ * barre de Safari ; `visualViewport` donne ce qu'on voit vraiment.
+ */
+const visibleHeight = () => window.visualViewport?.height ?? window.innerHeight;
+
 const compute = () =>
   typeof window === 'undefined'
     ? 1
-    : Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    : Math.min(window.innerWidth / STAGE_W, visibleHeight() / STAGE_H);
 
 /**
  * Facteur d'échelle pour que la scène tienne dans l'écran : les positions de la maquette
@@ -18,7 +24,11 @@ export function useStageScale(): number {
   useEffect(() => {
     const onResize = () => setScale(compute());
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
+    };
   }, []);
   return scale;
 }

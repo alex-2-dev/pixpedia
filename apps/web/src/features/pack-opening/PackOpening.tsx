@@ -38,6 +38,8 @@ export interface PackOpeningProps {
    * fiche) : pas de déchirure, on repart de la première carte non révélée, ou du récap.
    */
   resume?: 'reveal' | 'recap';
+  /** Clic sur une carte du récap : sa fiche (le retour ramène au récap). */
+  onOpenCard?: (cardId: number) => void;
 }
 
 /** Ouverture de packs : idle → tearing → reveal → recap (maquette pixpedia-animations.html). */
@@ -191,7 +193,7 @@ export function PackOpening(props: PackOpeningProps) {
               ✕
             </button>
             <PackStack count={packCount} label={label} />
-            <div className="op-bottom">
+            <div className="op-bottom op-under-pack">
               {props.error ? (
                 <p
                   className="op-hint"
@@ -264,17 +266,18 @@ export function PackOpening(props: PackOpeningProps) {
             }}
           />
         )}
-
-        {currentPhase === 'recap' && (
-          <RevealRecap
-            cards={(source?.slots ?? []).map((_, i) => cardAt(i)).filter((c) => c !== undefined)}
-            packCount={packCount}
-            onAddToCodex={props.onAddToCodex}
-            onReplay={props.onReplay}
-            replayLabel={props.replayLabel}
-          />
-        )}
       </div>
+
+      {currentPhase === 'recap' && (
+        <RevealRecap
+          cards={(source?.slots ?? []).map((_, i) => cardAt(i)).filter((c) => c !== undefined)}
+          packCount={packCount}
+          onAddToCodex={props.onAddToCodex}
+          onReplay={props.onReplay}
+          replayLabel={props.replayLabel}
+          onOpenCard={props.onOpenCard}
+        />
+      )}
 
       {dropOpen && item && (
         <RevealOverlay

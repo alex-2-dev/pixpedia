@@ -119,7 +119,8 @@ test('ouverture de 7 packs jusqu’au récap', async ({ page }) => {
     'drop:final',
     'drop:hof',
   ]);
-  await expect(page.getByTestId('recap')).toContainText('cartes communes');
+  // Toutes les cartes du tirage dans le récap, de la plus rare à la plus commune.
+  await expect(page.getByTestId('recap-grid').locator('.op-best-card')).toHaveCount(35);
   await page.screenshot({ path: `${CAPTURES}/opening-7-recap.png` });
 });
 

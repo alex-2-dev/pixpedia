@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { RARITIES, RARITY_KEYS } from '@pixpedia/shared';
 import { api, type OpenResult, type PackType, type PacksResponse } from '../api';
-import { CardBack } from '../card/fronts';
+import { HomePack } from '../components/HomePack';
 import { useSession } from '../session';
 import { openPackState } from './OpenPack';
 import { formatRemaining, usePackClock } from '../packClock';
@@ -125,6 +125,7 @@ function PackHome() {
   const navigate = useNavigate();
   const [packs, setPacks] = useState<PackType[]>([]);
   const [extraCost, setExtraCost] = useState(50);
+  const [opening, setOpening] = useState(false);
   useEffect(() => {
     api<PacksResponse>('/packs').then(
       (r) => {
@@ -139,29 +140,24 @@ function PackHome() {
   const thematic = packs.filter((p) => p.cost > 0);
   const canOpen = me.packsAvailable > 0 && standard;
   /** `paid` : pack payé en éclats, l'écran d'ouverture ne propose pas d'en rouvrir un. */
-  const go = (packTypeId: number, useShards = false, paid = useShards, count = 1) =>
+  // Une seule ouverture par clic : le pack et les boutons sont désactivés dès le premier
+  // (les clés d'idempotence sont créées une fois, dans openPackState).
+  const go = (packTypeId: number, useShards = false, paid = useShards, count = 1) => {
+    if (opening) return;
+    setOpening(true);
     navigate('/ouverture', { state: openPackState(packTypeId, { count, useShards, paid }) });
+  };
 
   return (
     <section className="pack-home">
       <PendingOpenings />
-      <button
-        type="button"
-        className="pack-stack"
-        disabled={!canOpen}
-        onClick={() => go(standard!.id)}
-        aria-label="Ouvrir un pack standard"
-      >
-        <span className="pack-card pack-card-3">
-          <CardBack />
-        </span>
-        <span className="pack-card pack-card-2">
-          <CardBack />
-        </span>
-        <span className="pack-card pack-card-1">
-          <CardBack />
-        </span>
-      </button>
+      {standard && (
+        <HomePack
+          count={me.packsAvailable}
+          disabled={!canOpen || opening}
+          onOpen={() => go(standard.id, false, false, me.packsAvailable)}
+        />
+      )}
       <div className="pack-info">
         <p className="px-label">Pack standard · 5 cartes</p>
         <p className="stock">
@@ -184,18 +180,19 @@ function PackHome() {
             <button
               type="button"
               className="btn"
-              disabled={!canOpen}
+              disabled={!canOpen || opening}
               onClick={() => go(standard!.id)}
             >
-              Ouvrir un pack
+              Ouvrir 1
             </button>
             {me.packsAvailable > 1 && standard && (
               <button
                 type="button"
                 className="btn btn-ghost"
+                disabled={opening}
                 onClick={() => go(standard.id, false, false, me.packsAvailable)}
               >
-                Ouvrir mes {me.packsAvailable} packs
+                Tout ouvrir ({me.packsAvailable})
               </button>
             )}
           </div>

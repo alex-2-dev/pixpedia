@@ -23,6 +23,7 @@ import { Card } from '../card/Card';
 import { shardsLabel } from '../components/CopyActions';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { useListState } from '../useListState';
+import { usePagesMemory } from '../useScrollRestoration';
 import { useCardWidth } from '../useCardWidth';
 
 const PAGE_SIZE = 40;
@@ -77,6 +78,8 @@ export function Collection() {
   const [cards, setCards] = useState<OwnedCard[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
+  const pages = usePagesMemory();
+  const pageTarget = pages.target;
   const [error, setError] = useState<string | null>(null);
   /** Requête dont le résultat est affiché : le chargement en découle, sans état en plus. */
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
@@ -98,6 +101,8 @@ export function Collection() {
       .then((r) => {
         if (cancelled) return;
         setCards((prev) => (r.page === 1 ? r.cards : [...prev, ...r.cards]));
+        // Retour arrière : on recharge les pages qui étaient affichées.
+        if (r.page < pageTarget && r.page * PAGE_SIZE < r.total) setPage(r.page + 1);
         setTotal(r.total);
         setError(null);
       })
@@ -106,7 +111,7 @@ export function Collection() {
     return () => {
       cancelled = true;
     };
-  }, [currentQuery, ready]);
+  }, [currentQuery, ready, pageTarget]);
 
   const filtered = Boolean(
     state.rarity || state.family || state.finish || state.platform || state.dupes || state.search,
@@ -223,7 +228,10 @@ export function Collection() {
             type="button"
             className="btn btn-ghost"
             disabled={loading}
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => {
+              pages.remember(page + 1);
+              setPage(page + 1);
+            }}
           >
             {loading ? 'Chargement…' : 'Afficher plus'}
           </button>

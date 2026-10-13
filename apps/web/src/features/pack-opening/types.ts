@@ -65,3 +65,22 @@ export function revealOrder(
     .sort((a, b) => a.c.pack - b.c.pack || rank(a.c.rarity) - rank(b.c.rarity) || a.i - b.i)
     .map(({ c }) => c);
 }
+
+export const RECAP_GAP = 10;
+export const RECAP_RATIO = 336 / 240;
+const GAP = RECAP_GAP;
+const RATIO = RECAP_RATIO;
+
+/**
+ * Largeur de carte pour que tout le tirage tienne dans la zone visible : la plus grande
+ * possible (180 px au plus). Si même à 72 px ça déborde (7 packs sur téléphone), 4 colonnes
+ * et la grille défile verticalement, jamais horizontalement.
+ */
+export function recapCardWidth(n: number, width: number, height: number): number {
+  for (let w = 180; w >= 72; w -= 2) {
+    const cols = Math.max(1, Math.floor((width + GAP) / (w + GAP)));
+    const rows = Math.ceil(n / cols);
+    if (rows * (w * RATIO + GAP) - GAP <= height) return w;
+  }
+  return Math.max(72, Math.floor((width - 3 * GAP) / 4));
+}

@@ -139,7 +139,7 @@ test('le menu disparaît pendant l’ouverture de packs (plein écran)', async (
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Ouvrir un pack', exact: true }).click();
+  await page.getByRole('button', { name: 'Ouvrir 1', exact: true }).click();
   await expect(page.getByTestId('pack-opening')).toBeVisible();
   await expect(page.getByTestId('sidebar')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Menu principal' })).toHaveCount(0);

@@ -46,6 +46,12 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - Boutique, Événements et Admin n'existent pas encore : ils apparaîtront avec leurs pages (décidé avec Alexis). Ajout d'une page **Catalogue** (`/catalogue`, route `GET /catalogue`) : toutes les cartes de la série, dos standard tant qu'une carte n'est pas découverte.
 - Recherche tolérante (sans accents ni casse) : extension `unaccent`, fonction immuable `px_unaccent` et index trigramme `games_name_unaccent_trgm_idx` (migration 0015), via `nameMatches` (catalogue, Codex, sets).
 - Le menu n'est pas rendu sur `/ouverture` (plein écran).
+### 8. Accueil, fiche carte et ouverture (8.1 à 8.4)
+
+- **Retour depuis la fiche** : « ← Retour » (et Échap sur desktop, sauf fenêtre ouverte) revient à la page précédente, sinon au classeur. Les filtres sont dans l'URL ; la position de défilement est notée par entrée d'historique (`useScrollRestoration`, BrowserRouter n'ayant pas de ScrollRestoration) au `pointerdown` ou à Entrée qui précèdent la navigation (un événement de défilement arrivé après le changement de page écrasait la bonne valeur), et le nombre de pages chargées (« Afficher plus ») est rechargé au retour.
+- **Pack de l'accueil** (`components/HomePack.tsx`) à la place des 3 dos : visuel du design qui flotte, suit la souris ou l'inclinaison (Android, sans autorisation), pastille ×N ; un clic ouvre tout le stock, « Ouvrir 1 » reste à côté ; grisé avec le décompte quand le stock est vide. Pack et boutons désactivés dès le premier clic (une seule série de clés d'idempotence).
+- **« Déchirer » visible sans défiler** : bouton juste sous le pack ; échelle de la scène calculée sur `visualViewport` (la hauteur réellement visible sous la barre de Safari), écran en `100dvh`, marge `safe-area-inset-bottom`. Vérifié en 375 × 667, 390 × 844 et 1440 × 900.
+- **Récap** : sorti de la scène « téléphone » mise à l'échelle, en plein écran ; toutes les cartes (et non plus les seules meilleures au-delà d'un pack), de la plus rare à la plus commune, NEW visibles ; largeur de carte calculée pour tout faire tenir (`recapCardWidth` : 5 sur une ligne sur desktop, 3 + 2 sur téléphone, 4 colonnes et défilement vertical pour 7 packs), jamais de défilement horizontal (marge pour le halo des cartes rares). Clic sur une carte : sa fiche, et le retour ramène au récap (`/ouverture?reprise=`).
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 

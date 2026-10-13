@@ -189,6 +189,7 @@ export function OpenPack() {
           : navigate('/')
       }
       resume={resume}
+      onOpenCard={(cardId) => navigate(`/carte/${cardId}`)}
       onClose={() => navigate('/')}
       onHofSeen={() => {
         void api('/me/hof-seen', { method: 'POST' }).catch(() => {});

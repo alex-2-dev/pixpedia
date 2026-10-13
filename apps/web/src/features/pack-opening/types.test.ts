@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rarityRank, type Rarity } from '@pixpedia/shared';
-import { revealOrder, tearDurationMs, type OpeningCard } from './types';
+import { recapCardWidth, revealOrder, tearDurationMs, type OpeningCard } from './types';
 
 const card = (pack: number, rarity: Rarity, name: string): OpeningCard => ({
   pack,
@@ -35,5 +35,20 @@ describe('revealOrder', () => {
   it('est stable entre cartes de même rareté', () => {
     const order = revealOrder([card(1, 'starter', 'X'), card(1, 'starter', 'Y')], rarityRank);
     expect(order.map((c) => c.card.name)).toEqual(['X', 'Y']);
+  });
+});
+
+describe('recapCardWidth', () => {
+  it('1 pack : 3 + 2 sur téléphone, 5 sur une ligne sur ordinateur', () => {
+    const phone = recapCardWidth(5, 343, 347);
+    expect(Math.floor((343 + 10) / (phone + 10))).toBe(3);
+    expect(recapCardWidth(5, 1068, 580)).toBe(180);
+    expect(Math.floor((1068 + 10) / (180 + 10))).toBeGreaterThanOrEqual(5);
+  });
+
+  it('7 packs sur téléphone : 4 colonnes et défilement vertical de la grille', () => {
+    const w = recapCardWidth(35, 343, 347);
+    expect(w).toBe(78);
+    expect(Math.floor((343 + 10) / (w + 10))).toBe(4);
   });
 });
