@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   DEFAULT_PACK_ODDS,
   formatChance,
@@ -53,9 +53,17 @@ export function OpenPack() {
   const navigate = useNavigate();
   const { me, setMe, refresh } = useSession();
   const reduced = useReducedMotionPref();
+  const [params] = useSearchParams();
+  // Reprise d'un tirage déjà ouvert : `?reprise=12,13` (et `&recap=1` pour « Tout révéler »).
+  const resumeIds = (params.get('reprise') ?? '')
+    .split(',')
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
+  const resume = resumeIds.length ? (params.get('recap') === '1' ? 'recap' : 'reveal') : undefined;
   const state = location.state as Partial<OpenPackState> | null;
-  const keys = state?.keys;
-  const packTypeId = state?.packTypeId;
+  const keys = resume ? undefined : state?.keys;
+  const [resumedType, setResumedType] = useState<number | undefined>(undefined);
+  const packTypeId = state?.packTypeId ?? resumedType;
   const [source, setSource] = useState<RevealSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<OpenResult | null>(null);
@@ -74,6 +82,24 @@ export function OpenPack() {
       () => {},
     );
   }, [packTypeId]);
+
+  // Reprise : les ouvertures sont relues sur le serveur (cartes révélées seulement).
+  useEffect(() => {
+    if (!resume) return;
+    let cancelled = false;
+    Promise.all(resumeIds.map((id) => api<OpenResult>(`/packs/openings/${id}`))).then(
+      (openings) => {
+        if (cancelled) return;
+        setResumedType(openings[0]!.packTypeId);
+        setSource(serverSource(openings));
+      },
+      (err) => !cancelled && setError(errorMessage(err)),
+    );
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeIds.join()]);
 
   useEffect(() => {
     if (!packTypeId || !keys?.length) return;
@@ -100,6 +126,13 @@ export function OpenPack() {
         }
       }
       if (cancelled || !opened.length) return;
+      // L'URL désigne désormais ce tirage : rafraîchir, ou revenir d'une fiche, le reprend là
+      // où il en est (sans repasser par React Router, pour ne pas remonter l'écran en cours).
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${import.meta.env.BASE_URL}ouverture?reprise=${opened.map((o) => o.openingId).join(',')}`,
+      );
       setSource(serverSource(opened));
       setLast(opened[opened.length - 1]!);
     })();
@@ -124,11 +157,12 @@ export function OpenPack() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last]);
 
-  if (!packTypeId || !keys?.length) return <Navigate to="/" replace />;
+  if (!resume && (!packTypeId || !keys?.length)) return <Navigate to="/" replace />;
 
-  const count = keys.length;
-  const canReplay = !state?.paid && (last?.packsAvailable ?? 0) > 0;
-  const replayCount = Math.min(count, last?.packsAvailable ?? 0);
+  const count = resume ? resumeIds.length : keys!.length;
+  const stock = last?.packsAvailable ?? me?.packsAvailable ?? 0;
+  const canReplay = !state?.paid && Boolean(packTypeId) && stock > 0;
+  const replayCount = Math.min(count, stock);
 
   return (
     <PackOpening
@@ -151,9 +185,10 @@ export function OpenPack() {
       }}
       onReplay={() =>
         canReplay
-          ? navigate('/ouverture', { state: openPackState(packTypeId, { count: replayCount }) })
+          ? navigate('/ouverture', { state: openPackState(packTypeId!, { count: replayCount }) })
           : navigate('/')
       }
+      resume={resume}
       onClose={() => navigate('/')}
       onHofSeen={() => {
         void api('/me/hof-seen', { method: 'POST' }).catch(() => {});

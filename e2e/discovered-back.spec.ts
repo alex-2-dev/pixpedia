@@ -34,6 +34,10 @@ test('dos standard tant que la carte n’est pas découverte, dos spécial ensui
   test.setTimeout(120_000);
   const id = randomUUID().slice(0, 8);
   const register = await page.request.post('/api/auth/register', {
+    // Une IP fictive par compte : la limite de 5 inscriptions par heure vise une vraie IP.
+    headers: {
+      'cf-connecting-ip': `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.1`,
+    },
     data: {
       username: `back_${id}`,
       email: `back_${id}@example.fr`,

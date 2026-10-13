@@ -24,6 +24,13 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - Préférences dans `users.preferences` (jsonb : `lists.<liste>` et `sidebarCollapsed`), qui remplace `collection_filters` (migration 0012 qui recopie les anciens filtres, 0013 qui supprime la colonne). Routes `PUT` / `DELETE /me/preferences/lists/:list` et `PATCH /me/preferences`.
 - Codex : raretés, familles, finitions et plateformes en choix multiple (pastilles), doublons seulement, tri par nombre d'exemplaires, sens du tri. Chaque tri a un sens naturel (nom A → Z, rareté la plus rare d'abord…), `dir` sert seulement à l'inverser.
 - Hook `useListState` : réécrit l'URL sans nouvelle entrée d'historique et enregistre côté serveur 500 ms plus tard. Il garde la dernière URL écrite (la navigation de React Router est asynchrone : deux choix rapprochés s'écrasaient) et un état affiché tout de suite (sinon une case cochée revenait décochée le temps de la transition).
+### 5. Ouverture interrompue
+
+- **Constat** : le tirage part dès l'arrivée sur l'écran d'ouverture (stock débité, clé d'idempotence), mais aucune page ne proposait de reprendre un tirage non révélé, et l'accueil gardait un stock périmé. Les cartes, qui n'entrent au classeur qu'à leur révélation (règle anti-fuite), restaient inaccessibles dans `pack_openings`.
+- **Choix** (validé) : les cartes entrent toujours au classeur à leur révélation. Une ouverture est « à révéler » tant que `revealed_count < total` (pas de nouvelle colonne) ; elle n'expire jamais.
+- `GET /openings/pending` et `GET /packs/openings/:id` ne décrivent que les cartes déjà révélées. Accueil : encart « Tu as un tirage à révéler » avec « Reprendre » (première carte non révélée) et « Tout révéler » (récap direct). Stock relu sur le serveur à chaque arrivée sur l'accueil.
+- Après l'ouverture, l'URL devient `/ouverture?reprise=<ids>` (`history.replaceState`, sans remonter l'écran) : un rafraîchissement, une fermeture d'onglet ou un autre appareil reprennent au même endroit, et le retour depuis la fiche d'une carte retrouve le récap.
+- Tests e2e : la limite de 5 inscriptions par heure et par IP visant `CF-Connecting-IP`, chaque compte de test envoie une IP fictive (dev seulement ; en prod l'en-tête vient de Cloudflare, Nginx n'acceptant que ses IP).
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 

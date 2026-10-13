@@ -41,7 +41,8 @@ export function localSource(
   };
 }
 
-export type OpeningPhase = 'idle' | 'tearing' | 'reveal' | 'recap';
+/** `resume` : reprise d'un tirage déjà ouvert (on attend le serveur, sans déchirure). */
+export type OpeningPhase = 'resume' | 'idle' | 'tearing' | 'reveal' | 'recap';
 
 /**
  * Pilote de la déchirure. Seul « auto » existe pour l'instant ; la V2 ajoutera

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { RARITIES, RARITY_KEYS } from '@pixpedia/shared';
-import { api, type PackType, type PacksResponse } from '../api';
+import { api, type OpenResult, type PackType, type PacksResponse } from '../api';
 import { CardBack } from '../card/fronts';
 import { useSession } from '../session';
 import { openPackState } from './OpenPack';
@@ -76,6 +76,45 @@ function DropRates({ pack }: { pack: PackType }) {
   );
 }
 
+/**
+ * Tirage ouvert mais pas encore révélé jusqu'au bout (retour à l'accueil pendant la déchirure,
+ * onglet fermé, autre appareil) : rien n'est perdu, les cartes attendent sur le serveur.
+ */
+function PendingOpenings() {
+  const navigate = useNavigate();
+  const [pending, setPending] = useState<OpenResult[]>([]);
+  useEffect(() => {
+    api<{ openings: OpenResult[] }>('/openings/pending').then(
+      (r) => setPending(r.openings),
+      () => setPending([]),
+    );
+  }, []);
+  if (!pending.length) return null;
+  const hidden = pending.reduce((n, o) => n + o.total - o.revealedCount, 0);
+  const ids = pending.map((o) => o.openingId).join(',');
+  return (
+    <div className="panel pending-opening" role="status" data-testid="pending-opening">
+      <p>
+        <strong>Tu as un tirage à révéler</strong> : {hidden} carte{hidden > 1 ? 's' : ''}{' '}
+        {pending.length > 1 ? `dans ${pending.length} packs` : ''} t’attend
+        {hidden > 1 ? 'ent' : ''}.
+      </p>
+      <div className="pack-buttons">
+        <button type="button" className="btn" onClick={() => navigate(`/ouverture?reprise=${ids}`)}>
+          Reprendre
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => navigate(`/ouverture?reprise=${ids}&recap=1`)}
+        >
+          Tout révéler
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PackHome() {
   const { me, refresh } = useSession();
   const { pulse } = usePackClock();
@@ -105,6 +144,7 @@ function PackHome() {
 
   return (
     <section className="pack-home">
+      <PendingOpenings />
       <button
         type="button"
         className="pack-stack"

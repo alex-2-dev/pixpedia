@@ -33,12 +33,17 @@ export interface PackOpeningProps {
   onClose: () => void;
   onHofSeen?: () => void;
   onCue?: (cue: RevealCue) => void;
+  /**
+   * Reprise d'un tirage déjà ouvert (encart de l'accueil, rafraîchissement, retour depuis une
+   * fiche) : pas de déchirure, on repart de la première carte non révélée, ou du récap.
+   */
+  resume?: 'reveal' | 'recap';
 }
 
 /** Ouverture de packs : idle → tearing → reveal → recap (maquette pixpedia-animations.html). */
 export function PackOpening(props: PackOpeningProps) {
   const { packCount, source, reduced } = props;
-  const [phase, setPhase] = useState<OpeningPhase>('idle');
+  const [phase, setPhase] = useState<OpeningPhase>(props.resume ? 'resume' : 'idle');
   const [tearDone, setTearDone] = useState(false);
   const [shown, setShown] = useState(0);
   const [up, setUp] = useState(false);
@@ -69,6 +74,31 @@ export function PackOpening(props: PackOpeningProps) {
       return () => clearTimeout(t);
     }
   }, [revealing]);
+
+  // Reprise : à la carte où le joueur s'était arrêté (les précédentes sont déjà connues).
+  useEffect(() => {
+    if (phase !== 'resume' || !source) return;
+    let cancelled = false;
+    const firstHidden = source.slots.findIndex((_, i) => !source.initial[i]);
+    if (props.resume === 'reveal' && firstHidden !== -1) {
+      const t = setTimeout(() => {
+        setShown(firstHidden);
+        setPhase('reveal');
+      });
+      return () => clearTimeout(t);
+    }
+    source.revealAll().then(
+      (all) => {
+        if (cancelled) return;
+        setKnown(all);
+        setPhase('recap');
+      },
+      () => !cancelled && setFailure('Connexion perdue, recharge la page pour reprendre.'),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, source, props.resume]);
 
   // Carte courante : connue seulement une fois révélée par le serveur.
   const item = cardAt(shown);
@@ -111,15 +141,17 @@ export function PackOpening(props: PackOpeningProps) {
   };
 
   const headline =
-    currentPhase === 'idle'
-      ? packCount > 1
-        ? `${packCount} PACKS À OUVRIR`
-        : '1 PACK À OUVRIR'
-      : currentPhase === 'tearing'
-        ? 'DÉCHIRURE…'
-        : currentPhase === 'reveal'
-          ? `CARTE ${shown + 1} / ${total}`
-          : 'RÉCAP';
+    currentPhase === 'resume'
+      ? 'REPRISE…'
+      : currentPhase === 'idle'
+        ? packCount > 1
+          ? `${packCount} PACKS À OUVRIR`
+          : '1 PACK À OUVRIR'
+        : currentPhase === 'tearing'
+          ? 'DÉCHIRURE…'
+          : currentPhase === 'reveal'
+            ? `CARTE ${shown + 1} / ${total}`
+            : 'RÉCAP';
   const kicker =
     currentPhase === 'reveal' && source
       ? `PACK ${source.slots[shown]} / ${packCount}`
@@ -137,6 +169,21 @@ export function PackOpening(props: PackOpeningProps) {
           <div className="op-kicker">{kicker}</div>
           <div className="op-headline">{headline}</div>
         </div>
+
+        {currentPhase === 'resume' && (
+          <div className="op-bottom">
+            <p
+              className="op-hint"
+              role={props.error || failure ? 'alert' : undefined}
+              style={{ textAlign: 'center' }}
+            >
+              {props.error ?? failure ?? 'Le serveur retrouve ton tirage…'}
+            </p>
+            <button type="button" className="op-btn-ghost" onClick={props.onClose}>
+              Retour aux packs
+            </button>
+          </div>
+        )}
 
         {currentPhase === 'idle' && (
           <>

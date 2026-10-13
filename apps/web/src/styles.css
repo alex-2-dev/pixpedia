@@ -881,3 +881,11 @@ h2 {
   cursor: default;
   text-decoration: none;
 }
+.pending-opening {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-color: var(--rune);
+}
+.pending-opening p {
+  margin: 0 0 10px;
+}

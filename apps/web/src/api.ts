@@ -89,6 +89,9 @@ export type DrawnCard = CardView & { finish: Finish; isBound: boolean; isNew: bo
 /** Ouverture : cartes cachées, seules celles déjà révélées sont renvoyées (règle anti-fuite). */
 export interface OpenResult {
   openingId: number;
+  /** Présents sur les ouvertures relues (`GET /packs/openings/:id`, `/openings/pending`). */
+  packTypeId?: number;
+  packName?: string;
   total: number;
   revealedCount: number;
   revealed: DrawnCard[];
