@@ -324,8 +324,8 @@ Indépendantes de la rareté, tirées à chaque carte obtenue :
 |---|---|
 | Normale | Le reste |
 | Holo | 1 sur 20 |
-| Full art | 1 sur 200 |
-| Finition d'événement | Uniquement pendant un événement (section 18) |
+| Full art | 1 sur 100 |
+| Édition Arène | Uniquement pendant un événement (section 18), taux défini par événement |
 
 Elles créent de la chasse même sur les Communs, sans ajouter de paliers.
 
@@ -751,18 +751,26 @@ BEGIN
        d. i = crypto.randomInt(1, n + 1)
        e. game_id = draw_pool[pack_type, rareté, i]
        f. si game_id déjà dans ce pack → retirer
-       g. tirer la finition : holo 1/20, full art 1/200 (section 5.2)
-  5. UPSERT user_cards (quantity + 1), noter is_new
+      g. tirer la finition : holo 1/20, full art 1/100 (section 5.2)
+  5. Déterminer is_new depuis la collection déjà révélée
   6. Mettre à jour pity_counter, packs_available ou shards
-  7. INSERT pack_openings
+  7. INSERT pack_openings avec le tirage complet privé et revealed_count = 0
 COMMIT
 ```
+
+Les cartes ne sont ajoutées à `user_cards` qu'au moment où elles sont révélées, dans la même
+transaction que l'avancement de `revealed_count`. Avant cela, elles ne sont visibles ni dans
+`/collection`, ni dans le détail des exemplaires. Une ancienne ouverture antérieure à cette règle
+est marquée entièrement révélée par migration.
 
 ### 8.4 Règles
 
 - Le hasard vient de `crypto.randomInt`, jamais de `Math.random`.
-- Le client ne choisit rien et ne reçoit le résultat qu'après le `COMMIT`.
-- L'animation côté front ne fait que rejouer un résultat déjà décidé.
+- Le client ne choisit rien. `/packs/open` ne renvoie que l'identifiant de l'ouverture et le nombre
+  de cartes ; `/packs/openings/:id/reveal` renvoie chaque carte dans l'ordre, et
+  `/packs/openings/:id/reveal-all` révèle le reste.
+- L'animation côté front ne fait que rejouer un résultat déjà décidé ; l'état de révélation et
+  l'ajout à la collection sont atomiques côté serveur.
 - `draw_pool` est reconstruite dans une transaction (ou table temporaire puis échange) pour ne jamais être vide pendant une sync.
 
 ---
@@ -1756,7 +1764,7 @@ Seuils d'alerte : une carte au-dessus de 55 % de victoires sur 500 matchs, une f
 
 ## 24. Finitions et éditions
 
-> Ajouté le 13 octobre 2026. Remplace les finitions de la section 5.2 (« full art 1 sur 200 », « finition d'événement »). Référence visuelle : `docs/design/pixpedia-cartes-animations.html`.
+> Ajouté le 13 octobre 2026. Précise les finitions de la section 5.2 (Full art à 1 sur 100 et Édition Arène liée à un événement). Référence visuelle : `docs/design/pixpedia-cartes-animations.html`.
 
 ### 24.1 Principe
 
@@ -1795,7 +1803,7 @@ Priorité quand plusieurs dos s'appliquent : **Arène > Full art > Holo > VIP / 
 
 ### 24.4 Règle anti-fuite
 
-Pendant l'ouverture de packs, **rien ne trahit la rareté ni la finition avant le toucher** : toutes les cartes face cachée ont le dos standard, sans reflet, couleur, halo ni tremblement. Le recto n'est pas rendu tant que la carte est face cachée, et l'API n'envoie la rareté et la finition d'une carte qu'à sa révélation.
+Pendant l'ouverture de packs, **rien ne trahit la rareté ni la finition avant le toucher** : toutes les cartes face cachée ont le dos standard, sans reflet, couleur, halo ni tremblement. Le recto n'est pas rendu tant que la carte est face cachée. L'API n'envoie pas les cartes cachées, et les tirages ne sont pas encore présents dans `/collection` ou dans les exemplaires de `/cards/:id` ; la rareté et la finition arrivent seulement à la révélation serveur.
 
 Les dos spéciaux ne s'affichent que sur une carte révélée : classeur, fiche catalogue, vitrine de profil.
 

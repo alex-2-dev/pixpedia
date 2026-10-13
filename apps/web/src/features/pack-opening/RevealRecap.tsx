@@ -1,10 +1,22 @@
-import { RARITY_KEYS, rarityRank, type Rarity } from '@pixpedia/shared';
+import { FINISHES, RARITY_KEYS, rarityRank, type Finish, type Rarity } from '@pixpedia/shared';
 import { Card } from '../../card/Card';
 import { RARITY_STYLE } from '../../card/types';
 import type { OpeningCard } from './types';
 
 const HOLO = 'conic-gradient(from 200deg,#2EE6FF,#A05CFF,#FF4FB0,#FFD23F,#2EE6FF)';
 const color = (r: Rarity) => (r === 'hof' ? HOLO : RARITY_STYLE[r].color);
+const FINISH_LABEL: Record<Finish, string> = {
+  normal: 'Normale',
+  holo: 'Holo',
+  fullart: 'Full art',
+  arena: 'Arène',
+};
+const FINISH_COLOR: Record<Finish, string> = {
+  normal: '#8A93A6',
+  holo: HOLO,
+  fullart: '#F5E3B0',
+  arena: '#FF4FB0',
+};
 
 export interface RevealRecapProps {
   cards: readonly OpeningCard[];
@@ -26,7 +38,12 @@ export function RevealRecap({
   replayLabel,
 }: RevealRecapProps) {
   const counts = new Map<Rarity, number>();
+  const finishCounts = new Map<Finish, number>();
   for (const c of cards) counts.set(c.rarity, (counts.get(c.rarity) ?? 0) + 1);
+  for (const c of cards) {
+    const finish = c.card.finish ?? 'normal';
+    finishCounts.set(finish, (finishCounts.get(finish) ?? 0) + 1);
+  }
   const best = (
     packCount === 1 ? [...cards] : cards.filter((c) => rarityRank(c.rarity) >= rarityRank('combo'))
   )
@@ -43,6 +60,15 @@ export function RevealRecap({
             <span className="op-chip-dot" style={{ background: color(r) }} />
             <span>{RARITY_STYLE[r].label.toUpperCase()}</span>
             <span style={{ fontSize: 10 }}>×{counts.get(r)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="op-chips op-rc" data-testid="finish-counts">
+        {FINISHES.filter((finish) => finishCounts.has(finish)).map((finish) => (
+          <div key={finish} className="op-chip">
+            <span className="op-chip-dot" style={{ background: FINISH_COLOR[finish] }} />
+            <span>{FINISH_LABEL[finish].toUpperCase()}</span>
+            <span style={{ fontSize: 10 }}>×{finishCounts.get(finish)}</span>
           </div>
         ))}
       </div>

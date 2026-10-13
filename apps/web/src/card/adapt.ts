@@ -6,6 +6,8 @@ export interface CopyInfo {
   finish?: Finish | string;
   isNew?: boolean;
   isBound?: boolean;
+  eventName?: string | null;
+  obtainedAt?: string | null;
 }
 
 /** Convertit la vue carte de l'API vers les données du composant (PV = hp, VIT = spd). */
@@ -26,6 +28,8 @@ export function toCardData(v: CardView & CopyInfo): CardData {
     isBound: v.isBound ?? false,
     // Ancien nom « full_art » lu comme « fullart » ; une finition inconnue s'affiche normale.
     finish: normalizeFinish(v.finish),
+    eventName: v.eventName,
+    obtainedAt: v.obtainedAt,
     variant: 'normal',
   };
 }

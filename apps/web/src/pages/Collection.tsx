@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  FINISHES,
   FAMILY_KEYS,
   FAMILY_LABELS,
   RARITIES,
   RARITY_KEYS,
   type Family,
+  type Finish,
   type Rarity,
 } from '@pixpedia/shared';
 import {
@@ -22,6 +24,7 @@ import { useSession } from '../session';
 import { useCardWidth } from '../useCardWidth';
 
 const PAGE_SIZE = 40;
+const DEFAULT_FILTERS: CollectionFilters = { sort: 'recent' };
 
 /** Bandeau de recyclage : tous les doublons libres en éclats, en un clic (spec §5.6). */
 function Duplicates({ onRecycled }: { onRecycled: () => void }) {
@@ -80,15 +83,61 @@ function query(filters: CollectionFilters, page: number): string {
   });
   if (filters.rarity) p.set('rarity', filters.rarity);
   if (filters.family) p.set('family', filters.family);
+  if (filters.finish) p.set('finish', filters.finish);
   if (filters.search) p.set('search', filters.search);
   return p.toString();
 }
 
+function filterQuery(filters: CollectionFilters): string {
+  const p = new URLSearchParams();
+  if (filters.rarity) p.set('rarity', filters.rarity);
+  if (filters.family) p.set('family', filters.family);
+  if (filters.finish) p.set('finish', filters.finish);
+  if (filters.search) p.set('search', filters.search);
+  if (filters.sort !== 'recent') p.set('sort', filters.sort);
+  return p.toString();
+}
+
+const FINISH_LABEL: Record<Finish, string> = {
+  normal: 'Normale',
+  holo: 'Holo',
+  fullart: 'Full art',
+  arena: 'Édition Arène',
+};
+
+function filtersFromParams(params: URLSearchParams): CollectionFilters {
+  const rarity = params.get('rarity');
+  const family = params.get('family');
+  const finish = params.get('finish');
+  const sort = params.get('sort');
+  return {
+    rarity: RARITY_KEYS.includes(rarity as Rarity) ? (rarity as Rarity) : undefined,
+    family: FAMILY_KEYS.includes(family as Family) ? (family as Family) : undefined,
+    finish: FINISHES.includes(finish as Finish) ? (finish as Finish) : undefined,
+    search: params.get('search')?.trim() || undefined,
+    sort: ['recent', 'rarity', 'name', 'year'].includes(sort ?? '')
+      ? (sort as CollectionFilters['sort'])
+      : 'recent',
+  };
+}
+
 export function Collection() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { me, refresh } = useSession();
   const width = useCardWidth(180, 2);
-  const [filters, setFilters] = useState<CollectionFilters>({ sort: 'recent' });
-  const [search, setSearch] = useState('');
+  const hasUrlFilters = ['rarity', 'family', 'finish', 'search', 'sort'].some((key) =>
+    searchParams.has(key),
+  );
+  const [filterOverride, setFilterOverride] = useState<CollectionFilters | null>(() =>
+    hasUrlFilters ? filtersFromParams(searchParams) : null,
+  );
+  const filters = filterOverride ?? me?.collectionFilters ?? DEFAULT_FILTERS;
+  const filtersReady = filterOverride !== null || me !== undefined;
+  const [searchDraft, setSearchDraft] = useState<string | null>(() =>
+    hasUrlFilters ? (filtersFromParams(searchParams).search ?? '') : null,
+  );
+  const search = searchDraft ?? me?.collectionFilters.search ?? '';
   const [cards, setCards] = useState<OwnedCard[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
@@ -98,16 +147,42 @@ export function Collection() {
   const currentQuery = query(filters, page);
   const loading = loadedQuery !== currentQuery;
 
+  useEffect(() => {
+    if (!filtersReady || searchParams.toString() === filterQuery(filters)) return;
+    setSearchParams(filterQuery(filters), { replace: true });
+  }, [filters, filtersReady, searchParams, setSearchParams]);
+
+  // Persiste après la saisie, sans envoyer une requête par caractère.
+  const userId = me?.id ?? null;
+  useEffect(() => {
+    if (!filtersReady || userId === null || filterOverride === null) return;
+    const timer = setTimeout(() => {
+      void api('/me/collection-filters', { method: 'PATCH', body: filters }).then(
+        () => void refresh(),
+        (err) => setError(errorMessage(err)),
+      );
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [filterOverride, filters, filtersReady, userId, refresh]);
+
   // La recherche part 300 ms après la dernière frappe.
   useEffect(() => {
+    if (!filtersReady || searchDraft === null) return;
+    const nextSearch = searchDraft.trim() || undefined;
+    if (nextSearch === filters.search) return;
     const t = setTimeout(
-      () => setFilters((f) => ({ ...f, search: search.trim() || undefined })),
+      () =>
+        setFilterOverride((f) => ({
+          ...(f ?? filters),
+          search: nextSearch,
+        })),
       300,
     );
     return () => clearTimeout(t);
-  }, [search]);
+  }, [filters, filtersReady, searchDraft]);
 
   useEffect(() => {
+    if (!filtersReady) return;
     let cancelled = false;
     api<CollectionPage>(`/collection?${currentQuery}`)
       .then((r) => {
@@ -121,11 +196,11 @@ export function Collection() {
     return () => {
       cancelled = true;
     };
-  }, [currentQuery]);
+  }, [currentQuery, filtersReady]);
 
   const update = (patch: Partial<CollectionFilters>) => {
     setPage(1);
-    setFilters((f) => ({ ...f, ...patch }));
+    setFilterOverride((f) => ({ ...(f ?? filters), ...patch }));
   };
 
   return (
@@ -135,7 +210,7 @@ export function Collection() {
         {total !== null && <span className="px-label muted">{total} cartes</span>}
       </header>
 
-      <Duplicates onRecycled={() => setFilters((f) => ({ ...f }))} />
+      <Duplicates onRecycled={() => setFilterOverride((f) => ({ ...(f ?? filters) }))} />
 
       <div className="filters" role="search">
         <input
@@ -145,7 +220,7 @@ export function Collection() {
           value={search}
           onChange={(e) => {
             setPage(1);
-            setSearch(e.target.value);
+            setSearchDraft(e.target.value);
           }}
         />
         <select
@@ -157,6 +232,18 @@ export function Collection() {
           {[...RARITY_KEYS].reverse().map((r) => (
             <option key={r} value={r}>
               {RARITIES[r].label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Finition"
+          value={filters.finish ?? ''}
+          onChange={(e) => update({ finish: (e.target.value || undefined) as Finish | undefined })}
+        >
+          <option value="">Toutes les finitions</option>
+          {FINISHES.map((finish) => (
+            <option key={finish} value={finish}>
+              {FINISH_LABEL[finish]}
             </option>
           ))}
         </select>
@@ -193,7 +280,7 @@ export function Collection() {
       {total === 0 && !loading && (
         <div className="panel center">
           <p className="muted">
-            {filters.rarity || filters.family || filters.search
+            {filters.rarity || filters.family || filters.finish || filters.search
               ? 'Aucune carte ne correspond à ces filtres.'
               : 'Ton codex est vide pour l’instant.'}
           </p>
@@ -205,10 +292,11 @@ export function Collection() {
 
       <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
         {cards.map((c) => (
-          <li key={`${c.cardId}-${c.finish}-${c.isBound}`} className="card-cell">
+          <li key={c.copyId} className="card-cell">
             <Card
               data={toCardData(c)}
               width={width}
+              specialBack
               onActivate={() => navigate(`/carte/${c.cardId}`)}
             />
             {c.quantity > 1 && <span className="qty px-label">×{c.quantity}</span>}

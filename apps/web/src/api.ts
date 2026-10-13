@@ -1,4 +1,10 @@
-import type { CardView, Family, Finish, Rarity, SetType, SlotOdds } from '@pixpedia/shared';
+import type {
+  CardView,
+  CollectionFilterPreferences,
+  Finish,
+  SetType,
+  SlotOdds,
+} from '@pixpedia/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -66,6 +72,7 @@ export interface Me {
   shards: number;
   coins: number;
   reducedMotion: boolean;
+  collectionFilters: CollectionFilterPreferences;
   /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
   hofSeen: boolean;
 }
@@ -78,7 +85,7 @@ export interface PackType {
   odds: SlotOdds[];
 }
 
-export type DrawnCard = CardView & { finish: Finish; isNew: boolean };
+export type DrawnCard = CardView & { finish: Finish; isBound: boolean; isNew: boolean };
 
 /** Ouverture : cartes cachées, seules celles déjà révélées sont renvoyées (règle anti-fuite). */
 export interface OpenResult {
@@ -94,8 +101,10 @@ export interface OpenResult {
 }
 
 export type OwnedCard = CardView & {
+  copyId: number;
   finish: string;
   isBound: boolean;
+  eventName: string | null;
   quantity: number;
   isFavorite: boolean;
   firstObtainedAt: string;
@@ -108,19 +117,21 @@ export interface CollectionPage {
   cards: OwnedCard[];
 }
 
-export interface CollectionFilters {
-  rarity?: Rarity;
-  family?: Family;
-  search?: string;
-  sort: 'recent' | 'rarity' | 'name' | 'year';
-}
+export type CollectionFilters = CollectionFilterPreferences;
 
 export type CardDetail = CardView & {
   summary: string | null;
   developer: string | null;
   platforms: string[];
   igdbUrl: string;
-  owned: { finish: string; isBound: boolean; quantity: number; firstObtainedAt: string }[];
+  owned: {
+    copyId: number;
+    finish: string;
+    isBound: boolean;
+    quantity: number;
+    firstObtainedAt: string;
+    eventName: string | null;
+  }[];
 };
 
 export interface PacksResponse {

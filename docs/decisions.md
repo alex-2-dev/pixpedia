@@ -11,6 +11,9 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - `pack_types.binds_cards` : un type de pack lie toutes ses cartes (VIP, événement), quelle que soit la finition. Les packs actuels (gratuits ou payés en éclats, monnaie gagnée en jouant) ne lient pas.
 - Table `events` minimale (code, nom, dates) pour le nom affiché sur l'Édition Arène.
 - `getRevealAnimation(rarity, finish)` renvoie une liste d'étapes (`flip`, `flip-combo`, `drop-*`, `finish-*`). À la lecture : la première animation plein écran de la liste fait le retournement ; une finition jouée après un drop démarre quand la face apparaît.
+- `user_cards` n'est écrit qu'à la révélation, dans la même transaction que `pack_openings.revealed_count`. Le tirage complet reste privé dans `pack_openings` ; `/packs/open` ne renvoie aucun `cardId`, aucune rareté et aucune finition. `/collection` et `/cards/:id` ne peuvent donc pas divulguer une carte encore cachée.
+- Les ouvertures antérieures au déploiement de la révélation serveur sont marquées complètes par `0011_backfill_opening_reveals`, car leur résultat avait déjà été renvoyé au client.
+- Les filtres du Codex (rareté, famille, finition, recherche et tri) sont partagés entre les appareils via `users.collection_filters` et partageables dans l'URL ; les paramètres URL priment sur le profil.
 - Pas encore obtenables, faute de fonctionnalité : Full art en récompense de collection, Édition Arène (événements), vitrine de profil. Designs, règles et animations prêts.
 - « Le mécanisme des correctifs » pour l'anti-fuite côté API n'existait dans aucun document : retenu, la révélation côté serveur (voir étape 3).
 
@@ -19,23 +22,23 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyframes repris tels quels).
 
 - **Ouverture** (`apps/web/src/features/pack-opening/`) : idle → déchirure → révélation → récap. Déchirure 1,75 s pour 1 pack ; à plusieurs packs, un pack toutes les 0,38 s en version accélérée (3,26 s pour 7). Carte face cachée seule au centre, qui respire ; 1er toucher retourne (ou lance le drop), 2e passe à la suivante ; la plus rare de chaque pack sort en dernier. « Tout révéler » mène au récap.
-- « Ouvrir 7 packs » de la maquette généralisé en **« Ouvrir mes N packs »** (2 à 10 selon le stock) : N ouvertures côté serveur, chacune avec sa clé d'idempotence, toutes gardées dans l'historique (un rechargement ne consomme rien). Pas de changement d'API.
+- « Ouvrir 7 packs » de la maquette généralisé en **« Ouvrir mes N packs »** (2 à 10 selon le stock) : N ouvertures côté serveur, chacune avec sa clé d'idempotence, toutes gardées dans l'historique (un rechargement ne consomme rien). Les cartes cachées sont demandées ensuite par `/packs/openings/:id/reveal`, ou toutes ensemble par `reveal-all`.
 - La déchirure au doigt (V2) se branchera sur `TearDriver` ; seule la déchirure automatique existe.
-- **Drops** (`apps/web/src/components/drop/`) : Boss ~1,4 s, Boss final ~3 s, Hall of Fame ~4,5 s. Keyframes de la maquette renommés avec un préfixe par animation (`bs`, `ff`, `h`), les noms communs des iframes s'écrasant sinon. Correspondance rareté → animation dans `getRevealAnimation` (`packages/shared`).
-- CSS + un hook à minuteries (`useDropSequence`), sans bibliothèque d'animation : `motion` a été retiré.
+- **Révélations** (`apps/web/src/components/reveal/`) : Boss ~1,4 s, Boss final ~3 s, Hall of Fame ~4,5 s, puis finitions éventuelles. Keyframes de la maquette renommés avec un préfixe par animation (`bs`, `ff`, `hf`, `hl`, `fa`, `ae`), les noms communs des iframes s'écrasant sinon. Correspondance rareté + finition → étapes dans `getRevealAnimation` (`packages/shared`).
+- CSS + des hooks à minuteries (`useStepSequence`, `useRevealSequence`), sans bibliothèque d'animation : `motion` a été retiré.
 - **Saut** : un toucher amène les animations ponctuelles à leur état final, les boucles (halos, braises, confettis, bandeau) continuent. « Tout révéler » saute tout. Premier Hall of Fame : saut bloqué 1,5 s, mémorisé côté serveur (`users.first_hof_seen_at`).
 - **Animations réduites** : `prefers-reduced-motion` ou option du profil (`users.reduced_motion`, page Réglages). État final en fondu de 0,3 s, sans secousse, flash ni rotation.
 - **Écarts validés avec la maquette** :
   - Hall of Fame : 40 particules visibles au maximum (une particule sur deux par salve de feux d'artifice, 16 confettis au lieu de 40). Particules extraites de la maquette (`particles.ts`, généré).
   - Pourcentages calculés depuis les vrais taux du pack (Boss 5,4 % · 1 sur 19, Boss final 1,6 % · 1 sur 63, Hall of Fame 0,2 % · 1 sur 500) au lieu des valeurs d'exemple.
-  - « Ajouter au codex » mène au codex : les cartes y sont déjà depuis l'ouverture (tirage côté serveur). « Classeur » est renommé « Codex » (`/classeur` redirige).
+  - « Ajouter au codex » mène au codex : les cartes révélées y sont enregistrées par le serveur. « Classeur » est renommé « Codex » (`/classeur` redirige).
   - « Rejouer » rouvre le même nombre de packs si le stock le permet, sinon retour à l'accueil.
   - **Plein écran, sans cadre** (demande de l'équipe après essai sur ordinateur) : fonds, chaleur, flashs, confettis et bandeau couvrent toute la fenêtre ; la carte, les anneaux, les particules et les titres gardent les positions de la maquette (390 × 844) dans un cœur centré, mis à l'échelle de l'écran (`.dp-core`). L'ouverture laisse aussi déborder ses rayons et halos.
   - Récap : vraies cartes réduites à 104 px au lieu de la mini-carte simplifiée.
   - Drop Boss : le retournement tourne dans l'autre sens que la maquette (le dos part vers −90°, la face arrive depuis +90°), à la demande de l'équipe.
   - Bouton ✕ ajouté sur l'écran du pack fermé, pour revenir sans ouvrir.
-- **Fiche carte** : « ▶ Voir l'animation de drop » pour Boss et plus, visible même sans posséder la carte ; « Tirée le JJ/MM/AAAA » si possédée (pour toutes les raretés).
-- **Annonce Hall of Fame** : événement `card_drop_hof` (table `drop_events`) écrit à l'ouverture, lu par `GET /drops/hof` ; composant `HofBanner` prêt. Le temps réel (SSE ou WebSocket) reste à faire.
+- **Fiche carte** : « ▶ Voir l'animation » pour les drops et finitions, même sans posséder la carte pour les drops ; sélecteur d'exemplaire possédé pour jouer sa finition, date et événement Arène inclus ; dos spécial retournable.
+- **Annonce Hall of Fame** : événement `card_drop_hof` (table `drop_events`) écrit à la révélation, lu par `GET /drops/hof` ; composant `HofBanner` prêt. Le temps réel (SSE ou WebSocket) reste à faire.
 - **Sons** : signaux `onCue` (`rumble`, `crack`, `impact`, `explode`, `slam`, `crown`, `title`, `fanfare`, `firework`, `trophy`) aux moments clés, sans fichier audio.
 - **Tests** : Vitest (`getRevealAnimation`, séquence de drop, ordre de révélation) et Playwright dans l'image Docker officielle (`pnpm test:e2e`, Arch Linux n'étant pas pris en charge). Les clics sur les cartes qui respirent sont forcés dans les tests, Playwright attendant sinon qu'elles s'immobilisent.
 

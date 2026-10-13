@@ -68,7 +68,10 @@ async function playThrough(page: Page, expectedCards: number) {
     i++
   ) {
     if (await stage(page).count()) {
-      seen.push(`drop:${await stage(page).locator('.pxcard').getAttribute('data-rarity')}`);
+      const step = await stage(page).getAttribute('data-step');
+      if (step?.startsWith('drop-')) {
+        seen.push(`drop:${await stage(page).locator('.pxcard').getAttribute('data-rarity')}`);
+      }
       await stage(page).click({ position: { x: 195, y: 120 } });
       await page.getByRole('button', { name: 'AJOUTER AU CODEX' }).click();
       continue;
@@ -101,6 +104,8 @@ test('ouverture d’1 pack jusqu’au récap, la plus rare en dernier', async ({
   const seen = await playThrough(page, 5);
   expect(seen).toEqual(['starter', 'bonus', 'combo', 'drop:boss', 'drop:final']);
   await expect(page.getByTestId('recap')).toContainText('BOSS FINAL');
+  await expect(page.getByTestId('finish-counts')).toContainText('HOLO');
+  await expect(page.getByTestId('finish-counts')).toContainText('×2');
   await page.screenshot({ path: `${CAPTURES}/opening-1-recap.png` });
 });
 

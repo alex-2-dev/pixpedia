@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom';
 import {
   DEFAULT_PACK_ODDS,
   formatChance,
-  dropOf,
   getRevealAnimation,
   normalizeFinish,
   perCardChance,
@@ -33,6 +32,7 @@ export function CardDetail() {
   const [error, setError] = useState<string | null>(null);
 
   const [version, setVersion] = useState(0);
+  const [selectedCopyId, setSelectedCopyId] = useState<number | null>(null);
   const [dropOpen, setDropOpen] = useState(false);
   const [odds, setOdds] = useState<SlotOdds[]>(DEFAULT_PACK_ODDS);
   const reduced = useReducedMotionPref();
@@ -78,11 +78,20 @@ export function CardDetail() {
   }
   if (!card) return <p className="muted center">Chargement…</p>;
 
-  const best =
+  const preferred =
     card.owned.find((o) => normalizeFinish(o.finish) === 'fullart') ??
     card.owned.find((o) => o.finish === 'holo');
-  const cardData = toCardData({ ...card, finish: best?.finish });
-  const hasDrop = dropOf(getRevealAnimation(card.rarity)) !== null;
+  const selected =
+    card.owned.find((o) => o.copyId === selectedCopyId) ?? preferred ?? card.owned[0];
+  const selectedFinish = selected ? normalizeFinish(selected.finish) : 'normal';
+  const cardData = toCardData({
+    ...card,
+    finish: selectedFinish,
+    eventName: selected?.eventName,
+    obtainedAt: selected?.firstObtainedAt,
+  });
+  const animation = getRevealAnimation(card.rarity, selectedFinish);
+  const hasAnimation = animation.some((step) => step.startsWith('drop-') || step.startsWith('finish-'));
   // Date du premier exemplaire, toutes finitions confondues.
   const firstDrawn = card.owned.length
     ? new Date(Math.min(...card.owned.map((o) => new Date(o.firstObtainedAt).getTime())))
@@ -91,29 +100,47 @@ export function CardDetail() {
   return (
     <article className="detail">
       <div className="detail-card">
-        <Card data={cardData} width={width} />
+        <Card data={cardData} width={width} specialBack />
         <p className="muted small center">Touchez la carte pour la retourner</p>
+        {card.owned.length > 0 && (
+          <label className="small">
+            <span className="px-label muted">Version</span>
+            <select
+              aria-label="Version de la carte"
+              value={selected?.copyId ?? ''}
+              onChange={(e) => setSelectedCopyId(Number(e.target.value))}
+            >
+              {card.owned.map((o) => (
+                <option key={o.copyId} value={o.copyId}>
+                  {FINISH_LABEL[normalizeFinish(o.finish)] ?? o.finish}
+                  {o.eventName ? ` · ${o.eventName}` : ''}
+                  {` · ${new Date(o.firstObtainedAt).toLocaleDateString('fr-FR')}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {firstDrawn && (
           <p className="px-label center drawn-on" data-testid="drawn-on">
             Tirée le {firstDrawn.toLocaleDateString('fr-FR')}
           </p>
         )}
         {/* Disponible pour tous, même sans posséder la carte : ça donne envie de la tirer. */}
-        {hasDrop && (
+        {hasAnimation && (
           <button
             type="button"
             className="btn"
             data-testid="play-drop"
             onClick={() => setDropOpen(true)}
           >
-            ▶ Voir l'animation de drop
+            ▶ Voir l'animation
           </button>
         )}
       </div>
       {dropOpen && (
         <RevealOverlay
           card={{ ...cardData, isNew: false }}
-          steps={getRevealAnimation(card.rarity)}
+          steps={animation}
           chance={formatChance(perCardChance(card.rarity, odds))}
           mode="catalogue"
           reduced={reduced}
@@ -157,10 +184,11 @@ export function CardDetail() {
             <span className="px-label muted">Dans ton codex</span>
             <ul className="owned">
               {card.owned.map((o) => (
-                <li key={`${o.finish}-${o.isBound}`}>
+                <li key={o.copyId}>
                   {FINISH_LABEL[o.finish] ?? o.finish} ×{o.quantity}
                   {o.isBound ? ' · liée au compte' : ''} · depuis le{' '}
                   {new Date(o.firstObtainedAt).toLocaleDateString('fr-FR')}
+                  {o.eventName ? ` · ${o.eventName}` : ''}
                   {!o.isBound && o.quantity > 1 && (
                     <button
                       type="button"
