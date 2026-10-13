@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, asc, desc, eq, gt, ilike, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
@@ -30,7 +30,7 @@ import {
 import { requireUser } from '../auth/plugin';
 import { loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
-import { escapeLike } from '../games';
+import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
 import { revealOpening } from '../services/reveal';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
@@ -391,7 +391,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         where gp.game_id = ${cards.gameId} and p.slug in ${f.platform})`);
     }
     if (f.dupes) filters.push(gt(userCards.quantity, 1));
-    if (f.search) filters.push(ilike(games.name, `%${escapeLike(f.search)}%`));
+    if (f.search) filters.push(nameMatches(games.name, f.search));
     const where = and(...filters);
 
     const sort = f.sort ?? 'recent';

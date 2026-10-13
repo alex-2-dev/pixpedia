@@ -10,6 +10,7 @@ import { clientIp } from './client-ip';
 import { authRoutes } from './routes/auth';
 import { gamesRoutes } from './routes/games';
 import { playerRoutes } from './routes/player';
+import { catalogueRoutes } from './routes/catalogue';
 import { setsRoutes } from './routes/sets';
 import { dropsRoutes } from './routes/drops';
 import type { PackConfig } from './services/open-pack';
@@ -55,6 +56,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     cookiePath: deps.cookiePath ?? '/',
   });
   await app.register(setsRoutes, { db: deps.db });
+  await app.register(catalogueRoutes, { db: deps.db });
   await app.register(dropsRoutes, { db: deps.db });
   await app.register(playerRoutes, {
     db: deps.db,

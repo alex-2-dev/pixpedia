@@ -40,6 +40,12 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - Codex : résumé « X doublons · Y éclats possibles », filtre « Doublons seulement » et tri par nombre d'exemplaires (point 4). Écran `/codex/doublons` : liste, total, action groupée filtrable par rareté, confirmation obligatoire avec récapitulatif. Fiche carte : quantité à transformer, confirmation avec le gain, « Garder pour échange ».
 - Réglage « Recycler automatiquement les doublons Starter » (désactivé par défaut), appliqué à la révélation dans la même transaction.
 - Échange et marché ne sont pas codés : seul l'état « disponible à l'échange » existe.
+### 7. Menu à gauche
+
+- `components/Layout.tsx` : barre latérale (logo, Accueil, Classeur, Sets, Catalogue, Profil ; en bas stock, prochain pack, éclats et éclats liés, pseudo). Desktop ≥ 1024 px : 240 px, repliable en icônes (72 px), choix dans `users.preferences.sidebarCollapsed`. Tablette : icônes par défaut, dépliable. Mobile : barre du haut et tiroir (fond assombri, Échap, clic dehors, glissé vers la gauche, focus gardé dans le tiroir, `aria-current` sur le lien actif). Liens non déplaçables, sinon le glisser-déposer natif d'un lien interrompt le geste.
+- Boutique, Événements et Admin n'existent pas encore : ils apparaîtront avec leurs pages (décidé avec Alexis). Ajout d'une page **Catalogue** (`/catalogue`, route `GET /catalogue`) : toutes les cartes de la série, dos standard tant qu'une carte n'est pas découverte.
+- Recherche tolérante (sans accents ni casse) : extension `unaccent`, fonction immuable `px_unaccent` et index trigramme `games_name_unaccent_trgm_idx` (migration 0015), via `nameMatches` (catalogue, Codex, sets).
+- Le menu n'est pas rendu sur `/ouverture` (plein écran).
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 

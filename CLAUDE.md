@@ -52,6 +52,7 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
 - Sombre, gaming, pixel. Encre #120E1A, Pierre #1E1828, Ombre #2E2639, Parchemin #EADFC8, Cendre #A79DB3, Rune #4FE3D1.
 - Police pixel **Silkscreen** pour labels et chiffres, Cinzel pour les titres, Alegreya Sans pour le texte.
 - Composant carte : `apps/web/src/card/` (porté du design `pixpedia-carte.html`). Galerie de contrôle sur `/galerie` en dev.
+- Menu principal : barre latérale (`components/Layout.tsx`), tiroir sur mobile, absente sur `/ouverture`. Recherche de noms sans accents ni casse : `nameMatches` (`apps/api/src/games.ts`, index `px_unaccent`). Tri et filtres de toutes les listes : `LISTS` (shared) + `useListState` (URL > profil > défauts).
 - Le front appelle l'API sur `/api` (même origine : proxy Vite en dev, Nginx en prod).
 - **Anti-fuite visuelle (toutes les cartes face cachée de l'ouverture)** : dos standard uniquement, sans couleur, halo,
   reflet, tremblement, dos spécial ni finition ; ni classe, ni `data-*`, ni variable CSS, ni texte liés à la rareté ou à la

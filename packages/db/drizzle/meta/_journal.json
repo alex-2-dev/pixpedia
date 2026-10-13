@@ -106,6 +106,13 @@
       "when": 1791919583961,
       "tag": "0014_duplicates",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1791920255715,
+      "tag": "0015_search_unaccent",
+      "breakpoints": true
     }
   ]
 }

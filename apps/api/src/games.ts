@@ -1,3 +1,4 @@
+import { sql, type SQLWrapper } from 'drizzle-orm';
 import {
   FAMILY_LABELS,
   RARITIES,
@@ -69,3 +70,10 @@ export function toGameDto(row: GameSearchRow): GameDto {
       : null,
   };
 }
+
+/**
+ * Nom de jeu qui contient la recherche, sans accents ni casse (« pokemon » trouve « Pokémon »).
+ * Utilise l'index trigramme `games_name_unaccent_trgm_idx` (migration 0015).
+ */
+export const nameMatches = (column: SQLWrapper, search: string) =>
+  sql`px_unaccent(lower(${column})) like '%' || px_unaccent(lower(${escapeLike(search)})) || '%'`;
