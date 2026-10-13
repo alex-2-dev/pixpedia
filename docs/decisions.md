@@ -14,6 +14,10 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - `discovered` = une ligne `user_cards` existe pour le joueur et la carte (les lignes ne sont jamais supprimées : le recyclage garde un exemplaire, un échange futur gardera la ligne). Calculé côté serveur dans `/cards/:id` (exemplaires possédés), `/sets/:type/:key` (possédée) et `/collection` (toujours vrai).
 - L'API n'envoie aucun type de dos : le front le calcule avec `getCardBack(card, { special, discovered })`, qui renvoie `standard` sans découverte. Une carte tirée mais pas encore révélée n'est pas découverte (elle n'est pas encore dans `user_cards`).
 - Les drops du catalogue gardent le dos standard dans tous les cas.
+### 3. Stock de packs figé à 0
+
+- **Cause** : l'accueil appelait `/me` une seule fois quand son décompte (calculé avec l'horloge du téléphone) passait à 0. Téléphone en avance sur le serveur : `/me` renvoyait encore l'ancien stock et le même `nextPackAt`, le décompte restait à 0 et rien ne relançait l'appel. Onglet en arrière-plan sur iOS : minuteries gelées, aucune resynchronisation au retour.
+- **Correction** : `/me` renvoie `serverTime` ; le front mesure le décalage au milieu de l'aller-retour (`clockOffset`, shared) et décompte à l'heure du serveur. `PackClockProvider` (contexte à part pour ne pas re-rendre toute l'application chaque seconde) redemande `/me` à 0, puis réessaie à 2 s, 5 s et toutes les 15 s tant que le pack n'est pas là ; resynchronisation sur `visibilitychange` et `focus`. Le front ne s'ajoute jamais de pack. Arrivée d'un ou plusieurs packs : pulsation du compteur et toast « +N packs » (sans animation en mode réduit). L'accueil relit le stock à chaque arrivée sur la page.
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 

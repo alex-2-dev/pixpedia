@@ -5,7 +5,7 @@ import { api, type PackType, type PacksResponse } from '../api';
 import { CardBack } from '../card/fronts';
 import { useSession } from '../session';
 import { openPackState } from './OpenPack';
-import { formatCountdown } from '../time';
+import { formatRemaining, usePackClock } from '../packClock';
 
 function Landing() {
   return (
@@ -29,17 +29,15 @@ function Landing() {
   );
 }
 
-function Countdown({ target, onDone }: { target: string; onDone: () => void }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const left = formatCountdown(new Date(target), now);
-  useEffect(() => {
-    if (left === null) onDone();
-  }, [left, onDone]);
-  return <span className="px-label">{left ?? '0:00'}</span>;
+/** Décompte du prochain pack, calé sur l'heure du serveur (voir PackClockProvider). */
+function Countdown() {
+  const { remaining } = usePackClock();
+  if (remaining === null) return null;
+  return (
+    <span className="px-label" data-testid="next-pack">
+      {remaining > 0 ? formatRemaining(remaining) : 'Arrivée…'}
+    </span>
+  );
 }
 
 /** Taux de drop publiés (spec §5.4). */
@@ -71,7 +69,8 @@ function DropRates({ pack }: { pack: PackType }) {
       </div>
       <p className="muted small">
         Après 10 packs sans Boss ou mieux, la 5e carte du pack suivant est au moins Boss. Finitions
-        indépendantes : holo 1 sur 20, full art 1 sur 200.
+        indépendantes : holo 1 sur {Math.round(1 / pack.finishOdds.holo)}, full art 1 sur{' '}
+        {Math.round(1 / pack.finishOdds.fullart)}.
       </p>
     </details>
   );
@@ -79,6 +78,11 @@ function DropRates({ pack }: { pack: PackType }) {
 
 function PackHome() {
   const { me, refresh } = useSession();
+  const { pulse } = usePackClock();
+  // Stock relu sur le serveur à chaque arrivée sur l'accueil (jamais une valeur gardée en cache).
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
   const navigate = useNavigate();
   const [packs, setPacks] = useState<PackType[]>([]);
   const [extraCost, setExtraCost] = useState(50);
@@ -121,12 +125,15 @@ function PackHome() {
       <div className="pack-info">
         <p className="px-label">Pack standard · 5 cartes</p>
         <p className="stock">
-          <strong>{me.packsAvailable}</strong> / {me.packsMax} packs
+          <strong key={pulse} className={pulse ? 'stock-pulse' : undefined} data-testid="stock">
+            {me.packsAvailable}
+          </strong>{' '}
+          / {me.packsMax} packs
         </p>
         <p className="muted small">
           {me.nextPackAt ? (
             <>
-              Prochain pack dans <Countdown target={me.nextPackAt} onDone={refresh} />
+              Prochain pack dans <Countdown />
             </>
           ) : (
             'Stock plein'

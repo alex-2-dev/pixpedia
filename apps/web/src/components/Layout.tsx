@@ -1,9 +1,11 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Logo, Wordmark } from '../card/pixel';
+import { usePackClock } from '../packClock';
 import { useSession } from '../session';
 
 export function Layout() {
   const { me, logout } = useSession();
+  const { pulse } = usePackClock();
   const navigate = useNavigate();
   return (
     <div className="shell">
@@ -25,7 +27,12 @@ export function Layout() {
         <div className="account">
           {me ? (
             <>
-              <span className="px-label packs-pill" title="Packs disponibles">
+              <span
+                key={pulse}
+                className={`px-label packs-pill${pulse ? ' stock-pulse' : ''}`}
+                title="Packs disponibles"
+                data-testid="packs-pill"
+              >
                 {me.packsAvailable}/{me.packsMax}
               </span>
               <span className="px-label shards" title="Éclats">

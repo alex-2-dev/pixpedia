@@ -12,6 +12,7 @@ import { Settings } from './pages/Settings';
 import { Sets } from './pages/Sets';
 import { Home } from './pages/Home';
 import { OpenPack } from './pages/OpenPack';
+import { PackClockProvider } from './packClock';
 import { SessionProvider, useSession } from './session';
 import './styles.css';
 
@@ -33,45 +34,47 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     {/* En prod, le jeu vit sous /pixpedia/ (VITE_BASE) ; en dev, à la racine. */}
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <SessionProvider>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<Home />} />
-            <Route path="connexion" element={<Login />} />
-            <Route path="inscription" element={<Register />} />
-            <Route
-              path="ouverture"
-              element={
-                <Private>
-                  <OpenPackRoute />
-                </Private>
-              }
-            />
-            <Route
-              path="codex"
-              element={
-                <Private>
-                  <Collection />
-                </Private>
-              }
-            />
-            {/* Ancien nom, gardé pour les liens existants. */}
-            <Route path="classeur" element={<Navigate to="/codex" replace />} />
-            <Route
-              path="reglages"
-              element={
-                <Private>
-                  <Settings />
-                </Private>
-              }
-            />
-            <Route path="carte/:id" element={<CardDetail />} />
-            <Route path="sets" element={<Sets />} />
-            <Route path="sets/:type/:key" element={<SetDetail />} />
-            {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
-            {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
+        <PackClockProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<Home />} />
+              <Route path="connexion" element={<Login />} />
+              <Route path="inscription" element={<Register />} />
+              <Route
+                path="ouverture"
+                element={
+                  <Private>
+                    <OpenPackRoute />
+                  </Private>
+                }
+              />
+              <Route
+                path="codex"
+                element={
+                  <Private>
+                    <Collection />
+                  </Private>
+                }
+              />
+              {/* Ancien nom, gardé pour les liens existants. */}
+              <Route path="classeur" element={<Navigate to="/codex" replace />} />
+              <Route
+                path="reglages"
+                element={
+                  <Private>
+                    <Settings />
+                  </Private>
+                }
+              />
+              <Route path="carte/:id" element={<CardDetail />} />
+              <Route path="sets" element={<Sets />} />
+              <Route path="sets/:type/:key" element={<SetDetail />} />
+              {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
+              {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </PackClockProvider>
       </SessionProvider>
     </BrowserRouter>
   </StrictMode>,

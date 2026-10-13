@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { clockOffset as measureOffset } from '@pixpedia/shared';
 import { ApiError, api, type Me } from './api';
 
 interface Session {
@@ -15,21 +16,29 @@ interface Session {
   refresh: () => Promise<void>;
   setMe: (me: Me | null) => void;
   logout: () => Promise<void>;
+  /** Heure du serveur moins heure de l'appareil (ms), mesurée à chaque lecture de `/me`. */
+  clockOffset: number;
 }
 
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [offset, setOffset] = useState(0);
 
-  const refresh = useCallback(
-    () =>
-      api<Me>('/me').then(setMe, (err: unknown) => {
+  const refresh = useCallback(() => {
+    const sentAt = Date.now();
+    return api<Me>('/me').then(
+      (next) => {
+        setOffset(measureOffset(next.serverTime, sentAt, Date.now()));
+        setMe(next);
+      },
+      (err: unknown) => {
         if (err instanceof ApiError && err.status === 401) setMe(null);
         else setMe((prev) => prev ?? null);
-      }),
-    [],
-  );
+      },
+    );
+  }, []);
 
   const logout = useCallback(async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
@@ -40,7 +49,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
-  const value = useMemo(() => ({ me, refresh, setMe, logout }), [me, refresh, logout]);
+  const value = useMemo(
+    () => ({ me, refresh, setMe, logout, clockOffset: offset }),
+    [me, refresh, logout, offset],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

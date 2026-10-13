@@ -762,3 +762,59 @@ h2 {
   display: flex;
   gap: 16px;
 }
+
+/* Arrivée d'un pack : le compteur pulse et un toast « +1 pack » s'affiche (pas en mode réduit). */
+.stock-pulse {
+  display: inline-block;
+  animation: stockPulse 0.6s ease-out;
+}
+@keyframes stockPulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+    color: var(--rune, #4fe3d1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pack-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 900;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border: 2px solid #4fe3d1;
+  border-radius: 8px;
+  background: #1e1828;
+  color: #eadfc8;
+  font-family: Silkscreen, monospace;
+  font-size: 13px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+  animation: packToast 2.6s ease-out both;
+  pointer-events: none;
+}
+@keyframes packToast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stock-pulse,
+  .pack-toast {
+    animation: none;
+  }
+}

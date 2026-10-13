@@ -12,3 +12,4 @@ export * from './player';
 export * from './progression';
 export * from './reveal';
 export * from './finishes';
+export * from './clock';

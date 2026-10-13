@@ -61,6 +61,8 @@ export async function api<T>(
 }
 
 export interface Me {
+  /** Heure du serveur au moment de la réponse (le décompte des packs s'y cale). */
+  serverTime: string;
   id: number;
   username: string;
   countryCode: string;
@@ -83,6 +85,9 @@ export interface PackType {
   name: string;
   cost: number;
   odds: SlotOdds[];
+  /** Taux des finitions, publiés avec les taux de drop (spec §24.1). */
+  finishOdds: { holo: number; fullart: number };
+  bindsCards: boolean;
 }
 
 export type DrawnCard = CardView & { finish: Finish; isBound: boolean; isNew: boolean };
