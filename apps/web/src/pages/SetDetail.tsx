@@ -1,41 +1,72 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { SET_TYPES } from '@pixpedia/shared';
+import { RARITIES, RARITY_KEYS, SET_TYPES, encodeList } from '@pixpedia/shared';
 import { api, errorMessage, type SetDetail as Detail } from '../api';
 import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
 import { Silhouette } from '../card/Silhouette';
+import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { Progress } from '../components/Progress';
 import { useCardWidth } from '../useCardWidth';
+import { useListState } from '../useListState';
+import { usePagesMemory } from '../useScrollRestoration';
 
 const PAGE_SIZE = 40;
-type Show = 'all' | 'owned' | 'missing';
+const SORTS = [
+  ['number', 'Numéro'],
+  ['rarity', 'Rareté'],
+  ['name', 'Nom'],
+  ['year', 'Année de sortie'],
+  ['owned', 'Possédées d’abord'],
+  ['missing', 'Manquantes d’abord'],
+] as const;
+const SHOWS = [
+  ['all', 'Toutes'],
+  ['owned', 'Possédées'],
+  ['missing', 'Manquantes'],
+] as const;
 
+/**
+ * Détail d'un set : recherche par nom, tri, filtres de rareté et Possédées / Manquantes,
+ * gardés dans l'URL et le profil. La progression reste celle du set entier. Les silhouettes
+ * montrent déjà le nom du jeu manquant : la recherche porte sur toutes les cartes du set.
+ */
 export function SetDetail() {
   const { type, key } = useParams();
   const navigate = useNavigate();
   const width = useCardWidth(160, 2);
-  const [show, setShow] = useState<Show>('all');
+  const list = useListState('setDetail');
+  const { state, value, update, ready } = list;
   const [page, setPage] = useState(1);
+  const pages = usePagesMemory();
+  const pageTarget = pages.target;
   const [detail, setDetail] = useState<Detail | null>(null);
   const [cards, setCards] = useState<Detail['cards']>([]);
   const [error, setError] = useState<string | null>(null);
+  const filterQuery = encodeList('setDetail', state).toString();
+  const [lastFilters, setLastFilters] = useState(filterQuery);
+  if (lastFilters !== filterQuery) {
+    setLastFilters(filterQuery);
+    setPage(1);
+  }
 
-  const query = `/sets/${type}/${encodeURIComponent(key ?? '')}?missing=${show}&page=${page}&pageSize=${PAGE_SIZE}`;
+  const query = `/sets/${type}/${encodeURIComponent(key ?? '')}?${filterQuery}&page=${page}&pageSize=${PAGE_SIZE}`;
   useEffect(() => {
+    if (!ready) return;
     let cancelled = false;
     api<Detail>(query).then(
       (r) => {
         if (cancelled) return;
         setDetail(r);
         setCards((prev) => (r.page === 1 ? r.cards : [...prev, ...r.cards]));
+        if (r.page < pageTarget && r.page * PAGE_SIZE < r.matching) setPage(r.page + 1);
       },
       (err) => !cancelled && setError(errorMessage(err)),
     );
     return () => {
       cancelled = true;
     };
-  }, [query]);
+  }, [query, ready, pageTarget]);
 
   if (error) {
     return (
@@ -50,10 +81,7 @@ export function SetDetail() {
   if (!detail) return <p className="muted center">Chargement…</p>;
 
   const typeLabel = SET_TYPES.find((t) => t.type === detail.type)?.label ?? '';
-  const choose = (s: Show) => {
-    setPage(1);
-    setShow(s);
-  };
+  const show = value('show');
 
   return (
     <section className="set-detail">
@@ -63,24 +91,42 @@ export function SetDetail() {
       <h1>{detail.name}</h1>
       <Progress owned={detail.owned} total={detail.total} label="Progression du set" />
 
-      <div className="segmented" role="group" aria-label="Cartes affichées">
-        {(
-          [
-            ['all', 'Toutes'],
-            ['owned', 'Possédées'],
-            ['missing', 'Manquantes'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={show === value}
-            onClick={() => choose(value)}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="filters filters-2" role="search">
+        <SearchField
+          label="Chercher une carte du set"
+          value={state.q ?? ''}
+          onChange={(q) => update({ q: q || undefined })}
+        />
+        <SortField options={SORTS} sort={value('sort')} dir={state.dir} onChange={update} />
       </div>
+      <div className="filters-chips">
+        <div className="segmented" role="group" aria-label="Cartes affichées">
+          {SHOWS.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={show === v}
+              onClick={() => update({ show: v === 'all' ? undefined : v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <ChipFilter
+          label="Rareté"
+          options={[...RARITY_KEYS].reverse().map((r) => ({
+            value: r,
+            label: RARITIES[r].label,
+            color: RARITIES[r].color ?? '#FFD23F',
+          }))}
+          selected={state.rarity}
+          onChange={(rarity) => update({ rarity })}
+        />
+        <ResetButton disabled={list.isDefault} onReset={list.reset} />
+      </div>
+      <p className="px-label muted" data-testid="set-results">
+        {detail.matching} résultat{detail.matching > 1 ? 's' : ''}
+      </p>
 
       <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
         {cards.map((c) => (
@@ -100,13 +146,24 @@ export function SetDetail() {
       </ul>
       {cards.length === 0 && (
         <p className="muted center">
-          {show === 'owned' ? 'Aucune carte de ce set pour l’instant.' : 'Set complet, bravo !'}
+          {state.q || state.rarity
+            ? 'Aucune carte ne correspond.'
+            : show === 'missing'
+              ? 'Set complet, bravo !'
+              : 'Aucune carte de ce set pour l’instant.'}
         </p>
       )}
 
       {cards.length < detail.matching && (
         <div className="center">
-          <button type="button" className="btn btn-ghost" onClick={() => setPage((p) => p + 1)}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              pages.remember(page + 1);
+              setPage(page + 1);
+            }}
+          >
             Afficher plus
           </button>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SET_TYPES } from '@pixpedia/shared';
+import { RARITIES, SET_TYPES, type Rarity, type SetType } from '@pixpedia/shared';
 import { api, errorMessage, type SetEntry, type SetsPage, type SetsSummary } from '../api';
 import { ResetButton, SearchField, SortField } from '../components/ListControls';
 import { Progress } from '../components/Progress';
@@ -12,6 +12,60 @@ const SORTS = [
   ['size', 'Les plus grands'],
   ['name', 'Nom'],
 ] as const;
+
+interface GameInSets {
+  cardId: number;
+  name: string;
+  year: number | null;
+  rarity: Rarity;
+  sets: { type: SetType; key: string; name: string }[];
+}
+
+/** « Dans quels sets est ce jeu ? » : dès 2 caractères, sans accents ni casse. */
+function GameSearch({ query }: { query: string }) {
+  const [results, setResults] = useState<GameInSets[] | null>(null);
+  useEffect(() => {
+    if (query.length < 2) return;
+    let cancelled = false;
+    api<{ results: GameInSets[] }>(`/sets/search?q=${encodeURIComponent(query)}`).then(
+      (r) => !cancelled && setResults(r.results),
+      () => !cancelled && setResults([]),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [query]);
+  if (query.length < 2 || !results) return null;
+  const typeLabel = (t: SetType) => SET_TYPES.find((x) => x.type === t)?.label ?? t;
+  return (
+    <div className="panel game-search" data-testid="game-search">
+      {results.length === 0 && <p className="muted">Aucun jeu ne correspond.</p>}
+      <ul>
+        {results.map((g) => (
+          <li key={g.cardId}>
+            <Link to={`/carte/${g.cardId}`} className="game-search-name">
+              {g.name}
+            </Link>{' '}
+            <span className="px-label muted">
+              {[g.year, RARITIES[g.rarity].label].filter(Boolean).join(' · ')}
+            </span>
+            <div className="game-search-sets">
+              {g.sets.map((s) => (
+                <Link
+                  key={`${s.type}/${s.key}`}
+                  to={`/sets/${s.type}/${encodeURIComponent(s.key)}`}
+                  className="chip-link"
+                >
+                  {typeLabel(s.type)} · {s.name}
+                </Link>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function Sets() {
   const list = useListState('sets');
@@ -89,6 +143,15 @@ export function Sets() {
           );
         })}
       </nav>
+
+      <div className="filters">
+        <SearchField
+          label="Dans quels sets est ce jeu ?"
+          value={state.game ?? ''}
+          onChange={(game) => update({ game: game || undefined })}
+        />
+      </div>
+      <GameSearch query={state.game ?? ''} />
 
       <div className="filters filters-2">
         <SearchField

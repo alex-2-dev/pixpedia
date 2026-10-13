@@ -660,6 +660,44 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect((await app.inject({ url: '/sets?type=pays' })).statusCode).toBe(400);
     });
 
+    it('cherche sans accents ni casse, trie par rareté et filtre le détail d’un set', async () => {
+      await db.execute(sql`update games set name = 'Pokémon Émeraude'
+        where id = (select game_id from cards where rarity = 'bonus' order by id limit 1)`);
+      // Une carte Boss dans le set, pour le tri par rareté.
+      await db.execute(sql`insert into set_cards
+        select 1, id from cards where rarity = 'boss' order by id limit 1`);
+      try {
+        const found = (await app.inject({ url: '/sets/search?q=POKEMON emer' })).json();
+        expect(found.results).toEqual([
+          expect.objectContaining({
+            name: 'Pokémon Émeraude',
+            rarity: 'bonus',
+            sets: [{ type: 'genre', key: 'bonus', name: 'Genre Bonus' }],
+          }),
+        ]);
+        expect((await app.inject({ url: '/sets/search?q=p' })).statusCode).toBe(400);
+
+        const inSet = (await app.inject({ url: '/sets/genre/bonus?q=pokémon' })).json();
+        expect(inSet.matching).toBe(1);
+        // La progression reste celle du set entier, filtre actif ou non.
+        expect(inSet.total).toBe(6);
+
+        const rarest = (await app.inject({ url: '/sets/genre/bonus?sort=rarity' })).json();
+        expect(rarest.cards[0].rarity).toBe('boss');
+        const commonest = (
+          await app.inject({ url: '/sets/genre/bonus?sort=rarity&dir=asc' })
+        ).json();
+        expect(commonest.cards.at(-1).rarity).toBe('boss');
+        const onlyBoss = (await app.inject({ url: '/sets/genre/bonus?rarity=boss' })).json();
+        expect(onlyBoss.matching).toBe(1);
+        const missing = (await app.inject({ url: '/sets/genre/bonus?show=missing' })).json();
+        expect(missing.matching).toBe(7);
+      } finally {
+        await db.execute(sql`update games set name = 'Jeu bonus 1'
+          where id = (select game_id from cards where rarity = 'bonus' order by id limit 1)`);
+      }
+    });
+
     it('un pack thématique tire dans son set, en remontant de rareté si besoin', async () => {
       const [themed] = (
         await db.execute<{ id: number }>(sql`

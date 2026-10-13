@@ -52,6 +52,12 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - **Pack de l'accueil** (`components/HomePack.tsx`) à la place des 3 dos : visuel du design qui flotte, suit la souris ou l'inclinaison (Android, sans autorisation), pastille ×N ; un clic ouvre tout le stock, « Ouvrir 1 » reste à côté ; grisé avec le décompte quand le stock est vide. Pack et boutons désactivés dès le premier clic (une seule série de clés d'idempotence).
 - **« Déchirer » visible sans défiler** : bouton juste sous le pack ; échelle de la scène calculée sur `visualViewport` (la hauteur réellement visible sous la barre de Safari), écran en `100dvh`, marge `safe-area-inset-bottom`. Vérifié en 375 × 667, 390 × 844 et 1440 × 900.
 - **Récap** : sorti de la scène « téléphone » mise à l'échelle, en plein écran ; toutes les cartes (et non plus les seules meilleures au-delà d'un pack), de la plus rare à la plus commune, NEW visibles ; largeur de carte calculée pour tout faire tenir (`recapCardWidth` : 5 sur une ligne sur desktop, 3 + 2 sur téléphone, 4 colonnes et défilement vertical pour 7 packs), jamais de défilement horizontal (marge pour le halo des cartes rares). Clic sur une carte : sa fiche, et le retour ramène au récap (`/ouverture?reprise=`).
+### 8.5 Sets : recherche et tri
+
+- Liste des sets : « Dans quels sets est ce jeu ? » (`GET /sets/search?q=`, dès 2 caractères, debounce 250 ms, sans accents ni casse) : les 20 meilleures cartes, chacune avec ses sets et un lien vers chacun. Recherche gardée dans l'URL (`game`). La recherche d'un set par son nom devient elle aussi tolérante.
+- Détail d'un set : recherche par nom, tri (numéro, rareté, nom, année, possédées ou manquantes d'abord, sens inversible), raretés multiples, Toutes / Possédées / Manquantes, « X résultats ». La progression reste celle du set entier. Mêmes composants et même mémoire (URL > profil) que le Codex ; l'ancien paramètre `missing` reste accepté.
+- Pas de fuite : les silhouettes des cartes manquantes affichent déjà le nom, la rareté et l'année du jeu, donc la recherche porte sur toutes les cartes du set ; elles n'ont pas de dos, rien de plus n'est dévoilé.
+- Le menu affiche ses liens aux visiteurs non connectés (Sets et Catalogue sont publics ; Classeur et Profil mènent à la connexion).
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 

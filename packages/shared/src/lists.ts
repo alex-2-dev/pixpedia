@@ -42,6 +42,8 @@ export const LISTS = {
       sort: one(['progress', 'size', 'name']),
       dir: one(DIRS),
       search: text,
+      /** « Dans quels sets est ce jeu ? » */
+      game: text,
     },
     defaults: { type: 'platform', sort: 'progress' },
   },

@@ -139,6 +139,10 @@ export const setCardsQuerySchema = z.object({
   missing: z.enum(['all', 'owned', 'missing']).default('all'),
 });
 
+/** « Dans quels sets est ce jeu ? » (liste des sets). */
+export const setSearchQuerySchema = z.object({
+  q: z.string().trim().min(2).max(100),
+});
 
 /* ---------- Vue d'une carte (tous les écrans du jeu) ---------- */
 

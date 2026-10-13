@@ -1171,3 +1171,32 @@ h2 {
     transition: none;
   }
 }
+.game-search ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.game-search-name {
+  margin-right: 8px;
+  font-weight: 700;
+}
+.game-search-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.chip-link {
+  padding: 3px 8px;
+  border: 1px solid var(--shadow);
+  border-radius: 999px;
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  color: var(--parch);
+  text-decoration: none;
+}
+.chip-link:hover {
+  border-color: var(--rune);
+}

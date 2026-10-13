@@ -217,7 +217,7 @@ export function Layout() {
         <Logo size={collapsed ? 26 : 22} />
         {!collapsed && <Wordmark fs={14} />}
       </Link>
-      {me && <Nav collapsed={collapsed} onNavigate={() => setDrawer(false)} />}
+      <Nav collapsed={collapsed} onNavigate={() => setDrawer(false)} />
       <div className="sb-bottom">
         <Account collapsed={collapsed} drawer={mode === 'mobile'} />
         {mode !== 'mobile' && (
