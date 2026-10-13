@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Login, Register } from './pages/Auth';
@@ -30,6 +31,16 @@ function OpenPackRoute() {
   const location = useLocation();
   return <OpenPack key={location.key} />;
 }
+
+// Nouvelle version déployée : le service worker la prend tout de suite et la page se
+// recharge, au lieu de garder l'ancienne jusqu'au deuxième rechargement. Vérification au
+// chargement puis toutes les 30 minutes (un tirage en cours reprend via `?reprise=`).
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, registration) {
+    if (registration) setInterval(() => void registration.update(), 30 * 60_000);
+  },
+});
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

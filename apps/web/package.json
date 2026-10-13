@@ -13,7 +13,8 @@
     "@pixpedia/shared": "workspace:*",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "react-router-dom": "^7.18.4"
+    "react-router-dom": "^7.18.4",
+    "workbox-window": "7.4.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
