@@ -5,6 +5,7 @@ import {
   perCardChance,
   rarityRank,
   type Rarity,
+  type RevealStep,
 } from '@pixpedia/shared';
 import { RevealOverlay } from '../components/reveal/RevealOverlay';
 import { HofBanner } from '../components/HofBanner';
