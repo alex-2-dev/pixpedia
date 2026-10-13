@@ -91,7 +91,9 @@ export function CardDetail() {
     obtainedAt: selected?.firstObtainedAt,
   });
   const animation = getRevealAnimation(card.rarity, selectedFinish);
-  const hasAnimation = animation.some((step) => step.startsWith('drop-') || step.startsWith('finish-'));
+  const hasAnimation = animation.some(
+    (step) => step.startsWith('drop-') || step.startsWith('finish-'),
+  );
   // Date du premier exemplaire, toutes finitions confondues.
   const firstDrawn = card.owned.length
     ? new Date(Math.min(...card.owned.map((o) => new Date(o.firstObtainedAt).getTime())))
