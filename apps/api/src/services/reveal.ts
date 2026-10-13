@@ -1,5 +1,5 @@
-import { and, eq } from 'drizzle-orm';
-import { dropEvents, packOpenings, type Db } from '@pixpedia/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { dropEvents, packOpenings, packTypes, type Db } from '@pixpedia/db';
 import { ApiError } from '../errors';
 import type { DrawnCard } from './open-pack';
 
@@ -35,6 +35,19 @@ export async function revealOpening(
     }
     if (target > opening.revealedCount) {
       const newly = cards.slice(opening.revealedCount, target);
+      const [packType] = await tx
+        .select({ bindsCards: packTypes.bindsCards })
+        .from(packTypes)
+        .where(eq(packTypes.id, opening.packTypeId));
+      for (const card of newly) {
+        const isBound = card.isBound ?? packType?.bindsCards ?? false;
+        await tx.execute(sql`
+          insert into user_cards (user_id, card_id, finish, is_bound, first_obtained_at)
+          values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${opening.openedAt})
+          on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)))
+          do update set quantity = user_cards.quantity + 1
+        `);
+      }
       const hofs = newly.filter((c) => c.rarity === 'hof');
       if (hofs.length) {
         await tx

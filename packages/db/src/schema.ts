@@ -20,7 +20,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { FinishOdds, RarityParams, SlotOdds } from '@pixpedia/shared';
+import type {
+  CollectionFilterPreferences,
+  FinishOdds,
+  RarityParams,
+  SlotOdds,
+} from '@pixpedia/shared';
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -389,6 +394,11 @@ export const users = pgTable(
     coins: integer('coins').notNull().default(0),
     /** Option « Animations réduites » du profil (en plus de prefers-reduced-motion). */
     reducedMotion: boolean('reduced_motion').notNull().default(false),
+    /** Derniers filtres du Codex, partagés entre les appareils. */
+    collectionFilters: jsonb('collection_filters')
+      .$type<CollectionFilterPreferences>()
+      .notNull()
+      .default(sql`'{"sort":"recent"}'::jsonb`),
     /** Premier Hall of Fame vu : le saut de son animation est bloqué 1,5 s la première fois. */
     firstHofSeenAt: timestamptz('first_hof_seen_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),

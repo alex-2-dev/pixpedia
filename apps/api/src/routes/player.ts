@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { cards, events, games, packTypes, userCards, users, type Db } from '@pixpedia/db';
 import {
   EXTRA_STANDARD_PACK_SHARDS,
+  collectionFiltersSchema,
   collectionQuerySchema,
   computePackStock,
   openPackSchema,
@@ -39,7 +40,12 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       db,
       drawn.map((c) => c.cardId),
     );
-    return drawn.map((c) => ({ ...views.get(c.cardId)!, finish: c.finish, isNew: c.isNew }));
+    return drawn.map((c) => ({
+      ...views.get(c.cardId)!,
+      finish: c.finish,
+      isBound: c.isBound ?? false,
+      isNew: c.isNew,
+    }));
   };
   const now = opts.now ?? (() => new Date());
   const rng = opts.randomInt ?? ((max: number) => randomInt(max));
@@ -64,6 +70,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       shards: u!.shards,
       coins: u!.coins,
       reducedMotion: u!.reducedMotion,
+      collectionFilters: u!.collectionFilters,
       /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
       hofSeen: u!.firstHofSeenAt !== null,
     };
@@ -73,6 +80,16 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const parsed = settingsSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     await db.update(users).set(parsed.data).where(eq(users.id, req.user!.id));
+    return parsed.data;
+  });
+
+  app.patch('/me/collection-filters', { preHandler: requireUser }, async (req, reply) => {
+    const parsed = collectionFiltersSchema.safeParse(req.body);
+    if (!parsed.success) return sendInvalid(reply, parsed.error);
+    await db
+      .update(users)
+      .set({ collectionFilters: parsed.data })
+      .where(eq(users.id, req.user!.id));
     return parsed.data;
   });
 

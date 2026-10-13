@@ -124,6 +124,16 @@ export const collectionQuerySchema = z.object({
 });
 export type CollectionQuery = z.infer<typeof collectionQuerySchema>;
 
+/** Filtres du Codex mémorisés dans le profil, sans pagination. */
+export const collectionFiltersSchema = z.object({
+  rarity: raritySchema.optional(),
+  family: familySchema.optional(),
+  finish: finishSchema.optional(),
+  search: z.string().trim().min(1).max(100).optional(),
+  sort: z.enum(['recent', 'rarity', 'name', 'year']).default('recent'),
+});
+export type CollectionFilterPreferences = z.infer<typeof collectionFiltersSchema>;
+
 /* ---------- Vue d'une carte (tous les écrans du jeu) ---------- */
 
 export interface CardView {

@@ -585,6 +585,29 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(bad.statusCode).toBe(400);
     });
 
+    it('mémorise les filtres du Codex dans le profil', async () => {
+      const cookie = await register();
+      expect((await me(cookie)).collectionFilters).toEqual({ sort: 'recent' });
+      const filters = { rarity: 'boss', finish: 'holo', search: 'zelda', sort: 'rarity' };
+      const saved = await app.inject({
+        method: 'PATCH',
+        url: '/me/collection-filters',
+        headers: { cookie },
+        payload: filters,
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toEqual(filters);
+      expect((await me(cookie)).collectionFilters).toEqual(filters);
+
+      const invalid = await app.inject({
+        method: 'PATCH',
+        url: '/me/collection-filters',
+        headers: { cookie },
+        payload: { finish: 'ultra' },
+      });
+      expect(invalid.statusCode).toBe(400);
+    });
+
     it('retient le premier Hall of Fame vu, une seule fois', async () => {
       const cookie = await register();
       const first = (
@@ -679,6 +702,21 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(body).toMatchObject({ total: 5, revealedCount: 0, revealed: [] });
       expect(body).not.toHaveProperty('cards');
       expect(res.body).not.toMatch(/rarity|finish|starter|bonus|combo|boss|holo|fullart|cardId/i);
+    });
+
+    it('ne rend pas un tirage visible dans le Codex avant sa révélation', async () => {
+      const cookie = await register();
+      const { openingId } = (await rawOpen(cookie)).json();
+      const before = await app.inject({ url: '/collection', headers: { cookie } });
+      expect(before.json()).toMatchObject({ total: 0, cards: [] });
+
+      const first = await reveal(cookie, openingId, 0);
+      const after = await app.inject({ url: '/collection', headers: { cookie } });
+      expect(after.json()).toMatchObject({ total: 1 });
+      expect(after.json().cards[0]).toMatchObject({
+        cardId: first.json().card.cardId,
+        finish: first.json().card.finish,
+      });
     });
 
     it('révèle dans l’ordre, la plus rare en dernier, sans saut en avant', async () => {
@@ -786,6 +824,13 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       ).rejects.toThrow();
       await db.execute(sql`insert into user_cards (user_id, card_id, finish, is_bound, event_id, quantity)
         values (1, ${card.cardId}, 'arena', true, ${ev!.id}, 3)`);
+      const [league] = (
+        await db.execute<{ id: number }>(sql`
+          insert into events (code, name, starts_at, ends_at)
+          values ('league-2026', 'League 2026', now(), now() + interval '7 days') returning id`)
+      ).rows;
+      await db.execute(sql`insert into user_cards (user_id, card_id, finish, is_bound, event_id)
+        values (1, ${card.cardId}, 'arena', true, ${league!.id})`);
 
       // Jamais recyclable, même en plusieurs exemplaires.
       const dup = (await app.inject({ url: '/collection/duplicates', headers: { cookie } })).json();
@@ -802,16 +847,25 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       const arena = (
         await app.inject({ url: '/collection?finish=arena', headers: { cookie } })
       ).json();
-      expect(arena.total).toBe(1);
-      expect(arena.cards[0]).toMatchObject({
-        finish: 'arena',
-        isBound: true,
-        eventName: 'Worlds 2026',
-      });
+      expect(arena.total).toBe(2);
+      expect(new Set(arena.cards.map((c: { copyId: number }) => c.copyId)).size).toBe(2);
+      expect(arena.cards.map((c: { eventName: string }) => c.eventName)).toEqual(
+        expect.arrayContaining(['Worlds 2026', 'League 2026']),
+      );
       const detail = (
         await app.inject({ url: `/cards/${card.cardId}`, headers: { cookie } })
       ).json();
       expect(detail.owned.map((o: { finish: string }) => o.finish)).toContain('arena');
+      expect(detail.owned).toEqual(
+        expect.arrayContaining([
+        expect.objectContaining({
+          copyId: expect.any(Number),
+          finish: 'arena',
+          eventName: 'Worlds 2026',
+          firstObtainedAt: expect.any(String),
+        }),
+        ]),
+      );
     });
   });
 

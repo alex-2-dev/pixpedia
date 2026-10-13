@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "collection_filters" jsonb DEFAULT '{"sort":"recent"}'::jsonb NOT NULL;

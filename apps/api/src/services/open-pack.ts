@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   cards,
   currencyLedger,
@@ -45,6 +45,7 @@ export interface DrawnCard {
   gameId: number;
   rarity: Rarity;
   finish: Finish;
+  isBound: boolean;
   isNew: boolean;
 }
 
@@ -174,15 +175,6 @@ export async function openPack(
     );
     // Règle JONUM : un pack qui lie ses cartes (VIP, événement…) les lie quelle que soit la finition.
     const isBound = type.bindsCards;
-    for (const d of drawn) {
-      // Doublons comptés par carte, finition et liaison (index user_cards_copy_unique).
-      await tx.execute(sql`
-        insert into user_cards (user_id, card_id, finish, is_bound)
-        values (${userId}, ${d.cardId}, ${d.finish}, ${isBound})
-        on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)))
-        do update set quantity = user_cards.quantity + 1
-      `);
-    }
     const gameIds = new Map(
       (
         await tx
@@ -196,6 +188,7 @@ export async function openPack(
       .map((d, slot) => ({
         ...d,
         gameId: gameIds.get(d.cardId) as number,
+        isBound,
         isNew: !owned.has(d.cardId),
         slot,
       }))
