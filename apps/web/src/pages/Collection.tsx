@@ -1,30 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   FINISHES,
   FAMILY_KEYS,
   FAMILY_LABELS,
   RARITIES,
+  PLATFORM_FAMILIES,
+  PLATFORM_WHITELIST,
   RARITY_KEYS,
-  type Family,
+  encodeList,
   type Finish,
-  type Rarity,
 } from '@pixpedia/shared';
-import {
-  api,
-  errorMessage,
-  type RecycleResult,
-  type CollectionFilters,
-  type CollectionPage,
-  type OwnedCard,
-} from '../api';
+import { api, errorMessage, type RecycleResult, type CollectionPage, type OwnedCard } from '../api';
 import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
+import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { useSession } from '../session';
+import { useListState } from '../useListState';
 import { useCardWidth } from '../useCardWidth';
 
 const PAGE_SIZE = 40;
-const DEFAULT_FILTERS: CollectionFilters = { sort: 'recent' };
 
 /** Bandeau de recyclage : tous les doublons libres en éclats, en un clic (spec §5.6). */
 function Duplicates({ onRecycled }: { onRecycled: () => void }) {
@@ -75,29 +70,6 @@ function Duplicates({ onRecycled }: { onRecycled: () => void }) {
   );
 }
 
-function query(filters: CollectionFilters, page: number): string {
-  const p = new URLSearchParams({
-    page: String(page),
-    pageSize: String(PAGE_SIZE),
-    sort: filters.sort,
-  });
-  if (filters.rarity) p.set('rarity', filters.rarity);
-  if (filters.family) p.set('family', filters.family);
-  if (filters.finish) p.set('finish', filters.finish);
-  if (filters.search) p.set('search', filters.search);
-  return p.toString();
-}
-
-function filterQuery(filters: CollectionFilters): string {
-  const p = new URLSearchParams();
-  if (filters.rarity) p.set('rarity', filters.rarity);
-  if (filters.family) p.set('family', filters.family);
-  if (filters.finish) p.set('finish', filters.finish);
-  if (filters.search) p.set('search', filters.search);
-  if (filters.sort !== 'recent') p.set('sort', filters.sort);
-  return p.toString();
-}
-
 const FINISH_LABEL: Record<Finish, string> = {
   normal: 'Normale',
   holo: 'Holo',
@@ -105,84 +77,46 @@ const FINISH_LABEL: Record<Finish, string> = {
   arena: 'Édition Arène',
 };
 
-function filtersFromParams(params: URLSearchParams): CollectionFilters {
-  const rarity = params.get('rarity');
-  const family = params.get('family');
-  const finish = params.get('finish');
-  const sort = params.get('sort');
-  return {
-    rarity: RARITY_KEYS.includes(rarity as Rarity) ? (rarity as Rarity) : undefined,
-    family: FAMILY_KEYS.includes(family as Family) ? (family as Family) : undefined,
-    finish: FINISHES.includes(finish as Finish) ? (finish as Finish) : undefined,
-    search: params.get('search')?.trim() || undefined,
-    sort: ['recent', 'rarity', 'name', 'year'].includes(sort ?? '')
-      ? (sort as CollectionFilters['sort'])
-      : 'recent',
-  };
-}
+const SORTS = [
+  ['recent', 'Plus récentes'],
+  ['rarity', 'Rareté'],
+  ['name', 'Nom'],
+  ['year', 'Année de sortie'],
+  ['copies', "Nombre d'exemplaires"],
+] as const;
+
+/** Plateformes de la liste blanche, groupées par famille (Nintendo, PlayStation…). */
+const PLATFORM_GROUPS = PLATFORM_FAMILIES.map((family) => ({
+  family,
+  slugs: [...PLATFORM_WHITELIST].filter(([, f]) => f === family).map(([slug]) => slug),
+}));
 
 export function Collection() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { me, refresh } = useSession();
+  const { refresh } = useSession();
+  const list = useListState('codex');
+  const { state, value, update, ready } = list;
   const width = useCardWidth(180, 2);
-  const hasUrlFilters = ['rarity', 'family', 'finish', 'search', 'sort'].some((key) =>
-    searchParams.has(key),
-  );
-  const [filterOverride, setFilterOverride] = useState<CollectionFilters | null>(() =>
-    hasUrlFilters ? filtersFromParams(searchParams) : null,
-  );
-  const filters = filterOverride ?? me?.collectionFilters ?? DEFAULT_FILTERS;
-  const filtersReady = filterOverride !== null || me !== undefined;
-  const [searchDraft, setSearchDraft] = useState<string | null>(() =>
-    hasUrlFilters ? (filtersFromParams(searchParams).search ?? '') : null,
-  );
-  const search = searchDraft ?? me?.collectionFilters.search ?? '';
   const [cards, setCards] = useState<OwnedCard[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
   /** Requête dont le résultat est affiché : le chargement en découle, sans état en plus. */
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
-  const currentQuery = query(filters, page);
+  const filterQuery = encodeList('codex', state).toString();
+  const currentQuery = `${filterQuery}&page=${page}&pageSize=${PAGE_SIZE}&v=${version}`;
   const loading = loadedQuery !== currentQuery;
 
-  useEffect(() => {
-    if (!filtersReady || searchParams.toString() === filterQuery(filters)) return;
-    setSearchParams(filterQuery(filters), { replace: true });
-  }, [filters, filtersReady, searchParams, setSearchParams]);
-
-  // Persiste après la saisie, sans envoyer une requête par caractère.
-  const userId = me?.id ?? null;
-  useEffect(() => {
-    if (!filtersReady || userId === null || filterOverride === null) return;
-    const timer = setTimeout(() => {
-      void api('/me/collection-filters', { method: 'PATCH', body: filters }).then(
-        () => void refresh(),
-        (err) => setError(errorMessage(err)),
-      );
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [filterOverride, filters, filtersReady, userId, refresh]);
-
-  // La recherche part 300 ms après la dernière frappe.
-  useEffect(() => {
-    if (!filtersReady || searchDraft === null) return;
-    const nextSearch = searchDraft.trim() || undefined;
-    if (nextSearch === filters.search) return;
-    const t = setTimeout(
-      () =>
-        setFilterOverride((f) => ({
-          ...(f ?? filters),
-          search: nextSearch,
-        })),
-      300,
-    );
-    return () => clearTimeout(t);
-  }, [filters, filtersReady, searchDraft]);
+  // Nouveaux filtres : on repart de la première page.
+  const [lastFilters, setLastFilters] = useState(filterQuery);
+  if (lastFilters !== filterQuery) {
+    setLastFilters(filterQuery);
+    setPage(1);
+  }
 
   useEffect(() => {
-    if (!filtersReady) return;
+    if (!ready) return;
     let cancelled = false;
     api<CollectionPage>(`/collection?${currentQuery}`)
       .then((r) => {
@@ -196,12 +130,11 @@ export function Collection() {
     return () => {
       cancelled = true;
     };
-  }, [currentQuery, filtersReady]);
+  }, [currentQuery, ready]);
 
-  const update = (patch: Partial<CollectionFilters>) => {
-    setPage(1);
-    setFilterOverride((f) => ({ ...(f ?? filters), ...patch }));
-  };
+  const filtered = Boolean(
+    state.rarity || state.family || state.finish || state.platform || state.dupes || state.search,
+  );
 
   return (
     <section className="collection">
@@ -210,65 +143,74 @@ export function Collection() {
         {total !== null && <span className="px-label muted">{total} cartes</span>}
       </header>
 
-      <Duplicates onRecycled={() => setFilterOverride((f) => ({ ...(f ?? filters) }))} />
+      <Duplicates
+        onRecycled={() => {
+          void refresh();
+          setVersion((v) => v + 1);
+        }}
+      />
 
       <div className="filters" role="search">
-        <input
-          type="search"
-          placeholder="Rechercher un jeu"
-          aria-label="Rechercher un jeu"
-          value={search}
-          onChange={(e) => {
-            setPage(1);
-            setSearchDraft(e.target.value);
-          }}
+        <SearchField
+          label="Rechercher un jeu"
+          value={state.search ?? ''}
+          onChange={(search) => update({ search: search || undefined })}
+        />
+        <SortField
+          options={SORTS}
+          sort={value('sort')}
+          dir={state.dir}
+          onChange={(patch) => update(patch)}
         />
         <select
-          aria-label="Rareté"
-          value={filters.rarity ?? ''}
-          onChange={(e) => update({ rarity: (e.target.value || undefined) as Rarity | undefined })}
+          aria-label="Plateforme"
+          value={state.platform?.[0] ?? ''}
+          onChange={(e) => update({ platform: e.target.value ? [e.target.value] : undefined })}
         >
-          <option value="">Toutes les raretés</option>
-          {[...RARITY_KEYS].reverse().map((r) => (
-            <option key={r} value={r}>
-              {RARITIES[r].label}
-            </option>
+          <option value="">Toutes les plateformes</option>
+          {PLATFORM_GROUPS.map((g) => (
+            <optgroup key={g.family} label={g.family.toUpperCase()}>
+              {g.slugs.map((slug) => (
+                <option key={slug} value={slug}>
+                  {slug.toUpperCase()}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
-        <select
-          aria-label="Finition"
-          value={filters.finish ?? ''}
-          onChange={(e) => update({ finish: (e.target.value || undefined) as Finish | undefined })}
-        >
-          <option value="">Toutes les finitions</option>
-          {FINISHES.map((finish) => (
-            <option key={finish} value={finish}>
-              {FINISH_LABEL[finish]}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Famille"
-          value={filters.family ?? ''}
-          onChange={(e) => update({ family: (e.target.value || undefined) as Family | undefined })}
-        >
-          <option value="">Toutes les familles</option>
-          {FAMILY_KEYS.map((f) => (
-            <option key={f} value={f}>
-              {FAMILY_LABELS[f]}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Tri"
-          value={filters.sort}
-          onChange={(e) => update({ sort: e.target.value as CollectionFilters['sort'] })}
-        >
-          <option value="recent">Plus récentes</option>
-          <option value="rarity">Rareté</option>
-          <option value="name">Nom</option>
-          <option value="year">Année de sortie</option>
-        </select>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={state.dupes ?? false}
+            onChange={(e) => update({ dupes: e.target.checked || undefined })}
+          />
+          Doublons seulement
+        </label>
+      </div>
+      <div className="filters-chips">
+        <ChipFilter
+          label="Rareté"
+          options={[...RARITY_KEYS].reverse().map((r) => ({
+            value: r,
+            label: RARITIES[r].label,
+            color: RARITIES[r].color ?? '#FFD23F',
+          }))}
+          selected={state.rarity}
+          onChange={(rarity) => update({ rarity })}
+        />
+        <ChipFilter
+          label="Finition"
+          options={FINISHES.map((f) => ({ value: f, label: FINISH_LABEL[f] }))}
+          selected={state.finish}
+          onChange={(finish) => update({ finish })}
+        />
+        <ChipFilter
+          label="Famille"
+          options={FAMILY_KEYS.map((f) => ({ value: f, label: FAMILY_LABELS[f] }))}
+          selected={state.family}
+          onChange={(family) => update({ family })}
+        />
+        <ResetButton disabled={list.isDefault} onReset={list.reset} />
       </div>
 
       {error && (
@@ -280,7 +222,7 @@ export function Collection() {
       {total === 0 && !loading && (
         <div className="panel center">
           <p className="muted">
-            {filters.rarity || filters.family || filters.finish || filters.search
+            {filtered
               ? 'Aucune carte ne correspond à ces filtres.'
               : 'Ton codex est vide pour l’instant.'}
           </p>

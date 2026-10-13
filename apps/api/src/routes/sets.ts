@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '@pixpedia/db';
-import { SET_TYPE_KEYS, setCardsQuerySchema, setsQuerySchema } from '@pixpedia/shared';
+import { SET_TYPE_KEYS, setCardsQuerySchema, setsQuerySchema, sortDir } from '@pixpedia/shared';
 import { loadCardViews } from '../cards';
 import { sendInvalid } from '../errors';
 import { escapeLike } from '../games';
@@ -30,10 +30,12 @@ export const setsRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     const q = parsed.data;
     const userId = req.user?.id ?? 0;
 
+    // Sens naturel de chaque tri (sortDir), inversé si le joueur le demande.
+    const d = sortDir(q.sort, q.dir) === 'asc' ? sql`asc` : sql`desc`;
     const order = {
-      progress: sql`coalesce(oc.n, 0)::float / s.total desc, coalesce(oc.n, 0) desc, s.total desc, s.name`,
-      size: sql`s.total desc, s.name`,
-      name: sql`s.name`,
+      progress: sql`coalesce(oc.n, 0)::float / s.total ${d}, coalesce(oc.n, 0) ${d}, s.total desc, s.name`,
+      size: sql`s.total ${d}, s.name`,
+      name: sql`lower(s.name) ${d}`,
     }[q.sort];
     const search = q.search ? sql`and s.name ilike ${`%${escapeLike(q.search)}%`}` : sql``;
 

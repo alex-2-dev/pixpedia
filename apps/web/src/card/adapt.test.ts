@@ -40,6 +40,7 @@ describe('toCardData', () => {
       isBound: false,
       finish: 'normal',
       variant: 'normal',
+      discovered: false,
     });
   });
 

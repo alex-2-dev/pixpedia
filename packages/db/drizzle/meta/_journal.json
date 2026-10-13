@@ -85,6 +85,20 @@
       "when": 1791907734895,
       "tag": "0011_backfill_opening_reveals",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791917650438,
+      "tag": "0012_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791917651119,
+      "tag": "0013_drop_collection_filters",
+      "breakpoints": true
     }
   ]
 }

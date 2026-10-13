@@ -101,6 +101,7 @@ export const setsQuerySchema = z.object({
   type: z.enum(SET_TYPE_KEYS),
   search: z.string().trim().min(1).max(100).optional(),
   sort: z.enum(['progress', 'size', 'name']).default('progress'),
+  dir: z.enum(['asc', 'desc']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -112,27 +113,6 @@ export const setCardsQuerySchema = z.object({
 });
 
 export const finishSchema = z.enum(FINISHES);
-
-export const collectionQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(50),
-  rarity: raritySchema.optional(),
-  family: familySchema.optional(),
-  finish: finishSchema.optional(),
-  search: z.string().trim().min(1).max(100).optional(),
-  sort: z.enum(['recent', 'rarity', 'name', 'year']).default('recent'),
-});
-export type CollectionQuery = z.infer<typeof collectionQuerySchema>;
-
-/** Filtres du Codex mémorisés dans le profil, sans pagination. */
-export const collectionFiltersSchema = z.object({
-  rarity: raritySchema.optional(),
-  family: familySchema.optional(),
-  finish: finishSchema.optional(),
-  search: z.string().trim().min(1).max(100).optional(),
-  sort: z.enum(['recent', 'rarity', 'name', 'year']).default('recent'),
-});
-export type CollectionFilterPreferences = z.infer<typeof collectionFiltersSchema>;
 
 /* ---------- Vue d'une carte (tous les écrans du jeu) ---------- */
 

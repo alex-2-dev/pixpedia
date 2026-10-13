@@ -1,10 +1,4 @@
-import type {
-  CardView,
-  CollectionFilterPreferences,
-  Finish,
-  SetType,
-  SlotOdds,
-} from '@pixpedia/shared';
+import type { CardView, Preferences, Finish, SetType, SlotOdds } from '@pixpedia/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -74,7 +68,7 @@ export interface Me {
   shards: number;
   coins: number;
   reducedMotion: boolean;
-  collectionFilters: CollectionFilterPreferences;
+  preferences: Preferences;
   /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
   hofSeen: boolean;
 }
@@ -123,8 +117,6 @@ export interface CollectionPage {
   total: number;
   cards: OwnedCard[];
 }
-
-export type CollectionFilters = CollectionFilterPreferences;
 
 export type CardDetail = CardView & {
   summary: string | null;

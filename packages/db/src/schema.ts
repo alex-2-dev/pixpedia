@@ -21,7 +21,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type {
-  CollectionFilterPreferences,
+  Preferences,
   FinishOdds,
   RarityParams,
   SlotOdds,
@@ -394,11 +394,11 @@ export const users = pgTable(
     coins: integer('coins').notNull().default(0),
     /** Option « Animations réduites » du profil (en plus de prefers-reduced-motion). */
     reducedMotion: boolean('reduced_motion').notNull().default(false),
-    /** Derniers filtres du Codex, partagés entre les appareils. */
-    collectionFilters: jsonb('collection_filters')
-      .$type<CollectionFilterPreferences>()
-      .notNull()
-      .default(sql`'{"sort":"recent"}'::jsonb`),
+    /**
+     * Préférences partagées entre les appareils : derniers tri, filtres et recherche de chaque
+     * liste (Codex, sets, détail d'un set, catalogue) et menu replié.
+     */
+    preferences: jsonb('preferences').$type<Preferences>().notNull().default(sql`'{}'::jsonb`),
     /** Premier Hall of Fame vu : le saut de son animation est bloqué 1,5 s la première fois. */
     firstHofSeenAt: timestamptz('first_hof_seen_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),

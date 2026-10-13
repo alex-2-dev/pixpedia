@@ -607,27 +607,53 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(bad.statusCode).toBe(400);
     });
 
-    it('mémorise les filtres du Codex dans le profil', async () => {
+    it('mémorise tri et filtres de chaque liste, et les réinitialise', async () => {
       const cookie = await register();
-      expect((await me(cookie)).collectionFilters).toEqual({ sort: 'recent' });
-      const filters = { rarity: 'boss', finish: 'holo', search: 'zelda', sort: 'rarity' };
+      expect((await me(cookie)).preferences).toEqual({});
+      const codex = { sort: 'rarity', rarity: ['boss', 'final'], finish: ['holo'], dupes: true };
       const saved = await app.inject({
-        method: 'PATCH',
-        url: '/me/collection-filters',
+        method: 'PUT',
+        url: '/me/preferences/lists/codex',
         headers: { cookie },
-        payload: filters,
+        payload: codex,
       });
       expect(saved.statusCode).toBe(200);
-      expect(saved.json()).toEqual(filters);
-      expect((await me(cookie)).collectionFilters).toEqual(filters);
-
-      const invalid = await app.inject({
-        method: 'PATCH',
-        url: '/me/collection-filters',
+      await app.inject({
+        method: 'PUT',
+        url: '/me/preferences/lists/setDetail',
         headers: { cookie },
-        payload: { finish: 'ultra' },
+        payload: { sort: 'name', show: 'missing' },
       });
-      expect(invalid.statusCode).toBe(400);
+      await app.inject({
+        method: 'PATCH',
+        url: '/me/preferences',
+        headers: { cookie },
+        payload: { sidebarCollapsed: true },
+      });
+      expect((await me(cookie)).preferences).toEqual({
+        lists: { codex, setDetail: { sort: 'name', show: 'missing' } },
+        sidebarCollapsed: true,
+      });
+
+      const reset = await app.inject({
+        method: 'DELETE',
+        url: '/me/preferences/lists/codex',
+        headers: { cookie },
+      });
+      expect(reset.statusCode).toBe(204);
+      expect((await me(cookie)).preferences).toEqual({
+        lists: { setDetail: { sort: 'name', show: 'missing' } },
+        sidebarCollapsed: true,
+      });
+
+      for (const [url, payload] of [
+        ['/me/preferences/lists/codex', { finish: ['ultra'] }],
+        ['/me/preferences/lists/codex', { inconnu: 1 }],
+        ['/me/preferences/lists/pirate', { sort: 'name' }],
+      ] as const) {
+        const res = await app.inject({ method: 'PUT', url, headers: { cookie }, payload });
+        expect(res.statusCode).toBe(400);
+      }
     });
 
     it('retient le premier Hall of Fame vu, une seule fois', async () => {
@@ -972,8 +998,42 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       ).json();
       expect(byRarity.cards[0].rarity).toBe('combo');
 
-      const bad = await app.inject({ url: '/collection?rarity=legendaire', headers: { cookie } });
-      expect(bad.statusCode).toBe(400);
+      // Comme dans l'URL du Codex : une valeur inconnue est ignorée, pas une erreur.
+      const unknown = await app.inject({
+        url: '/collection?rarity=legendaire',
+        headers: { cookie },
+      });
+      expect(unknown.json().total).toBe(10);
+    });
+
+    it('combine raretés multiples, doublons, tri par exemplaires et sens du tri', async () => {
+      const cookie = await register();
+      const { rows } = await db.execute<{ id: number; rarity: string }>(
+        sql`select id, rarity from cards order by id limit 6`,
+      );
+      const userId = (await me(cookie)).id;
+      // 3 exemplaires d'une Starter, 2 d'une Bonus, 1 des autres.
+      for (const [i, c] of rows.entries()) {
+        await db.execute(sql`insert into user_cards (user_id, card_id, quantity)
+          values (${userId}, ${c.id}, ${i === 0 ? 3 : i === 1 ? 2 : 1})`);
+      }
+      const get = async (q: string) =>
+        (await app.inject({ url: `/collection?${q}`, headers: { cookie } })).json();
+
+      const dupes = await get('dupes=1');
+      expect(dupes.total).toBe(2);
+      const byCopies = await get('dupes=1&sort=copies');
+      expect(byCopies.cards.map((c: { quantity: number }) => c.quantity)).toEqual([3, 2]);
+      const fewest = await get('dupes=1&sort=copies&dir=asc');
+      expect(fewest.cards.map((c: { quantity: number }) => c.quantity)).toEqual([2, 3]);
+
+      const rarities = [...new Set(rows.map((r) => r.rarity))].slice(0, 2);
+      const multi = await get(`rarity=${rarities.join(',')}`);
+      expect(multi.total).toBe(rows.filter((r) => rarities.includes(r.rarity)).length);
+      const both = await get(`rarity=${rows[0]!.rarity}&dupes=1`);
+      expect(both.cards.every((c: { rarity: string; quantity: number }) => c.quantity > 1)).toBe(
+        true,
+      );
     });
   });
 });

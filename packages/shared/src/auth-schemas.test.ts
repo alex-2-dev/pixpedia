@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectionQuerySchema, loginSchema, openPackSchema, registerSchema } from './schemas';
+import { loginSchema, openPackSchema, registerSchema } from './schemas';
 
 const valid = {
   username: 'Link_64',
@@ -43,20 +43,5 @@ describe('openPackSchema', () => {
         idempotencyKey: '7b0d5a3e-3c1e-4c8e-9f7a-0f1d2c3b4a5e',
       }).success,
     ).toBe(true);
-  });
-});
-
-describe('collectionQuerySchema', () => {
-  it('applique les valeurs par défaut et borne la page', () => {
-    expect(collectionQuerySchema.parse({})).toMatchObject({
-      page: 1,
-      pageSize: 50,
-      sort: 'recent',
-    });
-    expect(collectionQuerySchema.safeParse({ pageSize: '500' }).success).toBe(false);
-    expect(collectionQuerySchema.parse({ rarity: 'hof', page: '3' })).toMatchObject({
-      rarity: 'hof',
-      page: 3,
-    });
   });
 });

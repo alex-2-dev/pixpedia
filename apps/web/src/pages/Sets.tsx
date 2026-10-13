@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { SET_TYPES, type SetType } from '@pixpedia/shared';
+import { Link } from 'react-router-dom';
+import { SET_TYPES } from '@pixpedia/shared';
 import { api, errorMessage, type SetEntry, type SetsPage, type SetsSummary } from '../api';
+import { ResetButton, SearchField, SortField } from '../components/ListControls';
 import { Progress } from '../components/Progress';
+import { useListState } from '../useListState';
 
 const PAGE_SIZE = 50;
-type Sort = 'progress' | 'size' | 'name';
+const SORTS = [
+  ['progress', 'Les plus avancés'],
+  ['size', 'Les plus grands'],
+  ['name', 'Nom'],
+] as const;
 
 export function Sets() {
-  const [params, setParams] = useSearchParams();
-  const type = (SET_TYPES.find((t) => t.type === params.get('type'))?.type ??
-    'platform') as SetType;
-  const [sort, setSort] = useState<Sort>('progress');
-  const [search, setSearch] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const list = useListState('sets');
+  const { state, value, update } = list;
+  const type = value('type');
+  const sort = value('sort');
   const [page, setPage] = useState(1);
   const [sets, setSets] = useState<SetEntry[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -27,19 +31,22 @@ export function Sets() {
     );
   }, []);
 
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(search.trim()), 300);
-    return () => clearTimeout(t);
-  }, [search]);
-
   const query = new URLSearchParams({
     type,
     sort,
     page: String(page),
     pageSize: String(PAGE_SIZE),
   });
-  if (debounced) query.set('search', debounced);
+  if (state.search) query.set('search', state.search);
+  if (state.dir) query.set('dir', state.dir);
   const queryString = query.toString();
+  // Nouveau type, tri ou recherche : retour à la première page.
+  const filterKey = `${type}|${sort}|${state.dir}|${state.search}`;
+  const [lastKey, setLastKey] = useState(filterKey);
+  if (lastKey !== filterKey) {
+    setLastKey(filterKey);
+    setPage(1);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -56,8 +63,6 @@ export function Sets() {
       cancelled = true;
     };
   }, [queryString]);
-
-  const reset = () => setPage(1);
 
   return (
     <section className="sets">
@@ -76,11 +81,7 @@ export function Sets() {
               type="button"
               className={t.type === type ? 'is-active' : ''}
               aria-pressed={t.type === type}
-              onClick={() => {
-                reset();
-                setSearch('');
-                setParams({ type: t.type });
-              }}
+              onClick={() => update({ type: t.type, search: undefined })}
             >
               {t.label}
               {s && s.started > 0 && <span className="tab-count">{s.started}</span>}
@@ -90,28 +91,15 @@ export function Sets() {
       </nav>
 
       <div className="filters filters-2">
-        <input
-          type="search"
-          placeholder="Rechercher un set"
-          aria-label="Rechercher un set"
-          value={search}
-          onChange={(e) => {
-            reset();
-            setSearch(e.target.value);
-          }}
+        <SearchField
+          label="Rechercher un set"
+          value={state.search ?? ''}
+          onChange={(search) => update({ search: search || undefined })}
         />
-        <select
-          aria-label="Tri"
-          value={sort}
-          onChange={(e) => {
-            reset();
-            setSort(e.target.value as Sort);
-          }}
-        >
-          <option value="progress">Les plus avancés</option>
-          <option value="size">Les plus grands</option>
-          <option value="name">Nom</option>
-        </select>
+        <SortField options={SORTS} sort={sort} dir={state.dir} onChange={(p) => update(p)} />
+      </div>
+      <div className="filters-chips">
+        <ResetButton disabled={list.isDefault} onReset={list.reset} />
       </div>
 
       {error && (

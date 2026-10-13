@@ -774,7 +774,7 @@ h2 {
   }
   40% {
     transform: scale(1.35);
-    color: var(--rune, #4fe3d1);
+    color: var(--rune);
   }
   100% {
     transform: scale(1);
@@ -817,4 +817,67 @@ h2 {
   .pack-toast {
     animation: none;
   }
+}
+
+/* ---------- Recherche, tri et filtres communs (Codex, sets, catalogue) ---------- */
+.filters-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 10px 0 16px;
+}
+.chip-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip-filter .chip {
+  padding: 4px 9px;
+  border: 1px solid var(--chip, var(--shadow));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--parch);
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  cursor: pointer;
+}
+.chip-filter .chip[aria-pressed='true'] {
+  background: var(--chip, var(--rune));
+  border-color: var(--chip, var(--rune));
+  color: #120e1a;
+}
+.sort-field {
+  display: flex;
+  gap: 6px;
+}
+.sort-field select {
+  flex: 1;
+  min-width: 0;
+}
+.btn-icon {
+  min-width: 40px;
+  border: 1px solid var(--shadow);
+  border-radius: 6px;
+  background: var(--stone);
+  color: var(--rune);
+  font-size: 16px;
+  cursor: pointer;
+}
+.filters label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: Silkscreen, monospace;
+  font-size: 11px;
+}
+.filters label.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--rune);
+}
+.btn-link:disabled {
+  opacity: 0.4;
+  cursor: default;
+  text-decoration: none;
 }

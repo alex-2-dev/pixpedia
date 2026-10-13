@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, inArray, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
@@ -14,11 +14,14 @@ import {
 } from '@pixpedia/db';
 import {
   EXTRA_STANDARD_PACK_SHARDS,
-  collectionFiltersSchema,
-  collectionQuerySchema,
   computePackStock,
   openPackSchema,
+  LIST_KEYS,
+  decodeList,
+  sortDir,
+  listSchema,
   recycleSchema,
+  type ListKey,
   settingsSchema,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
@@ -38,6 +41,12 @@ export interface PlayerRouteOptions {
 
 const cardIdParams = z.object({ id: z.coerce.number().int().positive() });
 const openingParams = z.object({ id: z.coerce.number().int().positive() });
+const pageQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+});
+const listParams = z.object({ list: z.enum(LIST_KEYS as [ListKey, ...ListKey[]]) });
+const interfacePreferencesSchema = z.object({ sidebarCollapsed: z.boolean() }).strict();
 const revealSchema = z.object({ index: z.number().int().min(0).max(99) });
 
 export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, opts) => {
@@ -82,7 +91,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       shards: u!.shards,
       coins: u!.coins,
       reducedMotion: u!.reducedMotion,
-      collectionFilters: u!.collectionFilters,
+      preferences: u!.preferences,
       /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
       hofSeen: u!.firstHofSeenAt !== null,
     };
@@ -95,12 +104,41 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     return parsed.data;
   });
 
-  app.patch('/me/collection-filters', { preHandler: requireUser }, async (req, reply) => {
-    const parsed = collectionFiltersSchema.safeParse(req.body);
+  /** Derniers tri, filtres et recherche d'une liste, retrouvés sur tous les appareils. */
+  app.put('/me/preferences/lists/:list', { preHandler: requireUser }, async (req, reply) => {
+    const params = listParams.safeParse(req.params);
+    if (!params.success) return sendInvalid(reply, params.error);
+    const body = listSchema(params.data.list).safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    await db
+      .update(users)
+      .set({
+        preferences: sql`jsonb_set(
+          jsonb_set(${users.preferences}, '{lists}', coalesce(${users.preferences}->'lists', '{}'::jsonb)),
+          ${`{lists,${params.data.list}}`}::text[], ${JSON.stringify(body.data)}::jsonb)`,
+      })
+      .where(eq(users.id, req.user!.id));
+    return body.data;
+  });
+
+  /** « Réinitialiser » : la liste revient aux valeurs par défaut. */
+  app.delete('/me/preferences/lists/:list', { preHandler: requireUser }, async (req, reply) => {
+    const params = listParams.safeParse(req.params);
+    if (!params.success) return sendInvalid(reply, params.error);
+    await db
+      .update(users)
+      .set({ preferences: sql`${users.preferences} #- ${`{lists,${params.data.list}}`}::text[]` })
+      .where(eq(users.id, req.user!.id));
+    return reply.code(204).send();
+  });
+
+  /** Préférences d'interface hors listes (menu replié). */
+  app.patch('/me/preferences', { preHandler: requireUser }, async (req, reply) => {
+    const parsed = interfacePreferencesSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     await db
       .update(users)
-      .set({ collectionFilters: parsed.data })
+      .set({ preferences: sql`${users.preferences} || ${JSON.stringify(parsed.data)}::jsonb` })
       .where(eq(users.id, req.user!.id));
     return parsed.data;
   });
@@ -297,24 +335,34 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   );
 
   app.get('/collection', { preHandler: requireUser }, async (req, reply) => {
-    const parsed = collectionQuerySchema.safeParse(req.query);
+    const parsed = pageQuerySchema.safeParse(req.query);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     const q = parsed.data;
+    // Mêmes paramètres que l'URL du Codex : rareté, famille, finition et plateforme multiples.
+    const f = decodeList('codex', new URL(req.url, 'http://local').searchParams);
 
     const filters: SQL[] = [eq(userCards.userId, req.user!.id)];
-    if (q.rarity) filters.push(eq(cards.rarity, q.rarity));
-    if (q.family) filters.push(eq(cards.family, q.family));
-    if (q.finish) filters.push(eq(userCards.finish, q.finish));
-    if (q.search) filters.push(ilike(games.name, `%${escapeLike(q.search)}%`));
+    if (f.rarity) filters.push(inArray(cards.rarity, f.rarity));
+    if (f.family) filters.push(inArray(cards.family, f.family));
+    if (f.finish) filters.push(inArray(userCards.finish, f.finish));
+    if (f.platform) {
+      filters.push(sql`exists (select 1 from game_platforms gp join platforms p on p.id = gp.platform_id
+        where gp.game_id = ${cards.gameId} and p.slug in ${f.platform})`);
+    }
+    if (f.dupes) filters.push(gt(userCards.quantity, 1));
+    if (f.search) filters.push(ilike(games.name, `%${escapeLike(f.search)}%`));
     const where = and(...filters);
 
-    const rarityOrder = sql`array_position(array['hof','final','boss','combo','bonus','starter'], ${cards.rarity})`;
+    const sort = f.sort ?? 'recent';
+    const order = sortDir(sort, f.dir) === 'asc' ? asc : desc;
+    const rarityRankSql = sql`array_position(array['starter','bonus','combo','boss','final','hof'], ${cards.rarity})`;
     const orderBy = {
-      recent: [desc(userCards.firstObtainedAt)],
-      rarity: [asc(rarityOrder), asc(games.name)],
-      name: [asc(games.name)],
-      year: [desc(games.firstReleaseDate), asc(games.name)],
-    }[q.sort];
+      recent: [order(userCards.firstObtainedAt)],
+      rarity: [order(rarityRankSql), asc(games.name)],
+      name: [order(games.name)],
+      year: [order(games.firstReleaseDate), asc(games.name)],
+      copies: [order(userCards.quantity), asc(games.name)],
+    }[sort];
 
     const [rows, [total]] = await Promise.all([
       db
@@ -325,6 +373,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           isBound: userCards.isBound,
           eventName: events.name,
           quantity: userCards.quantity,
+          rarity: cards.rarity,
           isFavorite: userCards.isFavorite,
           firstObtainedAt: userCards.firstObtainedAt,
         })

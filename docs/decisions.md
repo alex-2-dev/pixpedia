@@ -18,6 +18,12 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 
 - **Cause** : l'accueil appelait `/me` une seule fois quand son décompte (calculé avec l'horloge du téléphone) passait à 0. Téléphone en avance sur le serveur : `/me` renvoyait encore l'ancien stock et le même `nextPackAt`, le décompte restait à 0 et rien ne relançait l'appel. Onglet en arrière-plan sur iOS : minuteries gelées, aucune resynchronisation au retour.
 - **Correction** : `/me` renvoie `serverTime` ; le front mesure le décalage au milieu de l'aller-retour (`clockOffset`, shared) et décompte à l'heure du serveur. `PackClockProvider` (contexte à part pour ne pas re-rendre toute l'application chaque seconde) redemande `/me` à 0, puis réessaie à 2 s, 5 s et toutes les 15 s tant que le pack n'est pas là ; resynchronisation sur `visibilitychange` et `focus`. Le front ne s'ajoute jamais de pack. Arrivée d'un ou plusieurs packs : pulsation du compteur et toast « +N packs » (sans animation en mode réduit). L'accueil relit le stock à chaque arrivée sur la page.
+### 4. Tri et filtres conservés
+
+- Une description par liste (`LISTS` dans `packages/shared/src/lists.ts` : Codex, sets, détail d'un set, catalogue) sert à lire l'URL, l'écrire et valider ce que le serveur enregistre. Priorité : paramètres de l'URL > préférences du profil > défauts. Une valeur inconnue dans l'URL est ignorée (le reste du lien s'applique), plus d'erreur 400 sur `/collection`.
+- Préférences dans `users.preferences` (jsonb : `lists.<liste>` et `sidebarCollapsed`), qui remplace `collection_filters` (migration 0012 qui recopie les anciens filtres, 0013 qui supprime la colonne). Routes `PUT` / `DELETE /me/preferences/lists/:list` et `PATCH /me/preferences`.
+- Codex : raretés, familles, finitions et plateformes en choix multiple (pastilles), doublons seulement, tri par nombre d'exemplaires, sens du tri. Chaque tri a un sens naturel (nom A → Z, rareté la plus rare d'abord…), `dir` sert seulement à l'inverser.
+- Hook `useListState` : réécrit l'URL sans nouvelle entrée d'historique et enregistre côté serveur 500 ms plus tard. Il garde la dernière URL écrite (la navigation de React Router est asynchrone : deux choix rapprochés s'écrasaient) et un état affiché tout de suite (sinon une case cochée revenait décochée le temps de la transition).
 
 ## 2026-10-13 — Finitions, éditions et anti-fuite (étape 1 : données et règles)
 
