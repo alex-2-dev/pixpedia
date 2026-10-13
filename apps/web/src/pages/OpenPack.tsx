@@ -182,6 +182,7 @@ function serverSource(openings: readonly OpenResult[]): RevealSource {
     }
   });
   return {
+    id: openings.map((o) => o.openingId).join('-'),
     slots,
     initial,
     async reveal(at) {

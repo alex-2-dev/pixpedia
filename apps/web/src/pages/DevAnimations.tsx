@@ -187,7 +187,11 @@ export function DevAnimations() {
           key={opening.run}
           packCount={opening.count}
           packName="Pack des légendes"
-          source={localSource(opening.count === 1 ? DEMO_ONE_PACK : DEMO_SEVEN_PACKS, rarityRank)}
+          source={localSource(
+            `demo-${opening.run}`,
+            opening.count === 1 ? DEMO_ONE_PACK : DEMO_SEVEN_PACKS,
+            rarityRank,
+          )}
           reduced={reduced}
           hofSeen={!firstHof}
           username="thedead"

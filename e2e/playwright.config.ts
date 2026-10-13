@@ -26,10 +26,21 @@ export default defineConfig({
       testIgnore: /anti-leak\.spec\.ts/,
       use: { ...devices['Pixel 7'], browserName: 'chromium' },
     },
+    // Règle anti-fuite : vérifiée sur les trois moteurs (le bug venait de Safari iOS).
     {
-      name: 'webkit-anti-leak',
+      name: 'anti-leak-webkit',
       testMatch: /anti-leak\.spec\.ts/,
       use: { ...devices['iPhone 13'], browserName: 'webkit' },
+    },
+    {
+      name: 'anti-leak-chromium',
+      testMatch: /anti-leak\.spec\.ts/,
+      use: { ...devices['Pixel 7'], browserName: 'chromium' },
+    },
+    {
+      name: 'anti-leak-firefox',
+      testMatch: /anti-leak\.spec\.ts/,
+      use: { viewport: { width: 390, height: 844 }, browserName: 'firefox' },
     },
   ],
 });

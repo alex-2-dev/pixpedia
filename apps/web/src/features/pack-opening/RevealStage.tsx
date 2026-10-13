@@ -38,7 +38,6 @@ export function RevealStage(props: RevealStageProps) {
       ) : (
         <div data-testid="reveal-down">
           <div
-            key={props.index}
             className="op-card op-rv op-rv-breath"
             role="button"
             tabIndex={0}

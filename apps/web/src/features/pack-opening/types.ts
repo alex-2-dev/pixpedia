@@ -15,6 +15,8 @@ export interface OpeningCard {
  * une carte, l'écran ne connaît que son pack d'origine, jamais sa rareté ni sa finition.
  */
 export interface RevealSource {
+  /** Identifiant de l'ouverture (ids serveur joints) : sert de clé React à chaque carte. */
+  id: string;
   /** Pack d'origine (1 à N) de chaque carte, dans l'ordre de révélation. */
   slots: readonly number[];
   /** Cartes déjà révélées (reprise après un rechargement), aux mêmes index que `slots`. */
@@ -25,11 +27,13 @@ export interface RevealSource {
 
 /** Source locale (démo, tests) : les cartes sont en mémoire, rangées comme le ferait le serveur. */
 export function localSource(
+  id: string,
   cards: readonly OpeningCard[],
   rank: (r: Rarity) => number,
 ): RevealSource {
   const ordered = revealOrder(cards, rank);
   return {
+    id,
     slots: ordered.map((c) => c.pack),
     initial: [],
     reveal: (i) => Promise.resolve(ordered[i]!),

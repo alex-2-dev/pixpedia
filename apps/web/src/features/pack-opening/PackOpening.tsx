@@ -190,6 +190,8 @@ export function PackOpening(props: PackOpeningProps) {
 
         {currentPhase === 'reveal' && (
           <RevealStage
+            // Une clé par carte (ouverture + index) : rien de la carte précédente ne survit.
+            key={`${source?.id}-${shown}`}
             index={shown}
             item={up && item ? item : null}
             afterDrop={afterDrop}

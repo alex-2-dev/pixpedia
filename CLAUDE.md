@@ -50,6 +50,12 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
 - Police pixel **Silkscreen** pour labels et chiffres, Cinzel pour les titres, Alegreya Sans pour le texte.
 - Composant carte : `apps/web/src/card/` (porté du design `pixpedia-carte.html`). Galerie de contrôle sur `/galerie` en dev.
 - Le front appelle l'API sur `/api` (même origine : proxy Vite en dev, Nginx en prod).
+- **Anti-fuite visuelle (toutes les cartes face cachée de l'ouverture)** : dos standard uniquement, sans couleur, halo,
+  reflet, tremblement, dos spécial ni finition ; ni classe, ni `data-*`, ni variable CSS, ni texte liés à la rareté ou à la
+  finition dans le DOM. Le recto n'est jamais rendu face cachée (rendu conditionnel, monté à 90° du retournement ; jamais
+  de `backface-visibility`, que Safari iOS ne respecte pas sur les calques du recto). Clé React par carte
+  (`${ouverture}-${index}`). Le tremblement Boss et plus ne commence qu'avec le drop, après le toucher. S'applique à tout
+  dos spécial ou finition ajouté plus tard. Test `e2e/anti-leak.spec.ts` (WebKit, Chromium, Firefox, 50 ouvertures).
 - **Anti-fuite des packs** : le tirage complet reste privé dans `pack_openings`. `/packs/open` ne renvoie que l'identifiant et le nombre ; ne crée pas l'exemplaire dans `user_cards` et ne révèle pas son lien au joueur via `/collection` ou les exemplaires de `/cards/:id` avant la révélation serveur. L'upsert `user_cards` se fait dans la transaction de reveal. Garder le test WebKit `e2e/anti-leak.spec.ts` vert.
 - Ombres dures en pixel, pas de halos flous.
 - **Animations** : référence exacte `docs/design/pixpedia-animations.html`. Ouverture dans `apps/web/src/features/pack-opening/` (keyframes `op-`), révélations plein écran dans `apps/web/src/components/reveal/` (`RevealOverlay` enchaîne drop puis finition ; préfixes `bs-`, `ff-`, `hf-` pour les drops, `hl-`, `fa-`, `ae-` pour les finitions, jamais de nom de keyframe sans préfixe). Rareté + finition → étapes : `getRevealAnimation(rarity, finish)` (shared). Uniquement `transform` et `opacity` (sauf halos flous et holo), 40 particules max, tout démonté à la fin, pas de `will-change` permanent.
