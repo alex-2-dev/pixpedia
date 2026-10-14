@@ -35,6 +35,8 @@ export interface CardData {
   event?: CardEvent;
   /** Le joueur possède ou a possédé la carte : condition pour afficher son dos spécial. */
   discovered?: boolean;
+  /** DLC ou extension d'un jeu (badge sur la carte). */
+  addon?: 'dlc' | 'expansion' | null;
 }
 
 export interface RarityStyle {

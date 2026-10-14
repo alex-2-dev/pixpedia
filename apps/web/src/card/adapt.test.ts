@@ -20,6 +20,8 @@ const view: CardView = {
   hp: 95,
   spd: 14,
   coverUrl: 'https://images.igdb.com/igdb/image/upload/t_cover_big/co1wyy.jpg',
+  addon: null,
+  parentGame: null,
 };
 
 describe('toCardData', () => {
@@ -41,6 +43,7 @@ describe('toCardData', () => {
       finish: 'normal',
       variant: 'normal',
       discovered: false,
+      addon: null,
     });
   });
 

@@ -17,6 +17,8 @@ export interface IgdbGame {
   first_release_date?: number;
   cover?: { id: number; image_id: string };
   game_type?: number;
+  /** Jeu principal d'un DLC ou d'une extension. */
+  parent_game?: number;
   total_rating?: number;
   total_rating_count?: number;
   platforms?: number[];
@@ -55,6 +57,7 @@ export const GAME_FIELDS = [
   'first_release_date',
   'cover.image_id',
   'game_type',
+  'parent_game',
   'total_rating',
   'total_rating_count',
   'platforms',

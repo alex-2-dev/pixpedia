@@ -39,6 +39,7 @@ export async function upsertGames(db: Db, records: GameRecord[]): Promise<Upsert
           releaseDecade: sql`excluded.release_decade`,
           coverImageId: sql`excluded.cover_image_id`,
           gameType: sql`excluded.game_type`,
+          parentGameId: sql`excluded.parent_game_id`,
           totalRating: sql`excluded.total_rating`,
           totalRatingCount: sql`excluded.total_rating_count`,
           timeToBeatSec: sql`excluded.time_to_beat_sec`,

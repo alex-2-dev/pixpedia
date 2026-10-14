@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { blockedGames, gameModeration, genres, platforms, themes, type Db } from '@pixpedia/db';
-import { platformFamily } from '@pixpedia/shared';
+import { editionBase, normalizeTitle, platformFamily } from '@pixpedia/shared';
 import type { IgdbClient } from './igdb/client';
 import type { IgdbPlatform, IgdbRef } from './igdb/types';
 import type { ReferenceData } from './normalize';
@@ -80,7 +80,7 @@ export async function importReferences(db: Db, igdb: IgdbClient) {
 
 /** Charge les références depuis la base pour normaliser les jeux. */
 export async function loadReferenceData(db: Db): Promise<ReferenceData> {
-  const [plats, gens, thms, blocked, decisions] = await Promise.all([
+  const [plats, gens, thms, blocked, decisions, votes] = await Promise.all([
     db.select({ id: platforms.id, isOfficial: platforms.isOfficial }).from(platforms),
     db.select({ id: genres.id }).from(genres),
     db.select({ id: themes.id, slug: themes.slug }).from(themes),
@@ -88,7 +88,18 @@ export async function loadReferenceData(db: Db): Promise<ReferenceData> {
     db
       .select({ id: gameModeration.gameId, decision: gameModeration.decision })
       .from(gameModeration),
+    db.execute<{ id: number; name: string; votes: number }>(
+      sql`select id, name, total_rating_count as votes from games where status = 'eligible'`,
+    ),
   ]);
+  const votesByTitle = new Map<string, number>();
+  // Titre complet et titre court (« The Witcher 2: Assassins of Kings » compte aussi pour
+  // « The Witcher 2 », base de « The Witcher 2 - Dark Edition »).
+  for (const g of votes.rows) {
+    for (const key of [normalizeTitle(g.name), editionBase(g.name)]) {
+      if (key) votesByTitle.set(key, Math.max(votesByTitle.get(key) ?? 0, g.votes));
+    }
+  }
   return {
     officialPlatformIds: new Set(plats.filter((p) => p.isOfficial).map((p) => p.id)),
     knownPlatformIds: new Set(plats.map((p) => p.id)),
@@ -100,5 +111,7 @@ export async function loadReferenceData(db: Db): Promise<ReferenceData> {
         .filter((d) => d.decision === 'approved' || d.decision === 'quarantine')
         .map((d) => [d.id, d.decision as 'approved' | 'quarantine']),
     ),
+    votesByTitle,
+    votesById: new Map(votes.rows.map((g) => [g.id, g.votes])),
   };
 }

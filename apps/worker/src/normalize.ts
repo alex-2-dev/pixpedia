@@ -1,4 +1,4 @@
-import { classifyGame, releaseDecade, type Classification } from '@pixpedia/shared';
+import { classifyGame, editionBase, releaseDecade, type Classification } from '@pixpedia/shared';
 import type { IgdbGame } from './igdb/types';
 
 export interface ReferenceData {
@@ -9,6 +9,25 @@ export interface ReferenceData {
   blockedIds: ReadonlySet<number>;
   /** Décisions des modérateurs (`game_moderation`), gardées à chaque réimport. */
   moderation: ReadonlyMap<number, 'approved' | 'quarantine'>;
+  /** Votes des jeux éligibles, par titre normalisé (`normalizeTitle`) et par id. */
+  votesByTitle: ReadonlyMap<string, number>;
+  votesById: ReadonlyMap<number, number>;
+}
+
+/**
+ * Votes du jeu de base : celui dont le titre précède « : » (édition « Deluxe ») et le jeu
+ * principal d'un DLC ou d'une extension. Une édition hérite ainsi de la notoriété de son jeu.
+ */
+export function baseVotesOf(
+  name: string,
+  parentGameId: number | null | undefined,
+  refs: Pick<ReferenceData, 'votesByTitle' | 'votesById'>,
+): number {
+  const base = editionBase(name);
+  return Math.max(
+    base ? (refs.votesByTitle.get(base) ?? 0) : 0,
+    parentGameId ? (refs.votesById.get(parentGameId) ?? 0) : 0,
+  );
 }
 
 export interface GameRecord {
@@ -21,6 +40,7 @@ export interface GameRecord {
     releaseDecade: number | null;
     coverImageId: string | null;
     gameType: number | null;
+    parentGameId: number | null;
     totalRating: number | null;
     totalRatingCount: number;
     timeToBeatSec: number | null;
@@ -87,6 +107,7 @@ export function normalizeGame(
       votes: totalRatingCount,
       isBlocked: refs.blockedIds.has(g.id),
       moderation: refs.moderation.get(g.id) ?? null,
+      baseVotes: baseVotesOf(g.name, g.parent_game, refs),
     },
     now,
   );
@@ -118,6 +139,7 @@ export function normalizeGame(
       releaseDecade: firstReleaseDate ? releaseDecade(firstReleaseDate) : null,
       coverImageId: g.cover?.image_id ?? null,
       gameType: g.game_type ?? null,
+      parentGameId: g.parent_game ?? null,
       totalRating: g.total_rating ?? null,
       totalRatingCount,
       timeToBeatSec: timeToBeatSec && timeToBeatSec > 0 ? Math.round(timeToBeatSec) : null,

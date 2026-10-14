@@ -1,10 +1,62 @@
 import type { GameStatus } from './constants';
 
 /**
- * Types de jeux IGDB retenus (`game_type`) : jeu principal, remake, remaster.
- * Portages, DLC, extensions, bundles, mods exclus (voir docs/decisions.md).
+ * Types de jeux IGDB retenus (`game_type`) : jeu principal, DLC, extension, extension autonome,
+ * remake, remaster. Portages, bundles, mods, épisodes et packs (skins, musiques) exclus
+ * (voir docs/decisions.md).
  */
-export const INCLUDED_GAME_TYPES = [0, 8, 9] as const;
+export const INCLUDED_GAME_TYPES = [0, 1, 2, 4, 8, 9] as const;
+
+/** Contenus additionnels : DLC (1), extension (2), extension autonome (4). */
+export const DLC_GAME_TYPE = 1;
+export const ADDON_GAME_TYPES = [1, 2, 4] as const;
+export type AddonKind = 'dlc' | 'expansion';
+
+/** Badge d'une carte de contenu additionnel, `null` pour un jeu. */
+export function addonKind(gameType: number | null | undefined): AddonKind | null {
+  if (gameType === DLC_GAME_TYPE) return 'dlc';
+  if (gameType === 2 || gameType === 4) return 'expansion';
+  return null;
+}
+
+/**
+ * Les petits DLC (costumes, objets) sont des milliers : seuls ceux qu'au moins quelques joueurs
+ * ont notés deviennent des cartes. Les extensions sont toutes gardées.
+ */
+export const MIN_DLC_VOTES = 5;
+
+const ROMAN: Record<string, string> = {
+  ii: '2',
+  iii: '3',
+  iv: '4',
+  v: '5',
+  vi: '6',
+  vii: '7',
+  viii: '8',
+  ix: '9',
+  x: '10',
+};
+
+/** Titre comparable : minuscules, ponctuation retirée, chiffres romains en chiffres (« III » = « 3 »). */
+export function normalizeTitle(name: string): string {
+  return name
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .split(' ')
+    .map((w) => ROMAN[w] ?? w)
+    .join(' ');
+}
+
+/**
+ * Jeu de base d'une édition : ce qui précède « : » ou « - » (« Baldur's Gate 3: Digital Deluxe
+ * Edition » → « baldur s gate 3 »). `null` si le nom n'a pas de suffixe.
+ */
+export function editionBase(name: string): string | null {
+  const cut = name.split(/\s*(?::| - | – )/)[0]!;
+  return cut.length < name.trim().length ? normalizeTitle(cut) : null;
+}
 
 /**
  * Termes explicites : quarantaine s'ils apparaissent dans le nom **ou** dans les keywords IGDB.
@@ -69,6 +121,11 @@ export interface ClassifyInput {
   /** Descripteurs de contenu, en texte (ex. « Strong Sexual Content »). */
   contentDescriptors: readonly string[];
   votes: number;
+  /**
+   * Votes du jeu de base (édition « Deluxe », DLC ou extension d'un jeu connu) : une édition
+   * a peu de votes à elle, ceux du jeu comptent pour la règle R4 (contenu sexuel peu connu).
+   */
+  baseVotes?: number;
   /** Présent dans `blocked_games`. */
   isBlocked: boolean;
   /**
@@ -132,6 +189,8 @@ export function classifyGame(game: ClassifyInput, now: Date = new Date()): Class
     return { status: 'excluded', reason: 'inclusion:unreleased' };
   if (!game.hasCover) return { status: 'excluded', reason: 'inclusion:no_cover' };
   if (!game.hasOfficialPlatform) return { status: 'excluded', reason: 'inclusion:platform' };
+  if (game.gameType === DLC_GAME_TYPE && game.votes < MIN_DLC_VOTES)
+    return { status: 'excluded', reason: 'inclusion:minor_dlc' };
 
   if (game.moderation === 'quarantine')
     return { status: 'quarantine', reason: 'moderation:manual' };
@@ -144,7 +203,7 @@ export function classifyGame(game: ClassifyInput, now: Date = new Date()): Class
   if (keyword) return { status: 'quarantine', reason: `content:keyword:${keyword}` };
 
   const strongSexual = game.contentDescriptors.some((d) => /strong sexual content/i.test(d));
-  if (strongSexual && game.votes < LOW_POPULARITY_VOTES)
+  if (strongSexual && Math.max(game.votes, game.baseVotes ?? 0) < LOW_POPULARITY_VOTES)
     return { status: 'quarantine', reason: 'content:strong_sexual_low_popularity' };
 
   return { status: 'eligible', reason: null };

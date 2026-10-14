@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { classifyGame, findQuarantineKeyword, type ClassifyInput } from './catalog';
+import {
+  addonKind,
+  classifyGame,
+  editionBase,
+  findQuarantineKeyword,
+  normalizeTitle,
+  type ClassifyInput,
+} from './catalog';
 
 const now = new Date('2026-10-12T00:00:00Z');
 const base: ClassifyInput = {
@@ -79,7 +86,7 @@ describe('classifyGame : quarantaine', () => {
 
 describe("classifyGame : critères d'inclusion", () => {
   it.each([
-    [{ gameType: 1 }, 'inclusion:game_type'],
+    [{ gameType: 13 }, 'inclusion:game_type'],
     [{ gameType: 11 }, 'inclusion:game_type'],
     [{ gameType: null }, 'inclusion:game_type'],
     [{ firstReleaseDate: null }, 'inclusion:no_release_date'],
@@ -133,5 +140,38 @@ describe('classifyGame : décisions des modérateurs', () => {
     expect(classify({ isBlocked: true, moderation: 'approved' }).status).toBe('excluded');
     expect(classify({ themeSlugs: ['erotic'], moderation: 'approved' }).status).toBe('excluded');
     expect(classify({ hasCover: false, moderation: 'approved' }).status).toBe('excluded');
+  });
+});
+
+describe('éditions, DLC et extensions', () => {
+  it('compare les titres (casse, ponctuation, chiffres romains)', () => {
+    expect(normalizeTitle("Baldur's Gate III")).toBe('baldur s gate 3');
+    expect(editionBase("Baldur's Gate 3: Digital Deluxe Edition")).toBe('baldur s gate 3');
+    expect(editionBase('Mass Effect: Andromeda - Super Deluxe Edition')).toBe('mass effect');
+    expect(editionBase('Portal')).toBeNull();
+  });
+
+  it('une édition d’un jeu connu n’est pas « peu connue » (R4)', () => {
+    const edition = { contentDescriptors: ['Strong Sexual Content'], votes: 8 };
+    expect(classify(edition).status).toBe('quarantine');
+    expect(classify({ ...edition, baseVotes: 1644 }).status).toBe('eligible');
+  });
+
+  it('garde DLC notés et extensions, écarte les petits DLC', () => {
+    expect(classify({ gameType: 1, votes: 2 })).toEqual({
+      status: 'excluded',
+      reason: 'inclusion:minor_dlc',
+    });
+    const clean = { contentDescriptors: [] };
+    expect(classify({ ...clean, gameType: 1, votes: 5 }).status).toBe('eligible');
+    expect(classify({ ...clean, gameType: 2, votes: 0 }).status).toBe('eligible');
+    expect(classify({ ...clean, gameType: 4, votes: 0 }).status).toBe('eligible');
+    expect(classify({ gameType: 13 }).status).toBe('excluded');
+    expect([addonKind(1), addonKind(2), addonKind(4), addonKind(0)]).toEqual([
+      'dlc',
+      'expansion',
+      'expansion',
+      null,
+    ]);
   });
 });

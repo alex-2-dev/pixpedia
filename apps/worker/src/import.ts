@@ -3,7 +3,7 @@ import { syncRuns, type Db } from '@pixpedia/db';
 import { INCLUDED_GAME_TYPES, classifyGame } from '@pixpedia/shared';
 import type { IgdbClient } from './igdb/client';
 import { GAME_FIELDS, type IgdbGame, type IgdbTimeToBeat } from './igdb/types';
-import { normalizeGame, type ReferenceData } from './normalize';
+import { baseVotesOf, normalizeGame, type ReferenceData } from './normalize';
 import { importReferences, loadReferenceData } from './references';
 import { countStatus, emptyReport, formatReport, type RunReport } from './report';
 import { latestIgdbUpdate, upsertGames } from './repository';
@@ -17,18 +17,25 @@ export interface RunOptions {
   limit?: number;
   /** Reprendre un import complet après cet id IGDB. */
   afterId?: number;
+  /** Import complet limité à ces types IGDB (ex. ajouter les DLC sans tout réimporter). */
+  gameTypes?: readonly number[];
   /** Code de la série brouillon à recalculer en fin d'import, `null` pour ne pas la calculer. */
   seriesCode: string | null;
   log: (m: string) => void;
 }
 
 /** Filtre APICalypse d'une page de jeux. */
-export function gamesWhere(kind: RunOptions['kind'], afterId: number, since: Date | null): string {
+export function gamesWhere(
+  kind: RunOptions['kind'],
+  afterId: number,
+  since: Date | null,
+  gameTypes: readonly number[] = INCLUDED_GAME_TYPES,
+): string {
   if (kind === 'incremental') {
     // En incrémental on prend tout ce qui a bougé, pour pouvoir aussi exclure un jeu.
     return `where updated_at > ${Math.floor((since as Date).getTime() / 1000)} & id > ${afterId}`;
   }
-  return `where id > ${afterId} & game_type = (${INCLUDED_GAME_TYPES.join(',')}) & cover != null`;
+  return `where id > ${afterId} & game_type = (${gameTypes.join(',')}) & cover != null`;
 }
 
 async function fetchTimeToBeat(igdb: IgdbClient, ids: number[]): Promise<Map<number, number>> {
@@ -40,8 +47,12 @@ async function fetchTimeToBeat(igdb: IgdbClient, ids: number[]): Promise<Map<num
   return new Map(rows.filter((r) => r.normally).map((r) => [r.game_id, r.normally as number]));
 }
 
-/** Les jeux exclus comme « non sortis » dont la date est passée sont reclassés depuis la base. */
-async function reclassifyReleased(db: Db, refs: ReferenceData): Promise<number> {
+/**
+ * Reclasse depuis la base, sans rappeler IGDB : jeux « non sortis » dont la date est passée, et
+ * jeux en quarantaine (une décision de modérateur, ou leur jeu de base devenu connu, peuvent
+ * les en sortir). `cli reclassify` le lance à la demande.
+ */
+export async function reclassifyFromDb(db: Db, refs: ReferenceData): Promise<number> {
   const { rows } = await db.execute<{
     id: number;
     name: string;
@@ -51,16 +62,18 @@ async function reclassifyReleased(db: Db, refs: ReferenceData): Promise<number> 
     keywords: string[];
     content_descriptors: string[];
     esrb_adults_only: boolean;
+    parent_game_id: number | null;
     total_rating_count: number;
     platform_ids: number[];
     theme_ids: number[];
   }>(sql`
     select g.id, g.name, g.game_type, g.first_release_date, g.cover_image_id, g.keywords,
-           g.content_descriptors, g.esrb_adults_only, g.total_rating_count,
+           g.content_descriptors, g.esrb_adults_only, g.total_rating_count, g.parent_game_id,
            coalesce((select array_agg(platform_id) from game_platforms where game_id = g.id), '{}') as platform_ids,
            coalesce((select array_agg(theme_id) from game_themes where game_id = g.id), '{}') as theme_ids
     from games g
-    where g.status_reason = 'inclusion:unreleased' and g.first_release_date <= current_date
+    where (g.status_reason = 'inclusion:unreleased' and g.first_release_date <= current_date)
+       or g.status = 'quarantine'
   `);
   for (const g of rows) {
     const c = classifyGame({
@@ -76,6 +89,7 @@ async function reclassifyReleased(db: Db, refs: ReferenceData): Promise<number> 
       votes: g.total_rating_count,
       isBlocked: refs.blockedIds.has(g.id),
       moderation: refs.moderation.get(g.id) ?? null,
+      baseVotes: baseVotesOf(g.name, g.parent_game_id, refs),
     });
     await db.execute(sql`
       update games set status = ${c.status}, status_reason = ${c.reason}, is_drawable = ${c.status === 'eligible'}
@@ -112,7 +126,7 @@ export async function runImport(db: Db, igdb: IgdbClient, opts: RunOptions): Pro
     const fetchPage = (afterId: number, size: number) => {
       const p = igdb.query<IgdbGame>(
         'games',
-        `fields ${GAME_FIELDS}; ${gamesWhere(opts.kind, afterId, since)}; sort id asc; limit ${size};`,
+        `fields ${GAME_FIELDS}; ${gamesWhere(opts.kind, afterId, since, opts.gameTypes)}; sort id asc; limit ${size};`,
       );
       // Préchargée : l'erreur sera relevée au `await`, pas en rejet non géré.
       p.catch(() => {});
@@ -144,7 +158,7 @@ export async function runImport(db: Db, igdb: IgdbClient, opts: RunOptions): Pro
       opts.log(`  … ${report.fetched} jeux traités (dernier id ${lastId})`);
     }
 
-    report.reclassified = await reclassifyReleased(db, refs);
+    report.reclassified = await reclassifyFromDb(db, refs);
     if (opts.seriesCode) report.series = await printSeries(db, opts.seriesCode, opts.log);
   } catch (err) {
     report.durationMs = Date.now() - started;

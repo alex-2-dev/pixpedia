@@ -34,5 +34,6 @@ export function toCardData(v: CardView & CopyInfo): CardData {
     obtainedAt: v.obtainedAt,
     variant: 'normal',
     discovered: v.discovered ?? false,
+    addon: v.addon ?? null,
   };
 }

@@ -49,7 +49,12 @@ function parts(d: CardData, R: RarityStyle, o: PartsOptions = {}) {
         <Logo size={16} />
       </div>
     ),
-    tags: <div className="f-tags">{d.isNew && <span className="f-new">NEW</span>}</div>,
+    tags: (
+      <div className="f-tags">
+        {d.isNew && <span className="f-new">NEW</span>}
+        {d.addon && <span className="f-addon">{d.addon === 'dlc' ? 'DLC' : 'EXTENSION'}</span>}
+      </div>
+    ),
     name: d.name.toUpperCase(),
     meta,
     stats: (

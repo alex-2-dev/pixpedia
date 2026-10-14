@@ -3,7 +3,8 @@ import { desc, sql } from 'drizzle-orm';
 import { createDb, series, users } from '@pixpedia/db';
 import { loadIgdbEnv } from './config';
 import { IgdbClient } from './igdb/client';
-import { runImport } from './import';
+import { reclassifyFromDb, runImport } from './import';
+import { loadReferenceData } from './references';
 import { rebuildShopPacks } from './pool';
 import { probe } from './probe';
 import { formatReport, emptyReport } from './report';
@@ -15,11 +16,12 @@ const DEFAULT_SERIES = 'S0';
 
 const USAGE = `Usage : cli <commande> [options]
   probe                         Vérifie l'accès IGDB et affiche les valeurs utiles aux filtres
-  import [--limit N] [--after-id N] [--no-series]
+  import [--limit N] [--after-id N] [--types 1,2,4] [--no-series]
                                 Import complet du catalogue (pagination par id)
   sync [--no-series]            Synchronisation incrémentale (updated_at)
   series [--code S0]            Recalcule une série brouillon (rareté + stats figées)
   shop                          Régénère les packs de la boutique (un par set assez grand)
+  reclassify                    Reclasse la quarantaine et les jeux sortis, sans appeler IGDB
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   schedule                      Lance la sync incrémentale chaque jour à WORKER_SYNC_HOUR`;
 
@@ -50,6 +52,7 @@ async function main(): Promise<void> {
       'no-series': { type: 'boolean', default: false },
       code: { type: 'string', default: DEFAULT_SERIES },
       remove: { type: 'boolean', default: false },
+      types: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -77,6 +80,7 @@ async function main(): Promise<void> {
           kind: 'full',
           limit: intOption(values.limit, 'limit'),
           afterId: intOption(values['after-id'], 'after-id'),
+          gameTypes: values.types?.split(',').map((t) => intOption(t.trim(), 'types') as number),
           seriesCode,
           log,
         });
@@ -99,6 +103,11 @@ async function main(): Promise<void> {
           return rebuildShopPacks(tx, latest.id);
         });
         log(`Boutique : ${n} packs actifs.`);
+        break;
+      }
+      case 'reclassify': {
+        const n = await reclassifyFromDb(db, await loadReferenceData(db));
+        log(`${n} jeux reclassés (quarantaine et sorties passées).`);
         break;
       }
       case 'admin': {

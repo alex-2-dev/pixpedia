@@ -27,8 +27,9 @@ const TABS: [Tab, string][] = [
   ['stats', 'Équilibrage'],
   ['log', 'Journal'],
 ];
-const ACTION_LABEL: Record<ModerationAction | 'odds', string> = {
+const ACTION_LABEL: Record<ModerationAction | 'odds' | 'review_all', string> = {
   odds: 'Taux de drop modifiés',
+  review_all: 'Revue validée en bloc',
   approve: 'Valider',
   quarantine: 'Quarantaine',
   exclude: 'Exclure',
@@ -67,7 +68,7 @@ interface QuarantinedGame {
 type ReviewCard = CardView & { verdict: 'ok' | 'problem' | null; discovered: boolean };
 interface LogEntry {
   id: number;
-  action: ModerationAction | 'odds';
+  action: ModerationAction | 'odds' | 'review_all';
   game: string | null;
   admin: string;
   details: { reason: string | null; previousStatus: string } | null;

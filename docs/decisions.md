@@ -2,6 +2,13 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-14 — DLC, extensions et éditions en quarantaine
+
+- **Revue Boss et plus** : validée en bloc à la demande d'Alexis (1 725 cartes, journal `review_all`).
+- **Éditions en quarantaine** (Baldur's Gate 3 Digital Deluxe, Mass Effect Andromeda Deluxe, GTA V Premium, Watch Dogs Vigilante…) : la règle R4 (contenu sexuel + moins de 10 votes) les attrapait parce qu'une édition a peu de votes à elle. Une édition (« Jeu : Édition », « Jeu - Édition ») et un DLC comptent maintenant les votes de leur jeu de base (`baseVotes`, titres comparés par `normalizeTitle`, chiffres romains compris ; jeu principal IGDB `parent_game`). La quarantaine est reclassée à chaque import (`reclassifyFromDb`, ou `pnpm worker:reclassify`). Restent en quarantaine les vrais contenus adultes (mots-clés) et 8 jeux obscurs.
+- **DLC et extensions** : types IGDB 1 (DLC), 2 (extension) et 4 (extension autonome) ajoutés. Toutes les extensions sont gardées ; les DLC seulement à partir de 5 votes (`MIN_DLC_VOTES`, sinon `inclusion:minor_dlc`) : sur 10 320 DLC, la plupart sont des costumes ou des objets. Packs (skins, musiques), épisodes et saisons restent exclus. Badge « DLC » / « EXTENSION » sur la carte, « Extension de _jeu_ » avec lien sur la fiche (`games.parent_game_id`). Import ciblé : `pnpm worker:import --types 1,2,4`.
+- En dev : 2 215 DLC et extensions éligibles, série S0 passée de 196 165 à 198 409 cartes. La série étant un brouillon, les seuils de rareté (percentiles) bougent un peu : quelques cartes existantes peuvent changer de rareté.
+
 ## 2026-10-14 — Phase 7 : bêta fermée
 
 - **Inscription sur invitation** : `REGISTRATION_MODE=invite` (prod, `docker-compose.prod.yml`) ; codes `PIX-XXXX-XXXX` créés dans le back-office (nombre d'inscriptions, expiration, note), vérifiés et consommés dans la transaction d'inscription ; lien d'invitation `?invitation=CODE` qui pré-remplit le formulaire. Les comptes existants ne sont pas touchés. `GET /auth/config` dit au formulaire s'il faut un code.

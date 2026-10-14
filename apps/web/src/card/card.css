@@ -632,3 +632,14 @@
     animation: none;
   }
 }
+
+/* Contenu additionnel : DLC ou extension d'un jeu. */
+.f-addon {
+  font-family: Silkscreen, monospace;
+  font-size: 8px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #120e1a;
+  color: #ffd23f;
+  border: 1px solid #ffd23f;
+}

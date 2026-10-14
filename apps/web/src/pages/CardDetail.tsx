@@ -180,6 +180,16 @@ export function CardDetail() {
           {card.number} · Série {card.seriesCode} · {card.rarityLabel} · {card.familyLabel}
         </p>
         <h1>{card.name}</h1>
+        {card.parentGame && (
+          <p className="px-label" data-testid="parent-game">
+            {card.addon === 'dlc' ? 'DLC de ' : 'Extension de '}
+            {card.parentGame.cardId ? (
+              <Link to={`/carte/${card.parentGame.cardId}`}>{card.parentGame.name}</Link>
+            ) : (
+              card.parentGame.name
+            )}
+          </p>
+        )}
         <p className="muted">{[card.year, card.developer].filter(Boolean).join(' · ')}</p>
         {card.summary && <p className="summary">{card.summary}</p>}
         {card.platforms.length > 0 && (

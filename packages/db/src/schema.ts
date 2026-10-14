@@ -20,12 +20,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type {
-  Preferences,
-  FinishOdds,
-  RarityParams,
-  SlotOdds,
-} from '@pixpedia/shared';
+import type { Preferences, FinishOdds, RarityParams, SlotOdds } from '@pixpedia/shared';
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -65,6 +60,8 @@ export const games = pgTable(
     releaseDecade: smallint('release_decade'),
     coverImageId: text('cover_image_id'),
     gameType: smallint('game_type'),
+    /** Jeu principal d'un DLC ou d'une extension (id IGDB, pas de clé étrangère : il peut manquer). */
+    parentGameId: integer('parent_game_id'),
     totalRating: real('total_rating'),
     totalRatingCount: integer('total_rating_count').notNull().default(0),
     timeToBeatSec: integer('time_to_beat_sec'),
@@ -241,7 +238,9 @@ export const reports = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('reports_open_unique').on(t.userId, t.gameId).where(sql`${t.status} = 'open'`),
+    uniqueIndex('reports_open_unique')
+      .on(t.userId, t.gameId)
+      .where(sql`${t.status} = 'open'`),
     index('reports_game_idx').on(t.gameId, t.status),
     check('reports_reason_check', sql`${t.reason} in ('sexual', 'cover', 'wrong_info', 'other')`),
     check('reports_status_check', sql`${t.status} in ('open', 'accepted', 'dismissed')`),
@@ -564,7 +563,10 @@ export const users = pgTable(
      * Préférences partagées entre les appareils : derniers tri, filtres et recherche de chaque
      * liste (Codex, sets, détail d'un set, catalogue) et menu replié.
      */
-    preferences: jsonb('preferences').$type<Preferences>().notNull().default(sql`'{}'::jsonb`),
+    preferences: jsonb('preferences')
+      .$type<Preferences>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     /** Premier Hall of Fame vu : le saut de son animation est bloqué 1,5 s la première fois. */
     firstHofSeenAt: timestamptz('first_hof_seen_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),

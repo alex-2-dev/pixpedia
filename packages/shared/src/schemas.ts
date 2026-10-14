@@ -170,6 +170,10 @@ export interface CardView {
   hp: number;
   spd: number;
   coverUrl: string | null;
+  /** Contenu additionnel : « dlc » ou « expansion », `null` pour un jeu. */
+  addon: 'dlc' | 'expansion' | null;
+  /** Jeu principal d'un DLC ou d'une extension, avec sa carte s'il en a une. */
+  parentGame: { name: string; cardId: number | null } | null;
 }
 
 /** Numéro de collection affiché sur la carte, ex. 655 → « #0655 ». */

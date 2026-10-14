@@ -12,6 +12,8 @@ const refs: ReferenceData = {
   ]),
   blockedIds: new Set([666]),
   moderation: new Map(),
+  votesByTitle: new Map([['portal', 5000]]),
+  votesById: new Map([[72, 5000]]),
 };
 const now = new Date('2026-10-12T00:00:00Z');
 
