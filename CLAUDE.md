@@ -9,7 +9,7 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
 - Les paquets internes exportent leur `src/*.ts` directement (pas de build), exécutés via `tsx`.
 - Dev : `docker compose up` (pnpm install sur l'hôte avant). Ports hôte : Postgres 5436, API 3014, web 5186.
 - **Prod en ligne** : https://alex2-server.fr/pixpedia/ via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : `docker compose -f docker-compose.prod.yml up -d --build`. Ne jamais tester avec des comptes dans la base de prod sans les supprimer ensuite.
-- `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm worker:{probe,import,sync,series}`, `pnpm db:{generate,migrate}`.
+- `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm worker:{probe,import,sync,series,shop,admin}`, `pnpm db:{generate,migrate}`.
 - Toute logique de calcul va dans `packages/shared`, en fonctions pures, **avec tests Vitest**.
 - Tests d'intégration API sur la base `pixpedia_test` (`TEST_DATABASE_URL`), regroupés dans `apps/api/src/*.int.test.ts`.
 - Schéma : `packages/db/src/schema.ts` puis `pnpm db:generate`. Jamais de modification manuelle de la base en prod.
@@ -36,6 +36,9 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
   L'Arène ne se recycle pas ; le dernier exemplaire, les doublons marqués pour l'échange (`for_trade`) et les exemplaires
   verrouillés (`locked_quantity`) non plus.
 - Exclusion du contenu sexuel (spec §4) : `eligible` / `quarantine` / `excluded`, en cas de doute quarantaine.
+  **Modération** (phase 6) : signalements (`reports`, quarantaine auto au 3e), décisions gardées aux réimports
+  (`game_moderation` lu par `classifyGame`, exclusion via `blocked_games`), effet immédiat (le tirage saute les jeux non
+  éligibles). Back-office `/admin` (rôle donné par `pnpm worker:admin <pseudo>`), journal `moderation_log`.
 
 ## Argent — non négociable
 

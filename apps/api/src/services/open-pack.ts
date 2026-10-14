@@ -2,11 +2,9 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   cards,
   currencyLedger,
-  drawPool,
   drawPoolCounts,
   packOpenings,
   packTypes,
-  setCards,
   setDrawCounts,
   sets,
   userCards,
@@ -156,28 +154,21 @@ export async function openPack(
             .where(eq(drawPoolCounts.packTypeId, type.id))
       ).map((c) => [c.rarity as Rarity, c.n]),
     );
+    // Un jeu retiré par la modération (quarantaine, exclusion) depuis le dernier calcul de
+    // série n'est jamais tiré : la case est ignorée et on retire au sort.
     const cardAt = async (rarity: Rarity, idx: number) => {
-      const [row] = setId
-        ? await tx
-            .select({ cardId: setCards.cardId })
-            .from(setCards)
-            .where(
-              and(
-                eq(setCards.setId, setId),
-                eq(setCards.rarity, rarity),
-                eq(setCards.drawIdx, idx),
-              ),
-            )
-        : await tx
-            .select({ cardId: drawPool.cardId })
-            .from(drawPool)
-            .where(
-              and(
-                eq(drawPool.packTypeId, type.id),
-                eq(drawPool.rarity, rarity),
-                eq(drawPool.idx, idx),
-              ),
-            );
+      const { rows } = await tx.execute<{ card_id: number }>(
+        setId
+          ? sql`select sc.card_id from set_cards sc
+                join cards c on c.id = sc.card_id join games g on g.id = c.game_id
+                where sc.set_id = ${setId} and sc.rarity = ${rarity} and sc.draw_idx = ${idx}
+                  and g.status = 'eligible'`
+          : sql`select dp.card_id from draw_pool dp
+                join cards c on c.id = dp.card_id join games g on g.id = c.game_id
+                where dp.pack_type_id = ${type.id} and dp.rarity = ${rarity} and dp.idx = ${idx}
+                  and g.status = 'eligible'`,
+      );
+      const row = rows[0] ? { cardId: rows[0].card_id } : undefined;
       return row;
     };
 

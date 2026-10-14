@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { blockedGames, genres, platforms, themes, type Db } from '@pixpedia/db';
+import { blockedGames, gameModeration, genres, platforms, themes, type Db } from '@pixpedia/db';
 import { platformFamily } from '@pixpedia/shared';
 import type { IgdbClient } from './igdb/client';
 import type { IgdbPlatform, IgdbRef } from './igdb/types';
@@ -80,11 +80,14 @@ export async function importReferences(db: Db, igdb: IgdbClient) {
 
 /** Charge les références depuis la base pour normaliser les jeux. */
 export async function loadReferenceData(db: Db): Promise<ReferenceData> {
-  const [plats, gens, thms, blocked] = await Promise.all([
+  const [plats, gens, thms, blocked, decisions] = await Promise.all([
     db.select({ id: platforms.id, isOfficial: platforms.isOfficial }).from(platforms),
     db.select({ id: genres.id }).from(genres),
     db.select({ id: themes.id, slug: themes.slug }).from(themes),
     db.select({ id: blockedGames.gameId }).from(blockedGames),
+    db
+      .select({ id: gameModeration.gameId, decision: gameModeration.decision })
+      .from(gameModeration),
   ]);
   return {
     officialPlatformIds: new Set(plats.filter((p) => p.isOfficial).map((p) => p.id)),
@@ -92,5 +95,10 @@ export async function loadReferenceData(db: Db): Promise<ReferenceData> {
     knownGenreIds: new Set(gens.map((g) => g.id)),
     themeSlugById: new Map(thms.map((t) => [t.id, t.slug])),
     blockedIds: new Set(blocked.map((b) => b.id)),
+    moderation: new Map(
+      decisions
+        .filter((d) => d.decision === 'approved' || d.decision === 'quarantine')
+        .map((d) => [d.id, d.decision as 'approved' | 'quarantine']),
+    ),
   };
 }

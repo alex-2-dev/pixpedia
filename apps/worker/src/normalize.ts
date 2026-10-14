@@ -7,6 +7,8 @@ export interface ReferenceData {
   knownGenreIds: ReadonlySet<number>;
   themeSlugById: ReadonlyMap<number, string>;
   blockedIds: ReadonlySet<number>;
+  /** Décisions des modérateurs (`game_moderation`), gardées à chaque réimport. */
+  moderation: ReadonlyMap<number, 'approved' | 'quarantine'>;
 }
 
 export interface GameRecord {
@@ -84,6 +86,7 @@ export function normalizeGame(
       contentDescriptors,
       votes: totalRatingCount,
       isBlocked: refs.blockedIds.has(g.id),
+      moderation: refs.moderation.get(g.id) ?? null,
     },
     now,
   );

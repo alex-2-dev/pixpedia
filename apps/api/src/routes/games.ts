@@ -17,7 +17,8 @@ export const gamesRoutes =
 
       // Jeux éligibles, avec la carte de leur série la plus récente.
       const { rows } = await db.execute<GameSearchRow & Record<string, unknown>>(sql`
-        select g.id, g.name, g.slug, g.first_release_date, g.cover_image_id, g.developer_name,
+        select g.id, g.name, g.slug, g.first_release_date,
+               case when gm.cover_hidden then null else g.cover_image_id end as cover_image_id, g.developer_name,
                g.total_rating, g.total_rating_count,
                c.id as card_id, s.code as series_code, c.rarity, c.family,
                c.atk, c.def, c.hp, c.spd, c.score_at_print
@@ -26,6 +27,7 @@ export const gamesRoutes =
           select * from cards where cards.game_id = g.id order by cards.series_id desc limit 1
         ) c on true
         left join series s on s.id = c.series_id
+        left join game_moderation gm on gm.game_id = g.id
         where g.status = 'eligible'
           and (g.name ilike ${pattern} or g.name % ${search})
         order by (g.name ilike ${`${escapeLike(search)}%`}) desc,

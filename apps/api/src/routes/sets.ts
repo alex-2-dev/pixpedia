@@ -154,6 +154,8 @@ export const setsRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
         show
       ],
       f.rarity ? sql`and c.rarity in ${f.rarity}` : sql``,
+      // Jeu retiré par la modération : visible seulement par ceux qui le possèdent.
+      sql`and (g.status = 'eligible' or o.card_id is not null)`,
       f.q && f.q.length >= 2 ? sql`and ${nameMatches(sql`g.name`, f.q)}` : sql``,
     ];
     const sort = f.sort ?? 'number';

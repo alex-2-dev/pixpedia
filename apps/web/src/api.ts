@@ -59,6 +59,8 @@ export interface Me {
   serverTime: string;
   id: number;
   username: string;
+  /** `admin` : accès au back-office de modération. */
+  role: 'player' | 'admin';
   countryCode: string;
   emailVerified: boolean;
   packsAvailable: number;

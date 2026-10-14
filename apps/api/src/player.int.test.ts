@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   cards,
   createDb,
@@ -749,6 +749,161 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       } finally {
         await db.execute(sql`delete from pack_types where code = 'genre-bonus'`);
       }
+    });
+  });
+
+  describe('modération (phase 6)', () => {
+    afterEach(async () => {
+      await db.execute(
+        sql`truncate reports, card_reviews, moderation_log, blocked_games, game_moderation`,
+      );
+      await db.execute(
+        sql`update games set status = 'eligible', status_reason = null, is_drawable = true`,
+      );
+    });
+    const firstStarter = async () =>
+      (
+        await db.execute<{ card_id: number; game_id: number }>(
+          sql`select id as card_id, game_id from cards where rarity = 'starter' order by id limit 1`,
+        )
+      ).rows[0]!;
+    const report = (cookie: string, gameId: number, reason = 'sexual') =>
+      app.inject({
+        method: 'POST',
+        url: `/games/${gameId}/report`,
+        headers: { cookie },
+        payload: { reason, comment: 'pas pour un jeu tout public' },
+      });
+    const admin = async () => {
+      const cookie = await register({ ...account, username: 'Modo', email: 'modo@hyrule.fr' });
+      await db.execute(sql`update users set role = 'admin' where username = 'Modo'`);
+      return cookie;
+    };
+
+    it('signalement : un par joueur, quarantaine automatique au 3e, plus jamais tiré', async () => {
+      const { card_id, game_id } = await firstStarter();
+      expect((await report('', game_id)).statusCode).toBe(401);
+      const players = [
+        await register(),
+        await register({ ...account, username: 'Zelda', email: 'zelda@hyrule.fr' }),
+        await register({ ...account, username: 'Ganon', email: 'ganon@hyrule.fr' }),
+      ];
+      expect((await report(players[0]!, game_id)).statusCode).toBe(201);
+      expect((await report(players[0]!, game_id)).json()).toEqual({ error: 'already_reported' });
+      expect((await report(players[0]!, game_id, 'spam')).statusCode).toBe(400);
+      expect((await report(players[1]!, game_id, 'cover')).json()).toEqual({
+        reported: true,
+        quarantined: false,
+      });
+      expect((await report(players[2]!, game_id)).json()).toEqual({
+        reported: true,
+        quarantined: true,
+      });
+      const { rows } = await db.execute(sql`
+        select g.status, g.status_reason, gm.decision,
+               (select count(*)::int from reports where game_id = g.id and status = 'open') as open
+        from games g join game_moderation gm on gm.game_id = g.id where g.id = ${game_id}`);
+      expect(rows[0]).toEqual({
+        status: 'quarantine',
+        status_reason: 'moderation:reports',
+        decision: 'quarantine',
+        open: 3,
+      });
+      // Le premier tirage visait cette carte : elle est sautée, sans attendre le calcul de série.
+      counter = 0;
+      const drawn = (await open(players[0]!)).json().cards;
+      expect(drawn.map((c: { cardId: number }) => c.cardId)).not.toContain(card_id);
+    });
+
+    it('back-office réservé aux admins ; exclure, valider, masquer la jaquette, journal', async () => {
+      const { card_id, game_id } = await firstStarter();
+      const player = await register();
+      await report(player, game_id, 'cover');
+      expect(
+        (await app.inject({ url: '/admin/reports', headers: { cookie: player } })).statusCode,
+      ).toBe(403);
+      const modo = await admin();
+      const listed = (
+        await app.inject({ url: '/admin/reports', headers: { cookie: modo } })
+      ).json();
+      expect(listed.games).toEqual([
+        expect.objectContaining({
+          gameId: game_id,
+          count: 1,
+          reports: [expect.objectContaining({ reason: 'cover' })],
+        }),
+      ]);
+
+      const decide = (gameId: number, action: string, reason?: string) =>
+        app.inject({
+          method: 'POST',
+          url: `/admin/games/${gameId}/decision`,
+          headers: { cookie: modo },
+          payload: { action, reason },
+        });
+      await db.execute(sql`update games set cover_image_id = 'co1abc' where id = ${game_id}`);
+      expect((await decide(game_id, 'hide_cover')).json()).toEqual({
+        status: 'eligible',
+        coverHidden: true,
+      });
+      expect((await app.inject({ url: `/cards/${card_id}` })).json().coverUrl).toBeNull();
+      expect(
+        (await app.inject({ url: '/admin/reports', headers: { cookie: modo } })).json().games,
+      ).toEqual([]);
+
+      expect((await decide(game_id, 'quarantine')).json().status).toBe('quarantine');
+      const quarantine = (
+        await app.inject({ url: '/admin/quarantine', headers: { cookie: modo } })
+      ).json();
+      expect(quarantine.games.map((g: { gameId: number }) => g.gameId)).toContain(game_id);
+      expect((await decide(game_id, 'approve')).json().status).toBe('eligible');
+
+      const other = game_id + 1;
+      expect((await decide(other, 'exclude', 'jaquette pornographique')).json().status).toBe(
+        'excluded',
+      );
+      const blocked = await db.execute(
+        sql`select reason from blocked_games where game_id = ${other}`,
+      );
+      expect(blocked.rows).toEqual([{ reason: 'jaquette pornographique' }]);
+      expect((await decide(99999, 'approve')).statusCode).toBe(404);
+
+      const log = (await app.inject({ url: '/admin/log', headers: { cookie: modo } })).json();
+      expect(log.entries.map((e: { action: string }) => e.action)).toEqual([
+        'exclude',
+        'approve',
+        'quarantine',
+        'hide_cover',
+      ]);
+      expect(log.entries[0]).toMatchObject({ admin: 'Modo', gameId: other });
+    });
+
+    it('revue initiale des cartes Boss et plus : progression, « Problème » met en quarantaine', async () => {
+      const modo = await admin();
+      const summary = async () =>
+        (await app.inject({ url: '/admin/summary', headers: { cookie: modo } })).json();
+      const before = await summary();
+      expect(before.review).toEqual({ total: 3 + 2, done: 0 });
+      const page = (await app.inject({ url: '/admin/review', headers: { cookie: modo } })).json();
+      expect(page.cards[0].rarity).toBe('final');
+      const [first, second] = page.cards as { cardId: number; gameId: number }[];
+      const review = (cardId: number, verdict: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/admin/review',
+          headers: { cookie: modo },
+          payload: { cardId, verdict },
+        });
+      expect((await review(first!.cardId, 'ok')).statusCode).toBe(200);
+      expect((await review(second!.cardId, 'problem')).statusCode).toBe(200);
+      const after = await summary();
+      // La carte à problème sort de la revue (jeu en quarantaine) : 4 cartes, 1 revue.
+      expect(after.review).toEqual({ total: 4, done: 1 });
+      expect(after.quarantine).toBe(1);
+      const pending = (
+        await app.inject({ url: '/admin/review', headers: { cookie: modo } })
+      ).json();
+      expect(pending.total).toBe(3);
     });
   });
 

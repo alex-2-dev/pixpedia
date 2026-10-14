@@ -2,6 +2,14 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-14 — Phase 6 : modération
+
+- **Signalement** (`POST /games/:id/report`, bouton « Signaler ce jeu » sur la fiche) : motifs contenu sexuel ou inapproprié, jaquette, information fausse, autre ; un signalement ouvert par joueur et par jeu, 10 par heure. Au 3e signalement de joueurs différents (`REPORT_QUARANTINE_THRESHOLD`), quarantaine automatique ; les signalements restent ouverts pour qu'un modérateur tranche.
+- **Décisions gardées aux réimports** : `game_moderation` (`approved` lève la quarantaine automatique des règles R3/R4, `quarantine` la force, `cover_hidden` remplace la jaquette par le visuel neutre) lue par le worker et passée à `classifyGame` ; l'exclusion passe par `blocked_games` (raison et auteur). Les règles d'exclusion et d'inclusion restent prioritaires sur toute décision.
+- **Effet immédiat** : la décision change `games.status` tout de suite ; le tirage ignore les jeux non éligibles (case ignorée, nouveau tirage) sans attendre le calcul de série ; les sets les masquent sauf à ceux qui les possèdent ; les exemplaires possédés restent dans les classeurs.
+- **Back-office** `/admin` (rôle `admin`, donné par `pnpm worker:admin <pseudo>`, jamais à la main) : signalements regroupés par jeu, quarantaine (les plus connus d'abord), revue initiale des cartes Boss et plus (« OK » / « Problème », progression), journal `moderation_log`. Jaquettes floutées par défaut dans le back-office.
+- Les 867 jeux en quarantaine et les 1 725 cartes Boss et plus de la prod restent à revoir à la main avant la bêta.
+
 ## 2026-10-14 — Boutique d'éclats
 
 - Validé avec Alexis : une page Boutique et un pack par set assez grand, prix « option B » (plus de 1 000 cartes : 75 éclats ; 200 à 1 000 : 100 ; moins de 200 : 150). 356 packs en dev (6 décennies, 51 années, 23 genres, 21 thèmes, 58 plateformes, 64 franchises, 71 développeurs, 62 éditeurs).

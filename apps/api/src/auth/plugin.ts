@@ -22,3 +22,9 @@ export const authPlugin = fp<{ db: Db }>(async (app, { db }) => {
 export async function requireUser(req: FastifyRequest, reply: FastifyReply) {
   if (!req.user) return reply.code(401).send({ error: 'unauthenticated' });
 }
+
+/** preHandler du back-office : admins seulement (rôle donné par `pnpm worker:admin`). */
+export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
+  if (!req.user) return reply.code(401).send({ error: 'unauthenticated' });
+  if (req.user.role !== 'admin') return reply.code(403).send({ error: 'forbidden' });
+}

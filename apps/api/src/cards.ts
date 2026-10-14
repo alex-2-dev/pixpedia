@@ -57,7 +57,7 @@ export async function loadCardViews(db: Db, cardIds: number[]): Promise<Map<numb
   if (!cardIds.length) return new Map();
   const { rows } = await db.execute<CardViewRow>(sql`
     select c.id as card_id, c.number, g.id as game_id, s.code as series_code, g.name, g.first_release_date::text,
-           g.cover_image_id, c.rarity, c.family, c.atk, c.def, c.hp, c.spd,
+           case when gm.cover_hidden then null else g.cover_image_id end as cover_image_id, c.rarity, c.family, c.atk, c.def, c.hp, c.spd,
            (select coalesce(p.abbreviation, p.name) from game_platforms gp
               join platforms p on p.id = gp.platform_id
              where gp.game_id = g.id and p.is_official
@@ -65,6 +65,7 @@ export async function loadCardViews(db: Db, cardIds: number[]): Promise<Map<numb
     from cards c
     join games g on g.id = c.game_id
     join series s on s.id = c.series_id
+    left join game_moderation gm on gm.game_id = g.id
     where c.id = any(${sql.param(cardIds)}::int[])
   `);
   return new Map(rows.map((r) => [r.card_id, toCardView(r)]));

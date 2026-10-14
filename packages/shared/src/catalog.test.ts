@@ -112,3 +112,26 @@ describe('findQuarantineKeyword', () => {
     expect(findQuarantineKeyword('r18 edition')).toBe('r18');
   });
 });
+
+describe('classifyGame : décisions des modérateurs', () => {
+  it('une validation lève la quarantaine automatique', () => {
+    expect(classify({ name: 'Hentai Quest' }).status).toBe('quarantine');
+    expect(classify({ name: 'Hentai Quest', moderation: 'approved' })).toEqual({
+      status: 'eligible',
+      reason: null,
+    });
+  });
+
+  it('une mise en quarantaine manuelle s’impose à un jeu sain', () => {
+    expect(classify({ moderation: 'quarantine' })).toEqual({
+      status: 'quarantine',
+      reason: 'moderation:manual',
+    });
+  });
+
+  it('les exclusions restent prioritaires sur toute décision', () => {
+    expect(classify({ isBlocked: true, moderation: 'approved' }).status).toBe('excluded');
+    expect(classify({ themeSlugs: ['erotic'], moderation: 'approved' }).status).toBe('excluded');
+    expect(classify({ hasCover: false, moderation: 'approved' }).status).toBe('excluded');
+  });
+});

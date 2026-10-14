@@ -12,6 +12,7 @@ import { api, errorMessage, type CardDetail as Detail, type PacksResponse } from
 import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
 import { CopyActions } from '../components/CopyActions';
+import { ReportButton } from '../components/ReportButton';
 import { RevealOverlay } from '../components/reveal/RevealOverlay';
 import { useSession } from '../session';
 import { useCardWidth } from '../useCardWidth';
@@ -162,6 +163,7 @@ export function CardDetail() {
             ▶ Voir l'animation
           </button>
         )}
+        <ReportButton gameId={card.gameId} name={card.name} />
       </div>
       {dropOpen && (
         <RevealOverlay

@@ -75,6 +75,7 @@ async function reclassifyReleased(db: Db, refs: ReferenceData): Promise<number> 
       contentDescriptors: g.content_descriptors,
       votes: g.total_rating_count,
       isBlocked: refs.blockedIds.has(g.id),
+      moderation: refs.moderation.get(g.id) ?? null,
     });
     await db.execute(sql`
       update games set status = ${c.status}, status_reason = ${c.reason}, is_drawable = ${c.status === 'eligible'}

@@ -16,6 +16,8 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/reglages', label: 'Profil', icon: 'navProfile' },
 ];
 
+const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
+
 type Mode = 'desktop' | 'tablet' | 'mobile';
 
 function useMode(): Mode {
@@ -97,9 +99,12 @@ function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean })
 }
 
 function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { me } = useSession();
+  // Back-office : visible des admins seulement.
+  const links = me?.role === 'admin' ? [...LINKS, ADMIN_LINK] : LINKS;
   return (
     <nav aria-label="Menu principal" className="sb-nav">
-      {LINKS.map((l) => (
+      {links.map((l) => (
         <NavLink
           key={l.to}
           to={l.to}

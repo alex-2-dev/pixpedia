@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth';
 import { gamesRoutes } from './routes/games';
 import { playerRoutes } from './routes/player';
 import { catalogueRoutes } from './routes/catalogue';
+import { moderationRoutes } from './routes/moderation';
 import { shopRoutes } from './routes/shop';
 import { setsRoutes } from './routes/sets';
 import { dropsRoutes } from './routes/drops';
@@ -58,6 +59,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   });
   await app.register(setsRoutes, { db: deps.db });
   await app.register(catalogueRoutes, { db: deps.db });
+  await app.register(moderationRoutes, { db: deps.db });
   await app.register(shopRoutes, { db: deps.db, now: deps.now });
   await app.register(dropsRoutes, { db: deps.db });
   await app.register(playerRoutes, {

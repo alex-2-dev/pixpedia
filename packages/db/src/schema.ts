@@ -193,6 +193,90 @@ export const blockedGames = pgTable('blocked_games', {
   createdAt: timestamptz('created_at').notNull().defaultNow(),
 });
 
+/* ---------- Modération (spec §4.4, phase 6) ---------- */
+
+/**
+ * Décision manuelle sur un jeu, gardée aux réimports : `approved` lève la quarantaine
+ * automatique, `quarantine` la force ; `cover_hidden` remplace la jaquette par un visuel neutre.
+ * Une exclusion passe par `blocked_games`.
+ */
+export const gameModeration = pgTable(
+  'game_moderation',
+  {
+    gameId: integer('game_id')
+      .primaryKey()
+      .references(() => games.id),
+    decision: text('decision'),
+    coverHidden: boolean('cover_hidden').notNull().default(false),
+    reason: text('reason'),
+    decidedBy: integer('decided_by'),
+    decidedAt: timestamptz('decided_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'game_moderation_decision_check',
+      sql`${t.decision} is null or ${t.decision} in ('approved', 'quarantine')`,
+    ),
+  ],
+);
+
+/** Signalement d'un jeu par un joueur : un par joueur et par jeu tant qu'il est ouvert. */
+export const reports = pgTable(
+  'reports',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    gameId: integer('game_id')
+      .notNull()
+      .references(() => games.id),
+    /** sexual | cover | wrong_info | other */
+    reason: text('reason').notNull(),
+    comment: text('comment'),
+    /** open | accepted | dismissed */
+    status: text('status').notNull().default('open'),
+    resolvedBy: integer('resolved_by'),
+    resolvedAt: timestamptz('resolved_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('reports_open_unique').on(t.userId, t.gameId).where(sql`${t.status} = 'open'`),
+    index('reports_game_idx').on(t.gameId, t.status),
+    check('reports_reason_check', sql`${t.reason} in ('sexual', 'cover', 'wrong_info', 'other')`),
+    check('reports_status_check', sql`${t.status} in ('open', 'accepted', 'dismissed')`),
+  ],
+);
+
+/** Revue initiale des cartes Boss et plus (spec §4.4) : une ligne par carte vue. */
+export const cardReviews = pgTable(
+  'card_reviews',
+  {
+    cardId: integer('card_id')
+      .primaryKey()
+      .references(() => cards.id),
+    /** ok | problem */
+    verdict: text('verdict').notNull(),
+    reviewedBy: integer('reviewed_by'),
+    reviewedAt: timestamptz('reviewed_at').notNull().defaultNow(),
+  },
+  (t) => [check('card_reviews_verdict_check', sql`${t.verdict} in ('ok', 'problem')`)],
+);
+
+/** Journal des actions de modération : qui, quoi, quand. */
+export const moderationLog = pgTable(
+  'moderation_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    adminId: integer('admin_id'),
+    action: text('action').notNull(),
+    gameId: integer('game_id'),
+    details: jsonb('details'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('moderation_log_created_idx').on(t.createdAt.desc())],
+);
+
 /* ---------- Séries et cartes (spec §7.1, raretés Pixpedia) ---------- */
 
 export const series = pgTable('series', {

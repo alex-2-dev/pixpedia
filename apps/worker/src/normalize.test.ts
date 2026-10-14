@@ -11,6 +11,7 @@ const refs: ReferenceData = {
     [42, 'erotic'],
   ]),
   blockedIds: new Set([666]),
+  moderation: new Map(),
 };
 const now = new Date('2026-10-12T00:00:00Z');
 

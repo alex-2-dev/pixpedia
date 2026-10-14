@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Login, Register } from './pages/Auth';
+import { Admin } from './pages/Admin';
 import { CardDetail } from './pages/CardDetail';
 import { Catalogue } from './pages/Catalogue';
 import { Collection } from './pages/Collection';
@@ -92,6 +93,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
               <Route path="sets" element={<Sets />} />
               <Route path="catalogue" element={<Catalogue />} />
               <Route path="boutique" element={<Shop />} />
+              <Route
+                path="admin"
+                element={
+                  <Private>
+                    <Admin />
+                  </Private>
+                }
+              />
               <Route path="sets/:type/:key" element={<SetDetail />} />
               {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
               {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}

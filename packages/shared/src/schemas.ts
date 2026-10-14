@@ -188,3 +188,41 @@ export const hofDropsQuerySchema = z.object({
   since: z.iso.datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
+
+/* ---------- Modération (spec §4.4) ---------- */
+
+export const REPORT_REASONS = ['sexual', 'cover', 'wrong_info', 'other'] as const;
+export const REPORT_REASON_LABELS: Record<(typeof REPORT_REASONS)[number], string> = {
+  sexual: 'Contenu sexuel ou inapproprié',
+  cover: 'Jaquette suggestive ou choquante',
+  wrong_info: 'Information fausse (nom, date, rareté…)',
+  other: 'Autre',
+};
+/** Signalements de joueurs différents qui mettent un jeu en quarantaine automatiquement. */
+export const REPORT_QUARANTINE_THRESHOLD = 3;
+
+export const reportSchema = z.object({
+  reason: z.enum(REPORT_REASONS),
+  comment: z.string().trim().max(500).optional(),
+});
+
+export const MODERATION_ACTIONS = [
+  'approve',
+  'quarantine',
+  'exclude',
+  'hide_cover',
+  'show_cover',
+  'dismiss',
+] as const;
+export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
+
+export const moderationDecisionSchema = z.object({
+  action: z.enum(MODERATION_ACTIONS),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const cardReviewSchema = z.object({
+  cardId: z.number().int().positive(),
+  verdict: z.enum(['ok', 'problem']),
+  reason: z.string().trim().max(300).optional(),
+});

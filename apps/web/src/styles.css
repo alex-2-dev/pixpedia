@@ -1274,3 +1274,74 @@ h2 {
 .shop-teaser h2 {
   margin: 0 0 4px;
 }
+.report-reasons {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dialog textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* ---------- Back-office de modération ---------- */
+.admin-list {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.admin-item {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.admin-cover {
+  flex: none;
+  width: 90px;
+  height: 120px;
+  object-fit: cover;
+  border: 2px solid var(--shadow);
+}
+.admin-cover-empty {
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  color: var(--ash);
+  text-align: center;
+}
+.admin-body {
+  min-width: 0;
+}
+.admin-body h3 {
+  margin: 0 0 6px;
+}
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.btn-danger {
+  background: var(--danger);
+}
+.admin-review-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-log td {
+  white-space: nowrap;
+}
+.admin-cover-blur {
+  filter: blur(10px);
+  transition: filter 0.15s;
+  cursor: zoom-in;
+}
+.admin-cover-blur:hover,
+.admin-cover-blur:focus {
+  filter: none;
+}

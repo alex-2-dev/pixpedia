@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
-import { desc } from 'drizzle-orm';
-import { createDb, series } from '@pixpedia/db';
+import { desc, sql } from 'drizzle-orm';
+import { createDb, series, users } from '@pixpedia/db';
 import { loadIgdbEnv } from './config';
 import { IgdbClient } from './igdb/client';
 import { runImport } from './import';
@@ -20,6 +20,7 @@ const USAGE = `Usage : cli <commande> [options]
   sync [--no-series]            Synchronisation incrémentale (updated_at)
   series [--code S0]            Recalcule une série brouillon (rareté + stats figées)
   shop                          Régénère les packs de la boutique (un par set assez grand)
+  admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   schedule                      Lance la sync incrémentale chaque jour à WORKER_SYNC_HOUR`;
 
 function makeIgdb(): IgdbClient {
@@ -48,6 +49,7 @@ async function main(): Promise<void> {
       'after-id': { type: 'string' },
       'no-series': { type: 'boolean', default: false },
       code: { type: 'string', default: DEFAULT_SERIES },
+      remove: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -97,6 +99,18 @@ async function main(): Promise<void> {
           return rebuildShopPacks(tx, latest.id);
         });
         log(`Boutique : ${n} packs actifs.`);
+        break;
+      }
+      case 'admin': {
+        const username = positionals[1];
+        if (!username) throw new Error('Pseudo manquant : cli admin <pseudo>');
+        const updated = await db
+          .update(users)
+          .set({ role: values.remove ? 'player' : 'admin' })
+          .where(sql`lower(${users.username}) = lower(${username})`)
+          .returning({ username: users.username, role: users.role });
+        if (!updated.length) throw new Error(`Aucun joueur « ${username} ».`);
+        log(`${updated[0]!.username} : ${updated[0]!.role}.`);
         break;
       }
       default:

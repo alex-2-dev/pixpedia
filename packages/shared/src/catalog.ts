@@ -71,6 +71,12 @@ export interface ClassifyInput {
   votes: number;
   /** Présent dans `blocked_games`. */
   isBlocked: boolean;
+  /**
+   * Décision d'un modérateur (`game_moderation`) : `approved` lève la quarantaine automatique
+   * (mots-clés, contenu sexuel peu connu), `quarantine` la force. Les règles d'exclusion et
+   * d'inclusion s'appliquent toujours.
+   */
+  moderation?: 'approved' | 'quarantine' | null;
 }
 
 export interface Classification {
@@ -126,6 +132,10 @@ export function classifyGame(game: ClassifyInput, now: Date = new Date()): Class
     return { status: 'excluded', reason: 'inclusion:unreleased' };
   if (!game.hasCover) return { status: 'excluded', reason: 'inclusion:no_cover' };
   if (!game.hasOfficialPlatform) return { status: 'excluded', reason: 'inclusion:platform' };
+
+  if (game.moderation === 'quarantine')
+    return { status: 'quarantine', reason: 'moderation:manual' };
+  if (game.moderation === 'approved') return { status: 'eligible', reason: null };
 
   const keyword =
     findQuarantineKeyword(game.name) ??
