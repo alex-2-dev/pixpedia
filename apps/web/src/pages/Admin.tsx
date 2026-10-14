@@ -15,6 +15,7 @@ import {
 import { api, errorMessage } from '../api';
 import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
+import { SortField } from '../components/ListControls';
 import { useSession } from '../session';
 
 type Tab = 'reports' | 'quarantine' | 'review' | 'feedback' | 'invites' | 'stats' | 'log';
@@ -170,15 +171,32 @@ function Reports({ refresh }: { refresh: () => void }) {
   );
 }
 
+const QUARANTINE_SORTS = [
+  ['votes', 'Les plus connus'],
+  ['name', 'Nom'],
+  ['year', 'Année de sortie'],
+  ['reason', 'Raison'],
+] as const;
+type QuarantineSort = (typeof QUARANTINE_SORTS)[number][0];
+
 function Quarantine({ refresh }: { refresh: () => void }) {
+  const [params, setParams] = useSearchParams();
+  const sort = (QUARANTINE_SORTS.find(([s]) => s === params.get('tri'))?.[0] ??
+    'votes') as QuarantineSort;
+  const dirParam = params.get('sens');
+  const dir = dirParam === 'asc' || dirParam === 'desc' ? dirParam : undefined;
   const [page, setPage] = useState(1);
+  const [lastSort, setLastSort] = useState(`${sort}|${dir}`);
+  if (lastSort !== `${sort}|${dir}`) {
+    setLastSort(`${sort}|${dir}`);
+    setPage(1);
+  }
+  const query = `page=${page}&sort=${sort}${dir ? `&dir=${dir}` : ''}`;
   const [data, setData] = useState<{ total: number; games: QuarantinedGame[] } | null>(null);
   const load = useCallback(
     () =>
-      api<{ total: number; games: QuarantinedGame[] }>(`/admin/quarantine?page=${page}`).then(
-        setData,
-      ),
-    [page],
+      api<{ total: number; games: QuarantinedGame[] }>(`/admin/quarantine?${query}`).then(setData),
+    [query],
   );
   useEffect(() => void load(), [load]);
   const { decide, error } = useDecide(() => {
@@ -189,9 +207,23 @@ function Quarantine({ refresh }: { refresh: () => void }) {
   if (!data.total) return <p className="muted">Aucun jeu en quarantaine.</p>;
   return (
     <>
+      <div className="filters-chips">
+        <SortField
+          options={QUARANTINE_SORTS}
+          sort={sort}
+          dir={dir}
+          onChange={(patch) => {
+            const next = new URLSearchParams(params);
+            if (patch.sort) next.set('tri', patch.sort);
+            if (patch.dir) next.set('sens', patch.dir);
+            else next.delete('sens');
+            setParams(next, { replace: true });
+          }}
+        />
+      </div>
       <p className="muted small">
-        {data.total} jeux, les plus connus d’abord. Valider remet le jeu dans le tirage (décision
-        gardée aux réimports) ; exclure l’ajoute à la liste noire.
+        {data.total} jeux. Valider remet le jeu dans le tirage (décision gardée aux réimports) ;
+        exclure l’ajoute à la liste noire.
       </p>
       {error && <p className="error">{error}</p>}
       <ul className="admin-list">

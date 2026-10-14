@@ -92,6 +92,8 @@ export const NATURAL_DIR: Record<string, 'asc' | 'desc'> = {
   missing: 'desc',
   progress: 'desc',
   size: 'desc',
+  votes: 'desc',
+  reason: 'asc',
 };
 
 /** Sens effectif d'un tri. */

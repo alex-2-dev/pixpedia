@@ -856,6 +856,15 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       const quarantine = (
         await app.inject({ url: '/admin/quarantine', headers: { cookie: modo } })
       ).json();
+      // Tri : par nom, par raison, sens inversé ; paramètre inconnu refusé.
+      for (const q of ['sort=name', 'sort=reason&dir=desc', 'sort=year']) {
+        const r = await app.inject({ url: `/admin/quarantine?${q}`, headers: { cookie: modo } });
+        expect(r.statusCode).toBe(200);
+      }
+      expect(
+        (await app.inject({ url: '/admin/quarantine?sort=pirate', headers: { cookie: modo } }))
+          .statusCode,
+      ).toBe(400);
       expect(quarantine.games.map((g: { gameId: number }) => g.gameId)).toContain(game_id);
       expect((await decide(game_id, 'approve')).json().status).toBe('eligible');
 

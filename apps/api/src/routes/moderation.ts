@@ -19,6 +19,9 @@ const pageQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(30),
   pending: z.enum(['1', '0']).optional(),
+  /** Quarantaine : les plus connus d'abord (défaut), nom, année de sortie ou raison. */
+  sort: z.enum(['votes', 'name', 'year', 'reason']).default('votes'),
+  dir: z.enum(['asc', 'desc']).optional(),
 });
 const CURRENT_SERIES = sql`(select id from series order by id desc limit 1)`;
 
@@ -147,7 +150,16 @@ export const moderationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db
   app.get('/admin/quarantine', { preHandler: requireAdmin }, async (req, reply) => {
     const q = pageQuery.safeParse(req.query);
     if (!q.success) return sendInvalid(reply, q.error);
-    const { page, pageSize } = q.data;
+    const { page, pageSize, sort } = q.data;
+    // Sens naturel : plus de votes, A → Z, plus récents, raisons A → Z ; `dir` l'inverse.
+    const natural = { votes: 'desc', name: 'asc', year: 'desc', reason: 'asc' } as const;
+    const d = (q.data.dir ?? natural[sort]) === 'asc' ? sql`asc` : sql`desc`;
+    const order = {
+      votes: sql`total_rating_count ${d} nulls last, id`,
+      name: sql`lower(name) ${d}, id`,
+      year: sql`first_release_date ${d} nulls last, lower(name)`,
+      reason: sql`status_reason ${d}, total_rating_count desc nulls last, id`,
+    }[sort];
     const { rows } = await db.execute<{
       id: number;
       name: string;
@@ -161,7 +173,7 @@ export const moderationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db
              extract(year from first_release_date)::text as year,
              total_rating_count as votes, count(*) over ()::int as total
       from games where status = 'quarantine'
-      order by total_rating_count desc nulls last, id
+      order by ${order}
       limit ${pageSize} offset ${(page - 1) * pageSize}
     `);
     return {
