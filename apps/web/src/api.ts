@@ -23,6 +23,9 @@ const MESSAGES: Record<string, string> = {
   unauthenticated: 'Connecte-toi pour continuer.',
   rate_limited: 'Trop de tentatives, réessaie dans un moment.',
   network: 'Le serveur ne répond pas. Vérifie ta connexion.',
+  invalid_invite: 'Code d’invitation invalide, déjà utilisé ou expiré.',
+  wrong_password: 'Mot de passe incorrect.',
+  forbidden: 'Accès réservé.',
 };
 
 export function errorMessage(err: unknown): string {

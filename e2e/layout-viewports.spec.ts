@@ -37,6 +37,7 @@ async function login(page: Page) {
       password: 'motdepasse-solide-42',
       countryCode: 'FR',
       ageConfirmed: true,
+      termsAccepted: true,
     },
   });
   expect(res.ok()).toBe(true);

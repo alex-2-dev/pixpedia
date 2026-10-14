@@ -14,6 +14,7 @@ const app = await buildApp(
     corsOrigins,
     cookieSecure: process.env.COOKIE_SECURE !== 'false',
     cookiePath: process.env.COOKIE_PATH ?? '/',
+    registrationMode: process.env.REGISTRATION_MODE === 'invite' ? 'invite' : 'open',
     pack: {
       max: Number(process.env.PACK_MAX ?? 10),
       regenMs: Number(process.env.PACK_REGEN_MINUTES ?? 5) * 60_000,

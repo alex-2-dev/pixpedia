@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
 import { useSession } from '../session';
 
@@ -92,12 +92,23 @@ export function Login() {
 export function Register() {
   const { refresh } = useSession();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Bêta fermée : un code d'invitation est demandé ; un lien `?invitation=CODE` le pré-remplit.
+  const [inviteOnly, setInviteOnly] = useState(false);
+  useEffect(() => {
+    api<{ inviteOnly: boolean }>('/auth/config').then(
+      (r) => setInviteOnly(r.inviteOnly),
+      () => undefined,
+    );
+  }, []);
   const [form, setForm] = useState({
     username: '',
     email: '',
     password: '',
     countryCode: 'FR',
     ageConfirmed: false,
+    termsAccepted: false,
+    inviteCode: params.get('invitation') ?? '',
   });
   const set = (k: keyof typeof form) => (e: { target: HTMLInputElement | HTMLSelectElement }) =>
     setForm((f) => ({
@@ -108,13 +119,29 @@ export function Register() {
           : e.target.value,
     }));
   const { error, pending, submit } = useSubmit(async () => {
-    await api('/auth/register', { method: 'POST', body: form });
+    const { inviteCode, ...rest } = form;
+    await api('/auth/register', {
+      method: 'POST',
+      body: { ...rest, inviteCode: inviteCode.trim() || undefined },
+    });
     await refresh();
     navigate('/');
   });
   return (
     <form className="panel form" onSubmit={submit}>
       <h1>Créer un compte</h1>
+      {inviteOnly && (
+        <label>
+          Code d’invitation <span className="muted small">(bêta fermée)</span>
+          <input
+            required
+            autoComplete="off"
+            placeholder="PIX-XXXX-XXXX"
+            value={form.inviteCode}
+            onChange={set('inviteCode')}
+          />
+        </label>
+      )}
       <label>
         Pseudo
         <input
@@ -167,6 +194,24 @@ export function Register() {
           onChange={set('ageConfirmed')}
         />
         J’ai 15 ans ou plus
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          required
+          checked={form.termsAccepted}
+          onChange={set('termsAccepted')}
+        />
+        <span>
+          J’accepte les{' '}
+          <Link to="/cgu" target="_blank">
+            conditions d’utilisation
+          </Link>{' '}
+          et la{' '}
+          <Link to="/confidentialite" target="_blank">
+            politique de confidentialité
+          </Link>
+        </span>
       </label>
       {error && (
         <p className="error" role="alert">

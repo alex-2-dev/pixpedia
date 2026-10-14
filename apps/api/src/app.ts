@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth';
 import { gamesRoutes } from './routes/games';
 import { playerRoutes } from './routes/player';
 import { catalogueRoutes } from './routes/catalogue';
+import { betaRoutes } from './routes/beta';
 import { moderationRoutes } from './routes/moderation';
 import { shopRoutes } from './routes/shop';
 import { setsRoutes } from './routes/sets';
@@ -29,6 +30,8 @@ export interface AppDeps {
   pack?: PackConfig;
   randomInt?: (max: number) => number;
   now?: () => Date;
+  /** `invite` : inscription sur code d'invitation (bêta fermée). `open` par défaut. */
+  registrationMode?: 'open' | 'invite';
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -56,10 +59,12 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     db: deps.db,
     cookieSecure: deps.cookieSecure ?? true,
     cookiePath: deps.cookiePath ?? '/',
+    registrationMode: deps.registrationMode ?? 'open',
   });
   await app.register(setsRoutes, { db: deps.db });
   await app.register(catalogueRoutes, { db: deps.db });
   await app.register(moderationRoutes, { db: deps.db });
+  await app.register(betaRoutes, { db: deps.db, cookiePath: deps.cookiePath ?? '/' });
   await app.register(shopRoutes, { db: deps.db, now: deps.now });
   await app.register(dropsRoutes, { db: deps.db });
   await app.register(playerRoutes, {

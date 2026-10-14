@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import {
+  FEEDBACK_KIND_LABELS,
+  RARITIES,
+  RARITY_KEYS,
   REPORT_REASON_LABELS,
+  type FEEDBACK_KINDS,
+  type Rarity,
+  type SlotOdds,
   type CardView,
   type ModerationAction,
   type REPORT_REASONS,
@@ -11,14 +17,18 @@ import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
 import { useSession } from '../session';
 
-type Tab = 'reports' | 'quarantine' | 'review' | 'log';
+type Tab = 'reports' | 'quarantine' | 'review' | 'feedback' | 'invites' | 'stats' | 'log';
 const TABS: [Tab, string][] = [
   ['reports', 'Signalements'],
   ['quarantine', 'Quarantaine'],
   ['review', 'Revue Boss et plus'],
+  ['feedback', 'Retours'],
+  ['invites', 'Invitations'],
+  ['stats', 'Équilibrage'],
   ['log', 'Journal'],
 ];
-const ACTION_LABEL: Record<ModerationAction, string> = {
+const ACTION_LABEL: Record<ModerationAction | 'odds', string> = {
+  odds: 'Taux de drop modifiés',
   approve: 'Valider',
   quarantine: 'Quarantaine',
   exclude: 'Exclure',
@@ -57,7 +67,7 @@ interface QuarantinedGame {
 type ReviewCard = CardView & { verdict: 'ok' | 'problem' | null; discovered: boolean };
 interface LogEntry {
   id: number;
-  action: ModerationAction;
+  action: ModerationAction | 'odds';
   game: string | null;
   admin: string;
   details: { reason: string | null; previousStatus: string } | null;
@@ -316,6 +326,326 @@ function Log() {
   );
 }
 
+interface FeedbackItem {
+  id: number;
+  kind: (typeof FEEDBACK_KINDS)[number];
+  message: string;
+  page: string | null;
+  status: 'new' | 'done';
+  createdAt: string;
+  username: string;
+}
+
+function Feedback() {
+  const [items, setItems] = useState<FeedbackItem[] | null>(null);
+  const load = useCallback(
+    () => api<{ feedback: FeedbackItem[] }>('/admin/feedback').then((r) => setItems(r.feedback)),
+    [],
+  );
+  useEffect(() => void load(), [load]);
+  if (!items) return <p className="muted">Chargement…</p>;
+  if (!items.length) return <p className="muted">Aucun retour pour l’instant.</p>;
+  return (
+    <ul className="admin-list">
+      {items.map((f) => (
+        <li key={f.id} className={`panel admin-feedback${f.status === 'done' ? ' is-done' : ''}`}>
+          <p className="px-label muted">
+            {FEEDBACK_KIND_LABELS[f.kind]} · {f.username} · {date(f.createdAt)}
+            {f.page ? ` · ${f.page}` : ''}
+          </p>
+          <p className="admin-feedback-text">{f.message}</p>
+          {f.status === 'new' && (
+            <button
+              type="button"
+              className="btn btn-small btn-ghost"
+              onClick={() =>
+                void api(`/admin/feedback/${f.id}/done`, { method: 'POST' }).then(() => load())
+              }
+            >
+              Marquer comme traité
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface Invite {
+  code: string;
+  maxUses: number;
+  uses: number;
+  expiresAt: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+function Invites() {
+  const [invites, setInvites] = useState<Invite[] | null>(null);
+  // Heure de référence pour « expiré », prise au chargement de la liste.
+  const [now, setNow] = useState(0);
+  const [form, setForm] = useState({ maxUses: 1, days: 14, note: '' });
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      api<{ invites: Invite[] }>('/admin/invites').then((r) => {
+        setNow(Date.now());
+        setInvites(r.invites);
+      }),
+    [],
+  );
+  useEffect(() => void load(), [load]);
+  const link = (code: string) =>
+    `${window.location.origin}${import.meta.env.BASE_URL}inscription?invitation=${code}`;
+  const create = async () => {
+    try {
+      await api('/admin/invites', {
+        method: 'POST',
+        body: { maxUses: form.maxUses, days: form.days || undefined, note: form.note || undefined },
+      });
+      setForm((f) => ({ ...f, note: '' }));
+      setError(null);
+      void load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <>
+      <form
+        className="panel admin-invite-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void create();
+        }}
+      >
+        <label>
+          Pour qui
+          <input
+            placeholder="Julien, Discord…"
+            maxLength={100}
+            value={form.note}
+            onChange={(e) => setForm({ ...form, note: e.target.value })}
+          />
+        </label>
+        <label>
+          Inscriptions
+          <input
+            type="number"
+            min={1}
+            max={500}
+            value={form.maxUses}
+            onChange={(e) => setForm({ ...form, maxUses: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Valable (jours)
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={form.days}
+            onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}
+          />
+        </label>
+        <button type="submit" className="btn">
+          Créer un code
+        </button>
+      </form>
+      {error && <p className="error">{error}</p>}
+      {invites && invites.length === 0 && <p className="muted">Aucun code pour l’instant.</p>}
+      <ul className="admin-list">
+        {invites?.map((i) => {
+          const expired = i.expiresAt && new Date(i.expiresAt).getTime() < now;
+          const full = i.uses >= i.maxUses;
+          return (
+            <li key={i.code} className="panel admin-invite" data-testid={`invite-${i.code}`}>
+              <code className="px-label">{i.code}</code>
+              <span className="muted small">
+                {i.note ? `${i.note} · ` : ''}
+                {i.uses}/{i.maxUses} inscription{i.maxUses > 1 ? 's' : ''}
+                {i.expiresAt
+                  ? ` · jusqu’au ${new Date(i.expiresAt).toLocaleDateString('fr-FR')}`
+                  : ''}
+                {expired ? ' · expiré' : full ? ' · épuisé' : ''}
+              </span>
+              <button
+                type="button"
+                className="btn btn-small btn-ghost"
+                onClick={() => void navigator.clipboard?.writeText(link(i.code))}
+              >
+                Copier le lien
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+interface Stats {
+  players: { total: number; active7: number; active1: number };
+  packsPerDay: { day: string; packs: number }[];
+  rarities: { rarity: Rarity; drawn: number; observed: number; expected: number }[];
+  cardsDrawn30: number;
+  economy: { shards: number; bound: number; recycled30: number; spent30: number };
+  topShop: { name: string; n: number }[];
+  odds: SlotOdds[];
+}
+const pct = (x: number) => `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
+
+function Stats() {
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [odds, setOdds] = useState<SlotOdds[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      api<Stats>('/admin/stats').then((r) => {
+        setStats(r);
+        setOdds(r.odds);
+      }),
+    [],
+  );
+  useEffect(() => void load(), [load]);
+  if (!stats || !odds) return <p className="muted">Chargement…</p>;
+  const max = Math.max(1, ...stats.packsPerDay.map((d) => d.packs));
+  const sums = odds.map((slot) => RARITY_KEYS.reduce((a, r) => a + (slot[r] ?? 0), 0));
+  const valid = sums.every((x) => Math.abs(x - 100) < 1e-9);
+  const save = async () => {
+    try {
+      await api('/admin/odds', { method: 'PUT', body: odds });
+      setMessage('Taux enregistrés : appliqués tout de suite au pack standard et à la boutique.');
+      void load();
+    } catch (err) {
+      setMessage(errorMessage(err));
+    }
+  };
+  return (
+    <div className="admin-stats">
+      <div className="admin-kpis">
+        <div className="panel">
+          <span className="px-label muted">Joueurs</span>
+          <strong>{stats.players.total}</strong>
+        </div>
+        <div className="panel">
+          <span className="px-label muted">Actifs 7 jours</span>
+          <strong>{stats.players.active7}</strong>
+        </div>
+        <div className="panel">
+          <span className="px-label muted">Actifs 24 h</span>
+          <strong>{stats.players.active1}</strong>
+        </div>
+        <div className="panel">
+          <span className="px-label muted">Éclats en circulation</span>
+          <strong>{stats.economy.shards.toLocaleString('fr-FR')}</strong>
+          <span className="muted small">
+            +{stats.economy.recycled30} recyclés, −{stats.economy.spent30} dépensés (30 j)
+          </span>
+        </div>
+      </div>
+
+      <h2>Packs ouverts par jour</h2>
+      <div className="admin-bars" role="img" aria-label="Packs ouverts par jour, 14 derniers jours">
+        {stats.packsPerDay.map((d) => (
+          <div key={d.day} className="admin-bar" title={`${d.day} : ${d.packs} packs`}>
+            <span style={{ height: `${(d.packs / max) * 100}%` }} />
+            <small>{d.day.slice(8)}</small>
+          </div>
+        ))}
+      </div>
+
+      <h2>Raretés tirées (pack standard, 30 jours)</h2>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Rareté</th>
+              <th>Tirées</th>
+              <th>Observé</th>
+              <th>Attendu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stats.rarities.map((r) => (
+              <tr key={r.rarity}>
+                <td>{RARITIES[r.rarity].label}</td>
+                <td>{r.drawn}</td>
+                <td>{pct(r.observed)}</td>
+                <td>{pct(r.expected)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        Sur {stats.cardsDrawn30} cartes. Les écarts ne veulent rien dire tant qu’il y a peu de
+        tirages.
+      </p>
+
+      {stats.topShop.length > 0 && (
+        <>
+          <h2>Boutique : packs les plus ouverts (30 jours)</h2>
+          <ul className="small">
+            {stats.topShop.map((p) => (
+              <li key={p.name}>
+                {p.name} : {p.n}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h2>Taux de drop par emplacement (%)</h2>
+      <p className="muted small">
+        Pack standard et boutique. Chaque emplacement doit faire 100 %. Publié tout de suite dans le
+        jeu, et noté dans le journal.
+      </p>
+      <div className="table-scroll">
+        <table className="admin-odds">
+          <thead>
+            <tr>
+              <th>Carte</th>
+              {RARITY_KEYS.map((r) => (
+                <th key={r}>{RARITIES[r].label}</th>
+              ))}
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {odds.map((slot, i) => (
+              <tr key={i}>
+                <td>{i + 1}</td>
+                {RARITY_KEYS.map((r) => (
+                  <td key={r}>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.1}
+                      aria-label={`Carte ${i + 1}, ${RARITIES[r].label}`}
+                      value={slot[r] ?? 0}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setOdds(odds.map((s, j) => (j === i ? { ...s, [r]: v } : s)));
+                      }}
+                    />
+                  </td>
+                ))}
+                <td className={Math.abs(sums[i]! - 100) < 1e-9 ? '' : 'error'}>{sums[i]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {message && <p role="status">{message}</p>}
+      <button type="button" className="btn" disabled={!valid} onClick={() => void save()}>
+        Enregistrer les taux
+      </button>
+    </div>
+  );
+}
+
 function Pager({
   page,
   total,
@@ -373,6 +703,9 @@ export function Admin() {
     reports: summary?.openReports ?? null,
     quarantine: summary?.quarantine ?? null,
     review: summary ? summary.review.total - summary.review.done : null,
+    feedback: null,
+    invites: null,
+    stats: null,
     log: null,
   };
   return (
@@ -395,6 +728,9 @@ export function Admin() {
       {tab === 'reports' && <Reports refresh={refresh} />}
       {tab === 'quarantine' && <Quarantine refresh={refresh} />}
       {tab === 'review' && <Review summary={summary} refresh={refresh} />}
+      {tab === 'feedback' && <Feedback />}
+      {tab === 'invites' && <Invites />}
+      {tab === 'stats' && <Stats />}
       {tab === 'log' && <Log />}
     </section>
   );

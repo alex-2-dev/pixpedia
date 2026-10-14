@@ -111,6 +111,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
     password: 'triforce-courage',
     countryCode: 'FR',
     ageConfirmed: true,
+    termsAccepted: true,
   };
 
   async function register(body = account): Promise<string> {
@@ -904,6 +905,163 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
         await app.inject({ url: '/admin/review', headers: { cookie: modo } })
       ).json();
       expect(pending.total).toBe(3);
+    });
+  });
+
+  describe('bêta fermée (phase 7)', () => {
+    afterEach(async () => {
+      await db.execute(sql`truncate invite_codes, feedback, moderation_log`);
+      await db.execute(
+        sql`update pack_types set odds = ${JSON.stringify(DEFAULT_PACK_ODDS)}::jsonb`,
+      );
+    });
+    const admin = async () => {
+      const cookie = await register({ ...account, username: 'Modo', email: 'modo@hyrule.fr' });
+      await db.execute(sql`update users set role = 'admin' where username = 'Modo'`);
+      return cookie;
+    };
+
+    it('inscription sur code d’invitation : un usage, insensible à la casse, expiration', async () => {
+      const modo = await admin();
+      const closed = await buildApp({
+        db,
+        rateLimit: false,
+        cookieSecure: false,
+        registrationMode: 'invite',
+      });
+      try {
+        expect((await closed.inject({ url: '/auth/config' })).json()).toEqual({ inviteOnly: true });
+        expect((await app.inject({ url: '/auth/config' })).json()).toEqual({ inviteOnly: false });
+        const signup = (inviteCode?: string, n = 1) =>
+          closed.inject({
+            method: 'POST',
+            url: '/auth/register',
+            payload: { ...account, username: `Beta${n}`, email: `beta${n}@x.fr`, inviteCode },
+          });
+        expect((await signup()).json()).toEqual({ error: 'invalid_invite' });
+        expect((await signup('PIX-FAUX-CODE')).statusCode).toBe(403);
+
+        const created = await app.inject({
+          method: 'POST',
+          url: '/admin/invites',
+          headers: { cookie: modo },
+          payload: { maxUses: 1, days: 7, note: 'Julien' },
+        });
+        expect(created.statusCode).toBe(201);
+        const { code } = created.json();
+        expect(code).toMatch(/^PIX-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+        expect((await signup(code.toLowerCase(), 1)).statusCode).toBe(201);
+        expect((await signup(code, 2)).json()).toEqual({ error: 'invalid_invite' });
+        const row = await db.execute(sql`select invite_code, terms_accepted_at is not null as terms
+          from users where username = 'Beta1'`);
+        expect(row.rows[0]).toEqual({ invite_code: code, terms: true });
+
+        await db.execute(sql`insert into invite_codes (code, max_uses, expires_at)
+          values ('PIX-VIEU-XCOD', 5, now() - interval '1 day')`);
+        expect((await signup('PIX-VIEU-XCOD', 3)).statusCode).toBe(403);
+        const list = (
+          await app.inject({ url: '/admin/invites', headers: { cookie: modo } })
+        ).json();
+        expect(list.invites).toEqual(
+          expect.arrayContaining([expect.objectContaining({ code, uses: 1, note: 'Julien' })]),
+        );
+      } finally {
+        await closed.close();
+      }
+    });
+
+    it('l’inscription exige l’acceptation des CGU', async () => {
+      const withoutTerms: Partial<typeof account> = { ...account };
+      delete withoutTerms.termsAccepted;
+      const res = await app.inject({
+        method: 'POST',
+        url: '/auth/register',
+        payload: withoutTerms,
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('retours des testeurs, lus et traités dans le back-office', async () => {
+      const player = await register();
+      const send = (cookie: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/feedback',
+          headers: { cookie, 'user-agent': 'Safari iOS' },
+          payload: { kind: 'balance', message: 'Trop de Starter', page: '/ouverture' },
+        });
+      expect((await send('')).statusCode).toBe(401);
+      expect((await send(player)).statusCode).toBe(201);
+      const modo = await admin();
+      expect(
+        (await app.inject({ url: '/admin/feedback', headers: { cookie: player } })).statusCode,
+      ).toBe(403);
+      const list = (await app.inject({ url: '/admin/feedback', headers: { cookie: modo } })).json();
+      expect(list.feedback).toEqual([
+        expect.objectContaining({
+          kind: 'balance',
+          message: 'Trop de Starter',
+          page: '/ouverture',
+          username: 'Link_64',
+          status: 'new',
+        }),
+      ]);
+      await app.inject({
+        method: 'POST',
+        url: `/admin/feedback/${list.feedback[0].id}/done`,
+        headers: { cookie: modo },
+      });
+      const after = (
+        await app.inject({ url: '/admin/feedback', headers: { cookie: modo } })
+      ).json();
+      expect(after.feedback[0].status).toBe('done');
+    });
+
+    it('supprime le compte et toutes ses données, avec le mot de passe', async () => {
+      const cookie = await register();
+      await open(cookie);
+      const del = (password: string) =>
+        app.inject({ method: 'DELETE', url: '/me', headers: { cookie }, payload: { password } });
+      expect((await del('mauvais')).json()).toEqual({ error: 'wrong_password' });
+      expect((await del(account.password)).statusCode).toBe(204);
+      expect((await app.inject({ url: '/me', headers: { cookie } })).statusCode).toBe(401);
+      const left = await db.execute(sql`select
+        (select count(*) from users)::int as users,
+        (select count(*) from user_cards)::int as cards,
+        (select count(*) from pack_openings)::int as openings,
+        (select count(*) from sessions)::int as sessions`);
+      expect(left.rows[0]).toEqual({ users: 0, cards: 0, openings: 0, sessions: 0 });
+    });
+
+    it('tableau de bord : raretés tirées et taux modifiables (journalisés)', async () => {
+      const cookie = await register();
+      await open(cookie);
+      const modo = await admin();
+      const stats = (await app.inject({ url: '/admin/stats', headers: { cookie: modo } })).json();
+      expect(stats.players).toMatchObject({ total: 2, active7: 1 });
+      expect(stats.cardsDrawn30).toBe(5);
+      expect(stats.rarities.find((r: { rarity: string }) => r.rarity === 'starter')).toMatchObject({
+        drawn: 3,
+        observed: 0.6,
+      });
+      expect(stats.packsPerDay).toHaveLength(14);
+
+      const bad = DEFAULT_PACK_ODDS.map((s, i) => (i === 0 ? { ...s, starter: 10 } : s));
+      const put = (odds: object) =>
+        app.inject({ method: 'PUT', url: '/admin/odds', headers: { cookie: modo }, payload: odds });
+      expect((await put(bad)).statusCode).toBe(400);
+      const next = DEFAULT_PACK_ODDS.map((s, i) =>
+        i === 0 ? { starter: 60, bonus: 30, combo: 10 } : s,
+      );
+      expect((await put(next)).statusCode).toBe(200);
+      const packs = (await app.inject({ url: '/packs' })).json().packs;
+      expect(packs.find((p: { code: string }) => p.code === 'standard').odds[0]).toEqual({
+        starter: 60,
+        bonus: 30,
+        combo: 10,
+      });
+      const log = (await app.inject({ url: '/admin/log', headers: { cookie: modo } })).json();
+      expect(log.entries[0]).toMatchObject({ action: 'odds', admin: 'Modo' });
     });
   });
 

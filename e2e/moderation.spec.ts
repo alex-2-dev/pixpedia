@@ -11,6 +11,7 @@ test('signaler un jeu depuis sa fiche (API de dev réelle)', async ({ page }) =>
       password: 'motdepasse-solide-42',
       countryCode: 'FR',
       ageConfirmed: true,
+      termsAccepted: true,
     },
   });
   expect(res.ok()).toBe(true);

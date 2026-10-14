@@ -74,6 +74,10 @@ export const registerSchema = z.object({
     .regex(/^[A-Z]{2}$/),
   /** Case « J'ai 15 ans ou plus ». */
   ageConfirmed: z.literal(true),
+  /** Case « J'accepte les CGU ». */
+  termsAccepted: z.literal(true),
+  /** Code d'invitation, demandé pendant la bêta fermée (`REGISTRATION_MODE=invite`). */
+  inviteCode: z.string().trim().toUpperCase().max(40).optional(),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -225,4 +229,32 @@ export const cardReviewSchema = z.object({
   cardId: z.number().int().positive(),
   verdict: z.enum(['ok', 'problem']),
   reason: z.string().trim().max(300).optional(),
+});
+
+/* ---------- Bêta fermée (phase 7) ---------- */
+
+export const FEEDBACK_KINDS = ['bug', 'idea', 'balance', 'other'] as const;
+export const FEEDBACK_KIND_LABELS: Record<(typeof FEEDBACK_KINDS)[number], string> = {
+  bug: 'Un bug',
+  idea: 'Une idée',
+  balance: 'L’équilibrage (raretés, packs, éclats)',
+  other: 'Autre chose',
+};
+
+export const feedbackSchema = z.object({
+  kind: z.enum(FEEDBACK_KINDS),
+  message: z.string().trim().min(3).max(2000),
+  page: z.string().trim().max(200).optional(),
+});
+
+export const inviteCreateSchema = z.object({
+  /** Nombre d'inscriptions possibles avec ce code. */
+  maxUses: z.number().int().min(1).max(500).default(1),
+  /** Validité en jours ; sans valeur, pas d'expiration. */
+  days: z.number().int().min(1).max(365).optional(),
+  note: z.string().trim().max(100).optional(),
+});
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1).max(200),
 });

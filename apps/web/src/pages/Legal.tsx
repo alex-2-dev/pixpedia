@@ -1,0 +1,191 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+
+/**
+ * Pages légales (spec §21.1) : mentions légales, politique de confidentialité, CGU.
+ * Éditeurs repris du site alex2.fr ; le GIE « Alex 2 Dev » est en cours de constitution.
+ * Texte de travail, à faire relire avant toute fonction payante.
+ */
+const UPDATED = '14 octobre 2026';
+const CONTACT = 'contact@alex2.fr';
+
+function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <article className="panel legal">
+      <h1>{title}</h1>
+      <p className="muted small">Dernière mise à jour : {UPDATED}</p>
+      {children}
+      <p className="muted small">
+        Voir aussi : <Link to="/mentions-legales">mentions légales</Link> ·{' '}
+        <Link to="/confidentialite">confidentialité</Link> · <Link to="/cgu">CGU</Link>
+      </p>
+    </article>
+  );
+}
+
+const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
+
+export function LegalNotice() {
+  return (
+    <LegalPage title="Mentions légales">
+      <h2>Éditeurs</h2>
+      <p>
+        Pixpedia est un projet non commercial coédité par Alexis Rodrigues Dos Reis et Alexandre
+        Bouvy (Alex²), qui constitueront le GIE <strong>Alex 2 Dev</strong> (en cours de
+        constitution).
+      </p>
+      <ul>
+        <li>
+          Alexis Rodrigues Dos Reis, auto-entrepreneur, SIRET 990 336 521 00010, 8 rue Charles
+          Baudelaire, 65100 Lourdes, France,{' '}
+          <a href="mailto:alexis.rodrigues@alex2.fr">alexis.rodrigues@alex2.fr</a>
+        </li>
+        <li>
+          Alexandre Bouvy, auto-entrepreneur, SIRET 990 987 935 00014, 8 rue Georges Lassalle, 65000
+          Tarbes, France, <a href="mailto:alexandre.bouvy@alex2.fr">alexandre.bouvy@alex2.fr</a>
+        </li>
+      </ul>
+      <p>
+        Téléphone : <a href="tel:+33768882766">07 68 88 27 66</a> ou{' '}
+        <a href="tel:+33686825714">06 86 82 57 14</a>. Contact : <Mail />.
+      </p>
+      <h2>Directeurs de la publication</h2>
+      <p>Alexis Rodrigues Dos Reis et Alexandre Bouvy.</p>
+      <h2>Hébergement</h2>
+      <p>
+        Hébergé par Alexandre Bouvy, 8 rue Georges Lassalle, 65000 Tarbes, France (<Mail />, 07 68
+        88 27 66). Le trafic transite par le réseau de Cloudflare, Inc., 101 Townsend St, San
+        Francisco, CA 94107, États-Unis.
+      </p>
+      <h2>Projet non officiel</h2>
+      <p>
+        Pixpedia n’a aucun lien avec les éditeurs, studios et constructeurs cités. Les noms de jeux,
+        marques et jaquettes appartiennent à leurs titulaires. Données des jeux fournies par{' '}
+        <a href="https://www.igdb.com" target="_blank" rel="noreferrer">
+          IGDB.com
+        </a>
+        . Tout ayant droit peut demander le retrait d’un contenu à <Mail /> ; la demande est traitée
+        rapidement.
+      </p>
+    </LegalPage>
+  );
+}
+
+export function Privacy() {
+  return (
+    <LegalPage title="Politique de confidentialité">
+      <h2>Responsables du traitement</h2>
+      <p>
+        Alexis Rodrigues Dos Reis et Alexandre Bouvy (voir les{' '}
+        <Link to="/mentions-legales">mentions légales</Link>). Contact : <Mail />.
+      </p>
+      <h2>Données collectées</h2>
+      <ul>
+        <li>
+          À l’inscription : pseudo, email, pays, mot de passe (stocké chiffré, jamais en clair),
+          confirmation de l’âge et des CGU, code d’invitation éventuel.
+        </li>
+        <li>
+          En jouant : ta collection, tes ouvertures de packs, tes éclats, tes réglages et
+          préférences d’affichage.
+        </li>
+        <li>
+          Si tu nous écris : tes signalements et tes avis, avec la page concernée et le type de
+          navigateur (pour reproduire un bug).
+        </li>
+        <li>
+          Journaux techniques du serveur (adresse IP, date, page demandée), pour la sécurité et la
+          lutte contre les abus.
+        </li>
+      </ul>
+      <h2>Finalités et base légale</h2>
+      <p>
+        Faire fonctionner ton compte et le jeu (exécution des CGU), protéger le service contre la
+        triche et les abus (intérêt légitime), améliorer le jeu grâce à tes retours (intérêt
+        légitime). Aucune publicité, aucune revente, aucun profilage.
+      </p>
+      <h2>Durée de conservation</h2>
+      <p>
+        Tant que ton compte existe. Quand tu le supprimes, tes données sont effacées immédiatement ;
+        les sauvegardes qui les contiennent encore disparaissent au bout de 14 jours. Journaux
+        techniques : 30 jours au plus.
+      </p>
+      <h2>Destinataires et sous-traitants</h2>
+      <p>
+        Les éditeurs seuls. Hébergement : serveur d’Alexandre Bouvy, en France. Transit : Cloudflare
+        (États-Unis, encadré par les clauses contractuelles types de la Commission européenne). IGDB
+        ne reçoit aucune donnée te concernant.
+      </p>
+      <h2>Cookies</h2>
+      <p>
+        Un seul cookie, indispensable : ta session de connexion. Quelques préférences d’affichage
+        sont gardées dans ton navigateur. Aucun traceur publicitaire ni statistique, donc pas de
+        bandeau.
+      </p>
+      <h2>Tes droits</h2>
+      <p>
+        Accès, rectification, effacement, portabilité, opposition et limitation : écris à <Mail />.
+        Tu peux supprimer ton compte toi-même depuis <Link to="/reglages">tes réglages</Link>. En
+        cas de désaccord, tu peux saisir la CNIL (cnil.fr).
+      </p>
+    </LegalPage>
+  );
+}
+
+export function Terms() {
+  return (
+    <LegalPage title="Conditions générales d’utilisation">
+      <h2>1. Le service</h2>
+      <p>
+        Pixpedia est un jeu gratuit de cartes à collectionner : chaque carte représente un jeu
+        vidéo. Le jeu est en <strong>bêta fermée</strong> : il peut changer, être interrompu, et les
+        collections peuvent être réinitialisées avant l’ouverture publique.
+      </p>
+      <h2>2. Compte</h2>
+      <p>
+        Il faut avoir 15 ans ou plus. Un compte par personne. Ton pseudo ne doit être ni injurieux,
+        ni discriminatoire, ni usurper l’identité de quelqu’un : un pseudo inadapté peut être
+        modifié ou le compte suspendu. Tu es responsable de ton mot de passe.
+      </p>
+      <h2>3. Cartes, packs et éclats</h2>
+      <ul>
+        <li>
+          Les packs gratuits se rechargent avec le temps. Les taux de drop sont publiés dans le jeu.
+        </li>
+        <li>
+          Les éclats se gagnent en jouant (doublons transformés). Ils n’ont aucune valeur monétaire,
+          ne s’achètent pas et ne s’échangent jamais contre de l’argent.
+        </li>
+        <li>
+          Une carte « liée au compte » ne peut être ni échangée ni vendue ; transformée, elle donne
+          des éclats liés, qui n’achètent aucun pack.
+        </li>
+        <li>Aucun achat en argent réel n’existe pendant la bêta.</li>
+      </ul>
+      <h2>4. Comportement</h2>
+      <p>
+        Triche, exploitation de bugs, automatisation, multi-comptes ou atteinte au service peuvent
+        entraîner la suspension ou la suppression du compte. Merci de signaler les bugs avec «
+        Donner mon avis ».
+      </p>
+      <h2>5. Contenu</h2>
+      <p>
+        Les jeux proviennent d’IGDB et sont filtrés (contenu sexuel exclu ou mis en quarantaine). Si
+        une carte te semble inappropriée, utilise « Signaler ce jeu » : elle est revue par un
+        modérateur. Noms, marques et jaquettes appartiennent à leurs titulaires ; Pixpedia est un
+        projet non officiel.
+      </p>
+      <h2>6. Suppression</h2>
+      <p>
+        Tu peux supprimer ton compte à tout moment depuis <Link to="/reglages">tes réglages</Link>.
+        La suppression est définitive.
+      </p>
+      <h2>7. Responsabilité et modifications</h2>
+      <p>
+        Le service est fourni tel quel, sans garantie de disponibilité. Ces conditions peuvent
+        évoluer ; en cas de changement important, tu en seras informé dans le jeu. Droit français.
+        Contact : <Mail />.
+      </p>
+    </LegalPage>
+  );
+}

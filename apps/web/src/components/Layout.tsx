@@ -4,6 +4,7 @@ import { formatRemaining } from '@pixpedia/shared';
 import { api } from '../api';
 import { Logo, Px, Wordmark, type PxName } from '../card/pixel';
 import { usePackClock } from '../packClock';
+import { FeedbackButton } from './FeedbackButton';
 import { useSession } from '../session';
 import { useScrollRestoration } from '../useScrollRestoration';
 
@@ -225,6 +226,7 @@ export function Layout() {
       </Link>
       <Nav collapsed={collapsed} onNavigate={() => setDrawer(false)} />
       <div className="sb-bottom">
+        <FeedbackButton compact={collapsed} />
         <Account collapsed={collapsed} drawer={mode === 'mobile'} />
         {mode !== 'mobile' && (
           <button
@@ -279,6 +281,9 @@ export function Layout() {
           <a href="https://www.igdb.com" target="_blank" rel="noreferrer">
             IGDB.com
           </a>
+          <br />
+          <Link to="/mentions-legales">Mentions légales</Link> ·{' '}
+          <Link to="/confidentialite">Confidentialité</Link> · <Link to="/cgu">CGU</Link>
         </footer>
       </div>
     </div>

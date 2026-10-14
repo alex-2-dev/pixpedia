@@ -40,6 +40,12 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
   (`game_moderation` lu par `classifyGame`, exclusion via `blocked_games`), effet immédiat (le tirage saute les jeux non
   éligibles). Back-office `/admin` (rôle donné par `pnpm worker:admin <pseudo>`), journal `moderation_log`.
 
+## Bêta fermée (phase 7)
+
+- Prod en `REGISTRATION_MODE=invite` : codes d'invitation créés dans le back-office (`/admin`, onglet Invitations).
+- Pages légales `/mentions-legales`, `/confidentialite`, `/cgu` : toute nouvelle donnée collectée doit y être ajoutée.
+- La politique de confidentialité promet : sauvegardes 14 jours (`/usr/local/bin/dump-all-db.sh`), journaux 30 jours au plus.
+
 ## Argent — non négociable
 
 - Chaque carte possédée a `is_bound` (liée = non revendable). Les packs gratuits donnent des cartes libres.

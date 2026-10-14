@@ -49,6 +49,12 @@ export async function rebuildShopPacks(
     group by s.id
   `);
   const chosen = rows.filter((r) => r.n >= Math.max(PACK_SIZE, minCards[r.type] ?? Infinity));
+  // Mêmes taux que le pack standard (modifiables dans le back-office pendant la bêta).
+  const [standard] = await tx
+    .select({ odds: packTypes.odds })
+    .from(packTypes)
+    .where(eq(packTypes.code, 'standard'));
+  const odds = standard?.odds ?? DEFAULT_PACK_ODDS;
   await tx.execute(sql`update pack_types set is_active = false where filter ? 'set'`);
   for (let i = 0; i < chosen.length; i += 500) {
     await tx
@@ -59,7 +65,7 @@ export async function rebuildShopPacks(
           name: `Pack ${r.name}`,
           filter: { set: { type: r.type, key: r.key } },
           cost: thematicPackCost(r.n),
-          odds: DEFAULT_PACK_ODDS,
+          odds,
           category: r.type,
           size: r.n,
           isActive: true,

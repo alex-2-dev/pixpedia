@@ -127,6 +127,13 @@
       "when": 1791976784807,
       "tag": "0017_moderation",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791977704012,
+      "tag": "0018_beta",
+      "breakpoints": true
     }
   ]
 }

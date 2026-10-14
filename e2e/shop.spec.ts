@@ -13,6 +13,7 @@ test('boutique : rayons, À la une, recherche, filtre et prix', async ({ page })
       password: 'motdepasse-solide-42',
       countryCode: 'FR',
       ageConfirmed: true,
+      termsAccepted: true,
     },
   });
   expect(res.ok()).toBe(true);

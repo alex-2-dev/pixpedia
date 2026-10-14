@@ -13,12 +13,17 @@ x-node: &node
   env_file: .env.prod
   restart: unless-stopped
   networks: [internal]
+  # Journaux techniques limités (politique de confidentialité : 30 jours au plus).
+  logging: &logging
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
 
 services:
   db:
     image: postgres:16-alpine
     env_file: .env.prod
     restart: unless-stopped
+    logging: *logging
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -38,6 +43,9 @@ services:
   api:
     <<: *node
     command: ['node_modules/.bin/tsx', 'apps/api/src/server.ts']
+    environment:
+      # Bêta fermée (phase 7) : inscription sur code d'invitation (back-office, onglet Invitations).
+      REGISTRATION_MODE: invite
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -56,6 +64,7 @@ services:
       target: web
     container_name: pixpedia-web
     restart: unless-stopped
+    logging: *logging
     depends_on: [api]
     networks: [internal, alex2-net]
 

@@ -44,6 +44,7 @@ test('dos standard tant que la carte n’est pas découverte, dos spécial ensui
       password: 'motdepasse-solide-42',
       countryCode: 'FR',
       ageConfirmed: true,
+      termsAccepted: true,
     },
   });
   expect(register.ok()).toBe(true);

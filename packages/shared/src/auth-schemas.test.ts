@@ -7,6 +7,7 @@ const valid = {
   password: 'triforce-courage',
   countryCode: 'fr',
   ageConfirmed: true,
+  termsAccepted: true,
 };
 
 describe('registerSchema', () => {
@@ -23,6 +24,7 @@ describe('registerSchema', () => {
     ['mot de passe trop court', { password: 'court' }],
     ['pays invalide', { countryCode: 'FRA' }],
     ['âge non confirmé (15 ans minimum)', { ageConfirmed: false }],
+    ['CGU non acceptées', { termsAccepted: false }],
   ])('refuse : %s', (_label, patch) => {
     expect(registerSchema.safeParse({ ...valid, ...patch }).success).toBe(false);
   });

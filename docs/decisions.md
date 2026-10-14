@@ -2,6 +2,16 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-14 — Phase 7 : bêta fermée
+
+- **Inscription sur invitation** : `REGISTRATION_MODE=invite` (prod, `docker-compose.prod.yml`) ; codes `PIX-XXXX-XXXX` créés dans le back-office (nombre d'inscriptions, expiration, note), vérifiés et consommés dans la transaction d'inscription ; lien d'invitation `?invitation=CODE` qui pré-remplit le formulaire. Les comptes existants ne sont pas touchés. `GET /auth/config` dit au formulaire s'il faut un code.
+- **CGU obligatoires** à l'inscription (`termsAccepted`, date gardée dans `users.terms_accepted_at`).
+- **Pages légales** `/mentions-legales`, `/confidentialite`, `/cgu` (pied de page) : éditeurs repris du site alex2.fr (Alexis Rodrigues Dos Reis et Alexandre Bouvy, GIE « Alex 2 Dev » en cours de constitution), hébergement par Alexandre Bouvy, Cloudflare en transit. Texte de travail, à faire relire avant toute fonction payante.
+- **Suppression de compte** (RGPD) depuis les réglages : mot de passe et « SUPPRIMER », effacement en cascade de toutes les données du joueur.
+- **Retours** : bouton « Donner mon avis » dans le menu (bug, idée, équilibrage, autre, avec la page), onglet Retours du back-office.
+- **Équilibrage** : onglet du back-office (joueurs actifs, packs par jour, raretés tirées comparées aux taux publiés, éclats, packs de boutique les plus ouverts) et taux du pack standard modifiables (100 % par emplacement, appliqués aussi à la boutique, journalisés).
+- **Sauvegardes** : Pixpedia ajouté au `dump-all-db.sh` existant du serveur (tous les jours à 5 h, disque de sauvegarde séparé `/mnt/backups`), conservation 14 jours comme annoncé dans la politique de confidentialité ; restauration testée le 14/10 (mêmes comptes, cartes et migrations que la prod). Journaux Docker de la prod plafonnés (3 × 10 Mo).
+
 ## 2026-10-14 — Phase 6 : modération
 
 - **Signalement** (`POST /games/:id/report`, bouton « Signaler ce jeu » sur la fiche) : motifs contenu sexuel ou inapproprié, jaquette, information fausse, autre ; un signalement ouvert par joueur et par jeu, 10 par heure. Au 3e signalement de joueurs différents (`REPORT_QUARANTINE_THRESHOLD`), quarantaine automatique ; les signalements restent ouverts pour qu'un modérateur tranche.

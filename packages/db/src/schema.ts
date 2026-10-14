@@ -277,6 +277,50 @@ export const moderationLog = pgTable(
   (t) => [index('moderation_log_created_idx').on(t.createdAt.desc())],
 );
 
+/* ---------- Bêta fermée (phase 7) ---------- */
+
+/** Codes d'invitation : l'inscription en demande un tant que `REGISTRATION_MODE=invite`. */
+export const inviteCodes = pgTable(
+  'invite_codes',
+  {
+    code: text('code').primaryKey(),
+    /** Nombre d'inscriptions possibles avec ce code. */
+    maxUses: integer('max_uses').notNull().default(1),
+    uses: integer('uses').notNull().default(0),
+    expiresAt: timestamptz('expires_at'),
+    /** Pour qui ou pour quoi (« Discord », « Julien »…). */
+    note: text('note'),
+    createdBy: integer('created_by'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [check('invite_codes_uses_check', sql`${t.uses} >= 0 and ${t.uses} <= ${t.maxUses}`)],
+);
+
+/** Retours des testeurs (« Donner mon avis »), lus dans le back-office. */
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** bug | idea | balance | other */
+    kind: text('kind').notNull(),
+    message: text('message').notNull(),
+    /** Page où le joueur était (chemin seulement). */
+    page: text('page'),
+    userAgent: text('user_agent'),
+    /** new | done */
+    status: text('status').notNull().default('new'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('feedback_kind_check', sql`${t.kind} in ('bug', 'idea', 'balance', 'other')`),
+    check('feedback_status_check', sql`${t.status} in ('new', 'done')`),
+    index('feedback_created_idx').on(t.createdAt.desc()),
+  ],
+);
+
 /* ---------- Séries et cartes (spec §7.1, raretés Pixpedia) ---------- */
 
 export const series = pgTable('series', {
@@ -494,6 +538,10 @@ export const users = pgTable(
     countryCode: char('country_code', { length: 2 }).notNull(),
     /** Case « 15 ans ou plus » cochée à l'inscription. */
     ageConfirmedAt: timestamptz('age_confirmed_at').notNull(),
+    /** CGU acceptées à l'inscription (bêta fermée et après). Vide pour les comptes d'avant. */
+    termsAcceptedAt: timestamptz('terms_accepted_at'),
+    /** Code d'invitation utilisé à l'inscription (bêta fermée). */
+    inviteCode: text('invite_code'),
     /** Vérification d'email prévue, pas encore active (`null` = non vérifié). */
     emailVerifiedAt: timestamptz('email_verified_at'),
     packsAvailable: smallint('packs_available').notNull().default(10),

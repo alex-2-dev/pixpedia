@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
-import { sql } from 'drizzle-orm';
-import { users, type Db } from '@pixpedia/db';
+import { eq, sql } from 'drizzle-orm';
+import { inviteCodes, users, type Db } from '@pixpedia/db';
 import { loginSchema, registerSchema } from '@pixpedia/shared';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../auth/password';
 import { SESSION_COOKIE, createSession, deleteSession } from '../auth/sessions';
@@ -11,12 +11,16 @@ export interface AuthRouteOptions {
   cookieSecure: boolean;
   /** Chemin du cookie : /pixpedia/ en prod, pour ne pas l'envoyer aux autres sites du domaine. */
   cookiePath: string;
+  registrationMode: 'open' | 'invite';
 }
 
 export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app,
-  { db, cookieSecure, cookiePath },
+  { db, cookieSecure, cookiePath, registrationMode },
 ) => {
+  /** Ce que le formulaire d'inscription doit demander. */
+  app.get('/auth/config', async () => ({ inviteOnly: registrationMode === 'invite' }));
+
   const setSessionCookie = (reply: FastifyReply, token: string, expires: Date) =>
     reply.setCookie(SESSION_COOKIE, token, {
       httpOnly: true,
@@ -51,16 +55,46 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
           .send({ error: taken.username ? 'username_taken' : 'account_exists' });
       }
 
-      const [user] = await db
-        .insert(users)
-        .values({
-          username: input.username,
-          email: input.email,
-          passwordHash: await hashPassword(input.password),
-          countryCode: input.countryCode,
-          ageConfirmedAt: new Date(),
-        })
-        .returning({ id: users.id, username: users.username });
+      const passwordHash = await hashPassword(input.password);
+      // Bêta fermée : le code est vérifié et consommé dans la même transaction que l'inscription.
+      const user = await db.transaction(async (tx) => {
+        let inviteCode: string | null = null;
+        if (registrationMode === 'invite') {
+          if (!input.inviteCode) return null;
+          const [invite] = await tx
+            .select()
+            .from(inviteCodes)
+            .where(eq(inviteCodes.code, input.inviteCode))
+            .for('update');
+          if (
+            !invite ||
+            invite.uses >= invite.maxUses ||
+            (invite.expiresAt && invite.expiresAt.getTime() < Date.now())
+          ) {
+            return null;
+          }
+          await tx
+            .update(inviteCodes)
+            .set({ uses: sql`${inviteCodes.uses} + 1` })
+            .where(eq(inviteCodes.code, invite.code));
+          inviteCode = invite.code;
+        }
+        const now = new Date();
+        const [created] = await tx
+          .insert(users)
+          .values({
+            username: input.username,
+            email: input.email,
+            passwordHash,
+            countryCode: input.countryCode,
+            ageConfirmedAt: now,
+            termsAcceptedAt: now,
+            inviteCode,
+          })
+          .returning({ id: users.id, username: users.username });
+        return created!;
+      });
+      if (!user) return reply.code(403).send({ error: 'invalid_invite' });
       const session = await createSession(db, user!.id);
       setSessionCookie(reply, session.token, session.expiresAt);
       return reply.code(201).send({ user });
