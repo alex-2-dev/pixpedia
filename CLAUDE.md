@@ -10,7 +10,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Les paquets internes exportent leur `src/*.ts` directement (pas de build), exécutés via `tsx`.
 - Dev : `docker compose up` (pnpm install sur l'hôte avant). Ports hôte : Postgres 5436, API 3014, web 5186.
 - **Prod en ligne** : https://alex2-server.fr/pixpedia/ via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : `docker compose -f docker-compose.prod.yml up -d --build`. Ne jamais tester avec des comptes dans la base de prod sans les supprimer ensuite.
-- `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm worker:{probe,import,sync,series,shop,admin}`, `pnpm db:{generate,migrate}`.
+- `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm worker:{probe,import,sync,series,shop,admin,jobs,job}`, `pnpm db:{generate,migrate}`.
 - Toute logique de calcul va dans `packages/shared`, en fonctions pures, **avec tests Vitest**.
 - Tests d'intégration API sur la base `pixpedia_test` (`TEST_DATABASE_URL`), regroupés dans `apps/api/src/*.int.test.ts`.
 - Schéma : `packages/db/src/schema.ts` puis `pnpm db:generate`. Jamais de modification manuelle de la base en prod.
@@ -49,6 +49,22 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Rien de ce qui est ajouté ne s'achète ; éclats, jetons, Pixels et packs ne se convertissent jamais en argent.
 - Mobile d'abord. Capture mobile et desktop de chaque nouvel écran avant de passer au lot suivant.
 - À la fin d'un lot : CLAUDE.md, `docs/decisions.md` et `docs/roadmap.md` à jour, récap (fait, testé dont iPhone et Safari, reste).
+- **Feature flags** : liste et libellés dans `FEATURE_FLAGS` (shared `flags.ts`), table `feature_flags`, lus par
+  `createSettings(db)` (packages/db, cache 5 s). API : garde `requireFlag(settings, 'FEATURE_…')` (404 si coupé, les
+  admins passent). Front : `useFeature('FEATURE_…')` (vrai aussi pour les admins). Back-office : onglet Lots et réglages.
+- **Réglages** : clés, schémas zod et valeurs de départ dans `ECONOMY_SCHEMAS` / `ECONOMY_DEFAULTS` (shared
+  `economy.ts`) ; priorité saison > global > défaut (`resolveEconomy`) ; lecture par `settings.economy(seasonId)`.
+  Toute nouvelle valeur d'équilibrage = une clé ici, jamais une constante.
+- **Heure du jeu** : calendrier toujours à l'heure de Paris (shared `gameclock.ts` : `parisDayKey`, `startOfParisWeek`,
+  `parisSlots`…), jamais `Date#getHours`. Temps accéléré par `SEASON_TIME_SCALE` (dev seulement, ignoré en production) :
+  l'API reçoit l'horloge du jeu dans `deps.now`.
+- **Jobs** : un seul planificateur (`apps/worker/src/scheduler.ts`, journal `job_runs`) ; un nouveau job s'ajoute dans
+  `jobs.ts` (`clock: 'game'` s'il suit l'heure du jeu, `maxLateMinutes` s'il ne doit pas être rattrapé), jamais une
+  deuxième boucle. `pnpm worker:job <nom> --dry-run` pour l'essayer.
+- **Emails** : `createMailer` (SMTP_*), liens construits sur `PUBLIC_URL`. Vérification d'email derrière
+  `FEATURE_EMAIL_VERIFICATION` (`users.email_verified_at`).
+- **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
+  en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 
 ## Bêta fermée (phase 7)
 
@@ -74,7 +90,8 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Sombre, gaming, pixel. Encre #120E1A, Pierre #1E1828, Ombre #2E2639, Parchemin #EADFC8, Cendre #A79DB3, Rune #4FE3D1.
 - Police pixel **Silkscreen** pour labels et chiffres, Cinzel pour les titres, Alegreya Sans pour le texte.
 - Composant carte : `apps/web/src/card/` (porté du design `pixpedia-carte.html`). Galerie de contrôle sur `/galerie` en dev.
-- Menu principal : barre latérale (`components/Layout.tsx`), tiroir sur mobile, absente sur `/ouverture`. Recherche de noms sans accents ni casse : `nameMatches` (`apps/api/src/games.ts`, index `px_unaccent`). Tri et filtres de toutes les listes : `LISTS` (shared) + `useListState` (URL > profil > défauts).
+- Menu principal : barre latérale (`components/Layout.tsx`) sur tablette et desktop ; sur mobile, barre d'onglets en bas
+  et tiroir ouvert par « Plus » ; aucun des deux sur `/ouverture`. Recherche de noms sans accents ni casse : `nameMatches` (`apps/api/src/games.ts`, index `px_unaccent`). Tri et filtres de toutes les listes : `LISTS` (shared) + `useListState` (URL > profil > défauts).
 - Le front appelle l'API sur `/api` (même origine : proxy Vite en dev, Nginx en prod).
 - **Anti-fuite visuelle (toutes les cartes face cachée de l'ouverture)** : dos standard uniquement, sans couleur, halo,
   reflet, tremblement, dos spécial ni finition ; ni classe, ni `data-*`, ni variable CSS, ni texte liés à la rareté ou à la

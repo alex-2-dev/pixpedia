@@ -77,6 +77,10 @@ Toutes documentées dans [.env.example](.env.example). Le fichier `.env` n'est j
 | `PACK_MAX`, `PACK_REGEN_MINUTES`                                     | Stock de packs gratuits et recharge                                  |
 | `WEB_PORT`                                                           | Serveur Vite                                                         |
 | `WORKER_SYNC_HOUR`                                                   | Heure (UTC) de la sync incrémentale quotidienne                      |
+| `SCHEDULER_TICK_MS`                                                  | Intervalle du planificateur (60 s par défaut)                        |
+| `PUBLIC_URL`                                                         | Adresse du jeu dans les liens des emails                             |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`      | Envoi des emails (sans SMTP : lien écrit dans les logs en dev)       |
+| `SEASON_TIME_SCALE`, `SEASON_CLOCK_ORIGIN`                           | Temps accéléré des saisons, en dev seulement                         |
 
 ## Commandes
 
@@ -86,6 +90,8 @@ Toutes documentées dans [.env.example](.env.example). Le fichier `.env` n'est j
 | `pnpm worker:import [--limit N] [--after-id N] [--no-series]` | Import complet, paginé par id, puis calcul de la série S0                                       |
 | `pnpm worker:sync [--no-series]`                              | Sync incrémentale sur `updated_at`                                                              |
 | `pnpm worker:series [--code S0]`                              | Recalcule une série brouillon (refusé si publiée)                                               |
+| `pnpm worker:jobs`                                            | Jobs du planificateur et leur dernière exécution                                                |
+| `pnpm worker:job <nom> [--dry-run]`                           | Lance un job tout de suite (à sec : rien n'est modifié)                                         |
 | `pnpm db:generate`                                            | Génère une migration après modification de `packages/db/src/schema.ts`                          |
 | `pnpm db:migrate`                                             | Applique les migrations                                                                         |
 | `pnpm test`                                                   | Tests Vitest                                                                                    |
@@ -96,27 +102,33 @@ Chaque import affiche un rapport (reçus, nouveaux, inclus, exclus et quarantain
 
 ## API
 
-| Méthode | Route                       | Rôle                                                                         |
-| ------- | --------------------------- | ---------------------------------------------------------------------------- |
-| GET     | `/health`                   | État de l'API et de la base                                                  |
-| GET     | `/games?search=`            | Recherche dans le catalogue, avec la carte de la dernière série              |
-| POST    | `/auth/register`            | Inscription (`username`, `email`, `password`, `countryCode`, `ageConfirmed`) |
-| POST    | `/auth/login`               | Connexion, cookie de session `httpOnly`                                      |
-| POST    | `/auth/logout`              | Déconnexion                                                                  |
-| GET     | `/me`                       | Profil, stock de packs, prochaine recharge, monnaies, réglages               |
-| PATCH   | `/me/settings`              | Réglages du profil (`reducedMotion`)                                         |
-| POST    | `/me/hof-seen`              | Premier Hall of Fame vu (le saut de son animation était bloqué)              |
-| GET     | `/packs`                    | Types de packs et taux de drop publiés                                       |
-| POST    | `/packs/open`               | Ouvre un pack (`packTypeId`, `idempotencyKey` UUID, `useShards`)             |
-| GET     | `/collection`               | Cartes possédées (`page`, `pageSize`, `rarity`, `family`, `search`, `sort`)  |
-| GET     | `/collection/duplicates`    | Doublons recyclables et éclats qu'ils rapporteraient                         |
-| GET     | `/cards/:id`                | Détail d'une carte et exemplaires possédés                                   |
-| POST    | `/cards/recycle`            | Recycle des doublons d'une carte (`cardId`, `finish`, `quantity`)            |
-| POST    | `/cards/recycle-duplicates` | Recycle tous les doublons libres                                             |
-| GET     | `/sets?type=`               | Sets d'un type avec la progression (`search`, `sort`, `page`)                |
-| GET     | `/sets/summary`             | Sets commencés et complétés par type                                         |
-| GET     | `/sets/:type/:key`          | Cartes d'un set, possédées ou manquantes (`missing=all\|owned\|missing`)     |
-| GET     | `/drops/hof`                | Annonces « pseudo a tiré Jeu » (`since`, `limit`)                            |
+| Méthode  | Route                               | Rôle                                                                         |
+| -------- | ----------------------------------- | ---------------------------------------------------------------------------- |
+| GET      | `/health`                           | État de l'API et de la base                                                  |
+| GET      | `/games?search=`                    | Recherche dans le catalogue, avec la carte de la dernière série              |
+| POST     | `/auth/register`                    | Inscription (`username`, `email`, `password`, `countryCode`, `ageConfirmed`) |
+| POST     | `/auth/login`                       | Connexion, cookie de session `httpOnly`                                      |
+| POST     | `/auth/logout`                      | Déconnexion                                                                  |
+| GET      | `/me`                               | Profil, stock de packs, prochaine recharge, monnaies, réglages               |
+| PATCH    | `/me/settings`                      | Réglages du profil (`reducedMotion`)                                         |
+| POST     | `/me/hof-seen`                      | Premier Hall of Fame vu (le saut de son animation était bloqué)              |
+| GET      | `/packs`                            | Types de packs et taux de drop publiés                                       |
+| POST     | `/packs/open`                       | Ouvre un pack (`packTypeId`, `idempotencyKey` UUID, `useShards`)             |
+| GET      | `/collection`                       | Cartes possédées (`page`, `pageSize`, `rarity`, `family`, `search`, `sort`)  |
+| GET      | `/collection/duplicates`            | Doublons recyclables et éclats qu'ils rapporteraient                         |
+| GET      | `/cards/:id`                        | Détail d'une carte et exemplaires possédés                                   |
+| POST     | `/cards/recycle`                    | Recycle des doublons d'une carte (`cardId`, `finish`, `quantity`)            |
+| POST     | `/cards/recycle-duplicates`         | Recycle tous les doublons libres                                             |
+| GET      | `/sets?type=`                       | Sets d'un type avec la progression (`search`, `sort`, `page`)                |
+| GET      | `/sets/summary`                     | Sets commencés et complétés par type                                         |
+| GET      | `/sets/:type/:key`                  | Cartes d'un set, possédées ou manquantes (`missing=all\|owned\|missing`)     |
+| GET      | `/drops/hof`                        | Annonces « pseudo a tiré Jeu » (`since`, `limit`)                            |
+| GET      | `/flags`                            | Feature flags des lots (ouverts ou coupés)                                   |
+| POST     | `/auth/verify-email`                | Confirme l'adresse email avec le jeton du lien (`token`)                     |
+| POST     | `/me/email-verification`            | Renvoie le lien de vérification (3 par heure)                                |
+| GET, PUT | `/admin/flags`, `/admin/flags/:key` | Lots ouverts ou coupés (admins), journalisé                                  |
+| GET      | `/admin/economy?season=`            | Réglages d'équilibrage effectifs et leur source                              |
+| GET      | `/admin/jobs`                       | Dernières exécutions du planificateur                                        |
 
 ## Tests
 
