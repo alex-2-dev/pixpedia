@@ -201,11 +201,7 @@ describe.skipIf(!url)('Éditions des exemplaires (intégration)', () => {
     expect((await look(2)).statusCode).toBe(200);
     expect((await look(null)).json()).toMatchObject({ name: 'Jeu 1', looks: { current: null } });
     // « Original » choisi : gardé, nom de la carte.
-    expect((await look(1)).json()).toMatchObject({
-      name: 'Jeu 1',
-      lookGameId: 1,
-      looks: { current: 1 },
-    });
+    expect((await look(1)).json()).toMatchObject({ name: 'Jeu 1', looks: { current: null } });
     // Un jeu d'une autre carte n'est jamais au choix.
     expect((await look(3)).json()).toEqual({ error: 'edition_locked' });
   });

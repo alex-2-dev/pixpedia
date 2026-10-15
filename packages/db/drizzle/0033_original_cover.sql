@@ -1,0 +1,1 @@
+ALTER TABLE "games" DROP COLUMN "display_cover_game_id";

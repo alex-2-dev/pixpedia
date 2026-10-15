@@ -550,8 +550,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const base = (await loadCardViews(db, [cardId])).get(cardId);
     if (!base) return reply.code(404).send({ error: 'card_not_found' });
     const options = await lookOptions(db, req.user!.id, cardId, base);
-    // `null` : affichage par défaut ; le jeu de la carte : l'original, avec sa vraie jaquette.
-    const gameId = body.data.gameId;
+    // `null` ou le jeu de la carte : l'original, affichage par défaut (aucun choix gardé).
+    const gameId = body.data.gameId === base.gameId ? null : body.data.gameId;
     if (gameId !== null && !options.choices.some((c) => c.gameId === gameId)) {
       return reply.code(409).send({ error: 'edition_locked' });
     }

@@ -177,11 +177,10 @@ export const economyRoutes: FastifyPluginAsync<{
       .where(eq(users.id, userId));
     const { rows } = await db.execute<{ id: number; slug: string; cover: string | null }>(sql`
       select f.id, f.slug,
-        (select coalesce(dg.cover_image_id, g.cover_image_id) from game_franchises gf
+        (select g.cover_image_id from game_franchises gf
            join games g on g.id = gf.game_id
-           left join games dg on dg.id = g.display_cover_game_id
           where gf.franchise_id = f.id and g.is_known
-            and coalesce(dg.cover_image_id, g.cover_image_id) is not null
+            and g.cover_image_id is not null
             and not exists (select 1 from game_moderation gm where gm.game_id = g.id and gm.cover_hidden)
           -- Un jeu de la série elle-même d'abord (pas un crossover comme Smash Bros).
           order by px_unaccent(g.name) ilike '%' || px_unaccent(t.title) || '%' desc,

@@ -193,13 +193,14 @@ export function CardDetail() {
             <select
               aria-label="Édition affichée"
               data-testid="look-select"
-              value={card.looks.current ?? 'default'}
+              value={card.looks.current ?? card.gameId}
               disabled={lookBusy}
-              onChange={(e) =>
-                void chooseLook(e.target.value === 'default' ? null : Number(e.target.value))
-              }
+              onChange={(e) => {
+                // L'original est l'affichage par défaut : aucun choix gardé.
+                const gameId = Number(e.target.value);
+                void chooseLook(gameId === card.gameId ? null : gameId);
+              }}
             >
-              <option value="default">Par défaut</option>
               {card.looks.choices.map((c) => (
                 <option key={c.gameId} value={c.gameId}>
                   {c.name}

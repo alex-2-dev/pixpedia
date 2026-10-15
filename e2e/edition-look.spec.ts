@@ -76,14 +76,14 @@ for (const vp of VIEWPORTS) {
 
     await page.goto(`/carte/${cardId}`);
     const select = page.getByTestId('look-select');
-    await expect(select.locator('option')).toHaveCount(5);
+    await expect(select.locator('option')).toHaveCount(4);
     await expect(page.locator('h1')).toHaveText('Rainbow Six Siege');
     await coversLoaded(page);
     await page.screenshot({ path: `captures/edition-look-before-${vp.name}.png` });
 
-    const option = select.locator('option').nth(3);
+    const option = select.locator('option').nth(2);
     const label = (await option.textContent())!;
-    await select.selectOption({ index: 3 });
+    await select.selectOption({ index: 2 });
     await expect(page.locator('h1')).toHaveText(label.split(' · ')[0]!);
     await coversLoaded(page);
     await page.screenshot({ path: `captures/edition-look-after-${vp.name}.png` });

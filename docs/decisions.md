@@ -7,6 +7,7 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - **Éditions commerciales regroupées** (Deluxe, Gold, Complete, GOTY, Special… : `version_parent` IGDB, type `version`) sous la carte de leur jeu, comme les remakes : environ 3 900 cartes en double disparaissent (Rainbow Six Siege en avait 9). Votes et popularité additionnés. Les exemplaires possédés sont rattachés à la carte du jeu (`merge-editions`), leur édition est gardée.
 - **« Afficher comme »** (fiche carte, demande d'Alexis) : le joueur choisit l'édition affichée pour une carte, parmi la carte d'origine et les éditions **qu'il a déjà tirées** (`user_edition_unlocks`, gardées même après recyclage). Nom, jaquette, année et plateforme changent partout chez lui (classeur, sets, saison, souhaits, doublons) ; rareté, stats et sets restent ceux de la carte. Choix dans `user_card_looks` (`PUT /cards/:id/look`).
 - Une édition commerciale affichée n'a pas de bandeau (son nom suffit) ; un remake ou remaster garde son bandeau.
+- **Jaquette par défaut = celle du jeu d'origine** (demande d'Alexis) : la règle « jaquette du remake le plus récent » du lot 1 est retirée (`display_cover_game_id` supprimée, migration 0033). Une autre jaquette s'obtient en tirant l'édition puis en la choisissant dans « Afficher comme ». L'étiquette d'édition est accrochée sous la carte, pas sur l'illustration.
 - Une carte d'un set de saison n'est jamais supprimée par un recalcul de série.
 
 ## 2026-10-15 — Lot 3a : moteur de saison

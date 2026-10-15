@@ -232,6 +232,13 @@
       "when": 1792087846431,
       "tag": "0032_edition_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1792090027862,
+      "tag": "0033_original_cover",
+      "breakpoints": true
     }
   ]
 }
