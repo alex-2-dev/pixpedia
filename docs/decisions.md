@@ -2,6 +2,19 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-15 — Lot 3a : moteur de saison
+
+- **Saison** (`seasons`, `season_cards`) créée par `pnpm worker:season create S0 --name "PRESS START" --starts … --play-days 28 --transition-days 7 --economy docs/sim/s0-accelere.json` : set « best of » de 328 cartes (`generateBestOfSet`, 5 époques, 2 cartes par franchise au plus), rareté du set selon la place dans l'époque, réglages propres à la saison dans `economy_config`. Statuts `draft` → `scheduled` ; la saison joue entre `starts_at` et `play_ends_at`, puis transition jusqu'à `ends_at`. Dates calculées en jours de Paris (changement d'heure compris).
+- **Packs de saison** : un type `pack_types` « season » (inactif en boutique, cartes liées), ouvert par la même route `/packs/open` et la même révélation (règle anti-fuite inchangée). Stock du jour calculé à la demande (`seasonDailyStock`, créneaux de `seasonPack.hours`, perdus à minuit), puis packs bonus du passe. Taux `seasonPack.odds`, 5 cartes différentes par pack, Hall of Fame qui manque garanti au `seasonPack.hofGuaranteeEvery`e pack sans Hall of Fame (sinon Boss final qui manque), protection anti-doublon sur le 1er pack du jour (1 carte qui manque à 80 % du set, 2 à 95 %).
+- **Édition Saison** : exemplaire à part (`user_cards.season_id`, toujours lié), un seul par carte ; un doublon devient des **jetons de saison** (`seasonTokens.perDuplicate`) ; le set complet est daté à la seconde (`user_seasons.completed_at`, pour le classement du lot 3b). Jamais recyclée. Rareté affichée = rareté du set de saison.
+- **Jetons** : fabrication d'une carte qui manque (`seasonTokens.craftCost`), `POST /season/craft`. Conversion de fin de saison : lot 3b.
+- **Passe** (40 paliers gratuits) : XP 1 par pack de base, 5 par pack de saison, 10 par mission du jour, 40 par mission de la semaine, seulement pendant les jours de jeu ; récompenses de chaque palier versées tout de suite (packs bonus, jetons, Pixels, éclats journalisés `season_pass`, cosmétiques `user_cosmetics`), puis 1 pack bonus tous les 300 XP (10 au plus). XP de duel, de pronostic et de set complété : avec leur lot.
+- **Pixels** : un pack classique pour 100 Pixels, 3 par semaine (`pixel_weekly`) ; le pack rejoint le stock de packs gratuits, au-delà du maximum s'il le faut (cartes libres : les Pixels ne viennent que du passe gratuit).
+- **Missions de saison** (`day_season_all`, `week_season_20`) proposées seulement quand `FEATURE_SEASONS` est ouvert. Cadeau de la 1re semaine (2 packs bonus) versé à l'ouverture de la page Saison dès qu'une saison joue.
+- **Forge** : la limite par saison compte sur le code de la saison en cours (trimestre hors saison).
+- **Front** : onglet « Saison » à la place de « Sets » (Sets reste dans « Plus » et la barre latérale). Page Saison : packs du jour, rappel dans la dernière heure avant minuit, passe de combat, boutique Pixels, set avec silhouettes et fabrication. Édition Saison (cadre vert et ambre, sceau, bandeau « Liée »), dos BIOS (dos spécial : jamais pendant l'ouverture) et pack PRESS START repris de la maquette, section 3 (`apps/web/src/card/season.tsx`, keyframes `ps-`).
+- Flag coupé : rien ne change pour les joueurs (pas d'XP, pas de pack de saison, pas d'onglet).
+
 ## 2026-10-15 — Lot 2 : économie
 
 - **Simulation d'abord** (`pnpm sim:economy`, `packages/shared/src/sim-economy.ts`) : modèle de la spec §26 sur les vraies données (pack de base par rareté, prix moyen de la boutique) et les réglages d'`economy_config`, profils occasionnel (1 jour sur 2, 8 packs), régulier (95 %, 20) et assidu (40), graine fixe, réglages à essayer en JSON (`--config`). Résultats validés par Alexis : stock médian à J90 de 141 / 915 / 2 937 éclats, régulier 308 packs de boutique par an, set de saison fini en J52 (semaine 8), inflation supprimée.

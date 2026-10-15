@@ -76,6 +76,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   deuxième boucle. `pnpm worker:job <nom> --dry-run` pour l'essayer.
 - **Emails** : `createMailer` (SMTP_*), liens construits sur `PUBLIC_URL`. Vérification d'email derrière
   `FEATURE_EMAIL_VERIFICATION` (`users.email_verified_at`).
+- **Saisons** (lot 3a, `FEATURE_SEASONS`) : `seasons`, `season_cards`, `user_seasons` ; contexte via `seasonContext`
+  (`apps/api/src/services/season.ts`), porté par `economyRules(settings, db, now)` (`rules.season`). Pack de saison =
+  type `season` ouvert par `/packs/open` (`openSeasonPack`) ; exemplaires `user_cards.season_id` (liés, un par carte,
+  doublon ⇒ jetons, jamais recyclés). XP du passe : `addSeasonXp` dans la transaction de l'action. Création :
+  `pnpm worker:season create|list|delete`. Front : `apps/web/src/card/season.tsx` (Édition Saison, dos BIOS, pack),
+  page `/saison`.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 
