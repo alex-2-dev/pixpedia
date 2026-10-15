@@ -20,6 +20,18 @@ describe('ECONOMY_DEFAULTS', () => {
     expect(ECONOMY_DEFAULTS['classicPack.odds'].hof).toBe(0.1);
     expect(ECONOMY_DEFAULTS['recycle.weeklyCap']).toBe(700);
     expect(ECONOMY_DEFAULTS['forge.costs'].hof).toBe(6000);
+    // Passe : 40 paliers, composition de la spec §26.8.
+    const rewards = ECONOMY_DEFAULTS['pass.rewards'];
+    expect(rewards).toHaveLength(ECONOMY_DEFAULTS['pass.tiers']);
+    const byType = (t: string) => rewards.filter((r) => r.type === t).length;
+    expect([byType('seasonPacks'), byType('tokens'), byType('pixels'), byType('shards')]).toEqual([
+      8, 10, 8, 4,
+    ]);
+    expect(rewards[19]).toEqual({ type: 'cosmetic', kind: 'cardBack' });
+    expect(rewards[39]).toEqual({ type: 'cosmetic', kind: 'title' });
+    const pixels = rewards.reduce((a, r) => a + (r.type === 'pixels' ? r.amount : 0), 0);
+    expect(pixels).toBeGreaterThanOrEqual(950);
+    expect(pixels).toBeLessThanOrEqual(1050);
     const set = Object.values(ECONOMY_DEFAULTS['seasonSet.distribution']);
     expect(set.reduce((a, b) => a + b, 0)).toBe(328);
   });

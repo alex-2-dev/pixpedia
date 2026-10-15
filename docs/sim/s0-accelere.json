@@ -1,0 +1,13 @@
+{
+  "seasonPack.hours": [0, 2, 5, 7, 10, 12, 14, 17, 19, 22],
+  "pass.xpPerTier": 60,
+  "seasonTokens.perDuplicate": {
+    "starter": 2,
+    "bonus": 2,
+    "combo": 6,
+    "boss": 16,
+    "final": 40,
+    "hof": 100
+  },
+  "seasonPack.hofGuaranteeEvery": 60
+}

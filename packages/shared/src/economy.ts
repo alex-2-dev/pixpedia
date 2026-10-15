@@ -68,6 +68,33 @@ export const ECONOMY_SCHEMAS = {
       duelWinDailyMax: count,
     })
     .strict(),
+  /** §26.8 : récompense de chacun des 40 paliers du passe (packs de saison, jetons, Pixels…). */
+  'pass.rewards': z
+    .array(
+      z.discriminatedUnion('type', [
+        z.object({ type: z.literal('seasonPacks'), amount: count }).strict(),
+        z.object({ type: z.literal('tokens'), amount: count }).strict(),
+        z.object({ type: z.literal('pixels'), amount: count }).strict(),
+        z.object({ type: z.literal('shards'), amount: count }).strict(),
+        z
+          .object({
+            type: z.literal('cosmetic'),
+            kind: z.enum([
+              'avatar',
+              'frame',
+              'background',
+              'clanEmblem',
+              'reaction',
+              'cardBack',
+              'title',
+            ]),
+          })
+          .strict(),
+      ]),
+    )
+    .max(100),
+  /** §26.8 : après le dernier palier, 1 pack de saison bonus tous les N XP, au plus M. */
+  'pass.overflow': z.object({ xpPerPack: count, maxPacks: count }).strict(),
   'pixels.classicPackCost': count,
   'pixels.weeklyLimit': count,
   /** §26.9 : missions. */
@@ -118,6 +145,51 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     duelWin: 5,
     duelWinDailyMax: 15,
   },
+  // 8 paliers de packs de saison, 10 de jetons, 8 de Pixels (~1 000 en tout), 4 d'éclats, 8
+  // cosmétiques, le dos de carte au palier 20 et le titre au palier 40 (spec §26.8).
+  'pass.rewards': [
+    { type: 'tokens', amount: 50 },
+    { type: 'pixels', amount: 100 },
+    { type: 'seasonPacks', amount: 1 },
+    { type: 'cosmetic', kind: 'avatar' },
+    { type: 'tokens', amount: 60 },
+    { type: 'shards', amount: 100 },
+    { type: 'pixels', amount: 120 },
+    { type: 'seasonPacks', amount: 1 },
+    { type: 'tokens', amount: 80 },
+    { type: 'cosmetic', kind: 'frame' },
+    { type: 'pixels', amount: 120 },
+    { type: 'seasonPacks', amount: 2 },
+    { type: 'tokens', amount: 100 },
+    { type: 'cosmetic', kind: 'reaction' },
+    { type: 'shards', amount: 150 },
+    { type: 'seasonPacks', amount: 1 },
+    { type: 'pixels', amount: 120 },
+    { type: 'tokens', amount: 100 },
+    { type: 'cosmetic', kind: 'background' },
+    { type: 'cosmetic', kind: 'cardBack' },
+    { type: 'seasonPacks', amount: 2 },
+    { type: 'tokens', amount: 120 },
+    { type: 'pixels', amount: 130 },
+    { type: 'cosmetic', kind: 'avatar' },
+    { type: 'tokens', amount: 120 },
+    { type: 'seasonPacks', amount: 1 },
+    { type: 'shards', amount: 150 },
+    { type: 'pixels', amount: 130 },
+    { type: 'cosmetic', kind: 'clanEmblem' },
+    { type: 'tokens', amount: 150 },
+    { type: 'seasonPacks', amount: 2 },
+    { type: 'pixels', amount: 140 },
+    { type: 'cosmetic', kind: 'frame' },
+    { type: 'tokens', amount: 150 },
+    { type: 'seasonPacks', amount: 2 },
+    { type: 'shards', amount: 200 },
+    { type: 'pixels', amount: 150 },
+    { type: 'cosmetic', kind: 'reaction' },
+    { type: 'tokens', amount: 150 },
+    { type: 'cosmetic', kind: 'title' },
+  ],
+  'pass.overflow': { xpPerPack: 300, maxPacks: 10 },
   'pixels.classicPackCost': 100,
   'pixels.weeklyLimit': 3,
   'missions.daily': { count: 3, rerolls: 1, shards: 10 },
