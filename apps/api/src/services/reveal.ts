@@ -118,6 +118,12 @@ export async function revealOpening(
         `);
         // Édition de l'exemplaire (remake, remaster, portage) : l'original n'est pas noté.
         if (card.editionGameId) {
+          // Débloquée pour « Afficher comme », même si l'exemplaire est recyclé ensuite.
+          await tx.execute(sql`
+            insert into user_edition_unlocks (user_id, card_id, game_id, unlocked_at)
+            values (${userId}, ${card.cardId}, ${card.editionGameId}, ${now})
+            on conflict do nothing
+          `);
           await tx.execute(sql`
             insert into user_card_editions (user_card_id, game_id) values (${rows[0]!.id}, ${card.editionGameId})
             on conflict (user_card_id, game_id) do update set quantity = user_card_editions.quantity + 1

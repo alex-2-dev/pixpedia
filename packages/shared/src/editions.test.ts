@@ -27,6 +27,21 @@ describe('resolveEditions', () => {
     });
   });
 
+  it('rattache les éditions commerciales (Deluxe, Gold) à leur jeu', () => {
+    const { rootOf, kindOf } = resolveEditions(
+      [1, 2, 3, 4].map((id) => ({ id, year: 2015, eligible: true })),
+      [
+        { parentId: 1, childId: 2, kind: 'version' },
+        { parentId: 1, childId: 3, kind: 'version' },
+        // Portage d'une édition Gold : remonte jusqu'au jeu.
+        { parentId: 3, childId: 4, kind: 'port' },
+      ],
+    );
+    expect(new Set(rootOf.values())).toEqual(new Set([1]));
+    expect(kindOf.get(2)).toBe('version');
+    expect(kindOf.get(4)).toBe('port');
+  });
+
   it('remonte les chaînes (portage d’un remaster) jusqu’à l’original', () => {
     const { rootOf } = resolveEditions(
       [node(1, 1990), node(2, 2005), node(3, 2010, false)],

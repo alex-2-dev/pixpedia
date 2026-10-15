@@ -2048,3 +2048,16 @@ button.season-craft:disabled {
   color: #6b6278;
   cursor: not-allowed;
 }
+
+/* « Afficher comme » (fiche carte) : choix de l'édition affichée. */
+.look-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 320px;
+}
+.look-field select {
+  width: 100%;
+  min-width: 0;
+}

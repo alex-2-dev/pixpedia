@@ -25,6 +25,7 @@ const EDITION_LABEL: Record<EditionView['kind'], string> = {
   remake: 'remake',
   remaster: 'remaster',
   port: 'portage',
+  version: 'édition',
 };
 
 const FINISH_LABEL: Record<string, string> = {
@@ -87,6 +88,35 @@ export function CardDetail() {
     );
   }, []);
   const { refresh } = useSession();
+  const [lookBusy, setLookBusy] = useState(false);
+  const [lookError, setLookError] = useState<string | null>(null);
+  // « Afficher comme » : le serveur renvoie la carte habillée de l'édition choisie.
+  const chooseLook = async (gameId: number) => {
+    if (!card) return;
+    setLookBusy(true);
+    setLookError(null);
+    try {
+      const view = await api<
+        Pick<Detail, 'name' | 'coverUrl' | 'year' | 'platform' | 'edition' | 'looks'>
+      >(`/cards/${card.cardId}/look`, {
+        method: 'PUT',
+        body: { gameId: gameId === card.gameId ? null : gameId },
+      });
+      setCard({
+        ...card,
+        name: view.name,
+        coverUrl: view.coverUrl,
+        year: view.year,
+        platform: view.platform,
+        edition: view.edition,
+        looks: view.looks,
+      });
+    } catch (err) {
+      setLookError(errorMessage(err));
+    } finally {
+      setLookBusy(false);
+    }
+  };
   const economy = useFeature('FEATURE_ECONOMY');
 
   useEffect(() => {
@@ -156,6 +186,36 @@ export function CardDetail() {
               ))}
             </select>
           </label>
+        )}
+        {card.looks && card.looks.choices.length > 1 && (
+          <label className="small look-field">
+            <span className="px-label muted">Afficher comme</span>
+            <select
+              aria-label="Édition affichée"
+              data-testid="look-select"
+              value={card.looks.current ?? card.gameId}
+              disabled={lookBusy}
+              onChange={(e) => void chooseLook(Number(e.target.value))}
+            >
+              {card.looks.choices.map((c) => (
+                <option key={c.gameId} value={c.gameId}>
+                  {c.name}
+                  {c.kind === 'original' ? '' : ` · ${EDITION_LABEL[c.kind]}`}
+                  {c.year ? ` (${c.year})` : ''}
+                </option>
+              ))}
+            </select>
+            <span className="muted small">
+              {card.looks.choices.length - 1} édition
+              {card.looks.choices.length > 2 ? 's' : ''} débloquée
+              {card.looks.choices.length > 2 ? 's' : ''} · nom et jaquette seulement
+            </span>
+          </label>
+        )}
+        {lookError && (
+          <p className="error small" role="alert">
+            {lookError}
+          </p>
         )}
         {firstDrawn && (
           <p className="px-label center drawn-on" data-testid="drawn-on">

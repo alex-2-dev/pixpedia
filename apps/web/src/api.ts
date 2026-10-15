@@ -45,6 +45,7 @@ const MESSAGES: Record<string, string> = {
   forge_season_limit: 'Limite de la saison atteinte pour cette rareté.',
   forge_not_enough_shards: 'Pas assez d’éclats pour la fabriquer.',
   forge_not_eligible: 'Cette carte ne peut pas être fabriquée.',
+  edition_locked: 'Tire d’abord cette édition dans un pack pour pouvoir l’afficher.',
   wishlist_full: 'Ta liste de souhaits est pleine (5 cartes).',
   reroll_used: 'Tu as déjà remplacé une mission aujourd’hui.',
   mission_completed: 'Cette mission est déjà réussie.',
@@ -217,7 +218,17 @@ export type CardDetail = CardView & {
     /** Exemplaires d'une édition (remake, remaster, portage) ; le reste est l'original. */
     editions: (EditionView & { quantity: number })[];
   }[];
+  /** « Afficher comme » (joueur connecté) : carte d'origine et éditions déjà tirées. */
+  looks: { current: number | null; choices: LookChoice[] } | null;
 };
+
+export interface LookChoice {
+  gameId: number;
+  name: string;
+  kind: 'original' | EditionView['kind'];
+  year: number | null;
+  coverUrl: string | null;
+}
 
 export interface PacksResponse {
   packs: PackType[];

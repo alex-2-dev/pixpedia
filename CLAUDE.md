@@ -24,10 +24,13 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   **connus** ; paliers HoF 1 %, Boss final 3 %, Boss 6 %, Combo 14,5 %, avec un minimum de votes. Jeu inconnu → Starter.
 - **Jeu connu** (`games.is_known`, calculé à chaque série) : 20 votes, ou popularité en rang ≥ 55, et une description.
   Le pack de base ne tire que dans les jeux connus ; les autres restent dans les sets et la boutique.
-- **Éditions** (spec §3.3 bis) : remakes, remasters et portages regroupés sous l'original (`resolveEditions`, shared
+- **Éditions** (spec §3.3 bis) : remakes, remasters, portages et éditions commerciales (Deluxe, Gold… : `version`)
+  regroupés sous l'original (`resolveEditions`, shared
   `editions.ts`, `games.edition_parent_id`/`edition_kind`), une seule carte, votes et popularité additionnés. Une édition
   n'est jamais tirée, ni dans un set, ni au catalogue. `games.merge_override` = carte à part. L'édition tirée est gardée
   par exemplaire (`user_card_editions`, déclencheur `trim_user_card_editions`) ; les doublons se comptent par carte.
+  « Afficher comme » : édition choisie par le joueur parmi celles tirées (`user_edition_unlocks`, `user_card_looks`),
+  appliquée par `applyLooks(db, userId, views)` (`apps/api/src/cards.ts`) sur toute vue de carte propre au joueur.
 - **Jeux récents** (sortis il y a moins d'un an) : hors des packs avant 6 mois et 10 notes, rareté provisoire ≤ Combo.
 - **Rareté figée par série** (`series.released_at` non nul = figée), **au début de la S1** : brouillon recalculable pendant la S0. La cote hebdo (`games.prestige_score`) est affichée seulement.
 - **Stats** en percentiles 10–99 : ATK = note, DEF = nb de votes, PV = temps de jeu, VIT = inverse du temps de jeu.

@@ -176,4 +176,31 @@ describe.skipIf(!url)('Éditions des exemplaires (intégration)', () => {
     await db.execute(sql`update user_cards set quantity = 1 where id = ${id}`);
     expect(await editions()).toBe(1);
   });
+
+  it('« Afficher comme » : seulement les éditions tirées, nom et jaquette partout', async () => {
+    const cookie = await register();
+    const look = (gameId: number | null) =>
+      app.inject({ method: 'PUT', url: '/cards/1/look', headers: { cookie }, payload: { gameId } });
+    // Pas encore tirée : refusée.
+    expect((await look(2)).json()).toEqual({ error: 'edition_locked' });
+    await openAndReveal(cookie);
+    const detail = await app.inject({ url: '/cards/1', headers: { cookie } });
+    expect(detail.json().looks.choices.map((c: { gameId: number }) => c.gameId)).toEqual([1, 2]);
+    expect(detail.json().looks.current).toBeNull();
+
+    const chosen = await look(2);
+    expect(chosen.statusCode).toBe(200);
+    expect(chosen.json()).toMatchObject({ name: 'Original Remake', year: 2019, lookGameId: 2 });
+    expect(chosen.json().looks.current).toBe(2);
+    const collection = await app.inject({ url: '/collection', headers: { cookie } });
+    const inCodex = collection.json().cards.find((c: { cardId: number }) => c.cardId === 1);
+    expect(inCodex).toMatchObject({ name: 'Original Remake', lookGameId: 2 });
+
+    // Recyclé ou pas, l'édition reste débloquée ; retour à l'original.
+    await db.execute(sql`delete from user_card_editions`);
+    expect((await look(2)).statusCode).toBe(200);
+    expect((await look(null)).json()).toMatchObject({ name: 'Jeu 1', looks: { current: null } });
+    // Un jeu d'une autre carte n'est jamais au choix.
+    expect((await look(3)).json()).toEqual({ error: 'edition_locked' });
+  });
 });

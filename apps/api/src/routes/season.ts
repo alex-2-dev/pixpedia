@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { packTypes, pixelWeekly, type Db, type Settings } from '@pixpedia/db';
 import { parisDayKey, seasonDailyStock, startOfParisWeek, type Rarity } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
-import { loadCardViews, withSeasonRarity } from '../cards';
+import { applyLooks, loadCardViews, withSeasonRarity } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import {
   buyPixelPack,
@@ -131,9 +131,13 @@ export const seasonRoutes: FastifyPluginAsync<{
         order by sc.number
       `,
     );
-    const views = await loadCardViews(
+    const views = await applyLooks(
       db,
-      rows.map((r) => r.card_id),
+      req.user!.id,
+      await loadCardViews(
+        db,
+        rows.map((r) => r.card_id),
+      ),
     );
     const seal = { code: ctx.season.code, number: ctx.season.number, cards: rows.length };
     return {

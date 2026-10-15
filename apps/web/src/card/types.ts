@@ -44,7 +44,7 @@ export interface CardData {
    * (maquette, section 3 bis). Jaquette, année et plateforme sont déjà celles de l'édition.
    */
   edition?: {
-    kind: 'remake' | 'remaster' | 'port';
+    kind: 'remake' | 'remaster' | 'port' | 'version';
     year: number | null;
     platforms: string | null;
     originalYear: number | null;
@@ -53,7 +53,8 @@ export interface CardData {
   season?: SeasonSeal | null;
 }
 
-export const EDITION_TEXT: Record<'remake' | 'remaster' | 'port', string> = {
+export const EDITION_TEXT: Record<'remake' | 'remaster' | 'port' | 'version', string> = {
+  version: 'ÉDITION',
   remake: 'REMAKE',
   remaster: 'REMASTER',
   port: 'PORTAGE',

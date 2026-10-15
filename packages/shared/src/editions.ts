@@ -1,9 +1,10 @@
 /**
- * Remakes, remasters et portages fusionnés en éditions de la carte d'origine (spec §3.3 bis).
- * Une famille = l'original et toutes ses versions ; une seule carte, celle de la racine.
+ * Remakes, remasters, portages et éditions commerciales (Deluxe, Gold, GOTY… : `version_parent`
+ * IGDB) fusionnés en éditions de la carte d'origine (spec §3.3 bis). Une famille = l'original et
+ * toutes ses versions ; une seule carte, celle de la racine.
  */
 
-export type EditionKind = 'original' | 'remake' | 'remaster' | 'port';
+export type EditionKind = 'original' | 'remake' | 'remaster' | 'port' | 'version';
 
 export interface EditionNode {
   id: number;

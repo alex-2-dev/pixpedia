@@ -10,7 +10,7 @@ import {
   setsQuerySchema,
   sortDir,
 } from '@pixpedia/shared';
-import { loadCardViews } from '../cards';
+import { applyLooks, loadCardViews } from '../cards';
 import { sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { economyRules } from '../services/economy';
@@ -201,9 +201,13 @@ export const setsRoutes: FastifyPluginAsync<{
       from set_cards sc join user_cards uc on uc.card_id = sc.card_id and uc.user_id = ${userId}
       where sc.set_id = ${set.id}
     `);
-    const views = await loadCardViews(
+    const views = await applyLooks(
       db,
-      rows.map((r) => r.card_id),
+      userId,
+      await loadCardViews(
+        db,
+        rows.map((r) => r.card_id),
+      ),
     );
 
     return {

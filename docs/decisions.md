@@ -2,6 +2,13 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-15 — Éditions commerciales et « Afficher comme »
+
+- **Éditions commerciales regroupées** (Deluxe, Gold, Complete, GOTY, Special… : `version_parent` IGDB, type `version`) sous la carte de leur jeu, comme les remakes : environ 3 900 cartes en double disparaissent (Rainbow Six Siege en avait 9). Votes et popularité additionnés. Les exemplaires possédés sont rattachés à la carte du jeu (`merge-editions`), leur édition est gardée.
+- **« Afficher comme »** (fiche carte, demande d'Alexis) : le joueur choisit l'édition affichée pour une carte, parmi la carte d'origine et les éditions **qu'il a déjà tirées** (`user_edition_unlocks`, gardées même après recyclage). Nom, jaquette, année et plateforme changent partout chez lui (classeur, sets, saison, souhaits, doublons) ; rareté, stats et sets restent ceux de la carte. Choix dans `user_card_looks` (`PUT /cards/:id/look`).
+- Une édition commerciale affichée n'a pas de bandeau (son nom suffit) ; un remake ou remaster garde son bandeau.
+- Une carte d'un set de saison n'est jamais supprimée par un recalcul de série.
+
 ## 2026-10-15 — Lot 3a : moteur de saison
 
 - **Saison** (`seasons`, `season_cards`) créée par `pnpm worker:season create S0 --name "PRESS START" --starts … --play-days 28 --transition-days 7 --economy docs/sim/s0-accelere.json` : set « best of » de 328 cartes (`generateBestOfSet`, 5 époques, 2 cartes par franchise au plus), rareté du set selon la place dans l'époque, réglages propres à la saison dans `economy_config`. Statuts `draft` → `scheduled` ; la saison joue entre `starts_at` et `play_ends_at`, puis transition jusqu'à `ends_at`. Dates calculées en jours de Paris (changement d'heure compris).

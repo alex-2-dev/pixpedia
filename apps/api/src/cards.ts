@@ -141,7 +141,8 @@ export async function loadEditionLooks(
         platform: r.platforms?.split(' · ')[0] ?? null,
         edition: {
           gameId: r.id,
-          kind: r.kind === 'remaster' || r.kind === 'port' ? r.kind : 'remake',
+          kind:
+            r.kind === 'remaster' || r.kind === 'port' || r.kind === 'version' ? r.kind : 'remake',
           name: r.name,
           year: r.year,
           platforms: r.platforms,
@@ -161,5 +162,103 @@ export function withEdition(view: CardView, look: EditionLook | undefined): Card
     year: look.year ?? view.year,
     platform: look.platform ?? view.platform,
     edition: look.edition,
+  };
+}
+
+/**
+ * Édition choisie par le joueur (« Afficher comme ») : nom, jaquette, année et plateforme de
+ * l'édition sur ses cartes. Apparence seulement. Sans joueur ou sans choix, rien ne change.
+ */
+export async function applyLooks(
+  db: Db,
+  userId: number | null | undefined,
+  views: Map<number, CardView>,
+): Promise<Map<number, CardView>> {
+  if (!userId || !views.size) return views;
+  const { rows } = await db.execute<{ card_id: number; game_id: number }>(sql`
+    select card_id, game_id from user_card_looks
+    where user_id = ${userId} and card_id = any(${sql.param([...views.keys()])}::int[])
+  `);
+  if (!rows.length) return views;
+  const looks = await loadEditionLooks(
+    db,
+    rows.map((r) => r.game_id),
+  );
+  for (const r of rows) {
+    const view = views.get(r.card_id);
+    const look = looks.get(r.game_id);
+    if (view && look) views.set(r.card_id, withLook(view, look));
+  }
+  return views;
+}
+
+/** Vue habillée d'une édition choisie : son nom en plus de sa jaquette (bandeau sauf Deluxe…). */
+export function withLook(view: CardView, look: EditionLook): CardView {
+  const dressed = withEdition(view, look);
+  return {
+    ...dressed,
+    name: look.edition.name,
+    // Une édition commerciale (Deluxe, Gold) porte déjà son nom : pas de bandeau en plus.
+    edition: look.edition.kind === 'version' ? null : look.edition,
+    lookGameId: look.edition.gameId,
+  };
+}
+
+export interface LookChoice {
+  gameId: number;
+  name: string;
+  kind: 'original' | EditionView['kind'];
+  year: number | null;
+  coverUrl: string | null;
+}
+
+/**
+ * Choix de « Afficher comme » pour un joueur : la carte d'origine, puis les éditions qu'il a
+ * déjà tirées (débloquées, ou gardées sur un exemplaire), toujours rattachées à cette carte.
+ */
+export async function lookOptions(
+  db: Db,
+  userId: number,
+  cardId: number,
+  base: CardView,
+): Promise<{ current: number | null; choices: LookChoice[] }> {
+  const { rows } = await db.execute<{ game_id: number }>(sql`
+    select distinct x.game_id from (
+      select game_id from user_edition_unlocks where user_id = ${userId} and card_id = ${cardId}
+      union
+      select uce.game_id from user_card_editions uce
+      join user_cards uc on uc.id = uce.user_card_id
+      where uc.user_id = ${userId} and uc.card_id = ${cardId}
+    ) x
+    join games e on e.id = x.game_id and e.edition_parent_id = ${base.gameId}
+  `);
+  const looks = await loadEditionLooks(
+    db,
+    rows.map((r) => r.game_id),
+  );
+  const { rows: current } = await db.execute<{ game_id: number }>(sql`
+    select game_id from user_card_looks where user_id = ${userId} and card_id = ${cardId}
+  `);
+  const editions = [...looks.values()]
+    .sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.edition.gameId - b.edition.gameId)
+    .map((l) => ({
+      gameId: l.edition.gameId,
+      name: l.edition.name,
+      kind: l.edition.kind,
+      year: l.year,
+      coverUrl: l.coverUrl,
+    }));
+  return {
+    current: current[0]?.game_id ?? null,
+    choices: [
+      {
+        gameId: base.gameId,
+        name: base.name,
+        kind: 'original',
+        year: base.year,
+        coverUrl: base.coverUrl,
+      },
+      ...editions,
+    ],
   };
 }

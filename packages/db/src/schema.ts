@@ -119,7 +119,7 @@ export const games = pgTable(
     index('games_edition_parent_idx').on(t.editionParentId),
     check(
       'games_edition_kind_check',
-      sql`${t.editionKind} is null or ${t.editionKind} in ('original', 'remake', 'remaster', 'port')`,
+      sql`${t.editionKind} is null or ${t.editionKind} in ('original', 'remake', 'remaster', 'port', 'version')`,
     ),
     index('games_igdb_updated_at_idx').on(t.igdbUpdatedAt),
     index('games_name_trgm_idx').using('gin', sql`${t.name} gin_trgm_ops`),
@@ -768,6 +768,42 @@ export const userCardEditions = pgTable(
     primaryKey({ columns: [t.userCardId, t.gameId] }),
     check('user_card_editions_quantity_check', sql`${t.quantity} > 0`),
   ],
+);
+
+/**
+ * Éditions débloquées par un joueur pour une carte (déjà tirées au moins une fois). Gardées même
+ * si l'exemplaire est recyclé : elles restent au choix dans « Afficher comme ».
+ */
+export const userEditionUnlocks = pgTable(
+  'user_edition_unlocks',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cardId: integer('card_id').notNull(),
+    /** Jeu de l'édition (remake, remaster, portage, édition Deluxe…). */
+    gameId: integer('game_id').notNull(),
+    unlockedAt: timestamptz('unlocked_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.cardId, t.gameId] })],
+);
+
+/**
+ * Édition affichée par un joueur pour une carte (« Afficher comme ») : nom et jaquette de
+ * l'édition partout chez lui. Apparence seulement : rareté, stats et sets restent ceux de la carte.
+ * Pas de ligne = la carte d'origine.
+ */
+export const userCardLooks = pgTable(
+  'user_card_looks',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cardId: integer('card_id').notNull(),
+    gameId: integer('game_id').notNull(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.cardId] })],
 );
 
 /** Journal de chaque tirage, pour l'idempotence et les litiges (spec §5.4, §8.3). */

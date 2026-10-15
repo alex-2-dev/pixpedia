@@ -187,6 +187,8 @@ export interface CardView {
    * année et plateforme ci-dessus sont alors celles de l'édition (spec §3.3 bis).
    */
   edition?: EditionView | null;
+  /** Édition affichée au choix du joueur (« Afficher comme »), absente pour la carte d'origine. */
+  lookGameId?: number | null;
   /** Édition Saison (carte tirée dans un pack de saison, liée), `null` sinon. */
   season?: SeasonSeal | null;
 }

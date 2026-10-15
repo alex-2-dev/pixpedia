@@ -225,6 +225,13 @@
       "when": 1792079234787,
       "tag": "0031_season_open_end",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792087846431,
+      "tag": "0032_edition_looks",
+      "breakpoints": true
     }
   ]
 }

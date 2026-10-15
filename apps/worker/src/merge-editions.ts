@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { moderationLog, type Db } from '@pixpedia/db';
 
 /**
- * Fusion des exemplaires possédés d'une édition (remake, remaster, portage) qui avait sa
+ * Fusion des exemplaires possédés d'une édition (remake, remaster, portage, Deluxe…) qui avait sa
  * propre carte avant le lot 1 (spec §3.3 bis) : ils rejoignent la carte d'origine, chaque
  * exemplaire garde son édition (`user_card_editions`). Rien n'est perdu : un exemplaire en
  * trop devient un doublon. À sec, rien n'est modifié.
@@ -105,6 +105,12 @@ export async function mergeOwnedEditions(
         insert into user_card_editions (user_card_id, game_id, quantity)
         values (${target[0]!.id}, ${r.edition_game_id}, ${r.quantity})
         on conflict (user_card_id, game_id) do update set quantity = user_card_editions.quantity + excluded.quantity
+      `);
+      // L'édition est débloquée pour « Afficher comme ».
+      await tx.execute(sql`
+        insert into user_edition_unlocks (user_id, card_id, game_id)
+        values (${r.user_id}, ${r.root_card_id}, ${r.edition_game_id})
+        on conflict do nothing
       `);
       await tx.execute(sql`delete from user_cards where id = ${r.copy_id}`);
     }

@@ -11,7 +11,7 @@ import {
   type Rarity,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
-import { loadCardViews } from '../cards';
+import { applyLooks, loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { forgeCard, forgeStatus } from '../services/forge';
@@ -81,9 +81,13 @@ export const economyRoutes: FastifyPluginAsync<{
       .from(wishlist)
       .where(eq(wishlist.userId, req.user!.id))
       .orderBy(asc(wishlist.createdAt));
-    const views = await loadCardViews(
+    const views = await applyLooks(
       db,
-      rows.map((r) => r.cardId),
+      req.user!.id,
+      await loadCardViews(
+        db,
+        rows.map((r) => r.cardId),
+      ),
     );
     const [user] = await db
       .select({ shards: users.shards })

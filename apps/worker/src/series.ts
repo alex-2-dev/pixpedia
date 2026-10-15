@@ -81,11 +81,20 @@ export async function printSeries(
     left join genres ge on ge.id = gg.genre_id
     where (g.status = 'eligible' and g.first_release_date is not null)
        or g.status_reason = 'edition:port'
-       or (g.id in (select parent_id from game_versions)
+       or ((g.id in (select parent_id from game_versions)
+            or g.id in (select version_parent_id from games where status = 'eligible'))
            and g.status <> 'quarantine' and coalesce(g.status_reason, '') not like 'content:%')
     group by g.id
   `);
-  const edges = await db.select().from(gameVersions);
+  // Éditions commerciales (Deluxe, Gold, GOTY…) : `version_parent` IGDB, rattachées à leur jeu.
+  const { rows: versionEdges } = await db.execute<{ parent_id: number; child_id: number }>(sql`
+    select version_parent_id as parent_id, id as child_id from games
+    where version_parent_id is not null and status = 'eligible'
+  `);
+  const edges = [
+    ...(await db.select().from(gameVersions)),
+    ...versionEdges.map((e) => ({ parentId: e.parent_id, childId: e.child_id, kind: 'version' })),
+  ];
   const byId = new Map(rows.map((r) => [r.id, r]));
   const yearOf = (r: NodeRow) =>
     r.first_release_date ? new Date(r.first_release_date).getUTCFullYear() : null;
@@ -249,6 +258,8 @@ export async function printSeries(
         and not (c.game_id = any(${sql.param(newCards.map((n) => n.gameId))}::int[]))
         and not exists (select 1 from user_cards uc where uc.card_id = c.id)
         and not exists (select 1 from drop_events d where d.card_id = c.id)
+        -- Carte d'un set de saison : il reste tel qu'il a été créé.
+        and not exists (select 1 from season_cards sc where sc.card_id = c.id)
     `);
     await tx.execute(
       sql`delete from card_reviews where card_id in (select id from tmp_removed_cards)`,

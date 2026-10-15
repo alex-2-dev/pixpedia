@@ -30,7 +30,14 @@ import {
   settingsSchema,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
-import { loadCardViews, loadEditionLooks, withEdition, withSeasonRarity } from '../cards';
+import {
+  applyLooks,
+  loadCardViews,
+  loadEditionLooks,
+  lookOptions,
+  withEdition,
+  withSeasonRarity,
+} from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
@@ -48,6 +55,7 @@ export interface PlayerRouteOptions {
 }
 
 const cardIdParams = z.object({ id: z.coerce.number().int().positive() });
+const lookBody = z.object({ gameId: z.number().int().positive().nullable() }).strict();
 const openingParams = z.object({ id: z.coerce.number().int().positive() });
 const pageQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -237,9 +245,13 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       rules: await economyRules(settings, db, now()),
       now: now(),
     });
-    const views = await loadCardViews(
+    const views = await applyLooks(
       db,
-      list.items.map((i) => i.cardId),
+      req.user!.id,
+      await loadCardViews(
+        db,
+        list.items.map((i) => i.cardId),
+      ),
     );
     return {
       ...list,
@@ -507,9 +519,13 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         .innerJoin(games, eq(games.id, cards.gameId))
         .where(where),
     ]);
-    const views = await loadCardViews(
+    const views = await applyLooks(
       db,
-      rows.map((r) => r.cardId),
+      req.user!.id,
+      await loadCardViews(
+        db,
+        rows.map((r) => r.cardId),
+      ),
     );
 
     return {
@@ -521,14 +537,48 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     };
   });
 
+  /**
+   * « Afficher comme » : édition affichée pour cette carte (nom et jaquette), parmi la carte
+   * d'origine et les éditions déjà tirées. `gameId: null` revient à la carte d'origine.
+   */
+  app.put('/cards/:id/look', { preHandler: requireUser }, async (req, reply) => {
+    const params = cardIdParams.safeParse(req.params);
+    const body = lookBody.safeParse(req.body);
+    if (!params.success) return sendInvalid(reply, params.error);
+    if (!body.success) return sendInvalid(reply, body.error);
+    const cardId = params.data.id;
+    const base = (await loadCardViews(db, [cardId])).get(cardId);
+    if (!base) return reply.code(404).send({ error: 'card_not_found' });
+    const options = await lookOptions(db, req.user!.id, cardId, base);
+    const gameId = body.data.gameId ?? base.gameId;
+    if (!options.choices.some((c) => c.gameId === gameId)) {
+      return reply.code(409).send({ error: 'edition_locked' });
+    }
+    if (gameId === base.gameId) {
+      await db.execute(
+        sql`delete from user_card_looks where user_id = ${req.user!.id} and card_id = ${cardId}`,
+      );
+    } else {
+      await db.execute(sql`
+        insert into user_card_looks (user_id, card_id, game_id) values (${req.user!.id}, ${cardId}, ${gameId})
+        on conflict (user_id, card_id) do update set game_id = excluded.game_id, updated_at = now()
+      `);
+    }
+    const view = (await applyLooks(db, req.user!.id, new Map([[cardId, base]]))).get(cardId)!;
+    return { ...view, looks: { ...options, current: gameId === base.gameId ? null : gameId } };
+  });
+
   // Détail d'une carte : public si le jeu est éligible, sinon réservé à ceux qui la possèdent.
   app.get('/cards/:id', async (req, reply) => {
     const parsed = cardIdParams.safeParse(req.params);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     const cardId = parsed.data.id;
 
-    const [view] = (await loadCardViews(db, [cardId])).values();
-    if (!view) return reply.code(404).send({ error: 'card_not_found' });
+    const base = (await loadCardViews(db, [cardId])).get(cardId);
+    if (!base) return reply.code(404).send({ error: 'card_not_found' });
+    const view = (await applyLooks(db, req.user?.id, new Map([[cardId, base]]))).get(cardId)!;
+    // « Afficher comme » : la carte d'origine et les éditions déjà tirées par le joueur.
+    const looks = req.user ? await lookOptions(db, req.user.id, cardId, base) : null;
     const [game] = await db
       .select({
         slug: games.slug,
@@ -587,6 +637,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       // Attribution et lien vers la fiche IGDB (spec §20.2).
       igdbUrl: `https://www.igdb.com/games/${game!.slug}`,
       owned: ownedWithEditions,
+      looks,
       /**
        * Découverte = au moins un exemplaire possédé (les lignes user_cards ne sont jamais
        * supprimées). Sans découverte, le front n'affiche que le dos standard (spec §24.4).
