@@ -12,7 +12,7 @@ import {
 } from './economy';
 import { trackMissions } from './missions';
 import type { DrawnCard } from './open-pack';
-import { lockUserSeason } from './season';
+import { checkSeasonCompletion, lockUserSeason } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -47,18 +47,7 @@ async function revealSeasonCard(
     `);
     return;
   }
-  if (row.completedAt) return;
-  const { rows: done } = await tx.execute<{ complete: boolean }>(sql`
-    select (select count(*) from season_cards where season_id = ${seasonId})
-         = (select count(*) from user_cards where user_id = ${userId} and season_id = ${seasonId})
-           as complete
-  `);
-  if (done[0]?.complete) {
-    await tx.execute(sql`
-      update user_seasons set completed_at = ${now}
-      where user_id = ${userId} and season_id = ${seasonId}
-    `);
-  }
+  if (!row.completedAt) await checkSeasonCompletion(tx, userId, seasonId, now);
 }
 
 export interface RevealResult {

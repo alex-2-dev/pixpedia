@@ -345,4 +345,79 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     });
     expect(await progress(id)).toBeUndefined();
   });
+
+  it('GET /season : stock du jour, passe, set ; cadeau de la 1re semaine versé', async () => {
+    const { cookie, id } = await register();
+    await db.execute(
+      sql`insert into user_rewards (user_id, kind, amount, reason) values (${id}, 'season_packs', 2, 'first_week')`,
+    );
+    const res = await app.inject({ url: '/season', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      season: { code: 'S0', name: 'PRESS START', playing: true },
+      packTypeId: seasonPackId,
+      daily: { available: 2, arrived: 2, perDay: 4 },
+      bonusPacks: 2,
+      set: { total: SET_SIZE, owned: 0 },
+      pass: { xp: 0, tier: 0, tiers: 40, xpPerTier: 140 },
+      pixels: { balance: 0, packCost: 100, weeklyLimit: 3, boughtThisWeek: 0 },
+    });
+    expect(res.json().daily.nextAt).toBe('2026-10-12T10:00:00.000Z');
+    // Versé une seule fois.
+    const again = await app.inject({ url: '/season', headers: { cookie } });
+    expect(again.json().bonusPacks).toBe(2);
+    const cardsRes = await app.inject({ url: '/season/cards', headers: { cookie } });
+    expect(cardsRes.json().cards).toHaveLength(SET_SIZE);
+    expect(cardsRes.json().cards[0]).toMatchObject({ number: 1, owned: false, craftCost: 20 });
+  });
+
+  it('GET /season : 404 quand le lot est coupé', async () => {
+    await db.execute(sql`update feature_flags set enabled = false where key = 'FEATURE_SEASONS'`);
+    const { cookie } = await register();
+    expect((await app.inject({ url: '/season', headers: { cookie } })).statusCode).toBe(404);
+  });
+
+  it('jetons : fabriquer une carte qui manque, jamais une carte déjà là', async () => {
+    const { cookie, id } = await register();
+    await app.inject({ url: '/season', headers: { cookie } });
+    await db.execute(
+      sql`update user_seasons set tokens = 100 where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    const craft = (cardId: number) =>
+      app.inject({
+        method: 'POST',
+        url: '/season/craft',
+        headers: { cookie },
+        payload: { cardId },
+      });
+    expect((await craft(cardOf('boss'))).json()).toEqual({ error: 'not_enough_tokens' });
+    expect((await craft(cardOf('combo'))).json()).toEqual({ cost: 80, tokens: 20 });
+    expect((await craft(cardOf('combo'))).json()).toEqual({ error: 'already_owned' });
+    expect((await craft(9999)).statusCode).toBe(404);
+    const { rows } = await db.execute(
+      sql`select 1 from user_cards where user_id = ${id} and season_id = ${seasonId} and is_bound`,
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it('Pixels : un pack classique pour 100, 3 par semaine', async () => {
+    const { cookie, id } = await register();
+    await app.inject({ url: '/season', headers: { cookie } });
+    await db.execute(
+      sql`update user_seasons set pixels = 450 where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    const buy = () =>
+      app.inject({ method: 'POST', url: '/season/pixel-pack', headers: { cookie } });
+    expect((await buy()).json()).toEqual({ pixels: 350, boughtThisWeek: 1 });
+    await buy();
+    await buy();
+    expect((await buy()).json()).toEqual({ error: 'pixel_weekly_limit' });
+    const { rows } = await db.execute<{ packs_available: number }>(
+      sql`select packs_available from users where id = ${id}`,
+    );
+    expect(rows[0]!.packs_available).toBe(13);
+    // La semaine suivante, ça repart.
+    now = new Date('2026-10-19T08:00:00Z');
+    expect((await buy()).json()).toEqual({ pixels: 50, boughtThisWeek: 1 });
+  });
 });

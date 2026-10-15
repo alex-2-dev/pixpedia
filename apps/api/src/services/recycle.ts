@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { cards, currencyLedger, recycleRequests, userCards, users, type Db } from '@pixpedia/db';
 import { recycleCurrency, recyclableCopies, tradeableCopies, type Rarity } from '@pixpedia/shared';
 import { ApiError } from '../errors';
@@ -81,6 +81,7 @@ export async function recycle(
         sql`${userCards.eventId} is null`,
         // Une carte fabriquée à la forge ne se recycle jamais (spec §26.7).
         eq(userCards.forged, false),
+        isNull(userCards.seasonId),
         // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
         sql`${userCards.seasonId} is null`,
       );
@@ -178,6 +179,7 @@ export async function listDuplicates(
         eq(userCards.userId, userId),
         ne(userCards.finish, 'arena'),
         eq(userCards.forged, false),
+        isNull(userCards.seasonId),
         // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
         sql`${userCards.seasonId} is null`,
         gt(userCards.quantity, 1),
@@ -228,6 +230,7 @@ export async function markForTrade(
       eq(userCards.isBound, false),
       sql`${userCards.eventId} is null`,
       eq(userCards.forged, false),
+      isNull(userCards.seasonId),
       // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
       sql`${userCards.seasonId} is null`,
     );

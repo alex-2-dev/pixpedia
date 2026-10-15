@@ -1,0 +1,171 @@
+import { and, eq, sql } from 'drizzle-orm';
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { packTypes, pixelWeekly, type Db, type Settings } from '@pixpedia/db';
+import { parisDayKey, seasonDailyStock, startOfParisWeek, type Rarity } from '@pixpedia/shared';
+import { requireUser } from '../auth/plugin';
+import { loadCardViews } from '../cards';
+import { ApiError, sendInvalid } from '../errors';
+import {
+  buyPixelPack,
+  craftSeasonCard,
+  grantPendingSeasonRewards,
+  lockUserSeason,
+  seasonContext,
+  type SeasonContext,
+} from '../services/season';
+import { SEASON_PACK_CODE } from '../services/season-pack';
+import { requireFlag } from './settings';
+
+const craftBody = z.object({ cardId: z.number().int().positive() }).strict();
+
+/** Page Saison (spec §26.3, §26.8), derrière `FEATURE_SEASONS`. */
+export const seasonRoutes: FastifyPluginAsync<{
+  db: Db;
+  settings: Settings;
+  now: () => Date;
+}> = async (app, { db, settings, now }) => {
+  const guard = [requireUser, requireFlag(settings, 'FEATURE_SEASONS')];
+
+  const context = async (): Promise<SeasonContext> => {
+    const ctx = await seasonContext(db, settings, now());
+    if (!ctx) throw new ApiError(404, 'no_season');
+    return ctx;
+  };
+
+  /**
+   * Saison en cours : dates, stock du jour, passe, jetons, Pixels, avancement du set. Le cadeau
+   * de la 1re semaine (packs de saison) est versé ici, dès qu'une saison joue.
+   */
+  app.get('/season', { preHandler: guard }, async (req, reply) => {
+    const t = now();
+    const ctx = await seasonContext(db, settings, t);
+    if (!ctx) return reply.code(404).send({ error: 'no_season' });
+    const { season, eco, playing } = ctx;
+    const userId = req.user!.id;
+    const progress = await db.transaction(async (tx) => {
+      await grantPendingSeasonRewards(tx, userId, ctx, t);
+      return lockUserSeason(tx, userId, season.id);
+    });
+    const { rows: daily } = await db.execute<{ opened: number }>(sql`
+      select opened from season_packs_daily
+      where user_id = ${userId} and season_id = ${season.id} and day = ${parisDayKey(t)}
+    `);
+    const stock = seasonDailyStock(eco['seasonPack.hours'], season, daily[0]?.opened ?? 0, t);
+    const { rows: counts } = await db.execute<{ total: number; owned: number }>(sql`
+      select (select count(*)::int from season_cards where season_id = ${season.id}) as total,
+             (select count(*)::int from user_cards where user_id = ${userId} and season_id = ${season.id}) as owned
+    `);
+    const [type] = await db
+      .select({ id: packTypes.id })
+      .from(packTypes)
+      .where(eq(packTypes.code, SEASON_PACK_CODE));
+    const [pixelUsage] = await db
+      .select({ packs: pixelWeekly.packs })
+      .from(pixelWeekly)
+      .where(
+        and(eq(pixelWeekly.userId, userId), eq(pixelWeekly.week, parisDayKey(startOfParisWeek(t)))),
+      );
+    return {
+      season: {
+        code: season.code,
+        number: season.number,
+        name: season.name,
+        themeSlug: season.themeSlug,
+        startsAt: season.startsAt,
+        playEndsAt: season.playEndsAt,
+        endsAt: season.endsAt,
+        playing,
+      },
+      packTypeId: type?.id ?? null,
+      daily: {
+        available: playing ? stock.available : 0,
+        arrived: stock.arrived,
+        perDay: eco['seasonPack.hours'].length,
+        nextAt: playing ? stock.nextAt : null,
+        expiresAt: stock.expiresAt,
+      },
+      bonusPacks: progress.bonusPacks,
+      set: { total: counts[0]!.total, owned: counts[0]!.owned, completedAt: progress.completedAt },
+      pass: {
+        xp: progress.xp,
+        tier: progress.tier,
+        tiers: eco['pass.tiers'],
+        xpPerTier: eco['pass.xpPerTier'],
+        rewards: eco['pass.rewards'],
+        overflow: eco['pass.overflow'],
+        overflowPacks: progress.overflowPacks,
+      },
+      tokens: progress.tokens,
+      craftCost: eco['seasonTokens.craftCost'],
+      pixels: {
+        balance: progress.pixels,
+        packCost: eco['pixels.classicPackCost'],
+        weeklyLimit: eco['pixels.weeklyLimit'],
+        boughtThisWeek: pixelUsage?.packs ?? 0,
+      },
+      packsOpened: progress.packsOpened,
+      hofGuarantee: {
+        every: eco['seasonPack.hofGuaranteeEvery'],
+        sinceLast: progress.packsSinceHof,
+      },
+      odds: eco['seasonPack.odds'],
+    };
+  });
+
+  /** Cartes du set de saison, dans l'ordre du set, avec celles déjà obtenues. */
+  app.get('/season/cards', { preHandler: guard }, async (req, reply) => {
+    const ctx = await seasonContext(db, settings, now());
+    if (!ctx) return reply.code(404).send({ error: 'no_season' });
+    const { rows } = await db.execute<{
+      card_id: number;
+      number: number;
+      rarity: Rarity;
+      owned: boolean;
+    }>(
+      sql`
+        select sc.card_id, sc.number, sc.rarity,
+               exists (select 1 from user_cards uc where uc.user_id = ${req.user!.id}
+                        and uc.card_id = sc.card_id and uc.season_id = sc.season_id) as owned
+        from season_cards sc where sc.season_id = ${ctx.season.id}
+        order by sc.number
+      `,
+    );
+    const views = await loadCardViews(
+      db,
+      rows.map((r) => r.card_id),
+    );
+    return {
+      code: ctx.season.code,
+      cards: rows.map((r) => ({
+        number: r.number,
+        owned: r.owned,
+        craftCost: ctx.eco['seasonTokens.craftCost'][r.rarity],
+        // Rareté du set de saison (peut différer de la rareté de la série).
+        card: { ...views.get(r.card_id)!, rarity: r.rarity },
+      })),
+    };
+  });
+
+  /** Fabrique une carte qui manque avec des jetons de saison. */
+  app.post('/season/craft', { preHandler: guard }, async (req, reply) => {
+    const body = craftBody.safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    try {
+      return await craftSeasonCard(db, req.user!.id, await context(), body.data.cardId, now());
+    } catch (err) {
+      if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+      throw err;
+    }
+  });
+
+  /** Un pack classique contre des Pixels (3 par semaine au plus). */
+  app.post('/season/pixel-pack', { preHandler: guard }, async (req, reply) => {
+    try {
+      return await buyPixelPack(db, req.user!.id, await context(), now());
+    } catch (err) {
+      if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+      throw err;
+    }
+  });
+};

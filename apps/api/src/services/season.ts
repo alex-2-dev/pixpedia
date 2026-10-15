@@ -1,6 +1,22 @@
 import { and, desc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
-import { currencyLedger, seasons, userSeasons, users, type Db, type Settings } from '@pixpedia/db';
-import { overflowPacks, passTier, type EconomyConfig } from '@pixpedia/shared';
+import {
+  currencyLedger,
+  pixelWeekly,
+  seasons,
+  userSeasons,
+  users,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
+import {
+  overflowPacks,
+  parisDayKey,
+  passTier,
+  startOfParisWeek,
+  type EconomyConfig,
+  type Rarity,
+} from '@pixpedia/shared';
+import { ApiError } from '../errors';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -145,4 +161,101 @@ export async function grantPendingSeasonRewards(
       .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, ctx.season.id)));
   }
   return packs;
+}
+
+/** Set de saison complet : daté à la seconde (classement des premiers, §26.3). */
+export async function checkSeasonCompletion(
+  tx: Tx,
+  userId: number,
+  seasonId: number,
+  now: Date,
+): Promise<boolean> {
+  const { rows } = await tx.execute<{ complete: boolean }>(sql`
+    select (select count(*) from season_cards where season_id = ${seasonId})
+         = (select count(*) from user_cards where user_id = ${userId} and season_id = ${seasonId})
+           as complete
+  `);
+  if (!rows[0]?.complete) return false;
+  await tx.execute(sql`
+    update user_seasons set completed_at = ${now}
+    where user_id = ${userId} and season_id = ${seasonId} and completed_at is null
+  `);
+  return true;
+}
+
+/**
+ * Fabrication d'une carte du set avec des jetons de saison (§26.3) : carte qui manque
+ * seulement, coût selon la rareté (`seasonTokens.craftCost`), Édition Saison liée.
+ */
+export async function craftSeasonCard(
+  db: Db,
+  userId: number,
+  ctx: SeasonContext,
+  cardId: number,
+  now: Date,
+): Promise<{ cost: number; tokens: number }> {
+  return db.transaction(async (tx) => {
+    const { season, eco } = ctx;
+    const row = await lockUserSeason(tx, userId, season.id);
+    const { rows: found } = await tx.execute<{ rarity: Rarity }>(sql`
+      select rarity from season_cards where season_id = ${season.id} and card_id = ${cardId}
+    `);
+    if (!found[0]) throw new ApiError(404, 'card_not_in_season');
+    const { rows: owned } = await tx.execute(sql`
+      select 1 from user_cards where user_id = ${userId} and card_id = ${cardId} and season_id = ${season.id}
+    `);
+    if (owned.length) throw new ApiError(409, 'already_owned');
+    const cost = eco['seasonTokens.craftCost'][found[0].rarity];
+    if (row.tokens < cost) throw new ApiError(409, 'not_enough_tokens');
+    await tx.execute(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, season_id, first_obtained_at)
+      values (${userId}, ${cardId}, 'normal', true, ${season.id}, ${now})
+    `);
+    await tx
+      .update(userSeasons)
+      .set({ tokens: row.tokens - cost })
+      .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, season.id)));
+    if (!row.completedAt) await checkSeasonCompletion(tx, userId, season.id, now);
+    return { cost, tokens: row.tokens - cost };
+  });
+}
+
+/**
+ * Pack classique contre des Pixels (§26.8) : 100 Pixels, 3 par semaine au plus. Le pack
+ * rejoint le stock de packs gratuits (au-delà du maximum s'il le faut) : cartes libres, les
+ * Pixels ne venant que du passe gratuit.
+ */
+export async function buyPixelPack(
+  db: Db,
+  userId: number,
+  ctx: SeasonContext,
+  now: Date,
+): Promise<{ pixels: number; boughtThisWeek: number }> {
+  return db.transaction(async (tx) => {
+    const { season, eco } = ctx;
+    const row = await lockUserSeason(tx, userId, season.id);
+    const cost = eco['pixels.classicPackCost'];
+    if (row.pixels < cost) throw new ApiError(409, 'not_enough_pixels');
+    const week = parisDayKey(startOfParisWeek(now));
+    await tx.insert(pixelWeekly).values({ userId, week }).onConflictDoNothing();
+    const [usage] = await tx
+      .select({ packs: pixelWeekly.packs })
+      .from(pixelWeekly)
+      .where(and(eq(pixelWeekly.userId, userId), eq(pixelWeekly.week, week)))
+      .for('update');
+    if (usage!.packs >= eco['pixels.weeklyLimit']) throw new ApiError(409, 'pixel_weekly_limit');
+    await tx
+      .update(pixelWeekly)
+      .set({ packs: usage!.packs + 1 })
+      .where(and(eq(pixelWeekly.userId, userId), eq(pixelWeekly.week, week)));
+    await tx
+      .update(userSeasons)
+      .set({ pixels: row.pixels - cost })
+      .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, season.id)));
+    await tx
+      .update(users)
+      .set({ packsAvailable: sql`${users.packsAvailable} + 1` })
+      .where(eq(users.id, userId));
+    return { pixels: row.pixels - cost, boughtThisWeek: usage!.packs + 1 };
+  });
 }

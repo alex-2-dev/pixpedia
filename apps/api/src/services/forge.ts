@@ -14,10 +14,11 @@ async function missionBonus(tx: Tx, userId: number, before: number): Promise<num
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /**
- * Saison de la forge (limites 1 Hall of Fame et 3 Boss finals par saison). En attendant les
- * saisons (lot 3) : le trimestre, à l'heure de Paris (« 2026-T4 »).
+ * Saison de la forge (limites 1 Hall of Fame et 3 Boss finals par saison) : le code de la
+ * saison en cours (« S0 ») ; hors saison, le trimestre à l'heure de Paris (« 2026-T4 »).
  */
-export function forgeSeasonKey(now: Date): string {
+export function forgeSeasonKey(now: Date, rules?: EconomyRules): string {
+  if (rules?.season) return rules.season.season.code;
   const p = parisParts(now);
   return `${p.year}-T${Math.floor((p.month - 1) / 3) + 1}`;
 }
@@ -56,7 +57,7 @@ async function status(
   const limit = seasonLimit(rules, rarity);
   const { rows: used } = await tx.execute<{ n: number }>(sql`
     select count(*)::int as n from forge_log
-    where user_id = ${userId} and season_key = ${forgeSeasonKey(now)} and rarity = ${rarity}
+    where user_id = ${userId} and season_key = ${forgeSeasonKey(now, rules)} and rarity = ${rarity}
   `);
   // Découverte = déjà tirée au moins une fois (la ligne reste même après recyclage).
   const { rows: seen } = await tx.execute<{ ok: boolean }>(sql`
@@ -122,7 +123,7 @@ export async function forgeCard(
       userId,
       cardId,
       rarity: s.rarity,
-      seasonKey: forgeSeasonKey(now),
+      seasonKey: forgeSeasonKey(now, rules),
       cost: s.cost,
       idempotencyKey,
     });
