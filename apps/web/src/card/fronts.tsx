@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cardLayersOf, getCardBack } from '@pixpedia/shared';
 import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
-import { CombatBanner, EditionLayers, EditionRing } from './layers';
+import { BackEmblem, BackRing, CombatBanner, EditionLayers, EditionRing } from './layers';
 import { SeasonBiosBack, SeasonEdition } from './season';
 import { Lock, Logo, Px, Scene, Wordmark, step } from './pixel';
 import { EDITION_TEXT, FAMILY_TEXT, RARITY_STYLE, type CardData, type RarityStyle } from './types';
@@ -815,26 +815,33 @@ export function CardBack({
 }: {
   data?: Pick<
     CardData,
-    'rarity' | 'finish' | 'variant' | 'event' | 'eventName' | 'discovered' | 'season'
+    'rarity' | 'finish' | 'variant' | 'event' | 'eventName' | 'discovered' | 'season' | 'combat'
   >;
   special?: boolean;
 }) {
-  // Dos BIOS de l'Édition Saison : dos spécial, donc jamais pendant l'ouverture.
-  if (data?.season && special && data.discovered) return <SeasonBiosBack season={data.season} />;
+  // Sans dos spécial (ouverture de packs) ou carte jamais possédée : dos standard, rien d'autre
+  // (règle anti-fuite : ni cadre, ni emblème, ni reflet).
+  const card = data && {
+    rarity: data.rarity,
+    finish: data.finish ?? 'normal',
+    variant: data.event ? ('event' as const) : data.variant,
+    season: data.season,
+    combat: data.combat,
+  };
   const kind =
-    data && special
-      ? getCardBack(
-          {
-            rarity: data.rarity,
-            finish: data.finish ?? 'normal',
-            variant: data.event ? 'event' : data.variant,
-          },
-          { discovered: data.discovered ?? false },
-        )
-      : 'standard';
+    card && special ? getCardBack(card, { discovered: data.discovered ?? false }) : 'standard';
+  const layers = card && kind !== 'standard' ? cardLayersOf(card) : null;
   return (
     <div style={{ position: 'absolute', inset: 0 }} data-back={kind}>
-      <CardBackOf kind={kind} eventName={data?.eventName ?? undefined} />
+      {/* Boss et plus : dos de rareté, 2ᵉ cadre de l'édition autour, emblème dans un coin. */}
+      {layers?.backRing && <BackRing kind={layers.backRing} />}
+      {kind === 'combat' && <EditionRing kind="steel" />}
+      {kind === 'season' && data?.season ? (
+        <SeasonBiosBack season={data.season} />
+      ) : (
+        <CardBackOf kind={kind} eventName={data?.eventName ?? undefined} />
+      )}
+      {layers?.rarityLeads && <BackEmblem layers={layers} seasonCode={data?.season?.code} />}
     </div>
   );
 }
