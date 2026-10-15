@@ -164,6 +164,10 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
 
   it('garde la carte possédée d’un jeu sorti du catalogue, hors du tirage', async () => {
     const before = await cardsOf();
+    // Une revue de modération sur la carte qui disparaît ne bloque pas le recalcul.
+    await db.execute(sql`
+      insert into card_reviews (card_id, verdict) select id, 'ok' from cards where game_id = 20
+    `);
     await db.execute(sql`update games set status = 'excluded' where id in (10, 20)`);
     const summary = await printSeries(db, 'S0', log);
 

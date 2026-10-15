@@ -237,12 +237,20 @@ export async function printSeries(
     }
     // Un jeu sorti du catalogue perd sa carte, sauf si un joueur la possède (spec §3.4) :
     // elle reste alors dans les classeurs, hors du tirage.
+    // Gardée aussi si une annonce Hall of Fame la cite ; sa revue de modération (Boss et
+    // plus) n'a plus d'objet et part avec elle (l'historique reste dans moderation_log).
     await tx.execute(sql`
-      delete from cards c
+      create temp table tmp_removed_cards on commit drop as
+      select c.id from cards c
       where c.series_id = ${seriesId}
         and not (c.game_id = any(${sql.param(newCards.map((n) => n.gameId))}::int[]))
         and not exists (select 1 from user_cards uc where uc.card_id = c.id)
+        and not exists (select 1 from drop_events d where d.card_id = c.id)
     `);
+    await tx.execute(
+      sql`delete from card_reviews where card_id in (select id from tmp_removed_cards)`,
+    );
+    await tx.execute(sql`delete from cards where id in (select id from tmp_removed_cards)`);
 
     // La cote affichée suit le dernier calcul, sans effet sur les raretés figées.
     for (let i = 0; i < newCards.length; i += CHUNK) {
