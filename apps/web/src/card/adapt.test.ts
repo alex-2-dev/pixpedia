@@ -45,6 +45,7 @@ describe('toCardData', () => {
       discovered: false,
       addon: null,
       edition: null,
+      season: null,
     });
   });
 
