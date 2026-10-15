@@ -19,15 +19,21 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 
 - **Raretés** (clé / nom / couleur / coût) : `starter` Starter #8A93A6 1, `bonus` Bonus #3FB27F 2, `combo` Combo #3D8BFF 3,
   `boss` Boss #A05CFF 4, `final` Boss final #FF8A3D 5, `hof` Hall of Fame (holo, dégradé) 6. Source : `packages/shared/src/constants.ts`.
-- Rareté = **score de prestige** : `WR = (v/(v+m))·R + (m/(v+m))·C`, `score = WR × log10(1 + v)`, `m = 50`.
-  Classement **par décennie**, seuils en percentiles (`DEFAULT_RARITY_PARAMS`). Sans note → Starter.
-- **Rareté figée par série** (`series.released_at` non nul = figée). La cote hebdo (`games.prestige_score`) est affichée seulement.
+- Rareté v2 (`packages/shared/src/rarity.ts`, `DEFAULT_RARITY_PARAMS`) : `score = WR × notoriété`, notoriété = moitié
+  votes (log) + moitié popularité IGDB (log). Classement **par année** (1985-1989 et avant 1985 groupés) parmi les jeux
+  **connus** ; paliers HoF 1 %, Boss final 3 %, Boss 6 %, Combo 14,5 %, avec un minimum de votes. Jeu inconnu → Starter.
+- **Jeu connu** (`games.is_known`, calculé à chaque série) : 20 votes, ou popularité en rang ≥ 55, et une description.
+  Le pack de base ne tire que dans les jeux connus ; les autres restent dans les sets et la boutique.
+- **Éditions** (spec §3.3 bis) : remakes, remasters et portages regroupés sous l'original (`resolveEditions`, shared
+  `editions.ts`, `games.edition_parent_id`/`edition_kind`), une seule carte, votes et popularité additionnés. Une édition
+  n'est jamais tirée, ni dans un set, ni au catalogue. `games.merge_override` = carte à part.
+- **Rareté figée par série** (`series.released_at` non nul = figée), **au début de la S1** : brouillon recalculable pendant la S0. La cote hebdo (`games.prestige_score`) est affichée seulement.
 - **Stats** en percentiles 10–99 : ATK = note, DEF = nb de votes, PV = temps de jeu, VIT = inverse du temps de jeu.
   Défauts : ATK 40 sans note, PV/VIT 50 sans durée. **Figées à la création de la carte.**
 - **Familles** (depuis les genres IGDB) : Action, Stratégie, Vitesse, Aventure, RPG.
   Cycle Action > Stratégie > Vitesse > Aventure > RPG > Action, +20 % de dégâts.
 - **Duel** : règles validées le 14/10 (spec §23.0), codé au lot 4. Champ `cards.combat` (jsonb) réservé.
-- Tirage : taux par emplacement dans `pack_types.odds`, `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
+- Tirage : taux dans `pack_types.odds` (pack de base : mêmes taux par carte, `CLASSIC_PACK_ODDS`), `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
 - Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) reconstruits avec la série.
   **Boutique** : un pack par set assez grand (`SHOP_MIN_CARDS`, prix `thematicPackCost`, shared `shop.ts`), généré par
   `rebuildShopPacks` (série, ou `pnpm worker:shop`). Les packs de set tirent **directement dans `set_cards`**
