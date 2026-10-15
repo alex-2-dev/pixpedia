@@ -162,9 +162,16 @@ test('couronne de lauriers entière : classeur, fiche, révélation', async ({ p
   // Hall of Fame Full art : la couronne reste entière à la fin de la finition.
   await page.getByRole('button', { name: 'Fermer' }).click();
   await page.getByTestId('play-hof-fullart').click();
+  // Attendre la finition elle-même (pas la fin du drop qui la précède), puis son état final.
+  await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-step', 'finish-fullart', {
+    timeout: 15_000,
+  });
   await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-state', 'final', {
     timeout: 15_000,
   });
+  await expect
+    .poll(() => page.locator('.fa-mask').evaluate((el) => getComputedStyle(el).clipPath))
+    .toBe('none');
   expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
 });
 
