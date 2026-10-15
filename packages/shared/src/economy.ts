@@ -1,0 +1,187 @@
+import { z } from 'zod';
+import { RARITY_KEYS, type Rarity } from './constants';
+
+/**
+ * Réglages d'équilibrage (spec §26.12) : jamais en dur dans le code. Table `economy_config`,
+ * une ligne par clé, globale (`season_id` vide) ou propre à une saison. Ordre de priorité :
+ * saison > global > valeurs par défaut ci-dessous (valeurs de départ de la spec §26).
+ *
+ * Chaque clé a son schéma : une valeur invalide en base est refusée à l'écriture et ignorée à
+ * la lecture (repli sur la valeur de niveau inférieur), jamais appliquée.
+ */
+
+const count = z.number().int().nonnegative();
+const percent = z.number().min(0).max(100);
+const perRarity = <T extends z.ZodType>(value: T) =>
+  z.object(Object.fromEntries(RARITY_KEYS.map((r) => [r, value])) as Record<Rarity, T>).strict();
+/** Taux par rareté en pourcentage, total de 100 (à 0,001 près). */
+const rarityOdds = perRarity(percent).refine(
+  (o) => Math.abs(Object.values(o).reduce((a, b) => a + b, 0) - 100) < 0.001,
+  'Le total des taux doit faire 100 %',
+);
+
+export const ECONOMY_SCHEMAS = {
+  /** §26.6 : éclats à l'inscription, une fois. */
+  'shards.signup': count,
+  /** §26.6 : connexion quotidienne, et pendant les 7 premiers jours (§26.10). */
+  'shards.daily': z.object({ normal: count, firstWeek: count, firstWeekDays: count }).strict(),
+  /** §26.6 : barème de recyclage d'un doublon. */
+  'recycle.shardsPerDuplicate': perRarity(count),
+  /** §26.6 : plafond hebdomadaire du recyclage (lundi 0 h, heure de Paris). */
+  'recycle.weeklyCap': count,
+  /** §26.6 : packs de boutique par semaine. */
+  'shop.weeklyLimit': count,
+  /** Prix d'un pack de boutique selon la taille du set (décision du 14/10/2026). */
+  'shop.prices': z
+    .object({ large: count, medium: count, small: count, largeAbove: count, smallBelow: count })
+    .strict(),
+  /** §26.5 et §5.4 (v1.10) : taux par carte du pack classique. */
+  'classicPack.odds': rarityOdds,
+  /** §26.7 : coût de fabrication par rareté et limites par saison. */
+  'forge.costs': perRarity(count),
+  'forge.seasonLimits': z.object({ hof: count, final: count }).strict(),
+  'forge.wishlistSize': count,
+  /** §26.3 : packs de saison (heures d'arrivée, heure de Paris), taux et jetons. */
+  'seasonPack.hours': z.array(z.number().int().min(0).max(23)).min(1),
+  'seasonPack.odds': rarityOdds,
+  'seasonPack.hofGuaranteeEvery': count,
+  'seasonPack.antiDuplicate': z
+    .array(z.object({ fromPercent: percent, missingCards: count }).strict())
+    .max(5),
+  'seasonTokens.perDuplicate': perRarity(count),
+  'seasonTokens.craftCost': perRarity(count),
+  'seasonTokens.endConversionMax': count,
+  /** §26.3 : répartition du set de saison par rareté. */
+  'seasonSet.distribution': perRarity(count),
+  /** §26.8 : passe de saison. */
+  'pass.tiers': count,
+  'pass.xpPerTier': count,
+  'pass.xp': z
+    .object({
+      classicPack: count,
+      seasonPack: count,
+      dailyMission: count,
+      weeklyMission: count,
+      setCompleted: count,
+      goodPrediction: count,
+      duelWin: count,
+      duelWinDailyMax: count,
+    })
+    .strict(),
+  'pixels.classicPackCost': count,
+  'pixels.weeklyLimit': count,
+  /** §26.9 : missions. */
+  'missions.daily': z.object({ count, rerolls: count, shards: count }).strict(),
+  'missions.weekly': z.object({ count, shards: count }).strict(),
+  /** §26.3 bis : seuil de participation (carte de saison et thème). */
+  'season.participation': z.object({ seasonPacks: count, passTier: count }).strict(),
+} as const;
+
+export type EconomyKey = keyof typeof ECONOMY_SCHEMAS;
+export type EconomyConfig = { [K in EconomyKey]: z.infer<(typeof ECONOMY_SCHEMAS)[K]> };
+
+const rarities = (v: [number, number, number, number, number, number]) =>
+  Object.fromEntries(RARITY_KEYS.map((r, i) => [r, v[i]])) as Record<Rarity, number>;
+
+/** Valeurs de départ de la spec (§26), quand ni la saison ni le réglage global n'en donnent. */
+export const ECONOMY_DEFAULTS: EconomyConfig = {
+  'shards.signup': 300,
+  'shards.daily': { normal: 15, firstWeek: 30, firstWeekDays: 7 },
+  'recycle.shardsPerDuplicate': rarities([1, 1, 3, 10, 30, 100]),
+  'recycle.weeklyCap': 700,
+  'shop.weeklyLimit': 10,
+  'shop.prices': { large: 75, medium: 100, small: 150, largeAbove: 1000, smallBelow: 200 },
+  'classicPack.odds': rarities([55, 28, 12, 4, 0.9, 0.1]),
+  'forge.costs': rarities([20, 50, 150, 600, 2000, 6000]),
+  'forge.seasonLimits': { hof: 1, final: 3 },
+  'forge.wishlistSize': 5,
+  'seasonPack.hours': [0, 6, 12, 18],
+  'seasonPack.odds': rarities([45, 30, 15, 7, 2.4, 0.6]),
+  'seasonPack.hofGuaranteeEvery': 120,
+  'seasonPack.antiDuplicate': [
+    { fromPercent: 80, missingCards: 1 },
+    { fromPercent: 95, missingCards: 2 },
+  ],
+  'seasonTokens.perDuplicate': rarities([1, 1, 3, 8, 20, 50]),
+  'seasonTokens.craftCost': rarities([20, 40, 80, 200, 500, 1200]),
+  'seasonTokens.endConversionMax': 500,
+  'seasonSet.distribution': rarities([100, 90, 70, 40, 20, 8]),
+  'pass.tiers': 40,
+  'pass.xpPerTier': 100,
+  'pass.xp': {
+    classicPack: 1,
+    seasonPack: 5,
+    dailyMission: 10,
+    weeklyMission: 40,
+    setCompleted: 25,
+    goodPrediction: 15,
+    duelWin: 5,
+    duelWinDailyMax: 15,
+  },
+  'pixels.classicPackCost': 100,
+  'pixels.weeklyLimit': 3,
+  'missions.daily': { count: 3, rerolls: 1, shards: 10 },
+  'missions.weekly': { count: 3, shards: 50 },
+  'season.participation': { seasonPacks: 20, passTier: 5 },
+};
+
+export const ECONOMY_KEYS = Object.keys(ECONOMY_SCHEMAS) as EconomyKey[];
+
+export function isEconomyKey(key: string): key is EconomyKey {
+  return Object.hasOwn(ECONOMY_SCHEMAS, key);
+}
+
+/** Valide une valeur avant écriture (back-office, import d'une saison). */
+export function parseEconomyValue<K extends EconomyKey>(
+  key: K,
+  value: unknown,
+): { ok: true; value: EconomyConfig[K] } | { ok: false; error: string } {
+  const res = ECONOMY_SCHEMAS[key].safeParse(value);
+  return res.success
+    ? { ok: true, value: res.data as EconomyConfig[K] }
+    : { ok: false, error: res.error.issues.map((i) => i.message).join(' ; ') };
+}
+
+export interface EconomyRow {
+  key: string;
+  value: unknown;
+  /** `null` = réglage global. */
+  seasonId: number | null;
+}
+
+export type EconomySource = 'season' | 'global' | 'default';
+
+/**
+ * Réglages effectifs pour une saison (ou hors saison avec `seasonId = null`), avec la source
+ * de chaque valeur pour le back-office. Les lignes invalides ou inconnues sont ignorées.
+ */
+export function resolveEconomy(
+  rows: readonly EconomyRow[],
+  seasonId: number | null,
+): { config: EconomyConfig; sources: Record<EconomyKey, EconomySource> } {
+  const config = structuredClone(ECONOMY_DEFAULTS) as Record<EconomyKey, unknown>;
+  const sources = Object.fromEntries(ECONOMY_KEYS.map((k) => [k, 'default'])) as Record<
+    EconomyKey,
+    EconomySource
+  >;
+  const apply = (level: 'global' | 'season') => {
+    for (const row of rows) {
+      const matches = level === 'global' ? row.seasonId === null : row.seasonId === seasonId;
+      if (!matches || !isEconomyKey(row.key)) continue;
+      const parsed = parseEconomyValue(row.key, row.value);
+      if (!parsed.ok) continue;
+      config[row.key] = parsed.value;
+      sources[row.key] = level;
+    }
+  };
+  apply('global');
+  if (seasonId !== null) apply('season');
+  return { config: config as EconomyConfig, sources };
+}
+
+/** Prix d'un pack de boutique selon la taille de son set (§26.6, réglage `shop.prices`). */
+export function shopPackPrice(cards: number, prices: EconomyConfig['shop.prices']): number {
+  if (cards > prices.largeAbove) return prices.large;
+  if (cards < prices.smallBelow) return prices.small;
+  return prices.medium;
+}

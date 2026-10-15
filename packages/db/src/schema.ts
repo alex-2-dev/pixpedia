@@ -766,3 +766,76 @@ export const countryFeatures = pgTable('country_features', {
   canUseMarket: boolean('can_use_market').notNull().default(true),
   canEarnCoins: boolean('can_earn_coins').notNull().default(true),
 });
+
+/* ---------- Socle des lots avant la bêta ---------- */
+
+/**
+ * Feature flags (un par lot) : activés ou coupés depuis le back-office, sans redéployer.
+ * Un drapeau sans ligne vaut `false`. Liste et libellés : `FEATURE_FLAGS` (shared).
+ */
+export const featureFlags = pgTable('feature_flags', {
+  key: text('key').primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});
+
+/**
+ * Réglages d'équilibrage (spec §26.12) : une ligne par clé, globale (`season_id` vide) ou propre
+ * à une saison. Valeurs validées par `ECONOMY_SCHEMAS` (shared) ; défauts dans `ECONOMY_DEFAULTS`.
+ * La clé étrangère vers `seasons` arrive avec la table des saisons (lot 3).
+ */
+export const economyConfig = pgTable(
+  'economy_config',
+  {
+    id: serial('id').primaryKey(),
+    seasonId: integer('season_id'),
+    key: text('key').notNull(),
+    value: jsonb('value').notNull(),
+    updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('economy_config_scope_key_idx').on(sql`coalesce(${t.seasonId}, 0)`, t.key)],
+);
+
+/**
+ * Exécutions des jobs planifiés (un seul planificateur pour la sync IGDB, les saisons et les
+ * événements) : sert à savoir si un job est dû, et de journal dans le back-office.
+ */
+export const jobRuns = pgTable(
+  'job_runs',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    job: text('job').notNull(),
+    /** Heure du jeu (accélérée en dev) à laquelle le job a été lancé. */
+    scheduledFor: timestamptz('scheduled_for').notNull(),
+    startedAt: timestamptz('started_at').notNull().defaultNow(),
+    finishedAt: timestamptz('finished_at'),
+    /** running | ok | error | skipped */
+    status: text('status').notNull().default('running'),
+    dryRun: boolean('dry_run').notNull().default(false),
+    details: jsonb('details'),
+    error: text('error'),
+  },
+  (t) => [
+    check('job_runs_status_check', sql`${t.status} in ('running', 'ok', 'error', 'skipped')`),
+    index('job_runs_job_started_idx').on(t.job, t.startedAt.desc()),
+  ],
+);
+
+/** Liens de vérification d'email : seul le SHA-256 du jeton est stocké, valable 48 h, usage unique. */
+export const emailVerifications = pgTable(
+  'email_verifications',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Adresse au moment de l'envoi : le lien ne vaut plus si l'email change. */
+    email: text('email').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    usedAt: timestamptz('used_at'),
+  },
+  (t) => [index('email_verifications_user_idx').on(t.userId, t.createdAt.desc())],
+);

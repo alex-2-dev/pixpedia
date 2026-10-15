@@ -1440,3 +1440,70 @@ h2 {
 .admin-odds input {
   width: 64px;
 }
+
+/* ---------- Back-office : lots et réglages ---------- */
+.admin-settings {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.admin-settings h2 {
+  margin: 0 0 4px;
+}
+.flag-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.flag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.flag-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.flag-text .px-label {
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+/* Interrupteur pixel : texte + couleur, jamais la couleur seule. */
+.switch {
+  flex: none;
+  min-width: 92px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--shadow);
+  background: var(--stone);
+  color: var(--ash);
+  box-shadow: 3px 3px 0 var(--hard);
+  cursor: pointer;
+}
+.switch.is-on {
+  border-color: var(--rune);
+  background: var(--rune);
+  color: var(--ink);
+}
+.switch:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.economy-table td {
+  vertical-align: top;
+}
+.economy-table code {
+  font-size: 0.8rem;
+  color: var(--rune);
+}
+.source-global,
+.source-season {
+  color: var(--rune);
+}

@@ -15,3 +15,6 @@ export * from './finishes';
 export * from './clock';
 export * from './lists';
 export * from './shop';
+export * from './flags';
+export * from './economy';
+export * from './gameclock';

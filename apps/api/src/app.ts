@@ -3,7 +3,7 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { sql } from 'drizzle-orm';
-import type { Db } from '@pixpedia/db';
+import { createSettings, type Db, type Settings } from '@pixpedia/db';
 import { PACK_MAX, PACK_REGEN_MINUTES } from '@pixpedia/shared';
 import { authPlugin } from './auth/plugin';
 import { clientIp } from './client-ip';
@@ -16,6 +16,7 @@ import { moderationRoutes } from './routes/moderation';
 import { shopRoutes } from './routes/shop';
 import { setsRoutes } from './routes/sets';
 import { dropsRoutes } from './routes/drops';
+import { settingsRoutes } from './routes/settings';
 import type { PackConfig } from './services/open-pack';
 
 export interface AppDeps {
@@ -32,10 +33,13 @@ export interface AppDeps {
   now?: () => Date;
   /** `invite` : inscription sur code d'invitation (bêta fermée). `open` par défaut. */
   registrationMode?: 'open' | 'invite';
+  /** Feature flags et réglages d'économie (lus en base avec un cache court par défaut). */
+  settings?: Settings;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
+  const settings = deps.settings ?? createSettings(deps.db);
   await app.register(cors, { origin: deps.corsOrigins ?? false, credentials: true });
   await app.register(cookie);
   // Sans le plugin (tests), les limites déclarées par les routes sont simplement ignorées.
@@ -67,6 +71,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   await app.register(betaRoutes, { db: deps.db, cookiePath: deps.cookiePath ?? '/' });
   await app.register(shopRoutes, { db: deps.db, now: deps.now });
   await app.register(dropsRoutes, { db: deps.db });
+  await app.register(settingsRoutes, { db: deps.db, settings });
   await app.register(playerRoutes, {
     db: deps.db,
     pack: deps.pack ?? { max: PACK_MAX, regenMs: PACK_REGEN_MINUTES * 60_000 },

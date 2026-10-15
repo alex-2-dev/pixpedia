@@ -17,8 +17,10 @@ import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
 import { SortField } from '../components/ListControls';
 import { useSession } from '../session';
+import { SettingsTab } from './admin/SettingsTab';
 
-type Tab = 'reports' | 'quarantine' | 'review' | 'feedback' | 'invites' | 'stats' | 'log';
+type Tab =
+  'reports' | 'quarantine' | 'review' | 'feedback' | 'invites' | 'stats' | 'settings' | 'log';
 const TABS: [Tab, string][] = [
   ['reports', 'Signalements'],
   ['quarantine', 'Quarantaine'],
@@ -26,9 +28,11 @@ const TABS: [Tab, string][] = [
   ['feedback', 'Retours'],
   ['invites', 'Invitations'],
   ['stats', 'Équilibrage'],
+  ['settings', 'Lots et réglages'],
   ['log', 'Journal'],
 ];
-const ACTION_LABEL: Record<ModerationAction | 'odds' | 'review_all', string> = {
+const ACTION_LABEL: Record<ModerationAction | 'odds' | 'review_all' | 'flag', string> = {
+  flag: 'Lot ouvert ou coupé',
   odds: 'Taux de drop modifiés',
   review_all: 'Revue validée en bloc',
   approve: 'Valider',
@@ -69,10 +73,15 @@ interface QuarantinedGame {
 type ReviewCard = CardView & { verdict: 'ok' | 'problem' | null; discovered: boolean };
 interface LogEntry {
   id: number;
-  action: ModerationAction | 'odds' | 'review_all';
+  action: ModerationAction | 'odds' | 'review_all' | 'flag';
   game: string | null;
   admin: string;
-  details: { reason: string | null; previousStatus: string } | null;
+  details: {
+    reason?: string | null;
+    previousStatus?: string;
+    key?: string;
+    enabled?: boolean;
+  } | null;
   createdAt: string;
 }
 
@@ -350,7 +359,11 @@ function Log() {
               <td>{e.admin}</td>
               <td>{ACTION_LABEL[e.action] ?? e.action}</td>
               <td>{e.game ?? '—'}</td>
-              <td>{e.details?.reason ?? ''}</td>
+              <td>
+                {e.action === 'flag' && e.details
+                  ? `${e.details.key} : ${e.details.enabled ? 'ouvert' : 'coupé'}`
+                  : (e.details?.reason ?? '')}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -739,6 +752,7 @@ export function Admin() {
     feedback: null,
     invites: null,
     stats: null,
+    settings: null,
     log: null,
   };
   return (
@@ -764,6 +778,7 @@ export function Admin() {
       {tab === 'feedback' && <Feedback />}
       {tab === 'invites' && <Invites />}
       {tab === 'stats' && <Stats />}
+      {tab === 'settings' && <SettingsTab />}
       {tab === 'log' && <Log />}
     </section>
   );
