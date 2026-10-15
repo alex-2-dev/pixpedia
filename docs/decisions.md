@@ -2,6 +2,15 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-15 — Cartes : la rareté passe devant (Boss+), sens de rotation unique, Full art
+
+- **Boss, Boss final, Hall of Fame** : cadre, ornements et dos de rareté toujours conservés ; l'édition s'ajoute en calques (maquette `pixpedia-rarete-editions.html`). Arène : 2ᵉ cadre néon et LED, projecteurs, foule, bandeau, bas violet. VIP : 2ᵉ cadre or ciselé et couronne, reflet et points d'or, liseré, bas doré. Combat : 2ᵉ cadre acier riveté et liseré rouge, rayures, épées, bas rouge, bandeau « Gagnée en duel » (visuel prêt pour le lot 4, `CardData.combat`). Saison : sceau et bandeau seulement. Full art : illustration dans le cadre de rareté, zoom lent. Dos : dos de rareté, même 2ᵉ cadre, emblème dans un coin, reflet pour le Holo.
+- Starter à Combo : inchangé (l'édition peut remplacer le design), priorité des dos Arène > Full art > Holo > Saison > Combat > VIP / Événement > standard.
+- **Nouvelle carte Hall of Fame** : couronne de lauriers pixel au-dessus de la carte, plaque descendue, nom sur une ligne. Les cellules de grille ont une marge haute à la taille de la carte (rendu à la demande sans couper la couronne).
+- **Sens unique** : retournement de droite à gauche partout (la révélation Boss était déjà dans ce sens ; carte du classeur, Holo, Full art et Arène corrigés) ; la demande précédente « sens inversé » du drop Boss est remplacée par cette règle. Reflet or et holo sans aller-retour.
+- **Révélation Full art** : plus de bandes ni de travelling vertical ; flash blanc puis dézoom 1,35 → 1 ; le masque du gros plan est retiré à la fin pour laisser les ornements entiers.
+- Correctif au passage : la fin d'un retournement de carte n'était jamais enregistrée (minuteur annulé), sans effet visible.
+
 ## 2026-10-15 — Éditions commerciales et « Afficher comme »
 
 - **Éditions commerciales regroupées** (Deluxe, Gold, Complete, GOTY, Special… : `version_parent` IGDB, type `version`) sous la carte de leur jeu, comme les remakes : environ 3 900 cartes en double disparaissent (Rainbow Six Siege en avait 9). Votes et popularité additionnés. Les exemplaires possédés sont rattachés à la carte du jeu (`merge-editions`), leur édition est gardée.

@@ -195,3 +195,30 @@ test('révélation Full art : plus de bandes, aucun mouvement vertical', async (
     timeout: 5000,
   });
 });
+
+test('captures recto et verso de chaque Boss+ × édition', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1900, height: 1000 });
+  await page.goto('/dev/cards');
+  await page.evaluate(() => document.fonts.ready);
+  const engine = info.project.name.includes('webkit') ? 'webkit' : 'chromium';
+  const editions = ['normale', 'holo', 'fullart', 'arena', 'vip', 'saison', 'combat'];
+  for (const face of ['recto', 'verso']) {
+    if (face === 'verso') {
+      await page.getByTestId('flip-all').click();
+      await expect(page.locator('.pxcard__inner--out, .pxcard__inner--in')).toHaveCount(0, {
+        timeout: 15_000,
+      });
+    }
+    for (const rarity of ['boss', 'final', 'hof']) {
+      // Boss et plus : le cadre et le dos de rareté restent, quelle que soit l'édition.
+      for (const e of editions) {
+        const cell = page.getByTestId(`cell-${rarity}-${e}`);
+        if (face === 'recto') await expect(cell.locator('[data-layers="rarity"]')).toHaveCount(1);
+        else await expect(cell.locator(`[data-back="${rarity}"]`)).toHaveCount(1);
+      }
+      await page
+        .getByTestId(`row-${rarity}`)
+        .screenshot({ path: `captures/cartes-${rarity}-${face}-${engine}.png` });
+    }
+  }
+});

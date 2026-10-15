@@ -121,6 +121,18 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   de `backface-visibility`, que Safari iOS ne respecte pas sur les calques du recto). Clé React par carte
   (`${ouverture}-${index}`). Le tremblement Boss et plus ne commence qu'avec le drop, après le toucher. S'applique à tout
   dos spécial ou finition ajouté plus tard. Test `e2e/anti-leak.spec.ts` (WebKit, Chromium, Firefox, 50 ouvertures).
+- **La rareté passe devant pour Boss+** (spec §23.0 ter) : une carte Boss, Boss final ou Hall of Fame garde toujours
+  son cadre, ses ornements (bannière, couronne et flammes, couronne de lauriers) et son dos de rareté. L'édition
+  (Holo, Full art, Arène, VIP, Saison, Combat) s'ajoute par-dessus : 2ᵉ cadre extérieur (néon, or, acier), effets
+  dans l'illustration, badges, emblème au dos ; elle ne retire jamais rien. Starter à Combo : l'édition peut
+  remplacer le design. Règle pure `resolveCardLayers(rarity, finish, provenance)` (shared `card-layers.ts`), rendu en
+  calques `EditionRing` / recto de rareté / `EditionLayers` (`apps/web/src/card/layers.tsx`). Les ornements qui
+  dépassent sont au-dessus de tout (z-index 9) et jamais coupés (test `e2e/card-layers.spec.ts`). Contrôle : `/dev/cards`.
+- **Sens de rotation unique** : toutes les cartes tournent de droite à gauche (rotateY 0 → −180°, puis −360°, jamais
+  en arrière) ; une seule face rendue, donc sortie vers −90° et entrée depuis +90°. Variables `--card-flip-out`,
+  `--card-flip-in`, `--card-spin-in`, `--card-sheen-angle`, `--card-breath-*` (`card.css`) et `card/cardMotion.ts`
+  (`tiltToward`) : jamais d'angle en dur. Reflets de gauche à droite à 105°, hue-rotate positif, même respiration et
+  même inclinaison pour toutes. Mode réduit : fondu. Test de sens Chromium et WebKit.
 - **Dos spécial = carte découverte** : une carte n'affiche son dos spécial (Boss, Boss final, Hall of Fame, Holo, Full art,
   Arène, VIP, Événement) que si `specialBack && discovered`, où `discovered` (calculé par le serveur dans `/cards/:id`,
   `/sets/:type/:key`, `/collection`) = le joueur a une ligne `user_cards` pour la carte. Sinon dos standard partout :

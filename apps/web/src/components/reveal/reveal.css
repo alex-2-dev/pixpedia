@@ -1074,6 +1074,11 @@
     clip-path: none;
   }
 }
+/* Animation finie ou sautée : plus aucun masque, quel que soit le moteur. */
+.dp-stage:is([data-final], [data-state='final']) .fa-mask {
+  clip-path: none !important;
+  animation: none !important;
+}
 .fa-reveal {
   opacity: 0;
   filter: brightness(2.2) saturate(0.4);
