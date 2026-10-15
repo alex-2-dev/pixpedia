@@ -15,6 +15,7 @@ import { Duplicates } from './pages/Duplicates';
 import { Gallery } from './pages/Gallery';
 import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
+import { Season } from './pages/Season';
 import { Sets } from './pages/Sets';
 import { Shop } from './pages/Shop';
 import { Home } from './pages/Home';
@@ -95,6 +96,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 />
                 <Route path="carte/:id" element={<CardDetail />} />
                 <Route path="sets" element={<Sets />} />
+                <Route
+                  path="saison"
+                  element={
+                    <Private>
+                      <Season />
+                    </Private>
+                  }
+                />
                 <Route path="catalogue" element={<Catalogue />} />
                 <Route path="boutique" element={<Shop />} />
                 <Route path="verifier-email" element={<VerifyEmail />} />

@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { getCardBack } from '@pixpedia/shared';
 import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
+import { SeasonBiosBack, SeasonEdition } from './season';
 import { Lock, Logo, Px, Scene, Wordmark, step } from './pixel';
 import { EDITION_TEXT, FAMILY_TEXT, RARITY_STYLE, type CardData, type RarityStyle } from './types';
 
@@ -721,6 +722,13 @@ function EditionBanner({ e }: { e: NonNullable<CardData['edition']> }) {
 }
 
 export function CardFront({ data }: { data: CardData }) {
+  if (data.season && !data.event) {
+    return (
+      <SeasonEdition season={data.season}>
+        <CardFrontBase data={data} />
+      </SeasonEdition>
+    );
+  }
   if (data.edition && !data.event) {
     return (
       <div style={{ position: 'absolute', inset: 0 }}>
@@ -758,9 +766,14 @@ export function CardBack({
   data,
   special = false,
 }: {
-  data?: Pick<CardData, 'rarity' | 'finish' | 'variant' | 'event' | 'eventName' | 'discovered'>;
+  data?: Pick<
+    CardData,
+    'rarity' | 'finish' | 'variant' | 'event' | 'eventName' | 'discovered' | 'season'
+  >;
   special?: boolean;
 }) {
+  // Dos BIOS de l'Édition Saison : dos spécial, donc jamais pendant l'ouverture.
+  if (data?.season && special && data.discovered) return <SeasonBiosBack season={data.season} />;
   const kind =
     data && special
       ? getCardBack(

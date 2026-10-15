@@ -5,6 +5,7 @@ import { api } from '../api';
 import { Logo, Px, Wordmark, type PxName } from '../card/pixel';
 import { usePackClock } from '../packClock';
 import { FeedbackButton } from './FeedbackButton';
+import { useFeature } from '../flags';
 import { useSession } from '../session';
 import { useScrollRestoration } from '../useScrollRestoration';
 
@@ -18,6 +19,7 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 ];
 
 const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
+const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
 
 /**
  * Barre d'onglets du bas, sur mobile : 4 onglets fixes et « Plus », qui ouvre le menu complet.
@@ -40,9 +42,12 @@ function TabBar({
   onMore: () => void;
 }) {
   const { me } = useSession();
+  // Lot 3 ouvert : « Saison » remplace « Sets » (toujours dans le menu « Plus »).
+  const seasons = useFeature('FEATURE_SEASONS');
+  const tabs = seasons ? TABS.map((t) => (t.to === '/sets' ? SEASON_LINK : t)) : TABS;
   return (
     <nav className="tabbar" aria-label="Onglets" data-testid="tabbar">
-      {TABS.map((t) => (
+      {tabs.map((t) => (
         <NavLink
           key={t.to}
           // Profil hors connexion : la page de connexion.
@@ -153,8 +158,10 @@ function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean })
 
 function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { me } = useSession();
+  const seasons = useFeature('FEATURE_SEASONS');
+  const base = seasons ? [LINKS[0]!, SEASON_LINK, ...LINKS.slice(1)] : LINKS;
   // Back-office : visible des admins seulement.
-  const links = me?.role === 'admin' ? [...LINKS, ADMIN_LINK] : LINKS;
+  const links = me?.role === 'admin' ? [...base, ADMIN_LINK] : base;
   return (
     <nav aria-label="Menu principal" className="sb-nav">
       {links.map((l) => (

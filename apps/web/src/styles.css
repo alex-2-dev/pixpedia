@@ -1747,3 +1747,304 @@ html[data-tabbar] {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ---------- Page Saison (lot 3a, maquette section 3 : thème PRESS START) ---------- */
+.season {
+  --ps-green: #39ff6a;
+  --ps-amber: #ffb000;
+  --ps-dim: #9fb89f;
+  --ps-off: #5f7a5f;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.season-head__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.season-kicker,
+.season-xs,
+.season-dim,
+.season-amber,
+.season-glow,
+.season-big,
+.season-chip,
+.season-shop,
+.season-tier {
+  font-family: Silkscreen, monospace;
+}
+.season-kicker {
+  margin: 0 0 6px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--ps-amber);
+}
+.season-title {
+  margin: 0;
+  line-height: 1;
+}
+.season-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 9px;
+}
+.season-dim {
+  color: var(--ps-dim);
+}
+.season-amber {
+  color: var(--ps-amber);
+}
+.season-xs {
+  font-size: 8px;
+}
+.season-glow {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--ps-green);
+  text-shadow:
+    0 0 6px var(--ps-green),
+    0 0 14px #39ff6a88;
+}
+.season-banner,
+.season-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ps-amber);
+  background: #1a1200;
+  color: var(--ps-amber);
+  font-size: 14px;
+}
+.season-notice {
+  border-color: var(--ps-green);
+  background: #031006;
+  color: #e8f5e8;
+}
+.season-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+.season-grid > * {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .season-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.season-packs {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+  background: #0b100b;
+  border: 2px solid #1b7a33;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 #050805;
+}
+.season-packs__art {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .season-packs {
+    flex-direction: column;
+    text-align: center;
+  }
+  .season-packs__info {
+    align-items: center;
+  }
+}
+.season-packs__info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.season-packs__info p {
+  margin: 0;
+}
+.season-big {
+  font-size: 14px;
+  color: var(--ps-green);
+  text-shadow: 0 0 6px #39ff6a88;
+}
+.season-btn {
+  margin-top: 6px;
+  background: var(--ps-green);
+  color: #030803;
+  box-shadow: 0 0 8px var(--ps-green);
+}
+.season-pass {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  max-height: 460px;
+}
+.season-pass__head {
+  padding: 12px 14px;
+  border-bottom: 1px solid #1b7a33;
+}
+.season-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.season-row:first-child {
+  margin-top: 0;
+}
+.season-gauge {
+  height: 10px;
+  margin-top: 6px;
+  padding: 1px;
+  border: 1px solid var(--ps-green);
+}
+.season-gauge span {
+  display: block;
+  height: 100%;
+  background: var(--ps-green);
+  box-shadow: 0 0 6px var(--ps-green);
+}
+.season-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.season-chip {
+  font-size: 8px;
+  padding: 3px 6px;
+  border: 1px solid var(--ps-off);
+  color: var(--ps-dim);
+}
+.season-chip--amber {
+  border-color: var(--ps-amber);
+  color: var(--ps-amber);
+}
+.season-chip--green {
+  border-color: var(--ps-green);
+  color: var(--ps-green);
+}
+.season-tiers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.season-tier {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid #0f2a14;
+  font-size: 9px;
+  color: #7f9a7f;
+}
+.season-tier__n {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ps-off);
+  background: #030803;
+  color: var(--ps-off);
+  font-size: 10px;
+}
+.season-tier__label {
+  flex: 1;
+  min-width: 0;
+}
+.season-tier__state {
+  font-size: 8px;
+}
+.season-tier--done {
+  color: #e8f5e8;
+}
+.season-tier--done .season-tier__n {
+  border-color: var(--ps-green);
+  background: #0e2a14;
+  color: var(--ps-green);
+}
+.season-tier--done .season-tier__state {
+  color: var(--ps-green);
+}
+.season-tier--current {
+  color: #e8f5e8;
+  background: rgba(255, 176, 0, 0.08);
+}
+.season-tier--current .season-tier__n {
+  border-color: var(--ps-amber);
+  color: var(--ps-amber);
+  box-shadow: 0 0 8px var(--ps-amber);
+}
+.season-tier--current .season-tier__state {
+  color: var(--ps-amber);
+}
+.season-pass__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #1b7a33;
+}
+.season-shop {
+  border: 0;
+  cursor: pointer;
+  background: var(--ps-green);
+  color: #030803;
+  font-size: 9px;
+  padding: 7px 10px;
+  box-shadow: 0 0 8px var(--ps-green);
+}
+.season-shop:disabled {
+  cursor: not-allowed;
+  background: #1b3a22;
+  color: var(--ps-dim);
+  box-shadow: none;
+}
+.season-h2 {
+  margin: 8px 0 0;
+}
+/* Cadre de l'Édition Saison et bandeau qui dépassent de la carte. */
+.season-cards .card-cell {
+  padding: 6px 6px 16px;
+}
+.season-craft {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+}
+button.season-craft {
+  width: 100%;
+  padding: 6px 4px;
+  border: 1px solid #ffb000;
+  background: #1a1200;
+  color: #ffb000;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.season-craft:disabled {
+  border-color: #3a3147;
+  background: transparent;
+  color: #6b6278;
+  cursor: not-allowed;
+}

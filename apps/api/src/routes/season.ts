@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { packTypes, pixelWeekly, type Db, type Settings } from '@pixpedia/db';
 import { parisDayKey, seasonDailyStock, startOfParisWeek, type Rarity } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
-import { loadCardViews } from '../cards';
+import { loadCardViews, withSeasonRarity } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import {
   buyPixelPack,
@@ -135,14 +135,19 @@ export const seasonRoutes: FastifyPluginAsync<{
       db,
       rows.map((r) => r.card_id),
     );
+    const seal = { code: ctx.season.code, number: ctx.season.number, cards: rows.length };
     return {
       code: ctx.season.code,
       cards: rows.map((r) => ({
         number: r.number,
         owned: r.owned,
         craftCost: ctx.eco['seasonTokens.craftCost'][r.rarity],
-        // Rareté du set de saison (peut différer de la rareté de la série).
-        card: { ...views.get(r.card_id)!, rarity: r.rarity },
+        // Rareté du set de saison (peut différer de la rareté de la série), Édition Saison.
+        card: {
+          ...withSeasonRarity(views.get(r.card_id)!, r.rarity),
+          season: r.owned ? seal : null,
+          discovered: r.owned,
+        },
       })),
     };
   });

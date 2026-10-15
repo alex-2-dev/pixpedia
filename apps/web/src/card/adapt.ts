@@ -43,5 +43,6 @@ export function toCardData(v: CardView & CopyInfo): CardData {
           originalYear: v.edition.originalYear,
         }
       : null,
+    season: v.season ?? null,
   };
 }

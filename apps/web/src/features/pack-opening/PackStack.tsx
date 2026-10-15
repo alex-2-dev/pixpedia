@@ -1,8 +1,17 @@
 import type { CSSProperties } from 'react';
 import { Logo } from '../../card/pixel';
+import { SeasonPackArt } from '../../card/season';
+import type { SeasonSeal } from '../../card/types';
 
-/** Visuel d'un pack fermé (180 × 280), tel que dans la maquette. */
-export function PackArt({ label }: { label: string }) {
+/** Visuel d'un pack fermé (180 × 280), tel que dans la maquette ; pack de saison PRESS START. */
+export function PackArt({ label, season }: { label: string; season?: SeasonSeal | null }) {
+  if (season) {
+    return (
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center' }}>
+        <SeasonPackArt season={season} width={178} />
+      </div>
+    );
+  }
   return (
     <div className="op-pack-art">
       <div className="op-pack-stripe" style={{ top: 0 }} />
@@ -27,7 +36,15 @@ export const stackOffset = (k: number): CSSProperties => ({
 });
 
 /** 1 pack qui flotte, ou N packs alignés les uns derrière les autres avec la pastille ×N. */
-export function PackStack({ count, label }: { count: number; label: string }) {
+export function PackStack({
+  count,
+  label,
+  season,
+}: {
+  count: number;
+  label: string;
+  season?: SeasonSeal | null;
+}) {
   return (
     <>
       {Array.from({ length: count }, (_, i) => count - 1 - i).map((k) => (
@@ -41,7 +58,7 @@ export function PackStack({ count, label }: { count: number; label: string }) {
               boxShadow: '0 18px 30px rgba(0,0,0,0.55)',
             }}
           >
-            <PackArt label={label} />
+            <PackArt label={label} season={season} />
           </div>
         </div>
       ))}

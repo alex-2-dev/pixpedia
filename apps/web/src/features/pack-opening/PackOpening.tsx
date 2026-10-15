@@ -8,12 +8,15 @@ import { RevealRecap } from './RevealRecap';
 import { RevealStage } from './RevealStage';
 import { TearAnimation } from './TearAnimation';
 import { tearDurationMs, type OpeningCard, type OpeningPhase, type RevealSource } from './types';
+import type { SeasonSeal } from '../../card/types';
 import './opening.css';
 
 export interface PackOpeningProps {
   packCount: number;
   /** Nom du pack, ex. « Pack standard ». */
   packName: string;
+  /** Pack de saison : visuel PRESS START. */
+  season?: SeasonSeal | null;
   /**
    * Cartes tirées par le serveur, cachées : chacune n'est demandée qu'au toucher qui la retourne.
    * `null` tant que l'ouverture n'a pas répondu (la déchirure peut commencer).
@@ -192,7 +195,7 @@ export function PackOpening(props: PackOpeningProps) {
             <button type="button" className="op-close" aria-label="Fermer" onClick={props.onClose}>
               ✕
             </button>
-            <PackStack count={packCount} label={label} />
+            <PackStack count={packCount} label={label} season={props.season} />
             <div className="op-bottom op-under-pack">
               {props.error ? (
                 <p
@@ -218,7 +221,7 @@ export function PackOpening(props: PackOpeningProps) {
 
         {currentPhase === 'tearing' && (
           <>
-            <TearAnimation count={packCount} label={label} />
+            <TearAnimation count={packCount} label={label} season={props.season} />
             {tearDone && !total && (
               <div className="op-bottom">
                 <p

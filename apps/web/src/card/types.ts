@@ -1,4 +1,6 @@
-import type { Family, Finish, Rarity } from '@pixpedia/shared';
+import type { Family, Finish, Rarity, SeasonSeal } from '@pixpedia/shared';
+
+export type { SeasonSeal };
 
 export interface CardEvent {
   name: string;
@@ -47,6 +49,8 @@ export interface CardData {
     platforms: string | null;
     originalYear: number | null;
   } | null;
+  /** Édition Saison (maquette, section 3) : cadre PRESS START, sceau, dos BIOS. */
+  season?: SeasonSeal | null;
 }
 
 export const EDITION_TEXT: Record<'remake' | 'remaster' | 'port', string> = {

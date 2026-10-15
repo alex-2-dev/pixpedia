@@ -5,6 +5,7 @@ import {
   formatChance,
   perCardChance,
   type Rarity,
+  type SeasonSeal,
   type SlotOdds,
 } from '@pixpedia/shared';
 import { api, errorMessage, type DrawnCard, type OpenResult, type PackType } from '../api';
@@ -67,7 +68,7 @@ export function OpenPack() {
   const [source, setSource] = useState<RevealSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<OpenResult | null>(null);
-  const [pack, setPack] = useState<{ name: string; odds: SlotOdds[] }>({
+  const [pack, setPack] = useState<{ name: string; odds: SlotOdds[]; season?: SeasonSeal }>({
     name: 'Pack',
     odds: CLASSIC_PACK_ODDS,
   });
@@ -75,7 +76,7 @@ export function OpenPack() {
   useEffect(() => {
     if (!packTypeId) return;
     api<PackType>(`/packs/${packTypeId}`).then(
-      (p) => setPack({ name: p.name, odds: p.odds }),
+      (p) => setPack({ name: p.name, odds: p.odds, season: p.season }),
       () => {},
     );
   }, [packTypeId]);
@@ -165,6 +166,7 @@ export function OpenPack() {
     <PackOpening
       packCount={source ? source.slots[source.slots.length - 1]! : count}
       packName={pack.name}
+      season={pack.season}
       source={source}
       error={error}
       reduced={reduced}

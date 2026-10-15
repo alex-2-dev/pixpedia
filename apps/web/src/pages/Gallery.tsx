@@ -31,6 +31,26 @@ export const GALLERY: { title: string; card: CardData }[] = [
       edition: { kind: 'remake', year: 2024, platforms: 'PS5 · PC', originalYear: 2011 },
     },
   },
+  {
+    title: 'ÉDITION SAISON 0',
+    card: {
+      ...DEMO_BY_RARITY.combo,
+      isNew: false,
+      isBound: true,
+      discovered: true,
+      season: { code: 'S0', number: 0, cards: 328 },
+    },
+  },
+  {
+    title: 'ÉDITION SAISON 1',
+    card: {
+      ...DEMO_BY_RARITY.combo,
+      isNew: false,
+      isBound: true,
+      discovered: true,
+      season: { code: 'S1', number: 1, cards: 328 },
+    },
+  },
   { title: 'VARIANTE VIP', card: { ...DEMO_BY_RARITY.combo, variant: 'vip', isBound: true } },
   {
     title: 'CARTE ÉQUIPE (ÉVÉNEMENT)',

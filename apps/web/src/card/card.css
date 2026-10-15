@@ -686,3 +686,35 @@
   font-size: 6px;
   color: #a79db3;
 }
+
+/* Saison PRESS START (maquette, section 3) : curseur qui clignote, léger scintillement CRT. */
+.ps-blink {
+  animation: ps-blink 1s steps(1) infinite;
+}
+.ps-flick {
+  animation: ps-flick 4s infinite;
+}
+@keyframes ps-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes ps-flick {
+  0%,
+  97%,
+  100% {
+    opacity: 1;
+  }
+  98% {
+    opacity: 0.75;
+  }
+  99% {
+    opacity: 0.95;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-blink,
+  .ps-flick {
+    animation: none;
+  }
+}

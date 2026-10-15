@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Logo } from '../../card/pixel';
+import type { SeasonSeal } from '../../card/types';
 import { PackArt } from './PackStack';
 import type { TearDriver } from './types';
 
@@ -44,10 +45,12 @@ function MiniBack({ style, className }: { style: CSSProperties; className: strin
 export function TearAnimation({
   count,
   label,
+  season,
   driver = { kind: 'auto' },
 }: {
   count: number;
   label: string;
+  season?: SeasonSeal | null;
   driver?: TearDriver;
 }) {
   // V2 : un pilote « gesture » réglera ces animations sur la progression du doigt.
@@ -83,7 +86,7 @@ export function TearAnimation({
                   }}
                 />
                 <div style={{ position: 'absolute', inset: 0, clipPath: BODY_CLIP }}>
-                  <PackArt label={label} />
+                  <PackArt label={label} season={season} />
                 </div>
                 <div
                   className="op-flap"
@@ -94,7 +97,7 @@ export function TearAnimation({
                     animationDelay: s(t.flap),
                   }}
                 >
-                  <PackArt label={label} />
+                  <PackArt label={label} season={season} />
                 </div>
                 <div
                   className="op-tear"

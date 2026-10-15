@@ -4,6 +4,7 @@ import type {
   Preferences,
   Finish,
   Rarity,
+  SeasonSeal,
   SetType,
   SlotOdds,
 } from '@pixpedia/shared';
@@ -48,6 +49,13 @@ const MESSAGES: Record<string, string> = {
   reroll_used: 'Tu as déjà remplacé une mission aujourd’hui.',
   mission_completed: 'Cette mission est déjà réussie.',
   first_week_over: 'Le choix de la franchise favorite se fait pendant ta première semaine.',
+  no_season: 'Pas de saison en cours.',
+  no_season_packs: 'Plus de pack de saison pour le moment : le prochain arrive bientôt.',
+  not_enough_tokens: 'Pas assez de jetons de saison.',
+  already_owned: 'Tu as déjà cette carte dans ton set de saison.',
+  card_not_in_season: 'Cette carte n’est pas dans le set de la saison.',
+  not_enough_pixels: 'Pas assez de Pixels.',
+  pixel_weekly_limit: 'Tu as pris tes packs Pixels de la semaine. Nouveaux achats lundi.',
 };
 
 export function errorMessage(err: unknown): string {
@@ -147,6 +155,8 @@ export interface PackType {
   /** Taux des finitions, publiés avec les taux de drop (spec §24.1). */
   finishOdds: { holo: number; fullart: number };
   bindsCards: boolean;
+  /** Pack de saison : sceau de la saison en cours (visuel PRESS START). */
+  season?: SeasonSeal;
 }
 
 export type DrawnCard = CardView & { finish: Finish; isBound: boolean; isNew: boolean };
@@ -276,4 +286,57 @@ export interface DuplicatesResponse {
   boundShards: number;
   /** Recyclage de la semaine ; `cap` à `null` quand il n'y a pas de plafond. */
   weekly?: { earned: number; cap: number | null };
+}
+
+/** Récompense d'un palier du passe (`pass.rewards`). */
+export type PassReward =
+  | { type: 'seasonPacks' | 'tokens' | 'pixels' | 'shards'; amount: number }
+  | {
+      type: 'cosmetic';
+      kind: 'avatar' | 'frame' | 'background' | 'clanEmblem' | 'reaction' | 'cardBack' | 'title';
+    };
+
+/** Page Saison (`GET /season`). */
+export interface SeasonView {
+  season: {
+    code: string;
+    number: number;
+    name: string;
+    themeSlug: string;
+    startsAt: string;
+    playEndsAt: string;
+    endsAt: string;
+    playing: boolean;
+  };
+  packTypeId: number | null;
+  daily: {
+    available: number;
+    arrived: number;
+    perDay: number;
+    nextAt: string | null;
+    expiresAt: string;
+  };
+  bonusPacks: number;
+  set: { total: number; owned: number; completedAt: string | null };
+  pass: {
+    xp: number;
+    tier: number;
+    tiers: number;
+    xpPerTier: number;
+    rewards: PassReward[];
+    overflow: { xpPerPack: number; maxPacks: number };
+    overflowPacks: number;
+  };
+  tokens: number;
+  craftCost: Record<Rarity, number>;
+  pixels: { balance: number; packCost: number; weeklyLimit: number; boughtThisWeek: number };
+  packsOpened: number;
+  hofGuarantee: { every: number; sinceLast: number };
+}
+
+export interface SeasonCard {
+  number: number;
+  owned: boolean;
+  craftCost: number;
+  card: CardView & { discovered: boolean };
 }

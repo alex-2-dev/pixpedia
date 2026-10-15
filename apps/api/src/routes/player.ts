@@ -8,6 +8,7 @@ import {
   games,
   packOpenings,
   packTypes,
+  seasons,
   userCards,
   users,
   type Db,
@@ -29,7 +30,7 @@ import {
   settingsSchema,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
-import { loadCardViews, loadEditionLooks, withEdition } from '../cards';
+import { loadCardViews, loadEditionLooks, withEdition, withSeasonRarity } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
@@ -69,15 +70,33 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       db,
       drawn.flatMap((c) => (c.editionGameId ? [c.editionGameId] : [])),
     );
-    return drawn.map((c) => ({
-      ...withEdition(
+    const seasonIds = [...new Set(drawn.flatMap((c) => (c.seasonId ? [c.seasonId] : [])))];
+    const seasonRows = seasonIds.length
+      ? await db
+          .select({
+            id: seasons.id,
+            code: seasons.code,
+            number: seasons.number,
+            cards: sql<number>`(select count(*)::int from season_cards sc where sc.season_id = ${seasons.id})`,
+          })
+          .from(seasons)
+          .where(inArray(seasons.id, seasonIds))
+      : [];
+    return drawn.map((c) => {
+      const view = withEdition(
         views.get(c.cardId)!,
         c.editionGameId ? looks.get(c.editionGameId) : undefined,
-      ),
-      finish: c.finish,
-      isBound: c.isBound ?? false,
-      isNew: c.isNew,
-    }));
+      );
+      const season = c.seasonId ? seasonRows.find((s) => s.id === c.seasonId) : undefined;
+      return {
+        // Édition Saison : rareté du set de saison, sceau de la saison.
+        ...(season ? withSeasonRarity(view, c.rarity) : view),
+        season: season ? { code: season.code, number: season.number, cards: season.cards } : null,
+        finish: c.finish,
+        isBound: c.isBound ?? false,
+        isNew: c.isNew,
+      };
+    });
   };
   const now = opts.now ?? (() => new Date());
   const rng = opts.randomInt ?? ((max: number) => randomInt(max));

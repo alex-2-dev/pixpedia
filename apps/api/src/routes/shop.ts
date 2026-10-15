@@ -1,11 +1,18 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { packTypes, users, type Db, type Settings } from '@pixpedia/db';
-import { EXTRA_STANDARD_PACK_SHARDS, featuredPacks, shopWeek } from '@pixpedia/shared';
+import {
+  EXTRA_STANDARD_PACK_SHARDS,
+  featuredPacks,
+  perCardSlots,
+  shopWeek,
+} from '@pixpedia/shared';
 import { sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { trackMissionsNow } from '../services/missions';
+import { seasonContext } from '../services/season';
+import { SEASON_PACK_CODE } from '../services/season-pack';
 
 const packParams = z.object({ id: z.coerce.number().int().positive() });
 
@@ -100,8 +107,32 @@ export const shopRoutes: FastifyPluginAsync<{
         bindsCards: packTypes.bindsCards,
       })
       .from(packTypes)
-      .where(and(eq(packTypes.id, parsed.data.id), eq(packTypes.isActive, true)));
+      .where(
+        and(
+          eq(packTypes.id, parsed.data.id),
+          or(eq(packTypes.isActive, true), eq(packTypes.code, SEASON_PACK_CODE)),
+        ),
+      );
     if (!type) return reply.code(404).send({ error: 'pack_type_not_found' });
+    // Pack de saison : hors boutique, taux de la saison en cours (`seasonPack.odds`).
+    if (type.code === SEASON_PACK_CODE) {
+      const ctx = settings ? await seasonContext(db, settings, now()) : null;
+      if (!ctx) return reply.code(404).send({ error: 'pack_type_not_found' });
+      return {
+        ...type,
+        name: `Pack de saison ${ctx.season.code}`,
+        odds: perCardSlots(ctx.eco['seasonPack.odds']),
+        season: {
+          code: ctx.season.code,
+          number: ctx.season.number,
+          cards: (
+            await db.execute<{ n: number }>(
+              sql`select count(*)::int as n from season_cards where season_id = ${ctx.season.id}`,
+            )
+          ).rows[0]!.n,
+        },
+      };
+    }
     return type;
   });
 };

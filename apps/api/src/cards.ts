@@ -57,6 +57,14 @@ export function toCardView(r: CardViewRow): CardView {
 }
 
 /**
+ * Carte de l'Édition Saison : rareté du set de saison (`season_cards.rarity`), qui peut
+ * différer de celle de la série, avec son libellé et son coût.
+ */
+export function withSeasonRarity(view: CardView, rarity: Rarity): CardView {
+  return { ...view, rarity, rarityLabel: RARITIES[rarity].label, cost: RARITIES[rarity].cost };
+}
+
+/**
  * Vues complètes des cartes demandées, une seule requête.
  * Plateforme principale : la plateforme officielle d'id IGDB le plus petit (souvent la plateforme d'origine).
  */

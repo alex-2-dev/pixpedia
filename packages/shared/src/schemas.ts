@@ -151,6 +151,13 @@ export const setSearchQuerySchema = z.object({
 
 /* ---------- Vue d'une carte (tous les écrans du jeu) ---------- */
 
+/** Sceau d'une Édition Saison : code, numéro et taille du set de la saison. */
+export interface SeasonSeal {
+  code: string;
+  number: number;
+  cards: number;
+}
+
 export interface CardView {
   cardId: number;
   gameId: number;
@@ -180,6 +187,8 @@ export interface CardView {
    * année et plateforme ci-dessus sont alors celles de l'édition (spec §3.3 bis).
    */
   edition?: EditionView | null;
+  /** Édition Saison (carte tirée dans un pack de saison, liée), `null` sinon. */
+  season?: SeasonSeal | null;
 }
 
 /** Numéro de collection affiché sur la carte, ex. 655 → « #0655 ». */
