@@ -10,7 +10,7 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | ----- | ------------------------- | ------------------------------------------------------------------------------------------------------------- | ------ | ------------ |
 | 0     | Audit                     | Écarts entre le code et la spec, plan des lots, migrations                                                    | —      | Fait (15/10) |
 | 0 bis | Socle                     | Feature flags, `economy_config`, horloge de Paris et `SEASON_TIME_SCALE`, job planifié, onglets mobile, email | M      | Fait (15/10) |
-| 1     | Catalogue                 | Éditions (remakes), jeux connus, popularité IGDB, rareté corrigée, 6 familles, taux par carte                 | L      | En cours     |
+| 1     | Catalogue                 | Éditions (remakes), jeux connus, popularité IGDB, rareté corrigée, 6 familles, taux par carte                 | L      | Fait (15/10) |
 | 2     | Économie                  | `sim:economy`, barème, plafond, boutique limitée, forge, missions, 7 premiers jours                           | L      | À faire      |
 | 3a    | Moteur de saison          | Tables, packs de saison, set, jetons, protections, passe, Pixels, page Saison                                 | XL     | À faire      |
 | 3b    | Récompenses de saison     | Paliers, pack collection, classement, carte de saison numérotée, thème d'interface                            | L      | À faire      |

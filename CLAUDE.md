@@ -26,12 +26,14 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Le pack de base ne tire que dans les jeux connus ; les autres restent dans les sets et la boutique.
 - **Éditions** (spec §3.3 bis) : remakes, remasters et portages regroupés sous l'original (`resolveEditions`, shared
   `editions.ts`, `games.edition_parent_id`/`edition_kind`), une seule carte, votes et popularité additionnés. Une édition
-  n'est jamais tirée, ni dans un set, ni au catalogue. `games.merge_override` = carte à part.
+  n'est jamais tirée, ni dans un set, ni au catalogue. `games.merge_override` = carte à part. L'édition tirée est gardée
+  par exemplaire (`user_card_editions`, déclencheur `trim_user_card_editions`) ; les doublons se comptent par carte.
+- **Jeux récents** (sortis il y a moins d'un an) : hors des packs avant 6 mois et 10 notes, rareté provisoire ≤ Combo.
 - **Rareté figée par série** (`series.released_at` non nul = figée), **au début de la S1** : brouillon recalculable pendant la S0. La cote hebdo (`games.prestige_score`) est affichée seulement.
 - **Stats** en percentiles 10–99 : ATK = note, DEF = nb de votes, PV = temps de jeu, VIT = inverse du temps de jeu.
   Défauts : ATK 40 sans note, PV/VIT 50 sans durée. **Figées à la création de la carte.**
-- **Familles** (depuis les genres IGDB) : Action, Stratégie, Vitesse, Aventure, RPG.
-  Cycle Action > Stratégie > Vitesse > Aventure > RPG > Action, +20 % de dégâts.
+- **Familles** (6, spec §23.0, depuis les genres IGDB) : Action, Stratégie, Réflexion, Tir, Course & Sport, RPG & Aventure.
+  Roue Action > Stratégie > Réflexion > Tir > Course > RPG > Action, +20 % de dégâts. Égalité : la plus petite famille.
 - **Duel** : règles validées le 14/10 (spec §23.0), codé au lot 4. Champ `cards.combat` (jsonb) réservé.
 - Tirage : taux dans `pack_types.odds` (pack de base : mêmes taux par carte, `CLASSIC_PACK_ODDS`), `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
 - Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) reconstruits avec la série.
