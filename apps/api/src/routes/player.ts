@@ -550,11 +550,12 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const base = (await loadCardViews(db, [cardId])).get(cardId);
     if (!base) return reply.code(404).send({ error: 'card_not_found' });
     const options = await lookOptions(db, req.user!.id, cardId, base);
-    const gameId = body.data.gameId ?? base.gameId;
-    if (!options.choices.some((c) => c.gameId === gameId)) {
+    // `null` : affichage par défaut ; le jeu de la carte : l'original, avec sa vraie jaquette.
+    const gameId = body.data.gameId;
+    if (gameId !== null && !options.choices.some((c) => c.gameId === gameId)) {
       return reply.code(409).send({ error: 'edition_locked' });
     }
-    if (gameId === base.gameId) {
+    if (gameId === null) {
       await db.execute(
         sql`delete from user_card_looks where user_id = ${req.user!.id} and card_id = ${cardId}`,
       );
@@ -565,7 +566,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       `);
     }
     const view = (await applyLooks(db, req.user!.id, new Map([[cardId, base]]))).get(cardId)!;
-    return { ...view, looks: { ...options, current: gameId === base.gameId ? null : gameId } };
+    return { ...view, looks: { ...options, current: gameId } };
   });
 
   // Détail d'une carte : public si le jeu est éligible, sinon réservé à ceux qui la possèdent.

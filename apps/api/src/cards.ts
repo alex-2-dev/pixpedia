@@ -187,7 +187,20 @@ export async function applyLooks(
   for (const r of rows) {
     const view = views.get(r.card_id);
     const look = looks.get(r.game_id);
-    if (view && look) views.set(r.card_id, withLook(view, look));
+    if (!view || !look) continue;
+    // « Original » : la vraie jaquette du jeu, pas celle de sa dernière version (affichée par
+    // défaut sur une carte fusionnée). Nom et année restent ceux de la carte.
+    views.set(
+      r.card_id,
+      r.game_id === view.gameId
+        ? {
+            ...view,
+            coverUrl: look.coverUrl ?? view.coverUrl,
+            edition: null,
+            lookGameId: r.game_id,
+          }
+        : withLook(view, look),
+    );
   }
   return views;
 }
@@ -232,10 +245,9 @@ export async function lookOptions(
     ) x
     join games e on e.id = x.game_id and e.edition_parent_id = ${base.gameId}
   `);
-  const looks = await loadEditionLooks(
-    db,
-    rows.map((r) => r.game_id),
-  );
+  const looks = await loadEditionLooks(db, [...rows.map((r) => r.game_id), base.gameId]);
+  const original = looks.get(base.gameId);
+  looks.delete(base.gameId);
   const { rows: current } = await db.execute<{ game_id: number }>(sql`
     select game_id from user_card_looks where user_id = ${userId} and card_id = ${cardId}
   `);
@@ -256,7 +268,8 @@ export async function lookOptions(
         name: base.name,
         kind: 'original',
         year: base.year,
-        coverUrl: base.coverUrl,
+        // Sa propre jaquette (la carte affiche par défaut celle de la dernière version).
+        coverUrl: original?.coverUrl ?? base.coverUrl,
       },
       ...editions,
     ],

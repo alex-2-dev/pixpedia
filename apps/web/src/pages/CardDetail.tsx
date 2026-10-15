@@ -91,7 +91,7 @@ export function CardDetail() {
   const [lookBusy, setLookBusy] = useState(false);
   const [lookError, setLookError] = useState<string | null>(null);
   // « Afficher comme » : le serveur renvoie la carte habillée de l'édition choisie.
-  const chooseLook = async (gameId: number) => {
+  const chooseLook = async (gameId: number | null) => {
     if (!card) return;
     setLookBusy(true);
     setLookError(null);
@@ -100,7 +100,7 @@ export function CardDetail() {
         Pick<Detail, 'name' | 'coverUrl' | 'year' | 'platform' | 'edition' | 'looks'>
       >(`/cards/${card.cardId}/look`, {
         method: 'PUT',
-        body: { gameId: gameId === card.gameId ? null : gameId },
+        body: { gameId },
       });
       setCard({
         ...card,
@@ -193,14 +193,17 @@ export function CardDetail() {
             <select
               aria-label="Édition affichée"
               data-testid="look-select"
-              value={card.looks.current ?? card.gameId}
+              value={card.looks.current ?? 'default'}
               disabled={lookBusy}
-              onChange={(e) => void chooseLook(Number(e.target.value))}
+              onChange={(e) =>
+                void chooseLook(e.target.value === 'default' ? null : Number(e.target.value))
+              }
             >
+              <option value="default">Par défaut</option>
               {card.looks.choices.map((c) => (
                 <option key={c.gameId} value={c.gameId}>
                   {c.name}
-                  {c.kind === 'original' ? '' : ` · ${EDITION_LABEL[c.kind]}`}
+                  {c.kind === 'original' ? ' · original' : ` · ${EDITION_LABEL[c.kind]}`}
                   {c.year ? ` (${c.year})` : ''}
                 </option>
               ))}
