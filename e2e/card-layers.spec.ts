@@ -1,4 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { createDb } from '../packages/db/src/index';
+
+process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
+const { pool } = createDb(process.env.DATABASE_URL);
+test.afterAll(async () => {
+  await pool.end();
+});
 
 /**
  * Calques des cartes et sens de rotation (spec §23.0 ter), sur la grille de contrôle /dev/cards :
@@ -71,4 +79,83 @@ test('toutes les cartes tournent dans le même sens (−90°, jamais +90°)', as
       timeout: 15_000,
     });
   }
+});
+
+/**
+ * Couronne de lauriers du Hall of Fame entièrement visible : aucun parent qui coupe ce qui
+ * dépasse (overflow, rendu à la demande, contain) ne la rogne. Renvoie le nombre de couronnes.
+ */
+async function laurelsUnclipped(page: Page): Promise<number> {
+  const result = await page.evaluate(() => {
+    const laurels = [...document.querySelectorAll('[data-ornament="laurel"] svg')];
+    const clipped: string[] = [];
+    for (const svg of laurels) {
+      const r = svg.getBoundingClientRect();
+      for (let el = svg.parentElement; el && el !== document.body; el = el.parentElement) {
+        const cs = getComputedStyle(el);
+        const clips =
+          cs.overflow !== 'visible' ||
+          cs.contentVisibility === 'auto' ||
+          /paint|strict|content/.test(cs.contain);
+        if (!clips) continue;
+        const p = el.getBoundingClientRect();
+        if (
+          r.top < p.top - 1 ||
+          r.left < p.left - 1 ||
+          r.right > p.right + 1 ||
+          r.bottom > p.bottom + 1
+        ) {
+          clipped.push(`${el.className || el.tagName} coupe la couronne`);
+        }
+      }
+    }
+    return { count: laurels.length, clipped };
+  });
+  expect(result.clipped).toEqual([]);
+  return result.count;
+}
+
+test('couronne de lauriers entière : classeur, fiche, révélation', async ({ page, baseURL }) => {
+  // Le cookie de session de dev est « Secure » : Chromium l'accepte sur http://localhost, pas
+  // WebKit. On le pose donc à la main depuis la réponse (en prod, HTTPS : rien à faire).
+  const id = randomUUID().slice(0, 8);
+  const ip = `10.${Math.floor(Math.random() * 250)}.45.${Math.floor(Math.random() * 250)}`;
+  const res = await page.request.post('/api/auth/register', {
+    headers: { 'cf-connecting-ip': ip },
+    data: {
+      username: `laurier_${id}`,
+      email: `laurier_${id}@example.fr`,
+      password: 'motdepasse-solide-42',
+      countryCode: 'FR',
+      ageConfirmed: true,
+      termsAccepted: true,
+    },
+  });
+  expect(res.ok()).toBe(true);
+  const userId = (await res.json()).user.id as number;
+  const session = /pixpedia_session=([^;]+)/.exec(res.headers()['set-cookie'] ?? '')![1]!;
+  await page.context().addCookies([{ name: 'pixpedia_session', value: session, url: baseURL! }]);
+  const { rows } = await pool.query(
+    `insert into user_cards (user_id, card_id, finish, is_bound)
+     select $1, c.id, f, false from cards c, unnest(array['normal', 'fullart']) f
+     where c.rarity = 'hof' and c.series_id = (select max(id) from series)
+     order by c.id limit 2 returning card_id`,
+    [userId],
+  );
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/codex');
+    await expect(page.locator('[data-ornament="laurel"]').first()).toBeVisible();
+    expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
+    await page.goto(`/carte/${rows[0].card_id}`);
+    await expect(page.locator('[data-ornament="laurel"]').first()).toBeVisible();
+    expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
+  }
+  // Révélation plein écran d'un Hall of Fame (page de contrôle des animations).
+  await page.goto('/dev/animations');
+  await page.getByTestId('play-hof').click();
+  await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-state', 'final', {
+    timeout: 15_000,
+  });
+  expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
 });

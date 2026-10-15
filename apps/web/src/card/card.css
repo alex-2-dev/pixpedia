@@ -762,3 +762,22 @@
     animation: none;
   }
 }
+
+/* Couronne de lauriers du Hall of Fame : légère pulsation de lumière. */
+.c-laurel svg {
+  animation: c-laurel 3s ease-in-out infinite;
+}
+@keyframes c-laurel {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-laurel svg {
+    animation: none;
+  }
+}

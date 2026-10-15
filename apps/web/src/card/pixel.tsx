@@ -379,3 +379,75 @@ export function Scene({
 /** Découpe en escalier des coins, pour le cadre Starter. */
 export const step = (s: number) =>
   `polygon(0 ${s}px,${s}px ${s}px,${s}px 0,calc(100% - ${s}px) 0,calc(100% - ${s}px) ${s}px,100% ${s}px,100% calc(100% - ${s}px),calc(100% - ${s}px) calc(100% - ${s}px),calc(100% - ${s}px) 100%,${s}px 100%,${s}px calc(100% - ${s}px),0 calc(100% - ${s}px))`;
+
+/**
+ * Couronne de lauriers du Hall of Fame (maquette pixpedia-rarete-editions.html) : feuilles en
+ * deux tons d'or, tiges, ruban rose, gemme cyan. Une lettre = une couleur (`.` = vide).
+ */
+export const LAUREL = {
+  rows: [
+    '.............................................',
+    'de.........................................ed',
+    'd...........................................d',
+    'b...........................................b',
+    '.b..de.................................ed..b.',
+    '..bdd.de.............................ed.ddb..',
+    '...bbdd.de.........................ed.ddbb...',
+    '..debbedd...........................ddebbed..',
+    '.ed.debb..de..........f..........ed..bbed.de.',
+    '...ed.dbbdddede......fgf......ededddbbd.de...',
+    '.....ed..bbedd.de....hfh....ed.ddebb..de.....',
+    '........debbbedd.dede.h.eded.ddebbbed........',
+    '.......eddedebbbdedd.....ddedbbbededde.......',
+    '........eded.deebbbaaaaaaabbbeed.dede........',
+    '............ed.dedcaaaaaaacded.de............',
+    '..............edecc.......ccede..............',
+  ],
+  palette: {
+    a: '#FF4FB0',
+    b: '#9A6A1C',
+    c: '#B8307E',
+    d: '#FFE38A',
+    e: '#E0A92C',
+    f: '#2EE6FF',
+    g: '#FFFFFF',
+    h: '#1A9FB8',
+  } as Record<string, string>,
+};
+
+/** Dessin pixel en plusieurs couleurs : un tracé par couleur. */
+export function PxArt({
+  art,
+  scale,
+  name,
+}: {
+  art: { rows: readonly string[]; palette: Record<string, string> };
+  scale: number;
+  /** Clé du cache des tracés. */
+  name: string;
+}) {
+  const w = art.rows[0]!.length;
+  const h = art.rows.length;
+  return (
+    <svg
+      width={w * scale}
+      height={h * scale}
+      viewBox={`0 0 ${w} ${h}`}
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      {Object.entries(art.palette).map(([k, color]) => (
+        <path
+          key={k}
+          fill={color}
+          d={cachedPath(
+            `${name}:${k}`,
+            art.rows.map((r) =>
+              r.replace(new RegExp(`[^${k}]`, 'g'), '.').replace(new RegExp(k, 'g'), '#'),
+            ),
+          )}
+        />
+      ))}
+    </svg>
+  );
+}

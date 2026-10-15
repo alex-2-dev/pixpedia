@@ -4,7 +4,7 @@ import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
 import { BackEmblem, BackRing, CombatBanner, EditionLayers, EditionRing } from './layers';
 import { SeasonBiosBack, SeasonEdition } from './season';
-import { Lock, Logo, Px, Scene, Wordmark, step } from './pixel';
+import { LAUREL, Lock, Logo, Px, PxArt, Scene, Wordmark, step } from './pixel';
 import { EDITION_TEXT, FAMILY_TEXT, RARITY_STYLE, type CardData, type RarityStyle } from './types';
 
 const SHADOW = 'drop-shadow(3px 3px 0 rgba(0,0,0,.5))';
@@ -302,8 +302,9 @@ const boss: Front = (d, R, slot) => {
           display: 'flex',
           alignItems: 'center',
           gap: 6,
-          zIndex: 6,
+          zIndex: 9,
         })}
+        data-ornament="boss-banner"
       >
         <Px name="boss" color="#A05CFF" scale={1.75} />
         <span className="px-label" style={{ fontSize: 9, color: '#E6D4FF' }}>
@@ -403,7 +404,7 @@ const final: Front = (d, R, slot) => {
           left: '50%',
           top: -20,
           transform: 'translateX(-50%)',
-          zIndex: 6,
+          zIndex: 9,
           filter: 'drop-shadow(0 0 8px rgba(255,177,61,.8))',
         })}
       >
@@ -445,7 +446,7 @@ const hof: Front = (d, R, slot) => {
           style={abs({
             left: 0,
             right: 0,
-            top: 8,
+            top: 40,
             display: 'flex',
             justifyContent: 'center',
             zIndex: 4,
@@ -487,14 +488,22 @@ const hof: Front = (d, R, slot) => {
             background: 'linear-gradient(180deg,rgba(18,14,26,0),rgba(18,14,26,.92) 45%)',
           })}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <Px name="laurel" color="#FFD23F" scale={2} />
-            <span className="f-name" style={{ textAlign: 'center' }}>
-              {p.name}
-            </span>
-            <span style={{ display: 'inline-block', transform: 'scaleX(-1)' }}>
-              <Px name="laurel" color="#FFD23F" scale={2} />
-            </span>
+          {/* Nom sur une seule ligne, sans petits lauriers (la couronne est au-dessus). */}
+          <div
+            style={{
+              fontFamily: 'Cinzel, serif',
+              fontWeight: 700,
+              fontSize: 17,
+              letterSpacing: 1,
+              textAlign: 'center',
+              color: '#FFF6D8',
+              textShadow: '0 0 10px rgba(255,210,63,.45)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {p.name}
           </div>
           <div className="f-meta" style={{ color: R.meta, textAlign: 'center' }}>
             {p.meta}
@@ -505,6 +514,20 @@ const hof: Front = (d, R, slot) => {
       </div>
       {slot}
       <Sheen R={R} radius={14} />
+      {/* Couronne de lauriers : au-dessus de tout, jamais coupée. */}
+      <div
+        className="c-laurel"
+        data-ornament="laurel"
+        style={abs({
+          left: '50%',
+          top: -27,
+          transform: 'translateX(-50%)',
+          zIndex: 9,
+          filter: 'drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(255,210,63,.75))',
+        })}
+      >
+        <PxArt art={LAUREL} name="laurel" scale={4} />
+      </div>
     </div>
   );
 };
