@@ -1012,9 +1012,14 @@ export const forgeLog = pgTable(
     rarity: text('rarity').notNull(),
     seasonKey: text('season_key').notNull(),
     cost: integer('cost').notNull(),
+    /** Un double clic ne fabrique jamais deux fois. */
+    idempotencyKey: uuid('idempotency_key').notNull(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
-  (t) => [index('forge_log_user_season_idx').on(t.userId, t.seasonKey)],
+  (t) => [
+    index('forge_log_user_season_idx').on(t.userId, t.seasonKey),
+    uniqueIndex('forge_log_idempotency_idx').on(t.userId, t.idempotencyKey),
+  ],
 );
 
 /** Liste de souhaits (5 cartes au plus, `forge.wishlistSize`), jauge à l'accueil. */

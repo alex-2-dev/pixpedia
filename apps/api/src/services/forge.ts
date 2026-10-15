@@ -1,0 +1,130 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { cards, currencyLedger, forgeLog, games, users, type Db } from '@pixpedia/db';
+import { parisParts, type Rarity } from '@pixpedia/shared';
+import { ApiError } from '../errors';
+import type { EconomyRules } from './economy';
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/**
+ * Saison de la forge (limites 1 Hall of Fame et 3 Boss finals par saison). En attendant les
+ * saisons (lot 3) : le trimestre, à l'heure de Paris (« 2026-T4 »).
+ */
+export function forgeSeasonKey(now: Date): string {
+  const p = parisParts(now);
+  return `${p.year}-T${Math.floor((p.month - 1) / 3) + 1}`;
+}
+
+export interface ForgeStatus {
+  cost: number;
+  /** Peut-on fabriquer maintenant ? Sinon, la raison. */
+  allowed: boolean;
+  reason: 'not_discovered' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
+  /** Fabrications de la saison pour cette rareté, et la limite (`null` : pas de limite). */
+  used: number;
+  limit: number | null;
+}
+
+function seasonLimit(rules: EconomyRules, rarity: Rarity): number | null {
+  const limits = rules.config['forge.seasonLimits'];
+  return rarity === 'hof' ? limits.hof : rarity === 'final' ? limits.final : null;
+}
+
+async function status(
+  tx: Tx | Db,
+  userId: number,
+  cardId: number,
+  shards: number,
+  rules: EconomyRules,
+  now: Date,
+): Promise<ForgeStatus & { rarity: Rarity }> {
+  const [card] = await tx
+    .select({ rarity: cards.rarity, gameStatus: games.status })
+    .from(cards)
+    .innerJoin(games, eq(games.id, cards.gameId))
+    .where(eq(cards.id, cardId));
+  if (!card) throw new ApiError(404, 'card_not_found');
+  const rarity = card.rarity as Rarity;
+  const cost = rules.config['forge.costs'][rarity];
+  const limit = seasonLimit(rules, rarity);
+  const { rows: used } = await tx.execute<{ n: number }>(sql`
+    select count(*)::int as n from forge_log
+    where user_id = ${userId} and season_key = ${forgeSeasonKey(now)} and rarity = ${rarity}
+  `);
+  // Découverte = déjà tirée au moins une fois (la ligne reste même après recyclage).
+  const { rows: seen } = await tx.execute<{ ok: boolean }>(sql`
+    select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${cardId} and not forged) as ok
+  `);
+  const base = { rarity, cost, used: used[0]!.n, limit };
+  const reason =
+    card.gameStatus !== 'eligible'
+      ? 'not_eligible'
+      : !seen[0]!.ok
+        ? 'not_discovered'
+        : limit !== null && base.used >= limit
+          ? 'season_limit'
+          : shards < cost
+            ? 'not_enough_shards'
+            : null;
+  return { ...base, allowed: reason === null, reason };
+}
+
+export async function forgeStatus(
+  db: Db,
+  userId: number,
+  cardId: number,
+  rules: EconomyRules,
+  now: Date,
+): Promise<ForgeStatus> {
+  const [user] = await db.select({ shards: users.shards }).from(users).where(eq(users.id, userId));
+  const { rarity: _r, ...rest } = await status(db, userId, cardId, user?.shards ?? 0, rules, now);
+  return rest;
+}
+
+/**
+ * Fabrique une carte (spec §26.7) : découverte seulement, coût selon la rareté, limites par
+ * saison, carte liée au compte, finition normale, jamais recyclable. Une transaction : éclats,
+ * journal (`currency_ledger`, `reason = 'forge'`), historique et exemplaire.
+ */
+export async function forgeCard(
+  db: Db,
+  userId: number,
+  cardId: number,
+  idempotencyKey: string,
+  rules: EconomyRules,
+  now: Date,
+): Promise<{ cost: number; shards: number; replayed: boolean }> {
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+    if (!user) throw new ApiError(401, 'unauthenticated');
+    const [done] = await tx
+      .select({ cost: forgeLog.cost })
+      .from(forgeLog)
+      .where(and(eq(forgeLog.userId, userId), eq(forgeLog.idempotencyKey, idempotencyKey)));
+    if (done) return { cost: done.cost, shards: user.shards, replayed: true };
+
+    const s = await status(tx, userId, cardId, user.shards, rules, now);
+    if (!s.allowed) throw new ApiError(409, `forge_${s.reason}`);
+
+    const shards = user.shards - s.cost;
+    await tx.update(users).set({ shards }).where(eq(users.id, userId));
+    await tx
+      .insert(currencyLedger)
+      .values({ userId, currency: 'shards', delta: -s.cost, reason: 'forge', refId: cardId });
+    await tx.insert(forgeLog).values({
+      userId,
+      cardId,
+      rarity: s.rarity,
+      seasonKey: forgeSeasonKey(now),
+      cost: s.cost,
+      idempotencyKey,
+    });
+    await tx.execute(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, forged, first_obtained_at)
+      values (${userId}, ${cardId}, 'normal', true, true, ${now})
+      on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged)
+      do update set quantity = user_cards.quantity + 1
+    `);
+    return { cost: s.cost, shards, replayed: false };
+  });
+}

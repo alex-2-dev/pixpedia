@@ -277,4 +277,87 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect((await buy()).statusCode).toBe(200);
     });
   });
+
+  describe('forge et liste de souhaits', () => {
+    const forge = (cookie: string, cardId: number, key = randomUUID()) =>
+      app.inject({
+        method: 'POST',
+        url: `/forge/${cardId}`,
+        headers: { cookie },
+        payload: { idempotencyKey: key },
+      });
+
+    it('fabrique une carte découverte : liée, jamais recyclable, éclats débités une seule fois', async () => {
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 1000 where id = ${id}`);
+      expect((await forge(cookie, cardOf('boss'))).json().error).toBe('forge_not_discovered');
+
+      await give(id, cardOf('boss'), 1);
+      const status = await app.inject({ url: `/forge/${cardOf('boss')}`, headers: { cookie } });
+      expect(status.json()).toMatchObject({ cost: 600, allowed: true, limit: null });
+      const key = randomUUID();
+      expect((await forge(cookie, cardOf('boss'), key)).json()).toMatchObject({
+        cost: 600,
+        shards: 400,
+        replayed: false,
+      });
+      // Double clic : même résultat, rien de plus.
+      expect((await forge(cookie, cardOf('boss'), key)).json()).toMatchObject({ replayed: true });
+      expect(await shards(id)).toBe(400);
+      const rows = await db.execute<{ quantity: number; is_bound: boolean; forged: boolean }>(sql`
+        select quantity, is_bound, forged from user_cards where user_id = ${id} and card_id = ${cardOf('boss')} order by forged
+      `);
+      expect(rows.rows).toEqual([
+        { quantity: 1, is_bound: false, forged: false },
+        { quantity: 1, is_bound: true, forged: true },
+      ]);
+      // Pas un doublon recyclable : la carte fabriquée ne se transforme jamais en éclats.
+      const dupes = await app.inject({ url: '/collection/duplicates', headers: { cookie } });
+      expect(dupes.json().copies).toBe(0);
+      expect((await forge(cookie, cardOf('boss'))).json().error).toBe('forge_not_enough_shards');
+    });
+
+    it('1 Hall of Fame et 3 Boss finals par saison', async () => {
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 100000 where id = ${id}`);
+      await give(id, cardOf('hof'), 1);
+      await give(id, cardOf('final'), 1);
+      expect((await forge(cookie, cardOf('hof'))).statusCode).toBe(200);
+      expect((await forge(cookie, cardOf('hof'))).json().error).toBe('forge_season_limit');
+      for (let i = 0; i < 3; i++)
+        expect((await forge(cookie, cardOf('final'))).statusCode).toBe(200);
+      expect((await forge(cookie, cardOf('final'))).json().error).toBe('forge_season_limit');
+      // Saison suivante (trimestre suivant tant que les saisons n'existent pas).
+      now = new Date('2027-01-05T10:00:00Z');
+      expect((await forge(cookie, cardOf('hof'))).statusCode).toBe(200);
+    });
+
+    it('liste de souhaits : cartes découvertes, 5 au plus, avec le coût de fabrication', async () => {
+      const { cookie, id } = await register();
+      const wish = (cardId: number) =>
+        app.inject({ method: 'PUT', url: `/wishlist/${cardId}`, headers: { cookie } });
+      expect((await wish(cardOf('hof'))).json().error).toBe('forge_not_discovered');
+      for (let n = 1; n <= 6; n++) await give(id, cardOf('hof', n), 1);
+      for (let n = 1; n <= 5; n++) expect((await wish(cardOf('hof', n))).statusCode).toBe(200);
+      expect((await wish(cardOf('hof', 6))).json().error).toBe('wishlist_full');
+      // Ajouter deux fois la même carte ne compte pas.
+      expect((await wish(cardOf('hof', 1))).statusCode).toBe(200);
+      const list = await app.inject({ url: '/wishlist', headers: { cookie } });
+      expect(list.json()).toMatchObject({ shards: 300, size: 5 });
+      expect(list.json().cards).toHaveLength(5);
+      expect(list.json().cards[0]).toMatchObject({ rarity: 'hof', forgeCost: 6000 });
+      await app.inject({
+        method: 'DELETE',
+        url: `/wishlist/${cardOf('hof', 1)}`,
+        headers: { cookie },
+      });
+      expect((await wish(cardOf('hof', 6))).statusCode).toBe(200);
+    });
+
+    it('lot coupé : la forge n’existe pas pour un joueur', async () => {
+      await db.execute(sql`update feature_flags set enabled = false`);
+      const { cookie } = await register();
+      expect((await forge(cookie, cardOf('boss'))).statusCode).toBe(404);
+    });
+  });
 });

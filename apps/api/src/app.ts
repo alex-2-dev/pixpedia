@@ -17,6 +17,7 @@ import { shopRoutes } from './routes/shop';
 import { setsRoutes } from './routes/sets';
 import { dropsRoutes } from './routes/drops';
 import { settingsRoutes } from './routes/settings';
+import { economyRoutes } from './routes/economy';
 import type { PackConfig } from './services/open-pack';
 import { createMailer, type Mailer } from './services/mailer';
 
@@ -81,6 +82,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   await app.register(shopRoutes, { db: deps.db, now: deps.now });
   await app.register(dropsRoutes, { db: deps.db });
   await app.register(settingsRoutes, { db: deps.db, settings });
+  await app.register(economyRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+  });
   await app.register(playerRoutes, {
     db: deps.db,
     settings,
