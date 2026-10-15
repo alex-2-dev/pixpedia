@@ -1513,3 +1513,71 @@ h2 {
 .job-error {
   color: var(--danger);
 }
+
+/* ---------- Barre d'onglets du bas (mobile) ---------- */
+html[data-tabbar] {
+  --tabbar-h: calc(60px + env(safe-area-inset-bottom));
+}
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 55;
+  display: flex;
+  height: var(--tabbar-h, 60px);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--hard);
+  border-top: 2px solid var(--shadow);
+}
+.tab-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Libellés alignés en bas, quelle que soit la hauteur de l'icône. */
+  justify-content: flex-end;
+  padding-bottom: 9px;
+  gap: 5px;
+  /* Trait du haut : rune sur l'onglet actif (maquette, thème d'interface). */
+  border: 0;
+  border-top: 2px solid transparent;
+  margin-top: -2px;
+  background: none;
+  color: var(--ash);
+  font-family: Silkscreen, monospace;
+  font-size: 9px;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab-link span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-link[aria-current='page'],
+.tab-link[aria-expanded='true'] {
+  color: var(--rune);
+  border-top-color: var(--rune);
+}
+.tab-link:focus-visible {
+  outline: 2px solid var(--rune);
+  outline-offset: -4px;
+}
+.shell-mobile .shell-main {
+  padding-bottom: var(--tabbar-h, 0px);
+}
+.mobilebar .shards {
+  color: var(--rune);
+}
+.hof-banner {
+  bottom: calc(16px + var(--tabbar-h, 0px));
+}
+.pack-toast {
+  bottom: calc(24px + var(--tabbar-h, env(safe-area-inset-bottom)));
+}

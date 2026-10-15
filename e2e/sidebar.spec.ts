@@ -79,14 +79,53 @@ test('tablette : icônes seules par défaut, dépliable', async ({ page }) => {
   }
 });
 
-test('mobile : tiroir depuis la gauche, focus gardé, fermé par Échap, clic dehors et glissé', async ({
+test('mobile : barre d’onglets en bas, sans masquer le contenu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto('/');
+  const tabbar = page.getByTestId('tabbar');
+  await expect(tabbar).toBeVisible();
+  const box = (await tabbar.boundingBox())!;
+  expect(box.y + box.height).toBeCloseTo(844, 0);
+  const tabs = page.getByRole('navigation', { name: 'Onglets' });
+  for (const name of ['Accueil', 'Classeur', 'Sets', 'Profil']) {
+    await expect(tabs.getByRole('link', { name })).toBeVisible();
+  }
+  await expect(tabs.getByRole('link', { name: 'Accueil' })).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: 'captures/tabbar-mobile.png' });
+
+  await tabs.getByRole('link', { name: 'Classeur' }).click();
+  await expect(page).toHaveURL(/\/codex$/);
+  await expect(tabs.getByRole('link', { name: 'Classeur' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  // Le pied de page reste lisible au-dessus de la barre en bas de la page.
+  await page.goto('/sets');
+  await page.waitForLoadState('networkidle');
+  // Tout en bas de la page (la liste se charge en plusieurs fois).
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const footer = (await page.locator('.footer').boundingBox())!;
+      return footer.y + footer.height;
+    })
+    .toBeLessThanOrEqual(box.y + 1);
+  for (const path of PAGES) {
+    await page.goto(path);
+    await noHorizontalScroll(page);
+  }
+});
+
+test('mobile : « Plus » ouvre le tiroir, focus gardé, fermé par Échap, clic dehors et glissé', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await login(page);
   await page.goto('/');
   const sidebar = page.getByTestId('sidebar');
-  const menu = page.getByRole('button', { name: 'Ouvrir le menu' });
+  const menu = page.getByRole('button', { name: 'Plus : menu complet' });
   await expect(menu).toBeVisible();
   await expect(sidebar).not.toBeInViewport();
   await page.screenshot({ path: 'captures/menu-mobile-closed.png' });
@@ -144,4 +183,13 @@ test('le menu disparaît pendant l’ouverture de packs (plein écran)', async (
   await expect(page.getByTestId('pack-opening')).toBeVisible();
   await expect(page.getByTestId('sidebar')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Menu principal' })).toHaveCount(0);
+});
+
+test('la barre d’onglets disparaît aussi pendant l’ouverture de packs', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ouvrir 1', exact: true }).click();
+  await expect(page.getByTestId('pack-opening')).toBeVisible();
+  await expect(page.getByTestId('tabbar')).toHaveCount(0);
 });

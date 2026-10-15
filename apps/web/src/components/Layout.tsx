@@ -19,6 +19,58 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 
 const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
 
+/**
+ * Barre d'onglets du bas, sur mobile : 4 onglets fixes et « Plus », qui ouvre le menu complet.
+ * Le 3e onglet devient « Saison » avec le lot 3 (page Saison, onglet fixe de la maquette).
+ */
+const TABS: (typeof LINKS)[number][] = [
+  { to: '/', label: 'Accueil', icon: 'navHome', end: true },
+  { to: '/codex', label: 'Classeur', icon: 'navCodex' },
+  { to: '/sets', label: 'Sets', icon: 'navSets' },
+  { to: '/reglages', label: 'Profil', icon: 'navProfile' },
+];
+
+function TabBar({
+  moreButton,
+  moreOpen,
+  onMore,
+}: {
+  moreButton: React.RefObject<HTMLButtonElement | null>;
+  moreOpen: boolean;
+  onMore: () => void;
+}) {
+  const { me } = useSession();
+  return (
+    <nav className="tabbar" aria-label="Onglets" data-testid="tabbar">
+      {TABS.map((t) => (
+        <NavLink
+          key={t.to}
+          // Profil hors connexion : la page de connexion.
+          to={t.to === '/reglages' && me === null ? '/connexion' : t.to}
+          end={t.end}
+          className="tab-link"
+          draggable={false}
+        >
+          <Px name={t.icon} color="currentColor" scale={2} />
+          <span>{t.label}</span>
+        </NavLink>
+      ))}
+      <button
+        ref={moreButton}
+        type="button"
+        className="tab-link"
+        aria-label="Plus : menu complet"
+        aria-expanded={moreOpen}
+        aria-haspopup="dialog"
+        onClick={onMore}
+      >
+        <Px name="navMenu" color="currentColor" scale={2} />
+        <span>Plus</span>
+      </button>
+    </nav>
+  );
+}
+
 type Mode = 'desktop' | 'tablet' | 'mobile';
 
 function useMode(): Mode {
@@ -125,9 +177,10 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
 }
 
 /**
- * Menu principal à gauche : barre fixe repliable sur desktop (choix gardé dans le profil),
- * icônes seules sur tablette, tiroir sur mobile (fermé au clic dehors, Échap ou glissé vers la
- * gauche, focus gardé dedans). Caché pendant l'ouverture de packs, qui est en plein écran.
+ * Menu principal : barre fixe repliable à gauche sur desktop (choix gardé dans le profil),
+ * icônes seules sur tablette. Sur mobile, barre d'onglets en bas ; « Plus » ouvre le menu
+ * complet en tiroir (fermé au clic dehors, Échap ou glissé vers la gauche, focus gardé dedans).
+ * Caché pendant l'ouverture de packs, qui est en plein écran.
  */
 export function Layout() {
   const { me, setMe } = useSession();
@@ -150,6 +203,16 @@ export function Layout() {
     setDrawer(false);
     setTabletOpen(false);
   }
+
+  // Hauteur de la barre d'onglets, pour que bandeaux et toasts passent au-dessus.
+  const tabbar = mode === 'mobile' && !location.pathname.startsWith('/ouverture');
+  useEffect(() => {
+    if (!tabbar) return;
+    document.documentElement.dataset.tabbar = '';
+    return () => {
+      delete document.documentElement.dataset.tabbar;
+    };
+  }, [tabbar]);
 
   const closeDrawer = useCallback(() => {
     setDrawer(false);
@@ -247,26 +310,24 @@ export function Layout() {
     <div className={`shell shell-${mode}${collapsed ? ' shell-collapsed' : ''}`}>
       {mode === 'mobile' && (
         <header className="mobilebar">
-          <button
-            ref={menuButton}
-            type="button"
-            className="sb-menu"
-            aria-label="Ouvrir le menu"
-            aria-expanded={drawer}
-            onClick={() => setDrawer(true)}
-          >
-            <Px name="navMenu" color="currentColor" scale={3} />
-          </button>
           <Link to="/" className="sb-brand" aria-label="Pixpedia, accueil">
             <Logo size={20} />
             <Wordmark fs={12} />
           </Link>
           {me && (
-            <span className="px-label packs-pill mobile-pill" data-testid="packs-pill">
-              {me.packsAvailable}/{me.packsMax}
-            </span>
+            <>
+              <span className="px-label packs-pill mobile-pill" data-testid="packs-pill">
+                {me.packsAvailable}/{me.packsMax}
+              </span>
+              <span className="px-label shards" title="Éclats">
+                ◆ {me.shards}
+              </span>
+            </>
           )}
         </header>
+      )}
+      {mode === 'mobile' && (
+        <TabBar moreButton={menuButton} moreOpen={drawer} onMore={() => setDrawer(true)} />
       )}
       {mode === 'mobile' && drawer && (
         <div className="sb-backdrop" data-testid="sidebar-backdrop" onClick={closeDrawer} />
