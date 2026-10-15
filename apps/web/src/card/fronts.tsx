@@ -705,19 +705,26 @@ function eventFront(d: CardData) {
   );
 }
 
-/** Bandeau d'édition (maquette, section 3 bis) : « REMAKE · 2019 », plateformes, original. */
+/**
+ * Étiquette d'édition, accrochée sous la carte pour ne pas cacher l'illustration :
+ * « REMASTER · 2019 | ORIGINAL 1999 » (la plateforme est déjà dans la ligne de la carte).
+ */
 function EditionBanner({ e }: { e: NonNullable<CardData['edition']> }) {
   return (
-    <>
-      <div className="f-edition" data-testid="edition-banner">
+    <div className="f-edition" data-testid="edition-banner">
+      <span className="f-edition__tag">
         <span>
           {EDITION_TEXT[e.kind]}
           {e.year ? ` · ${e.year}` : ''}
         </span>
-        {e.platforms && <span className="f-edition__platforms">{e.platforms.toUpperCase()}</span>}
-      </div>
-      {e.originalYear && <div className="f-edition__original">ORIGINAL {e.originalYear}</div>}
-    </>
+        {e.originalYear && (
+          <>
+            <span className="f-edition__sep" />
+            <span className="f-edition__original">ORIGINAL {e.originalYear}</span>
+          </>
+        )}
+      </span>
+    </div>
   );
 }
 

@@ -646,45 +646,40 @@
 
 /* Bandeau d'édition (remake, remaster, portage), maquette section 3 bis. */
 .f-edition {
+  /* Étiquette accrochée sous la carte, hors de l'illustration (comme l'Édition Saison). */
   position: absolute;
-  left: 12px;
-  right: 12px;
-  top: 126px;
-  height: 18px;
-  /* Au-dessus du tampon et des étiquettes de l'illustration, comme sur la maquette. */
-  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: -11px;
+  z-index: 11;
   display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.f-edition__tag {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  padding: 0 8px;
-  background: rgba(18, 14, 26, 0.92);
-  border-top: 1px solid #eadfc8;
-  border-bottom: 1px solid #eadfc8;
+  max-width: 220px;
+  padding: 3px 8px;
+  background: #120e1a;
+  border: 1px solid #eadfc8;
+  border-radius: 3px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
   font-family: Silkscreen, monospace;
-  font-size: 8px;
+  font-size: 7px;
   letter-spacing: 1px;
   color: #eadfc8;
   white-space: nowrap;
 }
-.f-edition__platforms {
-  font-size: 7px;
-  letter-spacing: 0;
-  color: #a79db3;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.f-edition__sep {
+  width: 1px;
+  height: 8px;
+  background: #a79db3;
 }
 .f-edition__original {
-  position: absolute;
-  right: 10px;
-  top: 150px;
-  z-index: 6;
-  padding: 2px 4px;
-  border-radius: 2px;
-  background: rgba(18, 14, 26, 0.85);
-  font-family: Silkscreen, monospace;
-  font-size: 6px;
   color: #a79db3;
+  letter-spacing: 0;
 }
 
 /* Saison PRESS START (maquette, section 3) : curseur qui clignote, léger scintillement CRT. */

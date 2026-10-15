@@ -15,8 +15,7 @@ for (const vp of VIEWPORTS) {
     await item.scrollIntoViewIfNeeded();
     const banner = item.getByTestId('edition-banner');
     await expect(banner).toContainText('REMAKE · 2024');
-    await expect(banner).toContainText('PS5 · PC');
-    await expect(item).toContainText('ORIGINAL 2011');
+    await expect(banner).toContainText('ORIGINAL 2011');
     await item.screenshot({ path: `captures/edition-card-${vp.name}.png` });
   });
 
