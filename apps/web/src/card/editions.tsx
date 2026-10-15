@@ -15,7 +15,7 @@ const meta = (d: CardData) =>
     .filter(Boolean)
     .join(' · ');
 
-function Illustration({ d }: { d: CardData }) {
+export function Illustration({ d }: { d: CardData }) {
   return d.cover ? (
     <img
       src={d.cover}

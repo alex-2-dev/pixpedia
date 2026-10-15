@@ -511,7 +511,7 @@ th {
   gap: 4px 6px;
 }
 .card-grid .card-cell {
-  padding: 22px 8px 20px;
+  padding: 22px 12px 22px;
   content-visibility: auto;
   contain-intrinsic-size: auto calc(var(--card-w, 180px) + 16px) auto
     calc(var(--card-w, 180px) * 1.4 + 76px);

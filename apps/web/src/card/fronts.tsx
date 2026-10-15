@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { getCardBack } from '@pixpedia/shared';
+import { cardLayersOf, getCardBack } from '@pixpedia/shared';
 import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
+import { CombatBanner, EditionLayers, EditionRing } from './layers';
 import { SeasonBiosBack, SeasonEdition } from './season';
 import { Lock, Logo, Px, Scene, Wordmark, step } from './pixel';
 import { EDITION_TEXT, FAMILY_TEXT, RARITY_STYLE, type CardData, type RarityStyle } from './types';
@@ -90,7 +91,11 @@ function Sheen({ R, radius = 12 }: { R: RarityStyle; radius?: number }) {
   );
 }
 
-type Front = (d: CardData, R: RarityStyle) => ReactNode;
+/**
+ * Recto d'une rareté. `slot` : calques d'édition (Boss et plus), rendus sous les ornements de
+ * rareté (bannière, couronne, flammes, lauriers), qui restent au-dessus de tout.
+ */
+type Front = (d: CardData, R: RarityStyle, slot?: ReactNode) => ReactNode;
 
 const starter: Front = (d, R) => {
   const p = parts(d, R);
@@ -226,7 +231,7 @@ const combo: Front = (d, R) => {
   );
 };
 
-const boss: Front = (d, R) => {
+const boss: Front = (d, R, slot) => {
   const p = parts(d, R, {
     statCell: { background: '#0D0816', border: '1px solid #A05CFF' },
     statVal: '#fff',
@@ -284,6 +289,7 @@ const boss: Front = (d, R) => {
         {p.stats}
         {p.foot}
       </div>
+      {slot}
       <div
         style={abs({
           left: '50%',
@@ -310,7 +316,7 @@ const boss: Front = (d, R) => {
   );
 };
 
-const final: Front = (d, R) => {
+const final: Front = (d, R, slot) => {
   const p = parts(d, R, {
     ring: '#FFB13D',
     statCell: { background: '#120805', border: '1px solid #FF8A3D' },
@@ -386,8 +392,9 @@ const final: Front = (d, R) => {
           <div key={x} className="ember" style={{ left: x, animationDelay: `${delay}s` }} />
         ))}
       </div>
+      {slot}
       {flames.map(([x, delay, c]) => (
-        <div key={x} className="flame" style={{ left: x, animationDelay: `${delay}s` }}>
+        <div key={x} className="flame" style={{ left: x, zIndex: 6, animationDelay: `${delay}s` }}>
           <Px name="flame" color={c} scale={3} />
         </div>
       ))}
@@ -407,7 +414,7 @@ const final: Front = (d, R) => {
   );
 };
 
-const hof: Front = (d, R) => {
+const hof: Front = (d, R, slot) => {
   const p = parts(d, R, {
     ring: '#FFD23F',
     statCell: { background: 'rgba(18,14,26,.7)', border: '1px solid rgba(255,210,63,.5)' },
@@ -496,6 +503,7 @@ const hof: Front = (d, R) => {
           {p.foot}
         </div>
       </div>
+      {slot}
       <Sheen R={R} radius={14} />
     </div>
   );
@@ -729,11 +737,43 @@ function EditionBanner({ e }: { e: NonNullable<CardData['edition']> }) {
 }
 
 export function CardFront({ data }: { data: CardData }) {
+  const layers = cardLayersOf(data);
+  // Boss et plus : la rareté passe devant (spec §23.0 ter). Le recto de rareté reste entier,
+  // l'édition ajoute son 2ᵉ cadre derrière et ses effets dedans, sous les ornements.
+  if (layers.rarityLeads && !data.event) {
+    return (
+      <div
+        style={{ position: 'absolute', inset: 0 }}
+        data-layers="rarity"
+        data-edition={data.season ? 'season' : undefined}
+      >
+        {layers.ring && <EditionRing kind={layers.ring} />}
+        {FRONTS[data.rarity](
+          // Le badge ou le bandeau de l'édition dit déjà « Liée » : pas de cadenas en plus en pied.
+          layers.badges.some((b) => b !== 'holo' && b !== 'fullart')
+            ? { ...data, isBound: false }
+            : data,
+          RARITY_STYLE[data.rarity],
+          <EditionLayers d={data} layers={layers} />,
+        )}
+        {data.edition && <EditionBanner e={data.edition} />}
+      </div>
+    );
+  }
   if (data.season && !data.event) {
     return (
       <SeasonEdition season={data.season}>
         <CardFrontBase data={data} />
       </SeasonEdition>
+    );
+  }
+  if (data.combat && !data.event) {
+    return (
+      <div style={{ position: 'absolute', inset: 0 }}>
+        <EditionRing kind="steel" />
+        <CardFrontBase data={data} />
+        <CombatBanner />
+      </div>
     );
   }
   if (data.edition && !data.event) {

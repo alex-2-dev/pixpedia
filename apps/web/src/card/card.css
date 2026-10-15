@@ -744,3 +744,21 @@
     animation: none;
   }
 }
+
+/* Full art (Boss et plus) : zoom lent de l'illustration, sans mouvement vertical. */
+.fa-pan {
+  animation: fa-pan 9s ease-in-out infinite alternate;
+}
+@keyframes fa-pan {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-pan {
+    animation: none;
+  }
+}
