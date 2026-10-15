@@ -542,6 +542,8 @@ interface Stats {
   economy: { shards: number; bound: number; recycled30: number; spent30: number };
   topShop: { name: string; n: number }[];
   odds: SlotOdds[];
+  richAccounts: { username: string; shards: number; boundShards: number }[];
+  richThreshold: number;
 }
 const pct = (x: number) => `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
 
@@ -645,6 +647,26 @@ function Stats() {
           </ul>
         </>
       )}
+
+      <h2>Soldes à surveiller</h2>
+      {stats.richAccounts.length === 0 ? (
+        <p className="muted small" data-testid="rich-accounts">
+          Aucun compte au-dessus de {stats.richThreshold.toLocaleString('fr-FR')} éclats.
+        </p>
+      ) : (
+        <ul className="small" data-testid="rich-accounts">
+          {stats.richAccounts.map((a) => (
+            <li key={a.username}>
+              {a.username} : {a.shards.toLocaleString('fr-FR')} éclats
+              {a.boundShards > 0 ? ` · ${a.boundShards.toLocaleString('fr-FR')} éclats liés` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted small">
+        Au passage au nouveau barème, les soldes sont conservés ; au-delà de{' '}
+        {stats.richThreshold.toLocaleString('fr-FR')} éclats, c’est un compte de test ou un abus.
+      </p>
 
       <h2>Taux de drop par emplacement (%)</h2>
       <p className="muted small">

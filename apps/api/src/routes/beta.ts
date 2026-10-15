@@ -20,6 +20,9 @@ import { sendInvalid } from '../errors';
 
 const idParams = z.object({ id: z.coerce.number().int().positive() });
 
+/** Seuil de signalement des soldes d'éclats (spec §26.6). */
+const RICH_ACCOUNT_SHARDS = 6000;
+
 /** Code lisible, sans caractères ambigus (0/O, 1/I) : « PIX-7KQ4-M2ZD ». */
 function newInviteCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -182,7 +185,23 @@ export const betaRoutes: FastifyPluginAsync<{ db: Db; cookiePath: string }> = as
       where p.filter ? 'set' and o.opened_at > now() - interval '30 days'
       group by p.name order by n desc limit 10
     `);
+    // Soldes conservés au passage au nouveau barème (§26.6) : au-dessus de 6 000 éclats, un
+    // compte de test ou un abus, à regarder.
+    const { rows: richAccounts } = await db.execute<{
+      username: string;
+      shards: number;
+      bound_shards: number;
+    }>(sql`
+      select username, shards, bound_shards from users
+      where shards > ${RICH_ACCOUNT_SHARDS} order by shards desc limit 50
+    `);
     return {
+      richAccounts: richAccounts.map((r) => ({
+        username: r.username,
+        shards: r.shards,
+        boundShards: r.bound_shards,
+      })),
+      richThreshold: RICH_ACCOUNT_SHARDS,
       players: players!,
       packsPerDay: perDay,
       rarities: RARITY_KEYS.map((r) => ({

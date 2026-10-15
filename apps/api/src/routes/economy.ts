@@ -2,7 +2,14 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { users, wishlist, type Db, type Settings } from '@pixpedia/db';
-import type { Rarity } from '@pixpedia/shared';
+import {
+  FAVORITE_FRANCHISES,
+  FIRST_WEEK_DAYS,
+  igdbCoverUrl,
+  isFavoriteFranchise,
+  parisDaysBetween,
+  type Rarity,
+} from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
@@ -14,6 +21,7 @@ import { requireFlag } from './settings';
 const cardParams = z.object({ cardId: z.coerce.number().int().positive() });
 const forgeBody = z.object({ idempotencyKey: z.uuid() }).strict();
 const missionParams = z.object({ id: z.coerce.number().int().positive() });
+const favoriteBody = z.object({ slug: z.string().max(60) }).strict();
 
 /** Forge et liste de souhaits (spec §26.7), derrière `FEATURE_ECONOMY`. */
 export const economyRoutes: FastifyPluginAsync<{
@@ -144,5 +152,67 @@ export const economyRoutes: FastifyPluginAsync<{
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
       throw err;
     }
+  });
+
+  /**
+   * Accueil des nouveaux joueurs (§26.10) : les 8 franchises au choix (avec une jaquette), la
+   * franchise choisie et son set (épinglé à l'accueil), le jour du compte et le cadeau en attente.
+   */
+  app.get('/onboarding', { preHandler: guard }, async (req) => {
+    const userId = req.user!.id;
+    const [user] = await db
+      .select({ createdAt: users.createdAt, favorite: users.favoriteFranchiseId })
+      .from(users)
+      .where(eq(users.id, userId));
+    const { rows } = await db.execute<{ id: number; slug: string; cover: string | null }>(sql`
+      select f.id, f.slug,
+        (select coalesce(dg.cover_image_id, g.cover_image_id) from game_franchises gf
+           join games g on g.id = gf.game_id
+           left join games dg on dg.id = g.display_cover_game_id
+          where gf.franchise_id = f.id and g.is_known
+          order by g.popularity_rank desc nulls last limit 1) as cover
+      from franchises f where f.slug = any(${sql.param(FAVORITE_FRANCHISES.map((f) => f.slug))}::text[])
+    `);
+    const bySlug = new Map(rows.map((r) => [r.slug, r]));
+    const day = parisDaysBetween(user!.createdAt, now());
+    const { rows: gifts } = await db.execute<{ kind: string; amount: number }>(sql`
+      select kind, amount from user_rewards where user_id = ${userId} and granted_at is null
+    `);
+    return {
+      day,
+      firstWeek: day < FIRST_WEEK_DAYS,
+      franchises: FAVORITE_FRANCHISES.flatMap((f) => {
+        const row = bySlug.get(f.slug);
+        return row
+          ? [{ slug: f.slug, label: f.label, coverUrl: row.cover ? igdbCoverUrl(row.cover) : null }]
+          : [];
+      }),
+      favorite: rows.find((r) => r.id === user!.favorite)?.slug ?? null,
+      pendingRewards: gifts,
+    };
+  });
+
+  /** Franchise favorite : au choix pendant les 7 premiers jours. */
+  app.put('/me/favorite-franchise', { preHandler: guard }, async (req, reply) => {
+    const body = favoriteBody.safeParse(req.body);
+    if (!body.success || !isFavoriteFranchise(body.data.slug)) {
+      return reply.code(400).send({ error: 'invalid_input' });
+    }
+    const [user] = await db
+      .select({ createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, req.user!.id));
+    if (parisDaysBetween(user!.createdAt, now()) >= FIRST_WEEK_DAYS) {
+      return reply.code(409).send({ error: 'first_week_over' });
+    }
+    const { rows } = await db.execute<{ id: number }>(
+      sql`select id from franchises where slug = ${body.data.slug}`,
+    );
+    if (!rows[0]) return reply.code(404).send({ error: 'franchise_not_found' });
+    await db
+      .update(users)
+      .set({ favoriteFranchiseId: rows[0].id })
+      .where(eq(users.id, req.user!.id));
+    return { favorite: body.data.slug };
   });
 };

@@ -210,6 +210,36 @@ export async function openPack(
       drawn.push({ ...pick, finish: rollFinish(randomInt, finishOdds) });
     }
 
+    // 4 bis. Premier pack d'un nouveau joueur (§26.10) : un jeu de sa franchise favorite,
+    // Combo ou mieux si possible, à la place de la dernière carte.
+    const rules = deps.rules ?? ECONOMY_OFF;
+    if (rules.enabled && !setId && user.favoriteFranchiseId) {
+      const [first] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(packOpenings)
+        .where(eq(packOpenings.userId, userId));
+      if (first!.n === 0) {
+        const { rows: candidates } = await tx.execute<{ card_id: number; rarity: Rarity }>(sql`
+          select dp.card_id, dp.rarity from draw_pool dp
+          join cards c on c.id = dp.card_id
+          join game_franchises gf on gf.game_id = c.game_id and gf.franchise_id = ${user.favoriteFranchiseId}
+          where dp.pack_type_id = ${type.id}
+          order by dp.card_id
+        `);
+        const free = candidates.filter((c) => !drawn.some((d) => d.cardId === c.card_id));
+        const strong = free.filter((c) => rarityRank(c.rarity) >= rarityRank('combo'));
+        const pool = strong.length ? strong : free;
+        if (pool.length) {
+          const pick = pool[randomInt(pool.length)]!;
+          drawn[PACK_SIZE - 1] = {
+            cardId: pick.card_id,
+            rarity: pick.rarity,
+            finish: drawn[PACK_SIZE - 1]!.finish,
+          };
+        }
+      }
+    }
+
     // 5. Collection : une carte est « nouvelle » si le joueur ne l'avait dans aucune finition.
     const ids = drawn.map((d) => d.cardId);
     const owned = new Set(

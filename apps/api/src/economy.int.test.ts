@@ -461,4 +461,78 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect(rows[0]!.n).toBe(0);
     });
   });
+
+  describe('7 premiers jours', () => {
+    beforeAll(async () => {
+      // Franchise Mario : une carte Combo et un Starter du pool.
+      await db.execute(
+        sql`insert into franchises (id, name, slug) values (845, 'Mario', 'mario') on conflict do nothing`,
+      );
+      await db.execute(sql`
+        insert into game_franchises (game_id, franchise_id) values (${cardOf('combo', 2)}, 845), (${cardOf('starter', 3)}, 845)
+          on conflict do nothing
+      `);
+    });
+
+    const openOne = async (cookie: string) => {
+      const opened = await app.inject({
+        method: 'POST',
+        url: '/packs/open',
+        headers: { cookie },
+        payload: { packTypeId: 1, idempotencyKey: randomUUID() },
+      });
+      const all = await app.inject({
+        method: 'POST',
+        url: `/packs/openings/${opened.json().openingId}/reveal-all`,
+        headers: { cookie },
+      });
+      return all.json<{ cards: { cardId: number }[] }>().cards.map((c) => c.cardId);
+    };
+
+    it('franchise favorite : le 1er pack en contient un jeu, Combo ou mieux si possible', async () => {
+      const { cookie } = await register();
+      const onboarding = await app.inject({ url: '/onboarding', headers: { cookie } });
+      expect(onboarding.json()).toMatchObject({ day: 0, firstWeek: true, favorite: null });
+      expect(onboarding.json().franchises.map((f: { slug: string }) => f.slug)).toEqual(['mario']);
+      const chosen = await app.inject({
+        method: 'PUT',
+        url: '/me/favorite-franchise',
+        headers: { cookie },
+        payload: { slug: 'mario' },
+      });
+      expect(chosen.statusCode).toBe(200);
+      // Pool de test tout Starter : la Combo Mario ne peut venir que de la franchise favorite.
+      expect(await openOne(cookie)).toContain(cardOf('combo', 2));
+      expect(await openOne(cookie)).not.toContain(cardOf('combo', 2));
+    });
+
+    it('le choix n’est plus possible après 7 jours ; refuse une franchise hors liste', async () => {
+      const { cookie } = await register();
+      const put = (slug: string) =>
+        app.inject({
+          method: 'PUT',
+          url: '/me/favorite-franchise',
+          headers: { cookie },
+          payload: { slug },
+        });
+      expect((await put('tetris')).statusCode).toBe(400);
+      now = new Date('2026-10-19T08:00:00Z');
+      expect((await put('mario')).json().error).toBe('first_week_over');
+    });
+
+    it('cadeau de la 1re semaine en attente à partir du 7e jour, une seule fois', async () => {
+      const { cookie, id } = await register();
+      await app.inject({ url: '/me', headers: { cookie } });
+      now = new Date('2026-10-18T09:00:00Z');
+      await app.inject({ url: '/me', headers: { cookie } });
+      now = new Date('2026-10-19T09:00:00Z');
+      await app.inject({ url: '/me', headers: { cookie } });
+      const { rows } = await db.execute(sql`
+        select kind, amount, reason from user_rewards where user_id = ${id}
+      `);
+      expect(rows).toEqual([{ kind: 'season_packs', amount: 2, reason: 'first_week' }]);
+      const onboarding = await app.inject({ url: '/onboarding', headers: { cookie } });
+      expect(onboarding.json().pendingRewards).toEqual([{ kind: 'season_packs', amount: 2 }]);
+    });
+  });
 });

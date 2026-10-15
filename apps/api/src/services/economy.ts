@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Db, Settings } from '@pixpedia/db';
 import {
   ECONOMY_DEFAULTS,
+  FIRST_WEEK_GIFT,
   parisDayKey,
   parisDaysBetween,
   resolveFlags,
@@ -154,6 +155,15 @@ export async function claimDailyLogin(
       on conflict do nothing returning shards
     `);
     if (!rows.length) return null;
+    // Cadeau de la 1re semaine (§26.10), à la 1re connexion à partir du 7e jour : en attente
+    // des saisons (lot 3), qui versent les packs de saison.
+    if (accountDay >= FIRST_WEEK_GIFT.fromDay) {
+      await tx.execute(sql`
+        insert into user_rewards (user_id, kind, amount, reason)
+        values (${userId}, ${FIRST_WEEK_GIFT.kind}, ${FIRST_WEEK_GIFT.amount}, 'first_week')
+        on conflict do nothing
+      `);
+    }
     await tx.execute(sql`update users set shards = shards + ${amount} where id = ${userId}`);
     await tx.execute(sql`
       insert into currency_ledger (user_id, currency, delta, reason) values (${userId}, 'shards', ${amount}, 'daily_login')
