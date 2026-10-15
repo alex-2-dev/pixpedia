@@ -2,6 +2,21 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-15 — Lot 2 : économie
+
+- **Simulation d'abord** (`pnpm sim:economy`, `packages/shared/src/sim-economy.ts`) : modèle de la spec §26 sur les vraies données (pack de base par rareté, prix moyen de la boutique) et les réglages d'`economy_config`, profils occasionnel (1 jour sur 2, 8 packs), régulier (95 %, 20) et assidu (40), graine fixe, réglages à essayer en JSON (`--config`). Résultats validés par Alexis : stock médian à J90 de 141 / 915 / 2 937 éclats, régulier 308 packs de boutique par an, set de saison fini en J52 (semaine 8), inflation supprimée.
+- **Passe à 140 XP par palier** (100 dans la spec) : régulier fini en semaine 10, assidu en semaine 7-8 ; l'occasionnel s'arrête vers le palier 19 (cible de la spec : 26 à 28), largement au-dessus du palier 5 de participation.
+- **Forge** : 0,75 Hall of Fame par régulier et par saison (cible 0,3 à 0,6) ; rien changé avant la bêta, la limite de 1 par saison suffit, à ajuster sur le tableau de bord.
+- **S0 accélérée** (`docs/sim/s0-accelere.json`, à appliquer à la saison S0 au lot 3) : 10 packs de saison par jour, jetons ×2, Hall of Fame garanti tous les 60 packs, passe à 60 XP par palier ; régulier : set fini en J23, passe en J22.
+- **Recyclage** : barème d'`economy_config`, plafond de 700 éclats par semaine (lundi 0 h, Paris) compté sur les éclats et les éclats liés ; au-delà, les doublons restent dans le classeur ; l'action groupée recycle d'abord ce qui rapporte le plus ; le recyclage automatique des Starter s'arrête au plafond.
+- **Boutique** : 10 packs payés en éclats par semaine, pack standard en plus compris ; refus sans débit.
+- **Éclats de départ et de connexion** : 300 à l'inscription, 15 par jour de connexion (30 les 7 premiers jours du compte), versés au premier `/me` du jour de Paris. La date de création du compte suit l'heure du jeu (temps accéléré).
+- **Forge** : cartes découvertes seulement, coût par rareté, 1 Hall of Fame et 3 Boss finals par saison (trimestre de Paris en attendant les saisons), exemplaire à part (`user_cards.forged`) lié, finition normale, jamais recyclé ni échangé ; idempotente. Liste de souhaits de 5 cartes découvertes, jauge à l'accueil.
+- **Missions** : 3 du jour (une remplaçable par jour), 3 de la semaine, 1 « découverte » par jour pendant 7 jours (récompense de 20 éclats, non chiffrée par la spec) ; tirage stable par joueur et période ; jamais de paiement ni d'achat en boutique (la mission « ouvrir un pack de la boutique » a été écartée pour cette raison) ; missions de saison, de communauté et de pronostics à ajouter avec leur lot (`requires`).
+- **7 premiers jours** : franchise favorite parmi 8, modifiable pendant la semaine, le 1er pack en contient un jeu (Combo ou mieux si possible). Le Boss avant le 15e pack est déjà garanti par la garantie de 10 packs. Cadeau de la 1re semaine (2 packs de saison bonus) enregistré dans `user_rewards`, versé au lot 3.
+- **Soldes existants** conservés ; comptes au-dessus de 6 000 éclats listés dans l'onglet Équilibrage.
+- Flag coupé : règles d'avant (ancien barème, pas de plafond, pas de limite, pas de missions).
+
 ## 2026-10-15 — Lot 1 : jeux connus, rareté v2, éditions (première partie)
 
 - **Notes et raretés définitives figées au début de la S1** (et non avant la bêta) : la série reste un brouillon recalculable pendant toute la S0.

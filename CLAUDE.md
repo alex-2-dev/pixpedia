@@ -40,7 +40,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   **Boutique** : un pack par set assez grand (`SHOP_MIN_CARDS`, prix `thematicPackCost`, shared `shop.ts`), généré par
   `rebuildShopPacks` (série, ou `pnpm worker:shop`). Les packs de set tirent **directement dans `set_cards`**
   (`rarity`, `draw_idx`, compteurs `set_draw_counts`) : jamais de copie dans `draw_pool`, réservé au pack standard.
-- Éclats : gagnés en recyclant des doublons, jamais achetés ni convertis en coins ou en argent. Barème et règles : spec §5.6.
+- Éclats : gagnés en jouant (recyclage, connexion, missions, passe), jamais achetés ni convertis en coins ou en argent.
+  Économie (lot 2, `FEATURE_ECONOMY`) : règles via `economyRules(settings)` (`apps/api/src/services/economy.ts`), barème et
+  plafonds en `economy_config` ; flag coupé = règles d'avant. Missions : `MISSIONS` (shared) + `trackMissions` appelé dans
+  la transaction de chaque action ; jamais de mission qui demande de payer. Forge : `user_cards.forged` (lié, jamais
+  recyclé). Toute nouvelle requête `on conflict` sur `user_cards` inclut `forged` dans la cible.
+  Simulation avant tout changement de réglage : `pnpm sim:economy [--config fichier.json]`.
   Une carte liée recyclée donne des **éclats liés** (`users.bound_shards`), qui n'achètent **jamais** un pack (règle JONUM).
   L'Arène ne se recycle pas ; le dernier exemplaire, les doublons marqués pour l'échange (`for_trade`) et les exemplaires
   verrouillés (`locked_quantity`) non plus.
