@@ -75,6 +75,16 @@ export const games = pgTable(
     popPlaying: real('pop_playing'),
     popPlayed: real('pop_played'),
     popularityAt: timestamptz('popularity_at'),
+    /**
+     * Calculés à chaque série (spec §3.3 bis, §26.4) : jeu « connu » (pack de base), popularité en
+     * rang (0 à 100), original de la famille d'éditions (`null` pour la carte elle-même) et type
+     * d'édition. `merge_override` : décision manuelle de garder ce jeu en carte à part.
+     */
+    isKnown: boolean('is_known').notNull().default(false),
+    popularityRank: real('popularity_rank'),
+    editionParentId: integer('edition_parent_id'),
+    editionKind: text('edition_kind'),
+    mergeOverride: boolean('merge_override').notNull().default(false),
     totalRating: real('total_rating'),
     totalRatingCount: integer('total_rating_count').notNull().default(0),
     timeToBeatSec: integer('time_to_beat_sec'),
@@ -100,6 +110,11 @@ export const games = pgTable(
   (t) => [
     check('games_status_check', sql`${t.status} in ('eligible', 'quarantine', 'excluded')`),
     index('games_status_idx').on(t.status),
+    index('games_edition_parent_idx').on(t.editionParentId),
+    check(
+      'games_edition_kind_check',
+      sql`${t.editionKind} is null or ${t.editionKind} in ('original', 'remake', 'remaster', 'port')`,
+    ),
     index('games_igdb_updated_at_idx').on(t.igdbUpdatedAt),
     index('games_name_trgm_idx').using('gin', sql`${t.name} gin_trgm_ops`),
   ],

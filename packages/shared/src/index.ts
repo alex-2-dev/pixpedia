@@ -18,3 +18,4 @@ export * from './shop';
 export * from './flags';
 export * from './economy';
 export * from './gameclock';
+export * from './editions';

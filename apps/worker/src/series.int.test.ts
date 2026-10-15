@@ -27,7 +27,7 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
     });
     await db.execute(
       sql`truncate users, set_cards, sets, draw_pool, draw_pool_counts, pack_types, cards, series,
-          game_companies, companies, game_franchises, franchises, game_genres, genres, games
+          game_companies, companies, game_franchises, franchises, game_genres, genres, game_versions, games
           restart identity cascade`,
     );
     await db.insert(games).values(
@@ -35,7 +35,9 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
         id,
         name: `Jeu ${id}`,
         slug: `jeu-${id}`,
+        summary: 'Un jeu de test.',
         releaseDecade: 2000,
+        firstReleaseDate: new Date('2003-06-01'),
         totalRating: 50 + id,
         totalRatingCount: id * 10,
       })),
@@ -54,9 +56,9 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
       [20, 2],
       [30, 3],
     ]);
-    expect(summary.pools.find((p) => p.packType === 'standard')!.counts).toMatchObject({
-      bonus: 3,
-    });
+    // Jeux connus (20 votes ou plus) : tous dans le pack de base.
+    const counts = summary.pools.find((p) => p.packType === 'standard')!.counts;
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(3);
   });
 
   it('construit les sets par décennie, année, genre, développeur, éditeur et franchise', async () => {
@@ -65,6 +67,7 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
         id,
         name: `Jeu ${id}`,
         slug: `jeu-${id}`,
+        summary: 'Un jeu de test.',
         releaseDecade: 2010,
         firstReleaseDate: new Date('2011-03-01'),
         totalRating: 80,
@@ -90,6 +93,7 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
       { type: 'developer', key: 'fromsoftware', name: 'FromSoftware', total: 5 },
       { type: 'franchise', key: 'souls', name: 'Souls', total: 3 },
       { type: 'genre', key: 'role-playing-rpg', name: 'Role-playing (RPG)', total: 2 },
+      { type: 'year', key: '2003', name: '2003', total: 3 },
       { type: 'year', key: '2011', name: '2011', total: 2 },
     ]);
     // L'éditeur « Solo » n'a qu'un jeu : sous le minimum de 5, pas de set.
@@ -172,5 +176,134 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
     );
     expect(pool.rows.map((r) => r.game_id).sort()).toEqual([30, 40, 50]);
     expect(summary.cards).toBe(3);
+  });
+
+  it('fusionne remakes et portages dans la carte d’origine, votes additionnés', async () => {
+    await db.execute(sql`truncate user_cards, users restart identity cascade`);
+    await db.insert(games).values([
+      {
+        id: 100,
+        name: 'Original',
+        slug: 'original',
+        summary: 'Le jeu d’origine.',
+        firstReleaseDate: new Date('1998-01-01'),
+        releaseDecade: 1990,
+        totalRating: 90,
+        totalRatingCount: 10,
+      },
+      {
+        id: 101,
+        name: 'Original Remake',
+        slug: 'original-remake',
+        summary: 'Le remake.',
+        gameType: 8,
+        firstReleaseDate: new Date('2019-01-01'),
+        releaseDecade: 2010,
+        totalRating: 88,
+        totalRatingCount: 40,
+      },
+      {
+        id: 102,
+        name: 'Original (portage)',
+        slug: 'original-port',
+        gameType: 11,
+        status: 'excluded',
+        statusReason: 'edition:port',
+        firstReleaseDate: new Date('2001-01-01'),
+        totalRating: 80,
+        totalRatingCount: 5,
+      },
+    ]);
+    await db.execute(sql`
+      insert into game_versions values (100, 101, 'remake'), (100, 102, 'port')
+    `);
+    await printSeries(db, 'S0', log);
+    const cardGames = (await cardsOf()).map((c) => c.game_id);
+    expect(cardGames).toContain(100);
+    expect(cardGames).not.toContain(101);
+    expect(cardGames).not.toContain(102);
+    const { rows } = await db.execute<{
+      id: number;
+      edition_parent_id: number | null;
+      edition_kind: string;
+      is_known: boolean;
+    }>(
+      sql`select id, edition_parent_id, edition_kind, is_known from games where id >= 100 order by id`,
+    );
+    expect(rows).toEqual([
+      // 10 + 40 + 5 votes = 55 : connu grâce à ses versions (20 au minimum).
+      { id: 100, edition_parent_id: null, edition_kind: 'original', is_known: true },
+      { id: 101, edition_parent_id: 100, edition_kind: 'remake', is_known: false },
+      { id: 102, edition_parent_id: 100, edition_kind: 'port', is_known: false },
+    ]);
+  });
+
+  it('un jeu inconnu reste une carte des sets, hors du pack de base', async () => {
+    await db.insert(games).values({
+      id: 200,
+      name: 'Inconnu',
+      slug: 'inconnu',
+      summary: 'Personne ne le connaît.',
+      firstReleaseDate: new Date('2003-02-01'),
+      releaseDecade: 2000,
+      totalRatingCount: 0,
+    });
+    await printSeries(db, 'S0', log);
+    const [card] = await db
+      .execute<{ rarity: string; in_pool: boolean; in_set: boolean }>(
+        sql`
+      select c.rarity,
+        exists (select 1 from draw_pool d where d.card_id = c.id) as in_pool,
+        exists (select 1 from set_cards sc where sc.card_id = c.id) as in_set
+      from cards c where c.game_id = 200
+    `,
+      )
+      .then((r) => r.rows);
+    expect(card).toEqual({ rarity: 'starter', in_pool: false, in_set: true });
+  });
+
+  it('un jeu récent attend 6 mois et 10 notes avant d’entrer dans les packs', async () => {
+    const now = new Date('2026-10-15T00:00:00Z');
+    await db.insert(games).values([
+      {
+        id: 300,
+        name: 'Tout neuf',
+        slug: 'tout-neuf',
+        summary: 'Sorti le mois dernier.',
+        firstReleaseDate: new Date('2026-09-01'),
+        releaseDecade: 2020,
+        totalRating: 85,
+        totalRatingCount: 200,
+      },
+      {
+        id: 301,
+        name: 'Sorti il y a 8 mois, peu noté',
+        slug: 'peu-note',
+        summary: 'Peu de notes.',
+        firstReleaseDate: new Date('2026-02-01'),
+        releaseDecade: 2020,
+        totalRating: 85,
+        totalRatingCount: 4,
+      },
+      {
+        id: 302,
+        name: 'Sorti il y a 8 mois, bien noté',
+        slug: 'bien-note',
+        summary: 'Assez de notes.',
+        firstReleaseDate: new Date('2026-02-01'),
+        releaseDecade: 2020,
+        totalRating: 85,
+        totalRatingCount: 30,
+      },
+    ]);
+    await printSeries(db, 'S0', log, { now });
+    const { rows } = await db.execute<{ id: number; is_drawable: boolean }>(
+      sql`select id, is_drawable from games where id in (300, 301, 302) order by id`,
+    );
+    expect(rows).toEqual([
+      { id: 300, is_drawable: false },
+      { id: 301, is_drawable: false },
+      { id: 302, is_drawable: true },
+    ]);
   });
 });

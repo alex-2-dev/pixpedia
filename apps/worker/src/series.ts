@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { cards, rarityOverrides, series, type Db } from '@pixpedia/db';
+import { cards, gameVersions, rarityOverrides, series, type Db } from '@pixpedia/db';
 import {
   DEFAULT_RARITY_PARAMS,
   RARITY_KEYS,
@@ -8,6 +8,9 @@ import {
   catalogueMean,
   computeStats,
   familyFromGenres,
+  resolveEditions,
+  type EditionEdge,
+  type Popularity,
   type Rarity,
   type SetType,
 } from '@pixpedia/shared';
@@ -15,27 +18,50 @@ import { rebuildDrawPool, rebuildShopPacks, type PoolSummary } from './pool';
 import { rebuildSets, type SetsSummary } from './sets';
 import type { SeriesSummary } from './report';
 
-interface EligibleRow extends Record<string, unknown> {
+interface NodeRow extends Record<string, unknown> {
   id: number;
-  release_decade: number;
+  first_release_date: string | null;
+  eligible: boolean;
+  merge_override: boolean;
   total_rating: number | null;
   total_rating_count: number;
   time_to_beat_sec: number | null;
+  has_summary: boolean;
+  pop_played: number | null;
+  pop_want_to_play: number | null;
+  pop_visits: number | null;
+  pop_playing: number | null;
   genre_slugs: string[];
 }
 
 const CHUNK = 1000;
 
+/** Règle des jeux récents (spec §3.3, v1.10) : sortis il y a moins d'un an. */
+export const RECENT_GAME_RULE = { windowMonths: 12, minAgeMonths: 6, minVotes: 10 } as const;
+
+/** Un jeu récent n'entre dans les packs qu'à 6 mois et 10 notes. */
+export function isRecentBlocked(release: Date | null, votes: number, now: Date): boolean {
+  if (!release) return false;
+  const months = (now.getTime() - release.getTime()) / (30.44 * 86_400_000);
+  if (months >= RECENT_GAME_RULE.windowMonths) return false;
+  return months < RECENT_GAME_RULE.minAgeMonths || votes < RECENT_GAME_RULE.minVotes;
+}
+
+const add = (a: number | null, b: number | null) =>
+  a === null && b === null ? null : (a ?? 0) + (b ?? 0);
+
 /**
- * Calcule une série : rareté figée (prestige par décennie) et stats figées (percentiles)
- * pour chaque jeu éligible. Refuse de toucher une série déjà publiée.
+ * Calcule une série (spec §5.2 v2, §3.3 bis, §26.4) : familles d'éditions (une carte par
+ * original, votes et popularité de toutes les versions additionnés), jeux connus, rareté par
+ * année et stats (percentiles). Refuse de toucher une série déjà publiée.
  */
 export async function printSeries(
   db: Db,
   code: string,
   log: (m: string) => void,
-  opts: { shopMinCards?: Record<SetType, number> } = {},
+  opts: { shopMinCards?: Record<SetType, number>; now?: Date } = {},
 ): Promise<SeriesSummary> {
+  const now = opts.now ?? new Date();
   const [existing] = await db.select().from(series).where(eq(series.code, code));
   if (existing?.releasedAt) {
     throw new Error(
@@ -43,50 +69,128 @@ export async function printSeries(
     );
   }
 
-  const { rows } = await db.execute<EligibleRow>(sql`
-    select g.id, g.release_decade, g.total_rating, g.total_rating_count, g.time_to_beat_sec,
+  // Jeux éligibles, portages (éditions) et originaux de versions, hors contenus exclus.
+  const { rows } = await db.execute<NodeRow>(sql`
+    select g.id, g.first_release_date, g.status = 'eligible' as eligible, g.merge_override,
+           g.total_rating, g.total_rating_count, g.time_to_beat_sec,
+           coalesce(g.summary, '') <> '' as has_summary,
+           g.pop_played, g.pop_want_to_play, g.pop_visits, g.pop_playing,
            coalesce(array_agg(ge.slug) filter (where ge.slug is not null), '{}') as genre_slugs
     from games g
     left join game_genres gg on gg.game_id = g.id
     left join genres ge on ge.id = gg.genre_id
-    where g.status = 'eligible' and g.release_decade is not null
+    where (g.status = 'eligible' and g.first_release_date is not null)
+       or g.status_reason = 'edition:port'
+       or (g.id in (select parent_id from game_versions)
+           and g.status <> 'quarantine' and coalesce(g.status_reason, '') not like 'content:%')
     group by g.id
   `);
+  const edges = await db.select().from(gameVersions);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const yearOf = (r: NodeRow) =>
+    r.first_release_date ? new Date(r.first_release_date).getUTCFullYear() : null;
+  const { rootOf, kindOf } = resolveEditions(
+    rows.map((r) => ({
+      id: r.id,
+      year: yearOf(r),
+      eligible: r.eligible,
+      keepSeparate: r.merge_override,
+    })),
+    edges.map((e) => ({
+      parentId: e.parentId,
+      childId: e.childId,
+      kind: e.kind as EditionEdge['kind'],
+    })),
+  );
+
+  // Une entrée par famille : votes et popularité additionnés, note pondérée par les votes.
+  const families = new Map<
+    number,
+    { votes: number; ratingSum: number; ratedVotes: number; ttb: number | null; pop: Popularity }
+  >();
+  for (const [memberId, rootId] of rootOf) {
+    const m = byId.get(memberId)!;
+    let f = families.get(rootId);
+    if (!f) {
+      f = {
+        votes: 0,
+        ratingSum: 0,
+        ratedVotes: 0,
+        ttb: null,
+        pop: { played: null, wantToPlay: null, visits: null, playing: null },
+      };
+      families.set(rootId, f);
+    }
+    f.votes += m.total_rating_count;
+    if (m.total_rating !== null && m.total_rating_count > 0) {
+      f.ratingSum += m.total_rating * m.total_rating_count;
+      f.ratedVotes += m.total_rating_count;
+    }
+    if (memberId === rootId || f.ttb === null) f.ttb = m.time_to_beat_sec ?? f.ttb;
+    f.pop.played = add(f.pop.played, m.pop_played);
+    f.pop.wantToPlay = add(f.pop.wantToPlay, m.pop_want_to_play);
+    f.pop.visits = add(f.pop.visits, m.pop_visits);
+    f.pop.playing = add(f.pop.playing, m.pop_playing);
+  }
+  const roots = [...families.keys()].map((id) => {
+    const r = byId.get(id)!;
+    const f = families.get(id)!;
+    return {
+      row: r,
+      year: yearOf(r) ?? 0,
+      rating: f.ratedVotes > 0 ? f.ratingSum / f.ratedVotes : null,
+      votes: f.votes,
+      ttb: f.ttb,
+      pop: f.pop,
+    };
+  });
+
   const overrides = new Map(
     (await db.select().from(rarityOverrides)).map((o) => [o.gameId, o.minRarity as Rarity]),
   );
-
   const params = DEFAULT_RARITY_PARAMS;
   const rarities = assignRarities(
-    rows.map((g) => ({
-      id: g.id,
-      decade: g.release_decade,
-      rating: g.total_rating,
-      votes: g.total_rating_count,
+    roots.map((r) => ({
+      id: r.row.id,
+      year: r.year,
+      rating: r.rating,
+      votes: r.votes,
+      popularity: r.pop,
+      hasSummary: r.row.has_summary,
     })),
     params,
     overrides,
   );
-  const statsInputs = rows.map((g) => ({
-    rating: g.total_rating !== null && g.total_rating_count > 0 ? g.total_rating : null,
-    votes: g.total_rating_count,
-    timeToBeatSec: g.time_to_beat_sec,
+  const statsInputs = roots.map((r) => ({
+    rating: r.rating,
+    votes: r.votes,
+    timeToBeatSec: r.ttb,
   }));
   const population = buildStatsPopulation(statsInputs);
 
-  const newCards = rows
-    .map((g, i) => {
-      const { rarity, score } = rarities.get(g.id) as { rarity: Rarity; score: number };
+  const newCards = roots
+    .map((r, i) => {
+      const { rarity, score } = rarities.get(r.row.id)!;
       return {
-        gameId: g.id,
+        gameId: r.row.id,
         rarity,
         scoreAtPrint: score,
-        family: familyFromGenres(g.genre_slugs),
+        family: familyFromGenres(r.row.genre_slugs),
         ...computeStats(statsInputs[i]!, population),
       };
     })
     .sort((a, b) => a.gameId - b.gameId)
     .map((c, i) => ({ ...c, number: i + 1 }));
+  const known = roots.filter((r) => rarities.get(r.row.id)!.isKnown).length;
+  const recent = roots
+    .filter((r) =>
+      isRecentBlocked(
+        r.row.first_release_date ? new Date(r.row.first_release_date) : null,
+        r.votes,
+        now,
+      ),
+    )
+    .map((r) => r.row.id);
 
   let pools: PoolSummary[] = [];
   let shopPacks = 0;
@@ -150,6 +254,38 @@ export async function printSeries(
       `);
     }
 
+    // Familles d'éditions, jeux connus, popularité, et jeux récents retirés des packs.
+    await tx.execute(sql`
+      update games set is_known = false, popularity_rank = null, edition_parent_id = null,
+        edition_kind = null
+      where is_known or edition_parent_id is not null or edition_kind is not null
+         or popularity_rank is not null
+    `);
+    const members = [...rootOf.entries()];
+    for (let i = 0; i < members.length; i += CHUNK) {
+      const chunk = members.slice(i, i + CHUNK);
+      const res = chunk.map(([, root]) => rarities.get(root)!);
+      await tx.execute(sql`
+        update games g set
+          edition_parent_id = nullif(u.root, u.id),
+          edition_kind = u.kind,
+          is_known = u.id = u.root and u.known,
+          popularity_rank = case when u.id = u.root then u.rank end
+        from unnest(
+          ${sql.param(chunk.map(([id]) => id))}::int[],
+          ${sql.param(chunk.map(([, root]) => root))}::int[],
+          ${sql.param(chunk.map(([id]) => kindOf.get(id)!))}::text[],
+          ${sql.param(res.map((r) => r.isKnown))}::boolean[],
+          ${sql.param(res.map((r) => r.popularityRank))}::real[]
+        ) as u(id, root, kind, known, rank)
+        where g.id = u.id
+      `);
+    }
+    await tx.execute(sql`
+      update games set is_drawable = (status = 'eligible' and not (id = any(${sql.param(recent)}::int[])))
+      where status = 'eligible' or is_drawable
+    `);
+
     sets = await rebuildSets(tx, seriesId);
     pools = await rebuildDrawPool(tx, seriesId);
     shopPacks = await rebuildShopPacks(tx, seriesId, opts.shopMinCards);
@@ -157,12 +293,14 @@ export async function printSeries(
 
   const distribution = Object.fromEntries(RARITY_KEYS.map((k) => [k, 0])) as Record<Rarity, number>;
   for (const c of newCards) distribution[c.rarity]++;
-  const rated = rows.filter((g) => g.total_rating !== null && g.total_rating_count > 0);
-  log(`Série ${code} : ${newCards.length} cartes calculées.`);
+  const rated = roots.filter((r) => r.rating !== null);
+  log(
+    `Série ${code} : ${newCards.length} cartes calculées, ${known} jeux connus, ${rootOf.size - families.size} éditions regroupées, ${recent.length} jeux récents en attente.`,
+  );
   return {
     code,
     cards: newCards.length,
-    catalogueMean: catalogueMean(rated.map((g) => g.total_rating as number)),
+    catalogueMean: catalogueMean(rated.map((r) => r.rating as number)),
     distribution,
     pools,
     shopPacks,

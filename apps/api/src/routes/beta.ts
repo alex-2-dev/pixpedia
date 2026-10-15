@@ -4,7 +4,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { feedback, inviteCodes, moderationLog, packTypes, users, type Db } from '@pixpedia/db';
 import {
-  DEFAULT_PACK_ODDS,
+  CLASSIC_PACK_ODDS,
   RARITY_KEYS,
   deleteAccountSchema,
   feedbackSchema,
@@ -164,7 +164,7 @@ export const betaRoutes: FastifyPluginAsync<{ db: Db; cookiePath: string }> = as
       .select({ odds: packTypes.odds })
       .from(packTypes)
       .where(eq(packTypes.code, 'standard'));
-    const odds = (standard?.odds as SlotOdds[] | undefined) ?? DEFAULT_PACK_ODDS;
+    const odds = (standard?.odds as SlotOdds[] | undefined) ?? CLASSIC_PACK_ODDS;
     const drawn = rarities.reduce((a, r) => a + r.n, 0);
     const [economy] = (
       await db.execute<{ shards: number; bound: number; recycled30: number; spent30: number }>(sql`

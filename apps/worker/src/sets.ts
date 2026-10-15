@@ -25,7 +25,8 @@ export async function rebuildSets(tx: Tx, seriesId: number): Promise<SetsSummary
     with sc as (
       select c.id as card_id, g.id as game_id, g.release_decade, g.first_release_date
       from cards c join games g on g.id = c.game_id
-      where c.series_id = ${seriesId} and g.status = 'eligible'
+      -- Une édition (remake, portage…) compte comme sa carte d'origine, jamais à part.
+      where c.series_id = ${seriesId} and g.status = 'eligible' and g.edition_parent_id is null
     )
     select 'platform', p.slug, p.name, sc.card_id
       from sc join game_platforms gp on gp.game_id = sc.game_id

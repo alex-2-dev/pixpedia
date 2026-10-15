@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { drawPool, drawPoolCounts, packTypes, type Db } from '@pixpedia/db';
 import {
-  DEFAULT_PACK_ODDS,
+  CLASSIC_PACK_ODDS,
   PACK_SIZE,
   RARITY_KEYS,
   SHOP_MIN_CARDS,
@@ -27,7 +27,7 @@ export interface PackFilter {
 export async function ensurePackTypes(db: Db | Tx): Promise<void> {
   await db
     .insert(packTypes)
-    .values({ code: 'standard', name: 'Pack standard', odds: DEFAULT_PACK_ODDS })
+    .values({ code: 'standard', name: 'Pack standard', odds: CLASSIC_PACK_ODDS })
     .onConflictDoNothing({ target: packTypes.code });
 }
 
@@ -54,7 +54,7 @@ export async function rebuildShopPacks(
     .select({ odds: packTypes.odds })
     .from(packTypes)
     .where(eq(packTypes.code, 'standard'));
-  const odds = standard?.odds ?? DEFAULT_PACK_ODDS;
+  const odds = standard?.odds ?? CLASSIC_PACK_ODDS;
   await tx.execute(sql`update pack_types set is_active = false where filter ? 'set'`);
   for (let i = 0; i < chosen.length; i += 500) {
     await tx
@@ -115,6 +115,9 @@ export async function rebuildDrawPool(tx: Tx, seriesId: number): Promise<PoolSum
       join games g on g.id = c.game_id
       ${setJoin}
       where c.series_id = ${seriesId} and g.status = 'eligible' and g.is_drawable
+        and g.edition_parent_id is null
+        -- Pack de base : seulement les jeux connus (spec §26.4, lot 1).
+        and (${filter.set ? sql`true` : sql`g.is_known`})
     `);
     const { rows } = await tx.execute<{ rarity: Rarity; n: number }>(sql`
       insert into draw_pool_counts (pack_type_id, rarity, n)

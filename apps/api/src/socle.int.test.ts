@@ -55,7 +55,9 @@ describe.skipIf(!url)('Socle : feature flags et économie (intégration)', () =>
   });
 
   beforeEach(async () => {
-    await db.execute(sql`truncate users, feature_flags, economy_config, moderation_log restart identity cascade`);
+    await db.execute(
+      sql`truncate users, feature_flags, economy_config, moderation_log restart identity cascade`,
+    );
     settings.invalidate();
     outbox.length = 0;
   });

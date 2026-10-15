@@ -1,7 +1,7 @@
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { RARITIES, RARITY_KEYS } from '@pixpedia/shared';
+import { RARITIES, RARITY_KEYS, sharedSlotOdds } from '@pixpedia/shared';
 import { api, type OpenResult, type PackType, type PacksResponse } from '../api';
 import { HomePack } from '../components/HomePack';
 import { useSession } from '../session';
@@ -43,6 +43,7 @@ function Countdown() {
 
 /** Taux de drop publiés (spec §5.4). */
 function DropRates({ pack }: { pack: PackType }) {
+  const shared = sharedSlotOdds(pack.odds);
   return (
     <details className="panel rates">
       <summary>Taux de drop du {pack.name.toLowerCase()}</summary>
@@ -57,9 +58,9 @@ function DropRates({ pack }: { pack: PackType }) {
             </tr>
           </thead>
           <tbody>
-            {pack.odds.map((slot, i) => (
+            {(shared ? [shared] : pack.odds).map((slot, i) => (
               <tr key={i}>
-                <td>{i + 1}</td>
+                <td>{shared ? 'Chaque carte' : i + 1}</td>
                 {[...RARITY_KEYS].reverse().map((r) => (
                   <td key={r}>{slot[r] ? `${slot[r]} %` : '·'}</td>
                 ))}
@@ -69,9 +70,10 @@ function DropRates({ pack }: { pack: PackType }) {
         </table>
       </div>
       <p className="muted small">
-        Après 10 packs sans Boss ou mieux, la 5e carte du pack suivant est au moins Boss. Finitions
-        indépendantes : holo 1 sur {Math.round(1 / pack.finishOdds.holo)}, full art 1 sur{' '}
-        {Math.round(1 / pack.finishOdds.fullart)}.
+        Le pack standard ne contient que des jeux connus ; les autres se trouvent dans les packs de
+        la boutique. Après 10 packs sans Boss ou mieux, la 5e carte du pack suivant est au moins
+        Boss. Finitions indépendantes : holo 1 sur {Math.round(1 / pack.finishOdds.holo)}, full art
+        1 sur {Math.round(1 / pack.finishOdds.fullart)}.
       </p>
     </details>
   );

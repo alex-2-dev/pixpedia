@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  DEFAULT_PACK_ODDS,
+  CLASSIC_PACK_ODDS,
   formatChance,
   perCardChance,
   type Rarity,
@@ -69,7 +69,7 @@ export function OpenPack() {
   const [last, setLast] = useState<OpenResult | null>(null);
   const [pack, setPack] = useState<{ name: string; odds: SlotOdds[] }>({
     name: 'Pack',
-    odds: DEFAULT_PACK_ODDS,
+    odds: CLASSIC_PACK_ODDS,
   });
 
   useEffect(() => {

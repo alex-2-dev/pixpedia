@@ -1,3 +1,4 @@
+import { ECONOMY_DEFAULTS } from './economy';
 import { z } from 'zod';
 import { RARITY_KEYS, rarityRank, type Rarity } from './constants';
 
@@ -10,6 +11,10 @@ export type SlotOdds = Partial<Record<Rarity, number>>;
 /**
  * Taux de drop du pack standard (spec §5.4, raretés Pixpedia).
  * Stockés en base dans `pack_types.odds` : ces valeurs ne sont que celles de départ.
+ */
+/**
+ * Taux par emplacement de la phase 2. Remplacés en jeu par les taux par carte
+ * (`CLASSIC_PACK_ODDS`, lot 1) ; gardés comme valeurs de test.
  */
 export const DEFAULT_PACK_ODDS: SlotOdds[] = [
   { starter: 75, bonus: 22, combo: 3 },
@@ -67,4 +72,18 @@ export function lowerRarity(rarity: Rarity): Rarity | null {
 /** Ce pack compte-t-il pour remettre la garantie à zéro (une carte Boss ou mieux) ? */
 export function resetsPity(rarities: readonly Rarity[]): boolean {
   return rarities.some((r) => rarityRank(r) >= rarityRank(PITY_MIN_RARITY));
+}
+
+/** Les 5 emplacements d'un pack avec les mêmes taux par carte. */
+export function perCardSlots(odds: Partial<Record<Rarity, number>>): SlotOdds[] {
+  return Array.from({ length: PACK_SIZE }, () => ({ ...odds }));
+}
+
+/** Pack de base (spec §5.4 v1.10, §26.5) : taux par carte de `classicPack.odds`. */
+export const CLASSIC_PACK_ODDS: SlotOdds[] = perCardSlots(ECONOMY_DEFAULTS['classicPack.odds']);
+
+/** Taux communs aux 5 cartes, ou `null` si les emplacements diffèrent (affichage). */
+export function sharedSlotOdds(odds: readonly SlotOdds[]): SlotOdds | null {
+  const key = (o: SlotOdds) => JSON.stringify(RARITY_KEYS.map((r) => o[r] ?? 0));
+  return odds.length && odds.every((o) => key(o) === key(odds[0]!)) ? odds[0]! : null;
 }

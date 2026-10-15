@@ -83,9 +83,11 @@ test('back-office : invitations et équilibrage (compte admin de dev)', async ({
     page.getByRole('heading', { name: 'Taux de drop par emplacement (%)' }),
   ).toBeVisible();
   const cell = page.getByLabel('Carte 1, Starter');
-  await cell.fill('70');
+  // Taux en vigueur, quels qu'ils soient : un total différent de 100 % bloque l'enregistrement.
+  const current = await cell.inputValue();
+  await cell.fill(String(Number(current) - 5));
   await expect(page.getByRole('button', { name: 'Enregistrer les taux' })).toBeDisabled();
-  await cell.fill('75');
+  await cell.fill(current);
   await expect(page.getByRole('button', { name: 'Enregistrer les taux' })).toBeEnabled();
   await page.screenshot({ path: 'captures/admin-stats.png', fullPage: true });
 });

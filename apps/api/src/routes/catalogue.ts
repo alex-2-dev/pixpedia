@@ -47,7 +47,7 @@ export const catalogueRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db 
       from cards c
       join games g on g.id = c.game_id
       where c.series_id = (select id from series order by id desc limit 1)
-        and g.status = 'eligible' ${search} ${rarity}
+        and g.status = 'eligible' and g.edition_parent_id is null ${search} ${rarity}
       order by ${order}
       limit ${pageSize} offset ${(page - 1) * pageSize}
     `);

@@ -1,98 +1,196 @@
 import { maxRarity, type Rarity } from './constants';
-import { DEFAULT_CONFIDENCE, catalogueMean, prestigeScore } from './prestige';
+import { DEFAULT_CONFIDENCE, catalogueMean, weightedRating } from './prestige';
 
-/** Palier en percentile des jeux notés d'une décennie, du plus prestigieux au moins prestigieux. */
+/**
+ * Rareté v2 (spec §5.2 et §26.4, décisions du 15/10/2026) : une carte est rare si son jeu est à
+ * la fois **bon** (note fiabilisée) et **connu** (votes et popularité IGDB), comparé aux jeux
+ * de **son année** (groupes d'années avant 1990). Calculée à chaque série, figée à la S1.
+ *
+ * - Jeu « connu » : assez de votes, ou assez populaire, et une description. Seuls les jeux
+ *   connus sortent du pack de base ; les autres restent des cartes Starter (sets, boutique).
+ * - Notoriété (0 à 1) : moitié votes (échelle log), moitié popularité (échelle log).
+ * - Paliers en part des jeux connus du groupe, avec un nombre de votes minimum : un jeu qui ne
+ *   l'atteint pas descend au palier qu'il atteint.
+ */
+
 export interface RarityTier {
   rarity: Exclude<Rarity, 'starter' | 'bonus'>;
-  /** Part des jeux notés de la décennie, ex. 0.005 = 0,5 %. */
+  /** Part des jeux connus du groupe d'années, ex. 0.01 = 1 %. */
   share: number;
-  /** Minimum par décennie (spec §5.2). */
-  minPerDecade: number;
-  /** Le minimum ne peut pas dépasser cette part de la décennie (petites décennies). */
-  minCapShare: number;
+  /** Places garanties par groupe (si les votes le permettent). */
+  minPerGroup: number;
+  /** Votes minimum pour ce palier. */
+  minVotes: number;
 }
 
-/** Réglages enregistrés dans `series.rarity_params`. */
+export interface PopularityWeights {
+  played: number;
+  wantToPlay: number;
+  visits: number;
+  playing: number;
+}
+
+/** Réglages enregistrés dans `series.rarity_params` (versionnés avec la série). */
 export interface RarityParams {
+  version: 2;
+  /** Seuil de confiance `m` de la note fiabilisée. */
   confidence: number;
+  popularityWeights: PopularityWeights;
+  known: { minVotes: number; minPopularity: number };
+  /** Notoriété : part des votes (le reste vient de la popularité), votes au maximum de l'échelle. */
+  notoriety: { votesWeight: number; votesCap: number };
+  /** Une année par groupe à partir de `yearlyFrom` ; avant, des groupes fixes. */
+  groups: { yearlyFrom: number; early: { from: number | null; to: number }[] };
   tiers: RarityTier[];
+  /** Part des jeux connus en Bonus (après les paliers) ; le reste des connus est Starter. */
+  bonusShare: number;
 }
 
 export const DEFAULT_RARITY_PARAMS: RarityParams = {
+  version: 2,
   confidence: DEFAULT_CONFIDENCE,
+  popularityWeights: { played: 0.5, wantToPlay: 0.25, visits: 0.15, playing: 0.1 },
+  known: { minVotes: 20, minPopularity: 55 },
+  notoriety: { votesWeight: 0.5, votesCap: 6000 },
+  groups: {
+    yearlyFrom: 1990,
+    early: [
+      { from: null, to: 1984 },
+      { from: 1985, to: 1989 },
+    ],
+  },
   tiers: [
-    { rarity: 'hof', share: 0.005, minPerDecade: 10, minCapShare: 0.05 },
-    { rarity: 'final', share: 0.02, minPerDecade: 60, minCapShare: 0.15 },
-    { rarity: 'boss', share: 0.04, minPerDecade: 0, minCapShare: 0 },
-    { rarity: 'combo', share: 0.1, minPerDecade: 0, minCapShare: 0 },
+    { rarity: 'hof', share: 0.01, minPerGroup: 3, minVotes: 120 },
+    { rarity: 'final', share: 0.03, minPerGroup: 0, minVotes: 60 },
+    { rarity: 'boss', share: 0.06, minPerGroup: 0, minVotes: 30 },
+    { rarity: 'combo', share: 0.145, minPerGroup: 0, minVotes: 15 },
   ],
+  bonusShare: 0.375,
 };
+
+export interface Popularity {
+  played: number | null;
+  wantToPlay: number | null;
+  visits: number | null;
+  playing: number | null;
+}
 
 export interface RarityInput {
   id: number;
-  decade: number;
+  year: number;
   /** `total_rating`, `null` si non noté. */
   rating: number | null;
   votes: number;
+  popularity: Popularity;
+  hasSummary: boolean;
 }
 
 export interface RarityResult {
   rarity: Rarity;
   /** Score de prestige au moment du calcul (`cards.score_at_print`). */
   score: number;
+  isKnown: boolean;
+  /** Popularité en rang, 0 à 100 (critère « connu »). */
+  popularityRank: number;
 }
 
-function isRated(g: RarityInput): g is RarityInput & { rating: number } {
-  return g.rating !== null && g.votes > 0;
-}
+const KINDS = ['played', 'wantToPlay', 'visits', 'playing'] as const;
 
-/** Nombre de places d'un palier dans une décennie de `n` jeux notés. */
-export function tierSize(tier: RarityTier, n: number): number {
-  const effectiveMin = Math.min(tier.minPerDecade, Math.floor(n * tier.minCapShare));
-  return Math.max(Math.round(n * tier.share), effectiveMin);
+/** Groupe d'années d'un jeu (clé stable, ex. « 2011 », « 1985-1989 », « -1984 »). */
+export function yearGroup(year: number, groups: RarityParams['groups']): string {
+  if (year >= groups.yearlyFrom) return String(year);
+  for (const g of groups.early) {
+    if ((g.from === null || year >= g.from) && year <= g.to) return `${g.from ?? ''}-${g.to}`;
+  }
+  return `-${groups.yearlyFrom - 1}`;
 }
 
 /**
- * Attribue une rareté à chaque jeu (spec §5.2, raretés Pixpedia) :
- * - sans note → Starter ;
- * - sinon classement par décennie selon le score de prestige, paliers en percentile ;
- * - `overrides` impose une rareté minimale, en plus des quotas.
+ * Rang en centile (0 à 1) parmi les valeurs non nulles ; 0 pour une valeur nulle ou absente.
+ * Les ex æquo ont le même rang.
+ */
+export function nonZeroPercentRanks(values: readonly (number | null)[]): number[] {
+  const present = values
+    .map((v, i) => ({ v: v ?? 0, i }))
+    .filter((x) => x.v > 0)
+    .sort((a, b) => a.v - b.v);
+  const out = values.map(() => 0);
+  const n = present.length;
+  for (let k = 0; k < n; k++) {
+    const first = k > 0 && present[k - 1]!.v === present[k]!.v ? out[present[k - 1]!.i]! : null;
+    out[present[k]!.i] = first ?? (n > 1 ? k / (n - 1) : 1);
+  }
+  return out;
+}
+
+/**
+ * Attribue rareté, score et statut « connu » à chaque jeu (une famille d'éditions = une
+ * entrée, votes et popularité déjà additionnés). `overrides` impose une rareté minimale.
  */
 export function assignRarities(
   games: readonly RarityInput[],
   params: RarityParams = DEFAULT_RARITY_PARAMS,
   overrides: ReadonlyMap<number, Rarity> = new Map(),
 ): Map<number, RarityResult> {
-  const rated = games.filter(isRated);
-  const mean = catalogueMean(rated.map((g) => g.rating));
+  const mean = catalogueMean(
+    games.filter((g) => g.rating !== null && g.votes > 0).map((g) => g.rating as number),
+  );
+  const w = params.popularityWeights;
+
+  // Popularité en rang (critère « connu ») et sur échelle réelle (notoriété).
+  const ranks = Object.fromEntries(
+    KINDS.map((k) => [k, nonZeroPercentRanks(games.map((g) => g.popularity[k]))]),
+  ) as Record<(typeof KINDS)[number], number[]>;
+  const maxLog = Object.fromEntries(
+    // Pas de Math.max(...tableau) : 200 000 arguments dépassent la pile d'appels.
+    KINDS.map((k) => [k, games.reduce((m, g) => Math.max(m, logScale(g.popularity[k])), 1e-9)]),
+  ) as Record<(typeof KINDS)[number], number>;
+  const votesMaxLog = Math.log1p(params.notoriety.votesCap);
+
   const result = new Map<number, RarityResult>();
+  const groups = new Map<string, { id: number; votes: number; score: number }[]>();
 
-  const byDecade = new Map<number, { id: number; votes: number; score: number }[]>();
-  for (const g of games) {
-    if (!isRated(g)) {
-      result.set(g.id, { rarity: 'starter', score: 0 });
-      continue;
-    }
-    const score = prestigeScore(g.rating, g.votes, mean, params.confidence);
-    let bucket = byDecade.get(g.decade);
-    if (!bucket) byDecade.set(g.decade, (bucket = []));
+  games.forEach((g, i) => {
+    const popularityRank = 100 * KINDS.reduce((a, k) => a + w[k] * ranks[k][i]!, 0);
+    const popularityScale = KINDS.reduce(
+      (a, k) => a + w[k] * (logScale(g.popularity[k]) / maxLog[k]),
+      0,
+    );
+    const isKnown =
+      g.hasSummary &&
+      (g.votes >= params.known.minVotes || popularityRank >= params.known.minPopularity);
+    const notoriety =
+      params.notoriety.votesWeight * Math.min(1, Math.log1p(g.votes) / votesMaxLog) +
+      (1 - params.notoriety.votesWeight) * popularityScale;
+    const rating =
+      g.rating !== null && g.votes > 0
+        ? weightedRating(g.rating, g.votes, mean, params.confidence)
+        : mean;
+    const score = rating * notoriety;
+    result.set(g.id, { rarity: 'starter', score, isKnown, popularityRank });
+    if (!isKnown) return;
+    const key = yearGroup(g.year, params.groups);
+    let bucket = groups.get(key);
+    if (!bucket) groups.set(key, (bucket = []));
     bucket.push({ id: g.id, votes: g.votes, score });
-  }
+  });
 
-  for (const bucket of byDecade.values()) {
+  for (const bucket of groups.values()) {
     bucket.sort((a, b) => b.score - a.score || b.votes - a.votes || a.id - b.id);
-    let cursor = 0;
-    for (const tier of params.tiers) {
-      const end = Math.min(bucket.length, cursor + tierSize(tier, bucket.length));
-      for (; cursor < end; cursor++) {
-        const g = bucket[cursor]!;
-        result.set(g.id, { rarity: tier.rarity, score: g.score });
-      }
-    }
-    for (; cursor < bucket.length; cursor++) {
-      const g = bucket[cursor]!;
-      result.set(g.id, { rarity: 'bonus', score: g.score });
-    }
+    const n = bucket.length;
+    // Fin (exclue) de chaque palier dans le classement, places garanties comprises.
+    let cumulative = 0;
+    const ends = params.tiers.map((t) => {
+      cumulative += t.share;
+      // Arrondi au-dessus : une grande année (2011 : 4,39 places) n'en perd pas une.
+      // `1e-9` évite qu'une imprécision de calcul (10,000000001) ajoute une place de trop.
+      return Math.max(Math.ceil(n * cumulative - 1e-9), t.minPerGroup);
+    });
+    const bonusEnd = Math.round(n * (cumulative + params.bonusShare));
+    bucket.forEach((g, pos) => {
+      const tier = params.tiers.find((t, k) => pos < ends[k]! && g.votes >= t.minVotes);
+      result.get(g.id)!.rarity = tier ? tier.rarity : pos < bonusEnd ? 'bonus' : 'starter';
+    });
   }
 
   for (const [id, minRarity] of overrides) {
@@ -100,4 +198,9 @@ export function assignRarities(
     if (current) current.rarity = maxRarity(current.rarity, minRarity);
   }
   return result;
+}
+
+/** Échelle logarithmique d'une part de popularité IGDB (valeurs autour de 1e-6 à 1e-2). */
+function logScale(v: number | null): number {
+  return v && v > 0 ? Math.log1p(v * 1e6) : 0;
 }
