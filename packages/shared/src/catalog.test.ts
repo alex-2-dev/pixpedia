@@ -87,7 +87,7 @@ describe('classifyGame : quarantaine', () => {
 describe("classifyGame : critères d'inclusion", () => {
   it.each([
     [{ gameType: 13 }, 'inclusion:game_type'],
-    [{ gameType: 11 }, 'inclusion:game_type'],
+    [{ gameType: 11 }, 'edition:port'],
     [{ gameType: null }, 'inclusion:game_type'],
     [{ firstReleaseDate: null }, 'inclusion:no_release_date'],
     [{ firstReleaseDate: new Date('2027-01-01T00:00:00Z') }, 'inclusion:unreleased'],
@@ -95,6 +95,15 @@ describe("classifyGame : critères d'inclusion", () => {
     [{ hasOfficialPlatform: false }, 'inclusion:platform'],
   ] as const)('%o → %s', (patch, reason) => {
     expect(classify(patch)).toEqual({ status: 'excluded', reason });
+  });
+
+  it('un portage garde les filtres de contenu mais ne devient jamais une carte', () => {
+    expect(classify({ gameType: 11, themeSlugs: ['erotic'] }).reason).toBe('content:erotic_theme');
+    expect(classify({ gameType: 11, name: 'Hentai Quest' }).status).toBe('quarantine');
+    expect(classify({ gameType: 11, name: 'Hentai Quest', moderation: 'approved' })).toEqual({
+      status: 'excluded',
+      reason: 'edition:port',
+    });
   });
 
   it("l'exclusion de contenu passe avant l'inclusion", () => {

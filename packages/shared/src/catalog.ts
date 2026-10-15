@@ -7,6 +7,14 @@ import type { GameStatus } from './constants';
  */
 export const INCLUDED_GAME_TYPES = [0, 1, 2, 4, 8, 9] as const;
 
+/**
+ * Portages (11) : importés pour servir d'éditions de la carte d'origine (spec §3.3 bis), jamais
+ * des cartes. Un portage qui passe tous les filtres est classé `excluded` / `edition:port`.
+ */
+export const PORT_GAME_TYPE = 11;
+/** Types demandés à IGDB à l'import complet : cartes possibles et portages. */
+export const IMPORTED_GAME_TYPES = [...INCLUDED_GAME_TYPES, PORT_GAME_TYPE] as const;
+
 /** Contenus additionnels : DLC (1), extension (2), extension autonome (4). */
 export const DLC_GAME_TYPE = 1;
 export const ADDON_GAME_TYPES = [1, 2, 4] as const;
@@ -177,12 +185,20 @@ export function findExplicitTag(tag: string): string | null {
  * Principe de prudence : en cas de doute, quarantaine.
  */
 export function classifyGame(game: ClassifyInput, now: Date = new Date()): Classification {
+  const result = classifyCard(game, now);
+  // Un portage propre sert d'édition, sans devenir une carte.
+  return game.gameType === PORT_GAME_TYPE && result.status === 'eligible'
+    ? { status: 'excluded', reason: 'edition:port' }
+    : result;
+}
+
+function classifyCard(game: ClassifyInput, now: Date): Classification {
   if (game.isBlocked) return { status: 'excluded', reason: 'content:blocked' };
   if (game.themeSlugs.includes('erotic'))
     return { status: 'excluded', reason: 'content:erotic_theme' };
   if (game.esrbAdultsOnly) return { status: 'excluded', reason: 'content:esrb_adults_only' };
 
-  if (game.gameType === null || !(INCLUDED_GAME_TYPES as readonly number[]).includes(game.gameType))
+  if (game.gameType === null || !(IMPORTED_GAME_TYPES as readonly number[]).includes(game.gameType))
     return { status: 'excluded', reason: 'inclusion:game_type' };
   if (!game.firstReleaseDate) return { status: 'excluded', reason: 'inclusion:no_release_date' };
   if (game.firstReleaseDate.getTime() > now.getTime())

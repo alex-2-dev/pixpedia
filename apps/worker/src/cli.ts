@@ -7,6 +7,7 @@ import { reclassifyFromDb, runImport } from './import';
 import { loadReferenceData } from './references';
 import { rebuildShopPacks } from './pool';
 import { probe } from './probe';
+import { refreshPopularity } from './popularity';
 import { formatReport, emptyReport } from './report';
 import { buildJobs } from './jobs';
 import { createScheduler, runSchedulerLoop } from './scheduler';
@@ -21,6 +22,7 @@ const USAGE = `Usage : cli <commande> [options]
                                 Import complet du catalogue (pagination par id)
   sync [--no-series]            Synchronisation incrémentale (updated_at)
   series [--code S0]            Recalcule une série brouillon (rareté + stats figées)
+  popularity                    Télécharge la popularité IGDB (vues, envie, joueurs) de tous les jeux
   shop                          Régénère les packs de la boutique (un par set assez grand)
   reclassify                    Reclasse la quarantaine et les jeux sortis, sans appeler IGDB
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
@@ -128,6 +130,9 @@ async function main(): Promise<void> {
         await scheduler.runJob(job, scheduler.nowFor(job), values['dry-run']);
         break;
       }
+      case 'popularity':
+        await refreshPopularity(db, makeIgdb(), log);
+        break;
       case 'reclassify': {
         const n = await reclassifyFromDb(db, await loadReferenceData(db));
         log(`${n} jeux reclassés (quarantaine et sorties passées).`);

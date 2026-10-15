@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { syncRuns, type Db } from '@pixpedia/db';
-import { INCLUDED_GAME_TYPES, classifyGame } from '@pixpedia/shared';
+import { IMPORTED_GAME_TYPES, classifyGame } from '@pixpedia/shared';
 import type { IgdbClient } from './igdb/client';
 import { GAME_FIELDS, type IgdbGame, type IgdbTimeToBeat } from './igdb/types';
 import { baseVotesOf, normalizeGame, type ReferenceData } from './normalize';
@@ -29,7 +29,7 @@ export function gamesWhere(
   kind: RunOptions['kind'],
   afterId: number,
   since: Date | null,
-  gameTypes: readonly number[] = INCLUDED_GAME_TYPES,
+  gameTypes: readonly number[] = IMPORTED_GAME_TYPES,
 ): string {
   if (kind === 'incremental') {
     // En incrémental on prend tout ce qui a bougé, pour pouvoir aussi exclure un jeu.

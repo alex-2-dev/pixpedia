@@ -62,6 +62,19 @@ export const games = pgTable(
     gameType: smallint('game_type'),
     /** Jeu principal d'un DLC ou d'une extension (id IGDB, pas de clé étrangère : il peut manquer). */
     parentGameId: integer('parent_game_id'),
+    /** Version d'un autre jeu (édition GOTY, version régionale…), `version_parent` IGDB. */
+    versionParentId: integer('version_parent_id'),
+    /** Joueurs qui suivent un jeu avant sa sortie (IGDB `hypes`). */
+    hypes: integer('hypes').notNull().default(0),
+    /**
+     * Popularité IGDB (`popularity_primitives`, part relative du total, rafraîchie chaque
+     * semaine) : vues de la page, « veulent y jouer », « y jouent », « y ont joué ».
+     */
+    popVisits: real('pop_visits'),
+    popWantToPlay: real('pop_want_to_play'),
+    popPlaying: real('pop_playing'),
+    popPlayed: real('pop_played'),
+    popularityAt: timestamptz('popularity_at'),
     totalRating: real('total_rating'),
     totalRatingCount: integer('total_rating_count').notNull().default(0),
     timeToBeatSec: integer('time_to_beat_sec'),
@@ -177,6 +190,49 @@ export const gameFranchises = pgTable(
   (t) => [
     primaryKey({ columns: [t.gameId, t.franchiseId] }),
     index('game_franchises_franchise_idx').on(t.franchiseId),
+  ],
+);
+
+/** Collections IGDB (séries de jeux : « Mario Kart », « Final Fantasy »…), critère « jeu connu ». */
+export const collections = pgTable('collections', {
+  id: integer('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull(),
+});
+
+export const gameCollections = pgTable(
+  'game_collections',
+  {
+    gameId: integer('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    collectionId: integer('collection_id')
+      .notNull()
+      .references(() => collections.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.collectionId] }),
+    index('game_collections_collection_idx').on(t.collectionId),
+  ],
+);
+
+/**
+ * Versions d'un jeu d'origine (spec §3.3 bis) : remakes, remasters et portages listés par IGDB
+ * sur le jeu d'origine. Sans clé étrangère : la version peut arriver avant l'original, ou être
+ * exclue. Remplacé à chaque import de l'original. Sert à fusionner les éditions (lot 1).
+ */
+export const gameVersions = pgTable(
+  'game_versions',
+  {
+    parentId: integer('parent_id').notNull(),
+    childId: integer('child_id').notNull(),
+    /** remake | remaster | port */
+    kind: text('kind').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.parentId, t.childId, t.kind] }),
+    index('game_versions_child_idx').on(t.childId),
+    check('game_versions_kind_check', sql`${t.kind} in ('remake', 'remaster', 'port')`),
   ],
 );
 

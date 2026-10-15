@@ -41,6 +41,8 @@ export interface GameRecord {
     coverImageId: string | null;
     gameType: number | null;
     parentGameId: number | null;
+    versionParentId: number | null;
+    hypes: number;
     totalRating: number | null;
     totalRatingCount: number;
     timeToBeatSec: number | null;
@@ -58,6 +60,9 @@ export interface GameRecord {
   themeIds: number[];
   companies: { id: number; name: string; slug: string; role: 'developer' | 'publisher' }[];
   franchises: { id: number; name: string; slug: string }[];
+  collections: { id: number; name: string; slug: string }[];
+  /** Remakes, remasters et portages de ce jeu (il en est l'original). */
+  versions: { childId: number; kind: 'remake' | 'remaster' | 'port' }[];
 }
 
 const slugify = (s: string) =>
@@ -129,6 +134,21 @@ export function normalizeGame(
     if (f?.name) franchises.set(f.id, { id: f.id, name: f.name, slug: f.slug ?? slugify(f.name) });
   }
 
+  const collections = new Map<number, GameRecord['collections'][number]>();
+  for (const c of g.collections ?? []) {
+    if (c?.name) collections.set(c.id, { id: c.id, name: c.name, slug: c.slug ?? slugify(c.name) });
+  }
+  const versions = new Map<string, GameRecord['versions'][number]>();
+  for (const [kind, ids] of [
+    ['remake', g.remakes],
+    ['remaster', g.remasters],
+    ['port', g.ports],
+  ] as const) {
+    for (const childId of ids ?? []) {
+      if (childId !== g.id) versions.set(`${kind}-${childId}`, { childId, kind });
+    }
+  }
+
   return {
     row: {
       id: g.id,
@@ -140,6 +160,8 @@ export function normalizeGame(
       coverImageId: g.cover?.image_id ?? null,
       gameType: g.game_type ?? null,
       parentGameId: g.parent_game ?? null,
+      versionParentId: g.version_parent ?? null,
+      hypes: g.hypes ?? 0,
       totalRating: g.total_rating ?? null,
       totalRatingCount,
       timeToBeatSec: timeToBeatSec && timeToBeatSec > 0 ? Math.round(timeToBeatSec) : null,
@@ -157,5 +179,7 @@ export function normalizeGame(
     themeIds,
     companies: [...companies.values()],
     franchises: [...franchises.values()],
+    collections: [...collections.values()],
+    versions: [...versions.values()],
   };
 }

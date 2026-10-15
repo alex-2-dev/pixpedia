@@ -1,7 +1,10 @@
 import { inArray, sql } from 'drizzle-orm';
 import {
+  collections,
   companies,
   franchises,
+  gameCollections,
+  gameVersions,
   gameCompanies,
   gameFranchises,
   gameGenres,
@@ -40,6 +43,8 @@ export async function upsertGames(db: Db, records: GameRecord[]): Promise<Upsert
           coverImageId: sql`excluded.cover_image_id`,
           gameType: sql`excluded.game_type`,
           parentGameId: sql`excluded.parent_game_id`,
+          versionParentId: sql`excluded.version_parent_id`,
+          hypes: sql`excluded.hypes`,
           totalRating: sql`excluded.total_rating`,
           totalRatingCount: sql`excluded.total_rating_count`,
           timeToBeatSec: sql`excluded.time_to_beat_sec`,
@@ -62,6 +67,8 @@ export async function upsertGames(db: Db, records: GameRecord[]): Promise<Upsert
     await tx.delete(gameThemes).where(inArray(gameThemes.gameId, ids));
     await tx.delete(gameCompanies).where(inArray(gameCompanies.gameId, ids));
     await tx.delete(gameFranchises).where(inArray(gameFranchises.gameId, ids));
+    await tx.delete(gameCollections).where(inArray(gameCollections.gameId, ids));
+    await tx.delete(gameVersions).where(inArray(gameVersions.parentId, ids));
 
     const plat = records.flatMap((r) =>
       r.platformIds.map((platformId) => ({ gameId: r.row.id, platformId })),
@@ -106,6 +113,25 @@ export async function upsertGames(db: Db, records: GameRecord[]): Promise<Upsert
       r.franchises.map((f) => ({ gameId: r.row.id, franchiseId: f.id })),
     );
     if (gf.length) await tx.insert(gameFranchises).values(gf).onConflictDoNothing();
+
+    const cols = new Map(records.flatMap((r) => r.collections.map((c) => [c.id, c] as const)));
+    if (cols.size) {
+      await tx
+        .insert(collections)
+        .values([...cols.values()])
+        .onConflictDoUpdate({
+          target: collections.id,
+          set: { name: sql`excluded.name`, slug: sql`excluded.slug` },
+        });
+    }
+    const gcol = records.flatMap((r) =>
+      r.collections.map((c) => ({ gameId: r.row.id, collectionId: c.id })),
+    );
+    if (gcol.length) await tx.insert(gameCollections).values(gcol).onConflictDoNothing();
+    const vers = records.flatMap((r) =>
+      r.versions.map((v) => ({ parentId: r.row.id, childId: v.childId, kind: v.kind })),
+    );
+    if (vers.length) await tx.insert(gameVersions).values(vers).onConflictDoNothing();
 
     const added = rows.filter((r) => r.inserted).length;
     return { added, updated: rows.length - added };

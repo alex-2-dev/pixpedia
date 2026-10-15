@@ -1,6 +1,7 @@
 import { hasIgdbCredentials } from './config';
 import type { IgdbClient } from './igdb/client';
 import { runImport } from './import';
+import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
 
 /**
@@ -11,7 +12,8 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
   return [
     {
       name: 'igdb-sync',
-      description: 'Synchronisation incrémentale du catalogue IGDB, puis recalcul de la série',
+      description:
+        'Synchronisation incrémentale du catalogue IGDB (popularité chaque semaine), puis recalcul de la série',
       clock: 'real',
       // Décalée entre dev et prod pour ne jamais dépasser 4 requêtes/s à deux (UTC).
       schedule: { kind: 'dailyUtc', hour: Number(process.env.WORKER_SYNC_HOUR ?? 4) },
@@ -23,11 +25,14 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
           return 'skipped';
         }
         if (dryRun) return { dryRun: true, message: 'Aucun appel à IGDB à sec.' };
-        await runImport(db, opts.makeIgdb(), {
-          kind: 'incremental',
-          seriesCode: opts.seriesCode,
-          log,
-        });
+        const igdb = opts.makeIgdb();
+        // Popularité une fois par semaine, dans le même créneau que la sync : dev et prod ne
+        // dépassent jamais le débit IGDB à eux deux.
+        const popularity = (await popularityIsStale(db))
+          ? await refreshPopularity(db, igdb, log)
+          : null;
+        await runImport(db, igdb, { kind: 'incremental', seriesCode: opts.seriesCode, log });
+        return popularity ? { popularity } : undefined;
       },
     },
   ];

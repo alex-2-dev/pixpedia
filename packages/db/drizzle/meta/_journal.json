@@ -155,6 +155,13 @@
       "when": 1792052874680,
       "tag": "0021_job_runs_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1792056745618,
+      "tag": "0022_catalogue_versions_popularity",
+      "breakpoints": true
     }
   ]
 }

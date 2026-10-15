@@ -19,6 +19,14 @@ export interface IgdbGame {
   game_type?: number;
   /** Jeu principal d'un DLC ou d'une extension. */
   parent_game?: number;
+  /** Jeu dont celui-ci est une version (édition, version régionale). */
+  version_parent?: number;
+  /** Versions listées sur le jeu d'origine (spec §3.3 bis). */
+  remakes?: number[];
+  remasters?: number[];
+  ports?: number[];
+  hypes?: number;
+  collections?: { id: number; name: string; slug?: string }[];
   total_rating?: number;
   total_rating_count?: number;
   platforms?: number[];
@@ -58,6 +66,13 @@ export const GAME_FIELDS = [
   'cover.image_id',
   'game_type',
   'parent_game',
+  'version_parent',
+  'remakes',
+  'remasters',
+  'ports',
+  'hypes',
+  'collections.name',
+  'collections.slug',
   'total_rating',
   'total_rating_count',
   'platforms',

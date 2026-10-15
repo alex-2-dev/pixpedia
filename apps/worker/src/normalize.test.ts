@@ -88,6 +88,34 @@ describe('normalizeGame', () => {
     ]);
   });
 
+  it('extrait les versions du jeu d’origine, les collections et les hypes', () => {
+    const r = normalizeGame(
+      {
+        ...minecraft,
+        remakes: [500],
+        remasters: [501, 501],
+        ports: [502, 121],
+        version_parent: 9,
+        hypes: 42,
+        collections: [{ id: 3, name: 'Minecraft' }],
+      },
+      refs,
+      null,
+      now,
+    );
+    expect(r.versions).toEqual([
+      { childId: 500, kind: 'remake' },
+      { childId: 501, kind: 'remaster' },
+      // Le jeu lui-même n'est jamais sa propre version.
+      { childId: 502, kind: 'port' },
+    ]);
+    expect(r.collections).toEqual([{ id: 3, name: 'Minecraft', slug: 'minecraft' }]);
+    expect(r.row).toMatchObject({ versionParentId: 9, hypes: 42 });
+    const bare = normalizeGame(minecraft, refs, null, now);
+    expect(bare.versions).toEqual([]);
+    expect(bare.row).toMatchObject({ versionParentId: null, hypes: 0 });
+  });
+
   it('ne garde que les liaisons vers des références connues', () => {
     const r = normalizeGame(minecraft, refs, null, now);
     expect(r.platformIds).toEqual([6, 999]);

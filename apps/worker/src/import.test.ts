@@ -4,7 +4,7 @@ import { gamesWhere } from './import';
 describe('gamesWhere', () => {
   it('filtre l’import complet par id, type de jeu et jaquette', () => {
     expect(gamesWhere('full', 0, null)).toBe(
-      'where id > 0 & game_type = (0,1,2,4,8,9) & cover != null',
+      'where id > 0 & game_type = (0,1,2,4,8,9,11) & cover != null',
     );
     expect(gamesWhere('full', 7, null, [1, 2, 4])).toBe(
       'where id > 7 & game_type = (1,2,4) & cover != null',
