@@ -1,7 +1,7 @@
 # TCG Jeux Vidéo — Spécification du projet
 
 > Jeu web de cartes à collectionner où **chaque carte est un jeu vidéo**.
-> Nom du projet : à définir. Version du document : 1.5 (12 octobre 2026).
+> Nom du projet : à définir. Version du document : 1.9 (14 octobre 2026).
 >
 > **Nouveautés de la v1.1 :** rareté figée par score de prestige et finitions (5.2), monétisation et marché (17), événements esport et pronostics (18), partenariats avec les boutiques (19). Les sections 1 à 16 gardent leur numérotation.
 >
@@ -12,6 +12,14 @@
 > **Nouveautés de la v1.4 :** réglementation à respecter et obligations à mettre en place sur le site (21).
 >
 > **Nouveautés de la v1.5 :** parrainage entre joueurs (22), règles d'équilibrage des combats (23).
+>
+> **Nouveautés de la v1.6 :** traduction française des descriptions de jeux (24).
+>
+> **Nouveautés de la v1.7 :** communauté, amis et clans (25).
+>
+> **Nouveautés de la v1.9 :** planificateur de saisons (26.3 quinquies) et d'événements (18.10), remise à zéro des comptes après la bêta, règles du duel 1 contre 1 en pose simultanée (23.0), tutoriel du duel et pack de combat (23.0 bis et ter), remakes fusionnés en éditions (3.3 bis), jeux récents après 6 mois, connexion Discord et Twitch, décisions tranchées en 15 et 26.11.
+>
+> **Nouveautés de la v1.8 :** saisons (packs et set de saison, passe de combat gratuit, classement, carte d'événement), économie des éclats, forge et rétention (26).
 
 ---
 
@@ -40,7 +48,9 @@
 21. [Réglementation et obligations](#21-réglementation-et-obligations)
 22. [Parrainage](#22-parrainage)
 23. [Équilibrage des combats](#23-équilibrage-des-combats)
-24. [Finitions et éditions](#24-finitions-et-éditions)
+24. [Traduction des descriptions](#24-traduction-des-descriptions)
+25. [Communauté et clans](#25-communauté-et-clans)
+26. [Saisons, économie et rétention](#26-saisons-économie-et-rétention)
 
 ---
 
@@ -130,7 +140,7 @@
 Un jeu devient une carte si **toutes** les conditions sont vraies :
 
 - [ ] C'est un jeu principal (pas un DLC, une extension, un mod, un bundle, une saison)
-- [ ] Il est sorti (date de sortie passée)
+- [ ] Il est sorti **depuis au moins 6 mois**, et a **au moins 10 notes** (`total_rating_count`) : on attend que ses notes soient stables avant de calculer sa rareté (décision du 14/10/2026)
 - [ ] Il a une jaquette
 - [ ] Il est disponible sur au moins une plateforme de la liste blanche
 - [ ] Il passe le filtre de contenu (section 4)
@@ -146,6 +156,23 @@ Un jeu devient une carte si **toutes** les conditions sont vraies :
 | Sega | Master System, Mega Drive, Saturn, Dreamcast |
 | Mobile | iOS, Android |
 | Autres historiques | Arcade, Atari, Neo Geo, Amiga (à décider) |
+
+### 3.3 bis Remakes, remasters et portages : fusionnés en éditions
+
+**Décision du 14/10/2026 :** un remake, un remaster ou un portage n'est **pas** une carte séparée. C'est une **édition** de la carte du jeu d'origine, comme les finitions.
+
+| Cas IGDB | Traitement |
+|---|---|
+| `remasters`, `remakes`, `ports`, `version_parent` | Rattachés au jeu d'origine, en éditions |
+| Le jeu d'origine n'est pas dans le catalogue (pas de jaquette, plateforme exclue…) | La version la plus ancienne éligible devient la carte principale |
+| Réédition qui change vraiment le jeu (ex. *Final Fantasy VII Remake*) | Exception possible, décidée à la main dans le back-office (`merge_override`) |
+
+Règles :
+- **Une seule carte dans le classeur et dans les sets.** On ne voit plus « Resident Evil 2 » deux fois.
+- **Rareté et stats** : celles de la meilleure version (score de prestige maximal). Elles sont calculées à l'import et figées comme les autres (§23.1).
+- **L'édition tirée** est choisie au hasard parmi les versions, en proportion de leur popularité. Elle change l'apparence de la carte : jaquette, année, plateformes, et un bandeau « REMAKE 2019 » ou « REMASTER ».
+- On garde la trace de l'édition sur l'exemplaire possédé (`edition_game_id`). Les doublons se comptent **par carte**, toutes éditions confondues.
+- Tables : `games.parent_game_id`, `games.edition_kind` (`original` | `remake` | `remaster` | `port`), plus un `merge_override` manuel.
 
 ### 3.4 Pipeline d'import
 
@@ -324,8 +351,8 @@ Indépendantes de la rareté, tirées à chaque carte obtenue :
 |---|---|
 | Normale | Le reste |
 | Holo | 1 sur 20 |
-| Full art | 1 sur 100 |
-| Édition Arène | Uniquement pendant un événement (section 18), taux défini par événement |
+| Full art | 1 sur 200 |
+| Finition d'événement | Uniquement pendant un événement (section 18) |
 
 Elles créent de la chasse même sur les Communs, sans ajouter de paliers.
 
@@ -385,40 +412,18 @@ Les taux de drop sont **publiés dans le jeu**. Toute modification ne s'applique
 
 Un pack thématique est un pack standard avec un filtre sur le pool de tirage. Il s'achète avec la monnaie du jeu (5.6).
 
-**Boutique** (14 octobre 2026) : page `/boutique`, un pack pour chaque set assez grand, créé automatiquement à chaque calcul de série (environ 350 packs). Seuil en cartes tirables : 30 pour les époques, genres, thèmes et plateformes, 50 pour les franchises, 80 pour les développeurs, 150 pour les éditeurs. Rayons : Époques, Genres, Thèmes, Plateformes, Franchises, Studios, plus « À la une » (6 packs, renouvelés chaque lundi, les mêmes pour tous). Prix selon la taille du set :
-
-| Set | Prix |
-|---|---|
-| Plus de 1 000 cartes | 75 éclats |
-| 200 à 1 000 cartes | 100 éclats |
-| Moins de 200 cartes | 150 éclats |
-
-Mêmes taux de drop que le pack standard ; payés en éclats (jamais en éclats liés), les cartes obtenues sont libres. Un pack dont le set devient trop petit est désactivé, jamais supprimé.
-
 ### 5.6 Doublons et monnaie
 
-> Mis à jour le 14 octobre 2026 : nouvelles raretés, cartes liées et disponibilité à l'échange.
+Les doublons sont comptés (`quantity`) et recyclables en **éclats** :
 
-Les doublons sont comptés par finition (`quantity`). Pour chaque doublon, le joueur choisit de le **garder** (marqué « disponible à l'échange » pour plus tard) ou de le **transformer en éclats** :
-
-| Rareté | Éclats par doublon |
+| Rareté | Éclats par doublon recyclé |
 |---|---|
-| Starter | 1 |
-| Bonus | 3 |
-| Combo | 10 |
-| Boss | 40 |
-| Boss final | 150 |
-| Hall of Fame | 500 |
-
-Règles :
-
-- Le dernier exemplaire d'une carte ne se transforme jamais.
-- Une carte **liée** (`is_bound`) donne des **éclats liés**, au même barème : une monnaie à part, jamais utilisable pour un pack (sinon une carte payée redeviendrait des cartes libres revendables, règle JONUM) et réservée au cosmétique. Elle ne peut pas être marquée pour l'échange ni vendue.
-- Une **Édition Arène** ne se recycle pas.
-- Un exemplaire marqué pour l'échange, ou engagé dans une annonce ou un échange (à venir), est verrouillé : il ne se transforme pas.
-- Les éclats ne s'achètent pas et ne se convertissent jamais en coins ni en argent.
-- Chaque transformation se fait dans une transaction SQL, tracée dans `currency_ledger` (`reason = 'recycle'`), avec une clé d'idempotence contre les doubles clics.
-- Réglage du profil, désactivé par défaut : recycler automatiquement les doublons Starter à leur révélation.
+| C | 1 |
+| U | 3 |
+| R | 10 |
+| E | 40 |
+| UR | 150 |
+| L | 500 |
 
 | Dépense | Coût de départ |
 |---|---|
@@ -773,26 +778,18 @@ BEGIN
        d. i = crypto.randomInt(1, n + 1)
        e. game_id = draw_pool[pack_type, rareté, i]
        f. si game_id déjà dans ce pack → retirer
-      g. tirer la finition : holo 1/20, full art 1/100 (section 5.2)
-  5. Déterminer is_new depuis la collection déjà révélée
+       g. tirer la finition : holo 1/20, full art 1/200 (section 5.2)
+  5. UPSERT user_cards (quantity + 1), noter is_new
   6. Mettre à jour pity_counter, packs_available ou shards
-  7. INSERT pack_openings avec le tirage complet privé et revealed_count = 0
+  7. INSERT pack_openings
 COMMIT
 ```
-
-Les cartes ne sont ajoutées à `user_cards` qu'au moment où elles sont révélées, dans la même
-transaction que l'avancement de `revealed_count`. Avant cela, elles ne sont visibles ni dans
-`/collection`, ni dans le détail des exemplaires. Une ancienne ouverture antérieure à cette règle
-est marquée entièrement révélée par migration.
 
 ### 8.4 Règles
 
 - Le hasard vient de `crypto.randomInt`, jamais de `Math.random`.
-- Le client ne choisit rien. `/packs/open` ne renvoie que l'identifiant de l'ouverture et le nombre
-  de cartes ; `/packs/openings/:id/reveal` renvoie chaque carte dans l'ordre, et
-  `/packs/openings/:id/reveal-all` révèle le reste.
-- L'animation côté front ne fait que rejouer un résultat déjà décidé ; l'état de révélation et
-  l'ajout à la collection sont atomiques côté serveur.
+- Le client ne choisit rien et ne reçoit le résultat qu'après le `COMMIT`.
+- L'animation côté front ne fait que rejouer un résultat déjà décidé.
 - `draw_pool` est reconstruite dans une transaction (ou table temporaire puis échange) pour ne jamais être vide pendant une sync.
 
 ---
@@ -938,7 +935,7 @@ PACK_REGEN_MINUTES=5
 | 7. Bêta fermée | Mise en ligne pour un petit groupe | Retours collectés, taux de drop ajustés |
 | 8. Ouverture | Lancement public | — |
 | 8 bis. Boutiques pilotes | Kit boutique, QR codes, 3 à 5 boutiques démarchées (section 19) | Inscriptions par QR code mesurées sur un mois |
-| 9. V2 | Missions, succès, échanges, combats | — |
+| 9. V2 | Missions, succès, échanges, combats, clans (25) | — |
 | 10. Événements | Packs et finitions d'événement, pronostics gratuits | Un premier événement complet joué de bout en bout |
 | 11. Prérequis de monétisation | Accord IGDB, droits sur les jaquettes, réponse de l'ANJ (section 20) | Les points de 17.7 sont levés par écrit |
 | 12. Monétisation France | Abonnement d'abord, puis coins, marché et pack abonné | Premier paiement encaissé sans litige |
@@ -950,18 +947,18 @@ PACK_REGEN_MINUTES=5
 
 | # | Question | Options |
 |---|---|---|
-| 1 | Nom du jeu et nom de domaine | À trouver |
+| 1 | Nom du jeu et nom de domaine | **Nom tranché : Pixpedia.** Nom de domaine à réserver
 | 2 | Modèle économique | **Tranché** : lancement gratuit, puis abonnement et coins pour le marché, paiements en France seulement au départ (section 17) |
 | 3 | Taille du catalogue au lancement | Tout d'un coup / une plateforme pilote puis extension |
-| 4 | Remakes, remasters, portages | Cartes séparées / fusionnés avec le jeu d'origine |
+| 4 | Remakes, remasters, portages | **Tranché** : fusionnés en éditions de la carte d'origine (3.3 bis) |
 | 5 | Plateformes historiques | Inclure arcade et micro-ordinateurs ou non |
-| 6 | Connexion | Email + mot de passe seul / ajout de Discord ou Twitch |
+| 6 | Connexion | **Tranché** : email + mot de passe, **Discord** et **Twitch** (OAuth). Un compte peut lier les trois |
 | 7 | Langue | **Tranché** : France d'abord. Textes dans des fichiers de langue dès le départ pour ajouter l'anglais ensuite |
-| 8 | Combats | V2 comme prévu / abandonnés au profit de la collection pure |
-| 9 | Jeux très récents | Inclus dès la sortie / délai pour laisser les notes se stabiliser |
+| 8 | Combats | **Tranché** : duel 1 contre 1 en pose simultanée, le deck sert de vie (23.0), en V2 |
+| 9 | Jeux très récents | **Tranché** : entrée après 6 mois et au moins 10 notes (3.3) |
 | 10 | Usage des coins payants | **Tranché** : marché entre joueurs uniquement, jamais de packs (17.2), sous réserve de la réponse de l'ANJ |
 | 11 | Poids de la note dans le score | Formule actuelle (favorise la notoriété) / note au carré (favorise la qualité) |
-| 12 | Cadence des séries | Tous les 3, 6 ou 12 mois |
+| 12 | Cadence des séries | **Tranché** : saisons de 13 semaines, 4 par an (26.3) |
 | 13 | Taxe du marché | Entre 5 et 10 % par vente |
 | 14 | Contenu de l'abonnement | Retenu à ce stade : confort de marché, vitrine, pack abonné quotidien en cartes liées (17.2). Prix à fixer |
 | 15 | Calendrier des événements | Quels 4 à 6 rendez-vous par an, sur quels genres |
@@ -969,8 +966,8 @@ PACK_REGEN_MINUTES=5
 | 17 | Cartes d'équipes | Demander l'accord des équipes ou de l'organisateur / rester sur nom en texte et design maison (18.5) |
 | 18 | Marché et joueurs étrangers | Ouvert à tous (recommandé, restreignable par configuration) / réservé aux comptes français |
 | 19 | Personne référente | Qui porte les échanges avec IGDB, l'ANJ et les impôts |
-| 20 | Âge minimum d'inscription | 15 ans (âge du consentement numérique en France) / plus jeune avec accord parental |
-| 21 | Structure qui porte le jeu | Le GIE (responsabilité personnelle des membres) / une société à responsabilité limitée le jour où le jeu encaisse |
+| 20 | Âge minimum d'inscription | **Tranché** : 15 ans |
+| 21 | Structure qui porte le jeu | **Tranché** : le GIE Alex 2 Dev. Rappel : dans un GIE, les membres répondent des dettes sur leurs biens personnels. À revoir si le jeu prend de l'ampleur (marché, abonnements) |
 
 ---
 
@@ -1077,7 +1074,7 @@ C'est le mécanisme qui permet de garder à la fois le marché et un pack dans l
 
 **Pièges à éviter** (aucun chemin détourné ne doit rendre vendable une carte liée) :
 
-- Une carte liée recyclée donne des **éclats liés**, jamais des éclats normaux : sinon l'abonné recycle, rachète un pack et obtient des cartes libres. Les éclats liés n'achètent aucun pack (cosmétique seulement).
+- Une carte liée ne se recycle pas en éclats, sinon l'abonné recycle, rachète un pack et obtient des cartes libres.
 - Une carte liée le reste pour toujours, même si l'abonnement s'arrête.
 - Exemplaires liés et libres d'une même carte sont comptés à part (`user_cards.is_bound`).
 
@@ -1373,6 +1370,72 @@ CREATE TABLE user_cosmetics (
   PRIMARY KEY (user_id, cosmetic_ref)
 );
 ```
+
+### 18.10 Planificateur d'événements (back-office)
+
+Le même principe que le planificateur de saisons (26.3 quinquies) : **préparer les événements à l'avance**, puis le jeu les ouvre, les fait tourner et les ferme **tout seul**.
+
+**Un calendrier commun**
+- Le back-office affiche **une seule frise** avec les saisons (en bandes longues) et les événements (en blocs par-dessus).
+- On voit tout de suite ce qui se superpose : un événement se déroule **pendant** une saison, et c'est normal.
+- **Alertes :**
+  - deux événements en même temps ;
+  - un événement à cheval sur deux saisons ;
+  - un événement qui tombe pendant la semaine de transition ou pendant la remise à zéro de la bêta ;
+  - un événement pas « prêt » à J−7.
+
+**Trois types d'événements**
+
+| Type | Exemple | Contenu |
+|---|---|---|
+| **Esport** (§18.2) | Worlds, Major CS, EVO | Pronostics sur les matchs, packs d'événement, cartes d'équipe, collections, Édition Arène, cosmétiques |
+| **Thématique** | Halloween (jeux d'horreur), Noël, anniversaire de Pixpedia, « semaine Nintendo » | Pack thématique temporaire (filtre sur le pool de tirage), missions d'événement, Édition Arène sur les jeux du thème, cosmétique de participation |
+| **Communautaire** | Défi « 1 million de packs ouverts », tournoi de duels Pixpedia | Objectif collectif avec une jauge globale, ou tableau de tournoi en duel, récompense pour tous les participants |
+
+**Statuts** : **brouillon → prêt → programmé → en cours → résultats → terminé**.
+
+**L'éditeur d'un événement**
+
+| Onglet | Contenu |
+|---|---|
+| Général | Type, nom, dates (ouverture, fermeture, distribution des récompenses), saison de rattachement, texte de présentation, bannière d'accueil |
+| Compétition *(esport)* | Phases (groupes, quarts, demi, finale), **matchs** avec date, heure et équipes, outsider (bonus), heure de verrouillage des pronostics = début du match. Saisie à la main, ou **import CSV/JSON**. Une API de résultats viendra plus tard (§18.8) |
+| Cartes d'équipe *(esport)* | Équipes, collections, **visuels maison** (jamais de logo officiel, §18.5), parcours mis à jour automatiquement avec les résultats |
+| Pool et missions *(thématique)* | Critères du pack temporaire (genres, franchises, plateformes), aperçu des jeux concernés, missions de l'événement |
+| Objectif *(communautaire)* | Compteur global, paliers et récompenses, ou format de tournoi (inscriptions, tableau, horaires) |
+| Récompenses | Contenu du pack d'événement, **Édition Arène** (liste des jeux possibles, toujours liée), cosmétiques par nombre de collections complétées, cosmétique de participation |
+| Économie | XP de passe par pronostic juste, bonus outsider et son plafond, limites anti-abus (§18.7). Tout est copié de l'événement précédent du même type |
+| Communication | Annonces programmées : teaser à J−7, ouverture, rappel avant chaque gros match, résultats, fin. Messages Discord et bannière d'accueil |
+
+**Passer un événement à « prêt »**
+
+Une liste de contrôle :
+- [ ] dates dans une seule saison, sans chevauchement ;
+- [ ] matchs ou pool complets ;
+- [ ] visuels de toutes les cartes d'équipe et de tous les cosmétiques envoyés ;
+- [ ] récompenses définies ;
+- [ ] annonces rédigées ;
+- [ ] **validé par 2 admins**.
+
+**Pendant l'événement**
+- **Ouverture et fermeture automatiques** aux dates prévues.
+- **Verrouillage automatique** des pronostics à l'heure de chaque match, côté serveur.
+- **Saisie des résultats** dans le back-office, avec une **double validation** : un admin saisit, un deuxième confirme. Les packs ne sont distribués qu'après la confirmation.
+- Correction d'un résultat déjà validé : seulement par un admin, journalisée. Les packs déjà ouverts restent acquis, et les joueurs lésés reçoivent la récompense manquante.
+- Match reporté ou annulé : pronostics remboursés automatiquement, avec une notification.
+- Tableau de bord en direct : participants, pronostics par match, taux de bonnes réponses, packs distribués.
+
+**Fin de l'événement**
+- Distribution automatique des cosmétiques selon les collections complétées, avec une notification et un écran de récap.
+- L'événement passe en archive consultable : on peut toujours voir ses collections et ses cartes dans son profil.
+
+**Test** : aperçu de l'événement, **bac à sable** avec horloge accélérée (le même que celui des saisons) et faux résultats, export et import JSON pour dupliquer un événement d'une année sur l'autre.
+
+**Avant la bêta** : au moins **un événement de chaque type** est préparé, et un événement esport réel est programmé pendant la S0.
+
+**Technique** :
+- tables `events` (type, statut, saison, dates, `config jsonb`), `event_matches`, `event_collections`, `event_cards`, `event_announcements (event_id, at, channel, payload)` et `event_result_validations (match_id, entered_by, confirmed_by)` ;
+- un seul job planifié gère à la fois les saisons et les événements.
 
 ### 18.9 Pour démarrer
 
@@ -1739,6 +1802,137 @@ Un job quotidien valide les parrainages en attente et distribue les récompenses
 
 Cette section fixe les règles d'équilibrage, valables quelle que soit la forme finale du combat (voir 15, décision ouverte sur le système de combat).
 
+### 23.0 Règles du duel (validées le 14/10/2026)
+
+**Le principe :** un duel **1 contre 1, presque en temps réel**. À chaque tour, les deux joueurs choisissent **en même temps et face cachée** une carte et sa position, attaque ou défense. Il n'y a **pas de points de vie de joueur** : **ta vie, c'est ton deck**. Le premier qui n'a plus de cartes perd.
+
+**Mise en place**
+
+| Élément | Valeur |
+|---|---|
+| Deck | **15 cartes**, budget de coût **40** maximum, 2 exemplaires d'un même jeu au maximum |
+| Main de départ | 4 cartes |
+| Pioche | 1 carte à chaque fois qu'on en pose une |
+| Énergie | **+2 par tour**, et on peut en garder **jusqu'à 10** |
+| Coût d'une carte | Starter 1 · Bonus 2 · Combo 3 · Boss 4 · Boss final 5 · Hall of Fame 6 |
+| Terrain | **1 carte en jeu par joueur** |
+
+**Les stats d'une carte**
+
+| Stat | Rôle |
+|---|---|
+| PV | Les points de vie de la carte. À 0, elle est détruite et perdue pour la partie |
+| ATK | Les dégâts infligés |
+| DEF | Réduit les dégâts reçus |
+| VIT | Qui frappe en premier quand les deux cartes attaquent |
+| Coût | L'énergie à payer pour poser la carte |
+
+**Un tour = 2 phases**
+
+| Phase | Durée | Ce qui se passe |
+|---|---|---|
+| 1. Pose | **10 s**, en même temps, face cachée | Le joueur dont la carte a été détruite, ou qui joue le 1er tour, **pose 1 carte** de sa main (s'il a assez d'énergie). Chaque joueur choisit la position de sa carte en jeu : **attaque** ou **défense** |
+| 2. Résultat | 3 à 4 s d'animation | Les deux cartes sont révélées en même temps, puis le combat est résolu |
+
+- **Une carte qui survit reste en jeu** pour le tour suivant, avec ses PV abîmés. Son joueur peut changer sa position.
+- **Une carte détruite** est remplacée au tour suivant.
+- **Si le temps est écoulé sans choix**, la carte en jeu garde sa position. Si le joueur n'avait pas de carte en jeu, la carte la moins chère qu'il peut payer est posée en défense.
+- **Pas assez d'énergie** pour aucune carte de sa main : le joueur passe son tour de pose, et sa carte précédente reste détruite. Il ne peut pas attaquer ce tour-là. L'adversaire qui attaque fait alors défausser 1 carte du dessus de son deck.
+
+**Résolution**
+
+| Moi | Lui | Résultat |
+|---|---|---|
+| Attaque | Attaque | **La plus rapide (VIT) frappe en premier.** Dégâts = **max(5, ATK − DEF ÷ 2)**. Si l'autre survit, elle riposte. VIT égale : les deux frappent en même temps |
+| Attaque | Défense | Je frappe, avec des dégâts réduits : **max(5, ATK − DEF)**. Le défenseur ne riposte pas |
+| Défense | Défense | **Rien ne se passe** |
+
+**Familles** (d'après le genre principal du jeu) : 6 familles en roue. Chacune fait **+20 % de dégâts** à la suivante.
+
+> Action → Stratégie → Réflexion → Tir → Course & Sport → RPG & Aventure → Action
+
+**Fin du duel**
+- **Défaite** : le joueur n'a plus aucune carte, ni en jeu, ni en main, ni dans le deck.
+- **Fatigue** : à partir du **tour 10**, chaque joueur défausse 1 carte du dessus de son deck à chaque tour. C'est ce qui empêche un duel de rester bloqué en défense.
+- **Limite de 20 tours** : ensuite, celui qui a le plus de cartes restantes (en jeu, en main et dans le deck) gagne. En cas d'égalité, on compare le total des PV restants, puis c'est un match nul.
+
+**Durée visée : 2 à 4 minutes.**
+
+**Technique**
+- **Le serveur décide de tout.** Les choix des deux joueurs sont envoyés, puis verrouillés, et ne sont révélés qu'une fois les deux reçus. Aucun choix ne transite en clair vers l'adversaire avant la révélation.
+- Les échanges passent par **WebSocket**, avec un minuteur côté serveur.
+- **Déconnexion** : la carte du joueur passe en défense. Au bout de 30 s sans reconnexion, il perd.
+- **Bots** pour les 5 premiers matchs et quand aucun adversaire n'est disponible.
+- **Replays** : chaque duel est enregistré (choix et résultats), pour l'anti-triche et le partage.
+
+**Avant la mise en ligne**
+- Simuler 100 000 duels entre bots :
+  - aucune famille au-dessus de 53 % de victoires ;
+  - l'avantage de la VIT doit rester raisonnable ;
+  - durée moyenne entre 2 et 4 minutes.
+- Bêta fermée avec 10 à 20 joueurs.
+
+### 23.0 bis Tutoriel du duel
+
+Un **tutoriel guidé contre un bot**, pour apprendre les règles en jouant.
+
+**Accès**
+- Il est **proposé automatiquement** au premier clic sur « Combat ». On peut le passer, mais il reste visible dans le menu.
+- Il est **rejouable à tout moment** : Combat → « Tutoriel ».
+- Avant d'avoir fini le tutoriel une première fois, le bouton « Duel classé » affiche « Fais le tutoriel pour gagner un pack de combat ». Le classé n'est pas bloqué pour autant.
+
+**Déroulé** (environ 4 minutes, avec un **deck de tutoriel imposé** et non les cartes du joueur, pour que le scénario soit toujours le même)
+
+| Étape | Ce qu'on apprend | Ce que fait le joueur |
+|---|---|---|
+| 1 | Les 5 stats d'une carte (PV, ATK, DEF, VIT, coût) | Il touche chaque stat sur une carte, et une bulle l'explique |
+| 2 | Le deck, c'est ta vie | Une jauge « cartes restantes » est mise en avant |
+| 3 | Pose et énergie | Il pose sa première carte (+2 d'énergie par tour) |
+| 4 | Attaque contre attaque | Les deux attaquent : sa carte, plus rapide, frappe la première et gagne |
+| 5 | Attaque contre défense | Il attaque une carte en défense : dégâts réduits, pas de riposte |
+| 6 | Défense contre défense | Rien ne se passe : on comprend l'intérêt de bluffer |
+| 7 | Carte qui survit | Sa carte reste en jeu avec ses PV abîmés, et il change sa position |
+| 8 | Familles | Il pose une carte qui a l'avantage de famille, et voit le +20 % |
+| 9 | Économiser de l'énergie | Il pose une petite carte pour pouvoir poser une grosse au tour suivant |
+| 10 | Fatigue et fin | Un tour accéléré montre la fatigue, puis le bot n'a plus de cartes : victoire |
+
+- À chaque étape, une bulle courte, la zone à toucher mise en surbrillance, et le temps de choix **désactivé**.
+- Un bouton « Passer l'étape » et un bouton « Quitter ». Si le joueur quitte en cours de route, il reprendra à la même étape.
+- **Fiches de rappel** : après le tutoriel, un bouton « ? » pendant les duels ouvre un résumé des règles en une page.
+- **Premiers vrais duels** : pendant les 3 premiers duels contre des bots, des petites astuces s'affichent (« Ta carte est plus rapide, attaque ! »).
+
+**Récompense**
+- **La première fois qu'il termine le tutoriel**, le joueur reçoit **1 pack de combat**. C'est **une seule fois par compte**, et rejouer le tutoriel ne donne plus rien.
+- Un écran de fin « Tutoriel terminé ! » s'affiche, avec l'ouverture du pack juste après.
+- Comme pour le reste du combat, les cartes sont **liées si le compte a moins de 30 jours** (23.4). C'est presque toujours le cas d'un compte qui fait le tutoriel.
+- Le tutoriel terminé est enregistré **côté serveur** (`user_progress.tutorial_duel_done_at`), pour qu'il ne soit jamais récompensé deux fois.
+
+### 23.0 ter Le pack de combat
+
+Il s'obtient par le tutoriel (une fois), par les victoires (23.4) et par les récompenses de classement. **Ses taux sont augmentés sur les hautes raretés** par rapport au pack classique :
+
+| Rareté | Pack classique | **Pack de combat** |
+|---|---|---|
+| Starter | 55 % | **40 %** |
+| Bonus | 28 % | **30 %** |
+| Combo | 12 % | **18 %** |
+| Boss | 4 % | **8,5 %** |
+| Boss final | 0,9 % | **2,8 %** |
+| Hall of Fame | 0,1 % | **0,7 %** |
+
+- 5 cartes, dont **au moins 1 Combo ou plus garantie**.
+- Il a son propre visuel (pack rouge sang, emblème d'épées croisées pixel), et l'ouverture est la même que celle des autres packs (animations de drop).
+- **Édition Combat :** toute carte sortie d'un pack de combat porte cette édition. Elle a :
+  - un cadre acier riveté avec un liseré rouge et des rayures de bataille ;
+  - un insigne d'épées croisées ;
+  - un bandeau « Gagnée en duel » ;
+  - un dos spécial, rouge et acier.
+
+  **Ses stats sont les mêmes** que la carte classique. Elle compte pour la même carte dans les sets, et un doublon se compte par édition, comme pour les finitions.
+- **Priorité des dos** quand plusieurs s'appliquent : Arène > Full art > Holo > Saison > Combat > VIP / Événement > rareté > standard. Comme toujours, c'est le dos standard qui s'affiche pendant l'ouverture des packs.
+- Il est **toujours gratuit** et ne s'achète jamais. Les taux sont affichés sur la page de transparence.
+- La limite reste celle de 23.4 : 3 packs de combat gagnés par jour au maximum.
+
 ### 23.1 Principes
 
 - **La rareté ne veut pas dire la puissance.** La rareté vient du prestige du jeu (5.2), les stats viennent de ses données. Un Starter peut avoir une très bonne ATK. Ce qui limite les cartes fortes, c'est leur **coût**.
@@ -1752,24 +1946,24 @@ Cette section fixe les règles d'équilibrage, valables quelle que soit la forme
 |---|---|---|
 | Stats en percentile | 10 à 99 | Écarts lisibles, pas de carte à 0 ni à 100 |
 | Coût par rareté | Starter 1 → Hall of Fame 6 | Les cartes rares coûtent cher dans le budget |
-| Budget d'équipe ou de deck | 10 pour 3 cartes | Impossible d'aligner que des cartes rares |
+| Budget de deck | 40 pour 15 cartes, avec une énergie de +2 par tour | Impossible d'aligner que des cartes rares, ou de les enchaîner |
 | Avantage de famille | +20 % de dégâts | Donne un vrai choix tactique au lieu du « plus fort gagne » |
 | Dégâts minimum | 5 | Une carte faible fait toujours quelque chose |
-| Premier joueur | Ne peut pas attaquer au 1er tour | Compense l'avantage de commencer |
-| Durée cible d'un match | 5 à 8 min | Assez court pour enchaîner sur mobile |
+| Pose simultanée | Les deux joueurs choisissent en même temps | Pas d'avantage à commencer |
+| Durée cible d'un match | 2 à 4 min | Assez court pour enchaîner sur mobile |
 
 ### 23.3 Matchmaking et classement
 
 - Classement Elo (ou Glicko-2), caché, qui sert à apparier les joueurs.
 - Rang visible par paliers : Bronze, Argent, Or, Platine, Diamant, Légende.
 - Les nouveaux joueurs font leurs 5 premiers matchs contre des bots, puis sont placés avec un Elo provisoire.
-- Saisons de 2 mois. En fin de saison, les rangs redescendent en partie (soft reset) et chacun reçoit des cosmétiques de profil selon le rang atteint.
+- Saisons de combat **alignées sur les saisons du jeu** (13 semaines, §26.3). En fin de saison, les rangs redescendent en partie (soft reset) et chacun reçoit des cosmétiques de profil selon le rang atteint.
 
 ### 23.4 Récompenses de victoire
 
 - 1 pack combat par victoire, plafonné à 3 par jour, pour éviter le farm.
 - Pas de récompense contre un adversaire déjà affronté plus de 2 fois dans la journée.
-- Pack combat : gratuit, aucun paiement. Point à trancher : cartes libres (plus motivant) ou liées (protège le marché contre les bots qui farment). Recommandation : libres, mais seulement pour les comptes de plus de 30 jours.
+- Pack combat : gratuit, aucun paiement. **Tranché le 14/10/2026 : cartes libres**, mais seulement pour les comptes de plus de 30 jours. Avant 30 jours, elles sont liées.
 
 ### 23.5 Suivi après lancement
 
@@ -1784,59 +1978,829 @@ Seuils d'alerte : une carte au-dessus de 55 % de victoires sur 500 matchs, une f
 
 ---
 
-## 24. Finitions et éditions
+## 24. Traduction des descriptions
 
-> Ajouté le 13 octobre 2026. Précise les finitions de la section 5.2 (Full art à 1 sur 100 et Édition Arène liée à un événement). Référence visuelle : `docs/design/pixpedia-cartes-animations.html`.
+Les descriptions des jeux (`summary` d'IGDB) arrivent en anglais. Elles sont traduites en français ; **les noms des jeux ne sont jamais traduits** (nom officiel uniquement).
 
-### 24.1 Principe
+**À faire en dernier** : après les correctifs, les doublons et le menu, une fois tout ça validé.
 
-Une finition est portée par l'**exemplaire possédé**, jamais par la carte du catalogue. Elle ne change **ni la rareté ni les stats** : c'est uniquement de l'apparence. Une même carte peut être possédée en plusieurs finitions ; les doublons se comptent par finition.
+### 24.1 Stockage
 
-| Finition | Obtention | Taux de départ | Règles |
+| Colonne | Rôle |
+|---|---|
+| `summary` | Original anglais, conservé |
+| `summary_fr` | Traduction française |
+| `summary_fr_source` | `deepl` ou `manual` |
+| `summary_fr_at` | Date de la traduction |
+| `summary_hash` | Hash du texte anglais traduit, pour ne pas retraduire s'il n'a pas changé |
+
+**Affichage :** `summary_fr` s'il existe. Sinon, l'anglais avec la mention « Description en anglais ».
+
+### 24.2 Traduction automatique par lots
+
+- Service : **DeepL API**, avec la clé `DEEPL_API_KEY` dans `.env`.
+- Le worker traduit **par ordre de popularité** (score de prestige) : cartes Combo et au-dessus d'abord, puis le reste.
+- **Avant de lancer :** calculer le volume total de caractères et estimer le coût.
+  - L'offre gratuite couvre 500 000 caractères par mois.
+  - Au-delà, l'offre payante est facturée au caractère : prix à vérifier sur le site de DeepL.
+- Respect des quotas :
+  - limite de débit ;
+  - reprise sur erreur ;
+  - pas de retraduction si le hash du texte source est inchangé.
+- Commande `pnpm worker:translate --limit 1000 --dry-run` : elle affiche le nombre de caractères et le coût estimé, sans rien traduire.
+
+### 24.3 Traduction à la demande
+
+Une carte sans `summary_fr` qui est tirée ou ouverte en fiche passe dans une **file de traduction prioritaire**.
+
+### 24.4 Correction manuelle
+
+- Le back-office permet de corriger une traduction à la main.
+- Elle passe alors en `summary_fr_source = manual` et n'est **plus jamais écrasée** par le worker, même si l'anglais change. Dans ce cas, elle est seulement signalée « à revoir ».
+
+### 24.5 International
+
+Les autres langues (spec 17.9) suivront le même modèle, avec une table `game_translations (game_id, lang, summary, source, translated_at, source_hash)` à la place de colonnes par langue. Prévoir cette table dès le départ est une option à trancher au moment du développement.
+
+---
+
+## 25. Communauté et clans
+
+### 25.1 Principe
+
+Créer du lien entre joueurs **d'abord sans texte libre** : interactions générées par le jeu ou prédéfinies, donc rien à modérer. Le texte libre (chat) arrive en dernier, limité aux clans, avec ses garde-fous.
+
+Raison : un chat ouvert impose une modération rapide (obligations d'hébergeur, §21.3), expose aux arnaques autour des échanges et aux mineurs, et demande une infra temps réel. C'est trop lourd à deux au lancement.
+
+### 25.2 Calendrier
+
+| Étape | Quand | Contenu |
+|---|---|---|
+| 1 | Bêta fermée (phase 7) | Discord officiel |
+| 2 | Lancement (phase 8) | Profils et vitrines, amis, fil d'activité, réactions prédéfinies |
+| 3 | V2 (phase 9) | Clans : codex de clan, objectifs, coffre, classement |
+| 4 | V2+ | Chat de clan, messages privés encadrés, guerres de pronostics, tournois de clans (avec les combats) |
+
+### 25.3 Discord officiel
+
+- Salons : #annonces, #drops (captures de tirages), #échanges, #pronostics, #bugs, #suggestions.
+- Modération assurée par les outils de Discord (AutoMod, bots) et des modérateurs bénévoles.
+- **Liaison de compte** Discord ↔ Pixpedia (OAuth), facultative :
+  - rôle de rang ou de clan sur le serveur ;
+  - annonce automatique des drops Hall of Fame dans #drops (événement `card_drop_hof`, déjà prévu).
+- Lien vers le Discord dans le menu et après le premier tirage.
+
+### 25.4 Profils, vitrines et amis
+
+| Fonction | Détail |
+|---|---|
+| Profil public | Pseudo, avatar pixel, titre, badges, statistiques (cartes, sets terminés, Hall of Fame), clan |
+| Vitrine | 6 cartes choisies, affichées avec leur dos spécial et leur finition |
+| Amis | Demande, acceptation, suppression, blocage. Limite de 200 amis |
+| Comparaison | « Il a 12 cartes qui te manquent / tu en as 8 qui lui manquent ». Ça prépare les échanges (V2) |
+| Confidentialité | Profil public, amis seulement ou privé. Bloquer un joueur masque tout entre les deux comptes |
+
+### 25.5 Fil d'activité et réactions
+
+- **Fil généré par le jeu**, sans texte libre. Exemples :
+  - « Pseudo a tiré un Hall of Fame » ;
+  - « Pseudo a terminé le set N64 » ;
+  - « Pseudo a rejoint le clan X » ;
+  - « Le clan X a ouvert son coffre ».
+- Trois fils : amis, clan, global. Le fil global ne montre que les événements Boss final et Hall of Fame.
+- **Réactions prédéfinies** sur les entrées du fil et les vitrines : 🔥, GG, 👑, 😱, 🫡. Une réaction par joueur et par entrée.
+- Les joueurs peuvent masquer leur activité du fil global (réglage du profil).
+
+### 25.6 Clans
+
+**Règles de base**
+
+| Élément | Valeur de départ (en config) |
+|---|---|
+| Taille | 10 à 30 membres |
+| Création | Gratuite, compte de plus de 7 jours |
+| Rôles | Chef, officiers (3 max), membres |
+| Recrutement | Ouvert, sur demande ou sur invitation |
+| Identité | Nom (modéré comme les pseudos), tag de 3-4 caractères, emblème pixel choisi dans une bibliothèque maison, description courte |
+| Changer de clan | Délai de 48 h avant de pouvoir rejoindre un autre clan, contre les allers-retours pour récupérer les coffres (validé le 14/10/2026) |
+| Chef inactif | 30 jours sans connexion : le rôle passe à l'officier le plus actif |
+
+**Codex de clan**
+- Une collection commune : une carte est « possédée par le clan » dès qu'un membre la possède.
+- Progression des sets à l'échelle du clan. Ça donne une raison de recruter des profils variés.
+- Les cartes restent à leurs propriétaires : rien n'est partagé ni transféré.
+
+**Objectifs de la semaine**
+- 3 objectifs par semaine. Exemples :
+  - « Le clan ouvre 300 packs » ;
+  - « Le clan complète le set PS1 » ;
+  - « 10 membres font 3 bons pronostics ».
+- Récompense : **coffre de clan**, que chaque membre actif ouvre pour lui. Il contient des éclats, un pack de clan et, parfois, un cosmétique de clan.
+- **Conformité JONUM :**
+  - le coffre est gratuit, jamais lié à un paiement ;
+  - les cartes du coffre sont **liées au compte** ;
+  - un membre arrivé depuis moins de 3 jours ne touche pas le coffre de la semaine.
+
+**Classement et saisons**
+- Classement mensuel des clans : objectifs remplis, progression du codex, pronostics.
+- Récompenses : uniquement des cosmétiques (bannière, cadre d'emblème, titre de clan).
+
+**Guerres de pronostics**, pendant les événements esport (§18) :
+- classement des clans selon les pronostics justes de leurs membres, en moyenne par membre actif pour ne pas avantager les gros clans ;
+- récompense : cosmétique d'événement pour le clan.
+
+**Plus tard, avec les combats (§23) :** tournois inter-clans.
+
+### 25.7 Chat
+
+| Type | Décision |
+|---|---|
+| Chat de clan | **Oui, en V2+** |
+| Messages privés | Entre amis uniquement, ou dans une négociation d'échange en cours |
+| Chat global | **Non.** Le Discord le remplace |
+
+**Garde-fous obligatoires :**
+- compte de plus de 7 jours pour écrire ;
+- filtre de mots (liste FR + EN) ;
+- **liens bloqués** (contre l'hameçonnage et les arnaques aux échanges) ;
+- mode lent : 1 message toutes les 3 s ;
+- bouton « Signaler », relié au back-office de la phase 6 ;
+- **mute** par le chef ou les officiers dans le clan, et par les modérateurs partout ;
+- historique gardé 30 jours ;
+- message d'avertissement fixe : « Pixpedia ne te demandera jamais ton mot de passe. Les échanges se font uniquement dans le jeu. »
+
+### 25.8 Ce qu'on ne fait pas
+
+- **Chat global.**
+- **Don de cartes sans contrepartie** : ça permet le farm multi-comptes et contourne le marché.
+- **Récompenses de clan échangeables ou vendables** : elles sont toujours liées.
+- **Fonctions de clan payantes** (création, places en plus) : la communauté reste gratuite.
+
+### 25.9 Technique
+
+- Tables :
+  - `friendships (user_id, friend_id, status, created_at)` ;
+  - `blocks (user_id, blocked_id)` ;
+  - `activity_feed (id, user_id, clan_id, type, payload jsonb, created_at)` ;
+  - `reactions (feed_id, user_id, emoji)` ;
+  - `clans (id, name, tag, emblem, description, recruit_mode, created_by, created_at)` ;
+  - `clan_members (clan_id, user_id, role, joined_at)` ;
+  - `clan_objectives (clan_id, week, type, target, progress, completed_at)` ;
+  - `clan_chests (clan_id, week, user_id, opened_at)` ;
+  - `chat_messages (id, clan_id, user_id, body, created_at, deleted_at)`.
+- **Temps réel :**
+  - le fil d'activité et les objectifs passent par SSE ou par un simple rafraîchissement ;
+  - le chat passe par WebSocket, une seule connexion par client, et seulement à l'étape 4.
+- Le codex de clan est calculé par une vue matérialisée rafraîchie toutes les 10 min, pas à chaque requête.
+- **Modération :**
+  - les noms de clan, les descriptions et les messages passent par le même signalement que les cartes (`reports`, avec `target_type`) ;
+  - les actions sont journalisées dans `moderation_actions`.
+
+---
+
+## 26. Saisons, économie et rétention
+
+> Statut : **proposition chiffrée, à valider**. Les valeurs sont des valeurs de départ, toutes en configuration. Les points à trancher sont listés en 26.11.
+
+### 26.1 Constat (données de prod, octobre 2026)
+
+| Rareté | Cartes | Part du catalogue |
+|---|---|---|
+| Starter | 170 563 | 87,0 % |
+| Bonus | 21 317 | 10,9 % |
+| Combo | 2 560 | 1,3 % |
+| Boss | 1 025 | 0,5 % |
+| Boss final | 565 | 0,3 % |
+| Hall of Fame | 135 | 0,07 % |
+| **Total** | **196 063** | |
+
+Base de calcul : packs gratuits seulement, 5 cartes par pack. Profils de joueurs :
+- **occasionnel** : 8 packs par jour ;
+- **régulier** : 20 packs par jour, 2 passages ;
+- **assidu** : 40 packs par jour.
+
+**Les 4 problèmes :**
+
+1. **Les packs parlent peu aux joueurs.** 87 % des cartes sont des Starter, souvent des jeux obscurs. Un pack contient en moyenne 2,75 Starter tirés dans 170 000 jeux, donc presque jamais un jeu connu.
+2. **Le Hall of Fame n'est pas rare, mais un Hall of Fame précis l'est trop.**
+   - Avec un taux de 0,2 % par carte, un joueur régulier tire environ 1 Hall of Fame tous les 5 jours, soit 73 par an.
+   - Un Hall of Fame précis (ex. Zelda BOTW) demande en moyenne 13 500 packs, soit environ 1,8 an.
+   - Le moment « waouh » s'use, et la carte qu'on veut reste hors d'atteinte.
+3. **Les éclats sont trop rares au début.** Moins de 100 éclats le premier mois : la boutique ne sert à rien au moment où il faut accrocher le joueur.
+4. **Les éclats sont trop abondants ensuite.** Simulation du réglage actuel, joueur régulier, boutique sans limite :
+
+| | J7 | J30 | J90 | J180 | J364 |
+|---|---|---|---|---|---|
+| Éclats en stock | 25 | 98 | 161 | 339 | 10 850 |
+
+Il achète environ 780 packs de boutique par an : la boutique triple ses packs gratuits et la chasse perd son sens.
+
+### 26.2 Objectifs de rétention
+
+| Moment | Ce que le joueur doit vivre | Cible |
+|---|---|---|
+| Jour 1 | Un Boss, une carte qu'il reconnaît, un set entamé | 1er Boss en moins de 15 packs |
+| Semaine 1 | La boutique devient utile, un premier set de franchise avance | 1ers packs de boutique dès J1 |
+| Semaines 2 à 3 | Il finit un premier set de franchise | 1er set fini en moins de 21 jours |
+| Saison (13 semaines) | Il finit le set de saison et le passe | Régulier : set fini vers la semaine 8 (J54), passe vers la semaine 10 |
+| Long terme | Classement, carte d'événement de chaque saison, chasse aux Hall of Fame, forge, clans, combats | Il y a toujours un objectif à moins de 3 semaines |
+
+**Principe directeur :** à tout moment, le joueur a **un objectif court** (mission du jour), **un objectif moyen** (set, palier du passe) et **un objectif long** (Hall of Fame, forge, collection de saison).
+
+### 26.3 Saisons : packs de saison et set de saison
+
+> Modèle validé par Alexis le 14/10/2026 : les packs classiques ne changent pas, et la saison ajoute **ses propres packs**, un **set de saison à finir**, un **passe de combat gratuit**, un **classement** et une **carte d'événement exclusive**.
+
+**Calendrier**
+- 4 saisons par an, de **13 semaines** chacune : 12 semaines de jeu et 1 semaine de transition.
+- La semaine de transition sert au récap, au classement final, aux récompenses et à la présentation de la saison suivante.
+- Les saisons se calent sur les événements esport (§18) quand c'est possible.
+
+**Deux types de packs pendant la saison**
+
+| | Pack classique | Pack de saison |
+|---|---|---|
+| Contenu | Tout le catalogue (tirage habituel) | **Uniquement les cartes du set de saison** |
+| Arrivée | 1 toutes les 5 minutes, stock de 10 (inchangé) | **1 toutes les 6 heures**, à 0 h, 6 h, 12 h et 18 h (heure de Paris), soit **4 par jour** |
+| Stock | Jusqu'à 10, gardé | **S'accumule pendant la journée, et ce qui n'est pas ouvert disparaît à minuit** |
+| Cartes obtenues | Libres (règles habituelles) | **Liées au compte** (voir plus bas) |
+
+- Un compteur affiche « Packs de saison : 2 disponibles · le prochain dans 3 h 12 · expirent à minuit ».
+- Une notification « Tes packs de saison expirent dans 1 h » est envoyée à 23 h, si le joueur l'a activée.
+- **Pourquoi des cartes liées :** le set de saison sert au classement. Si on pouvait échanger ces cartes, plusieurs comptes pourraient alimenter un compte principal pour finir plus vite. Ces cartes ont une finition « Édition Saison » (un tampon de saison sur la carte), et le même jeu peut exister à côté en version libre, tirée dans un pack classique.
+
+**Le set de saison**
+- **328 cartes**, choisies selon le thème de la saison (critères IGDB : plateformes, années, genres, franchises).
+- Que des jeux « connus » (26.4).
+
+| Rareté dans le set | Cartes | Taux dans un pack de saison |
+|---|---|---|
+| Starter | 100 | 45 % |
+| Bonus | 90 | 30 % |
+| Combo | 70 | 15 % |
+| Boss | 40 | 7 % |
+| Boss final | 20 | 2,4 % |
+| Hall of Fame | 8 | 0,6 % |
+
+**Thèmes possibles**
+
+| Saison | Thème | Critères |
+|---|---|---|
+| S1 | L'ère 16-bit | SNES, Mega Drive, PC Engine, Neo Geo, arcade, de 1988 à 1996 |
+| S2 | La 3D arrive | PS1, N64, Saturn, PC, de 1995 à 2001 |
+| S3 | Héros de légende | RPG et action-aventure |
+| S4 | Compétition | FPS, combat, sport, course, calée sur un gros événement esport |
+
+**Jetons de saison : pour finir le set**
+- Un doublon de carte de saison est converti automatiquement en **jetons de saison** :
+
+| Rareté | Jetons par doublon | Fabriquer une carte manquante du set |
+|---|---|---|
+| Starter | 1 | 20 |
+| Bonus | 1 | 40 |
+| Combo | 3 | 80 |
+| Boss | 8 | 200 |
+| Boss final | 20 | 500 |
+| Hall of Fame | 50 | 1 200 |
+
+- Le passe de saison donne aussi des jetons.
+- Avec les jetons, on fabrique **une carte manquante du set de saison**. Elle est liée, comme les autres.
+- C'est ce qui garantit qu'un joueur régulier **finit le set**, même avec de la malchance sur les dernières cartes.
+- Les jetons ne servent qu'au set de leur saison. À la fin de la saison, ceux qui restent sont convertis en éclats : 1 jeton = 1 éclat, avec un maximum de 500 éclats.
+
+**Protection anti-doublon progressive**
+
+Elle ne s'applique qu'au **premier pack de saison ouvert dans la journée** :
+
+| Avancement du set | Règle |
+|---|---|
+| 0 à 80 % | Tirage normal (les doublons deviennent des jetons) |
+| 80 à 95 % | **1 carte** de ce pack est forcément une carte manquante |
+| 95 % et plus | **2 cartes** de ce pack sont forcément des cartes manquantes |
+
+Comment la carte « forcément manquante » est choisie :
+1. On tire la rareté avec les **taux normaux**.
+2. On prend une carte manquante **dans cette rareté**.
+3. S'il ne manque rien dans cette rareté, on retire une rareté.
+
+Le Hall of Fame reste donc rare : la protection accélère surtout les cartes communes, et elle ne donne jamais un HoF à coup sûr.
+
+**Garantie Hall of Fame**
+- **Tous les 120 packs de saison ouverts** (environ 1 mois pour un régulier), le joueur reçoit un **Hall of Fame de saison qui lui manque**.
+- S'il a déjà tous les HoF, il reçoit une Boss finale qui lui manque.
+- Un compteur est affiché : « Prochain HoF garanti dans 37 packs ».
+
+**Avec ces 3 leviers, finir les HoF du set est le défi de la fin de saison.** Il y a 8 HoF dans le set, et 3 moyens de les avoir : le tirage, la garantie et la fabrication à 1 200 jetons. Ce sont les HoF qui départagent le classement.
+
+**Simulation** : set de 328 cartes, 4 packs de saison par jour, passe, protection et garantie HoF, 12 semaines de jeu, 250 joueurs simulés par profil.
+
+| Profil | Set fini (meilleurs 10 % / médiane / derniers 10 %) | Finit avant la fin de saison | Complétion médiane en fin de saison |
 |---|---|---|---|
-| **Holo** | Tirage en pack, indépendant de la rareté | 1 sur 20 | Comme la carte de base |
-| **Full art** | Tirage plus rare, ou récompense de collection terminée | 1 sur 100 | Comme la carte de base |
-| **Édition Arène** | Gratuite pendant un événement (pronostics, missions), sur un jeu de l'événement | Défini par événement | Toujours liée au compte : jamais recyclable, échangeable ni vendable |
+| Assidu | J46 / **J52** / J57 | 100 % | 100 % |
+| **Régulier** | J48 / **J54** / J61 | **100 %** | 100 % |
+| Occasionnel (rate environ 1 jour sur 2) | J80 pour les meilleurs | 29 % | **99 %** |
 
-Les taux sont en configuration (`pack_types.finish_odds`), jamais en dur, et publiés avec les taux de drop.
+Lecture :
+- le régulier finit vers la **fin de la semaine 8**, ce qui correspond au palier « Or rapide ». Il lui reste 4 semaines pour le passe et les autres objectifs ;
+- l'occasionnel atteint presque toujours **Argent**, souvent Or ;
+- l'assidu n'a que **2 jours d'avance** en médiane. Le classement récompense donc la **régularité** (ne jamais rater ses packs de saison) et la gestion des jetons. Impossible de « farmer » le top 100.
 
-L'**Édition Arène** remplace la « finition d'événement » de la section 5.2. Elle porte le nom de l'événement (`event_id`) et sa date d'obtention.
+### 26.3 bis Récompenses du set de saison, classement et carte d'événement
 
-Les variantes **VIP** (pack abonné) et **Événement** (cartes d'équipe) sont des éditions liées, avec leur dos teinté.
+**Paliers de complétion du set**
 
-### 24.2 Règle JONUM
+| Palier | Condition | Récompense (tout est lié au compte) |
+|---|---|---|
+| Bronze | 50 % du set | Badge de profil Bronze de la saison + 1 **pack collection** |
+| Argent | 80 % du set | Cadre de profil Argent + 2 packs collection |
+| Or | 100 % du set | Cadre de profil Or animé + titre « Maître de la saison X » + 3 packs collection |
+| Or rapide | 100 % avant la fin de la semaine 8 | En plus : un fond de profil exclusif |
 
-Non négociable : **pack payé en argent réel + hasard = carte liée**, quelle que soit la finition. Les cartes du pack VIP sont liées. Un type de pack qui lie ses cartes le déclare (`pack_types.binds_cards`).
+**Le pack collection**
+- Il contient 5 cartes tirées dans le **catalogue classique**, limitées à des jeux du **thème de la saison** qui ne sont **pas** dans le set de saison. C'est un prolongement du set, pas un doublon.
+- Il garantit au moins une carte Combo ou plus.
+- Les cartes sont **liées au compte**.
 
-### 24.3 Dos
+**Classement de la saison : les plus rapides à finir le set**
+- Le classement se fait sur la **date et l'heure exactes** où la dernière carte du set est obtenue, enregistrées côté serveur.
+- En cas d'égalité à la seconde, c'est le niveau du passe qui départage, puis l'ancienneté du compte.
+- Un classement en direct est affiché pendant la saison : le top 100, et le rang du joueur s'il a fini.
+- Récompenses du **top 100** :
 
-| Dos | Quand |
+| Rang | Récompense |
 |---|---|
-| Standard | Starter, Bonus, Combo. **Seul dos utilisé pendant l'ouverture de packs** |
-| Boss | Créneaux, triple crâne, pierre violette |
-| Boss final | Couronne, braises, flammes pixel animées, ruban |
-| Hall of Fame | Holo animé, ciel étoilé, trophée, lauriers |
-| Holo | Dos standard sous une feuille holo |
-| Full art | Paysage pixel pleine carte, logo au centre |
-| Arène | Scène de nuit, projecteurs, LED, nom de l'événement |
-| VIP / Événement | Dos standard teinté avec son bandeau |
+| 1 à 10 | Titre « Légende S1 » + cadre animé exclusif + carte d'événement en version **Holo numérotée** (« #3 / 100 ») + 5 packs collection |
+| 11 à 100 | Titre « Top 100 S1 » + cadre exclusif + carte d'événement en version Holo numérotée + 3 packs collection |
 
-Priorité quand plusieurs dos s'appliquent : **Arène > Full art > Holo > VIP / Événement > rareté > standard**.
+**Rangs par pourcentage**, pour tous ceux qui ont fini le set hors du top 100 :
 
-### 24.4 Règle anti-fuite
-
-Pendant l'ouverture de packs, **rien ne trahit la rareté ni la finition avant le toucher** : toutes les cartes face cachée ont le dos standard, sans reflet, couleur, halo ni tremblement. Le recto n'est pas rendu tant que la carte est face cachée. L'API n'envoie pas les cartes cachées, et les tirages ne sont pas encore présents dans `/collection` ou dans les exemplaires de `/cards/:id` ; la rareté et la finition arrivent seulement à la révélation serveur.
-
-Les dos spéciaux ne s'affichent que sur une carte **découverte**, c'est-à-dire possédée ou déjà possédée par le joueur (calcul serveur, champ `discovered`) : classeur, fiche catalogue, sets, vitrine de profil. Une carte jamais obtenue garde le dos standard partout, même dans le catalogue ; le bouton « ▶ Voir l'animation » reste disponible, avec le dos standard.
-
-### 24.5 Révélation
-
-Ordre : retournement → drop de rareté (Boss et plus) → effet de finition (Holo, Full art, Arène).
-
-| Animation | Durée |
+| Rang | Récompense (cosmétique, liée au compte) |
 |---|---|
-| Retournement simple (Starter, Bonus) | 0,4 s |
-| Retournement + halo bleu (Combo) | 0,5 s |
-| Drop Boss / Boss final / Hall of Fame | ≈ 1,4 s / 3 s / 4,5 s |
-| Finition Holo / Full art / Arène | ≈ 1,7 s / 3 s / 2,1 s |
+| Top 1 % | Titre « Élite S1 » + bordure de profil Élite |
+| Top 5 % | Titre « Vétéran S1 » + badge |
+| Top 10 % | Badge « Top 10 % S1 » |
+| Set terminé | Rang exact affiché sur le profil (« Set terminé · 1 284e ») |
+
+- Les pourcentages sont calculés sur **les participants** (seuil de 26.3 bis), pas sur tous les comptes.
+- Tout le monde garde en plus ses récompenses de palier (Bronze à Or rapide), du passe, de participation (carte d'événement et thème).
+
+- **Anti-triche** :
+  - seuls les comptes créés **avant le début de la saison** peuvent entrer dans le classement ;
+  - le compte doit avoir une adresse email vérifiée ;
+  - un compte sanctionné par la modération (phase 6) est retiré du classement ;
+  - le top 100 est vérifié à la main avant la distribution des récompenses, pendant la semaine de transition.
+
+**La carte d'événement de saison**
+- **Une carte exclusive par saison**, avec un design d'événement unique : un dos et un cadre spéciaux, aux couleurs du thème.
+- Elle est **donnée à tous ceux qui ont participé à la saison**. Participer, c'est :
+  - avoir ouvert au moins **20 packs de saison** ;
+  - **et** avoir atteint le **palier 5** du passe.
+
+  Ce minimum évite de récompenser les comptes créés juste pour la carte.
+- **Liée au compte** : pas d'échange, pas de vente, pas de recyclage, et pas de fabrication à la forge.
+- Elle est **numérotée** dans l'ordre de participation (« #1 284 »), ce qui permet de voir qu'on était là dès le début.
+- Le top 100 reçoit en plus une version Holo numérotée selon son rang.
+- Elle compte dans un set permanent « **Cartes de saison** », qui regroupe toutes les saisons. C'est un objectif de fidélité à très long terme.
+- Le même seuil débloque **le thème d'interface de la saison pour toujours** (26.3 ter).
+
+### 26.3 ter Thème d'interface de saison
+
+Chaque saison a **son thème d'interface**, conçu pour l'occasion et assorti au thème de jeux (par exemple, un habillage 16-bit pour la saison 1).
+
+**Ce que contient un thème**
+- Les couleurs de l'interface : fond, menu latéral, boutons, accents. Elles passent par des variables CSS qui remplacent les jetons de la DA Pixpedia.
+- Un fond d'écran pixel, avec une animation légère et facultative.
+- Le visuel des packs classiques à l'accueil.
+- Les icônes du menu et le logo décliné (« PIXPEDIA · 16-BIT »).
+- Plus tard : un jingle et des effets sonores 8-bit, avec le son coupé par défaut.
+
+**Ce qu'il ne change pas**
+- **Les cartes elles-mêmes** (recto, dos, raretés, finitions). Elles restent identiques pour être lisibles et reconnaissables d'une saison à l'autre.
+- La règle anti-fuite pendant l'ouverture des packs : aucun thème ne doit donner d'indice sur la rareté.
+
+**Pendant la saison**
+- Le thème de la saison est **activé pour tout le monde**, pour l'ambiance et pour donner envie de le garder.
+- Un joueur peut revenir au thème Pixpedia d'origine dans ses réglages.
+
+**Après la saison**
+- **Les joueurs qui ont participé** (même seuil que la carte d'événement : 20 packs de saison et le palier 5 du passe) **gardent le thème pour toujours**.
+- Il apparaît dans **Profil → Apparence → Thèmes**, à côté du thème Pixpedia de base et des thèmes des autres saisons débloquées.
+- Les autres reviennent au thème de base et voient le thème en aperçu, verrouillé, avec la mention « Saison 1 · réservé aux participants ».
+- Comme la carte d'événement, le thème **ne s'achète jamais** et ne revient pas. C'est la preuve qu'on était là.
+
+**Règles de conception**
+- Contraste **AA** minimum (4,5:1 pour le texte), vérifié automatiquement avant la mise en ligne.
+- Le thème respecte `prefers-reduced-motion` : pas d'animation de fond dans ce cas.
+- Poids maximal de **300 Ko par thème** (fonds compressés en WebP ou en SVG). Le thème est chargé à la demande, jamais tous à la fois.
+- Il est testé sur toutes les pages : accueil, ouverture, classeur, sets, fiche carte, admin.
+
+**Technique**
+- Chaque thème est un fichier de variables CSS plus ses images, servi depuis `/themes/<slug>/`.
+- Tables :
+  - `themes (slug, season_id, name, preview_url)` ;
+  - `user_themes (user_id, theme_slug, unlocked_at)` ;
+  - un champ `active_theme` dans `user_preferences`.
+- Le thème actif est appliqué **avant le premier affichage**, via un attribut `data-theme` sur `<html>`, pour éviter un flash de l'ancien thème.
+- Le débloquage se fait dans le même job de fin de saison que la carte d'événement.
+
+### 26.3 quater Calendrier des premières saisons
+
+**Décision du 14/10/2026 :** la bêta (S0) et le lancement (S1) ont **le même thème, PRESS START**. La bêta teste donc exactement ce qui sera lancé. **CONSOLE WARS** arrive en saison 2.
+
+| Saison | Thème | Rôle |
+|---|---|---|
+| **S0** | PRESS START | Bêta fermée. Même set, mêmes mécaniques, même thème d'interface que la S1 |
+| **S1** | PRESS START | Lancement public |
+| **S2** | CONSOLE WARS | Première grosse saison communautaire, avec les factions |
+| S3 et suivantes | Pistes : L'ère 16-bit, Boss Rush, Héros de légende, Speedrun | À préparer dans le planificateur (26.3 quinquies) |
+
+**PRESS START (S0 et S1)**
+
+| Élément | Choix |
+|---|---|
+| Thème | **Le best-of du jeu vidéo** : les jeux les plus emblématiques, toutes époques et toutes plateformes. Tout le monde reconnaît les cartes |
+| Set | 328 cartes, **le même en S0 et en S1**. La progression d'un set est propre à chaque saison : les cartes Édition Saison portent le sceau « S0 » ou « S1 ». Les testeurs recommencent donc le set en S1 à égalité avec les autres, et gardent leurs cartes S0 comme souvenir |
+| Durée | S0 : réglable, **6 semaines** par défaut (set et passe réduits en proportion, ou mêmes valeurs avec un temps accéléré, à décider après la simulation). S1 : 13 semaines |
+| Thème d'interface | **« Écran de démarrage »** : fond CRT noir et vert phosphore, « PRESS START » qui clignote, bruit d'écran discret. Les participants de S0 le gardent dès la bêta |
+| Carte de saison S0 | **« Testeur de la première heure »**, numérotée. Elle ne sera plus jamais distribuée |
+| Carte de saison S1 | **« Pionnier PRESS START »**, numérotée. Design différent de la carte S0 |
+| Titres | S0 : « Testeur de la première heure ». S1 : « Pionnier de Pixpedia » |
+| Fin de la bêta | **Remise à zéro de tous les comptes** (décision du 14/10/2026), voir ci-dessous |
+
+**Remise à zéro à la fin de la bêta (décision du 14/10/2026)**
+
+Pour que **tout le monde parte du même point** au lancement, la progression de jeu de tous les comptes est remise à zéro entre S0 et S1.
+
+| Remis à zéro | Conservé |
+|---|---|
+| Collection (toutes les cartes, toutes éditions) | Le compte : pseudo, email, mot de passe, Discord et Twitch liés |
+| Éclats, jetons de saison, Pixels | Les préférences (thème, menu, filtres, notifications) |
+| Packs en stock, garanties, compteurs | Les amis et les blocages |
+| Passe, missions, succès | Les clans (nom, membres, rôles), mais leur codex, leurs points et leurs coffres repartent à zéro |
+| Forge, liste de souhaits | Les sanctions de modération |
+| Elo et rang de duel, decks | — |
+| Parrainages : récompenses déjà versées (elles disparaissent avec la collection) | Les liens de parrainage restent valables pour le lancement |
+
+**Récompenses de la S0 pour les testeurs** : la carte « Testeur de la première heure », le titre et le thème d'interface PRESS START sont **purement cosmétiques** et n'apportent aucun avantage. **Recommandation : les garder**, comme remerciement aux testeurs. C'est en configuration (`BETA_RESET_KEEP_S0_COSMETICS`) et c'est à confirmer.
+
+**Technique**
+- Une commande `pnpm admin:beta-reset`, avec un `--dry-run` qui affiche ce qui sera supprimé, compte par compte et au total.
+- **Sauvegarde complète de la base juste avant**, et une restauration testée.
+- Le jeu passe en maintenance pendant l'opération.
+- La remise à zéro est inscrite dans le journal de la modération et dans le `currency_ledger` (`reason = 'beta_reset'`).
+- Elle est déclenchée **à la main, une seule fois**, entre la fin de S0 et le début de S1. Le planificateur ajoute une étape « Remise à zéro bêta » entre les deux saisons, et S1 ne démarre pas tant qu'elle n'est pas faite.
+- Les joueurs reçoivent un message à l'avance, dès l'inscription à la bêta (« ta progression sera remise à zéro au lancement ») et à J−7.
+
+**CONSOLE WARS (S2)**
+
+L'idée : faire de la saison un **événement communautaire**. Chaque joueur choisit son camp, et les camps s'affrontent pendant toute la saison.
+
+| Élément | Choix |
+|---|---|
+| Factions | **Nintendo · PlayStation · Xbox · Sega · PC**. Choix à la première connexion de la saison, **verrouillé** jusqu'à la fin |
+| Set de saison | 328 cartes **réparties par constructeur**, avec une partie commune « multiplateforme ». Tout le monde peut tout collectionner |
+| Guerre des factions | **Points de faction** gagnés avec les packs de saison, les cartes de sa faction, les sets finis, les duels gagnés et les pronostics justes. Classement **en moyenne par joueur actif**, en direct sur la page Saison |
+| Rebondissements | Chaque semaine, un « front » met une faction en avant (ex. « semaine Sega : cartes Sega ×2 points »). Classement annoncé chaque semaine sur Discord |
+| Carte de saison | **Déclinée par faction** : même structure, couleurs et emblème du camp, numérotée |
+| Thème d'interface | **Décliné par faction** : rouge Nintendo, bleu PlayStation, vert Xbox, bleu nuit Sega, noir et RGB pour le PC. On garde celui de sa faction |
+| Faction gagnante | Titre « Vainqueur des Console Wars », bannière de profil animée, dos de carte exclusif pour ses membres actifs. **Seulement des cosmétiques** |
+| Équité | Taux, packs et passe **identiques** pour toutes les factions |
+
+**Technique (factions)** : tables `season_factions (season_id, slug, name, colors, emblem)`, `user_faction (user_id, season_id, faction_slug, chosen_at)` et `faction_points (season_id, faction_slug, user_id, points, reason, created_at)`. Le système est générique et réutilisable.
+
+### 26.3 quinquies Planificateur de saisons (back-office)
+
+**Objectif :** préparer les saisons **des mois à l'avance**. Le jeu passe ensuite d'une saison à l'autre **tout seul**, à la date prévue, sans intervention ni déploiement.
+
+**La frise des saisons** (page d'accueil du planificateur)
+- Une ligne de temps avec toutes les saisons : passées, en cours, à venir.
+- Chaque saison a un statut : **brouillon → prête → programmée → en cours → transition → terminée**.
+- Une alerte s'affiche si deux saisons se chevauchent, s'il y a un trou entre deux saisons, ou si la prochaine saison n'est pas « prête » à J−14.
+
+**L'éditeur d'une saison**
+
+| Onglet | Contenu |
+|---|---|
+| Général | Nom, numéro, dates (début, fin, transition, heure de Paris), durée calculée, description, texte de teaser |
+| Set | Critères du thème (plateformes, années, genres, franchises, faction), **générateur automatique** à partir de `is_known`, puis édition à la main (ajouter, retirer, changer de rareté). Contrôle de la répartition par rareté (cible 100/90/70/40/20/8) |
+| Économie | `economy_config` de la saison : packs par jour, taux, jetons, protection, garantie HoF, barèmes. **Copié de la saison précédente** par défaut |
+| Passe | Éditeur des 40 paliers (récompense par palier), XP par action, Pixels |
+| Missions | Liste des missions de la saison (jour et semaine), avec leurs poids |
+| Récompenses | Paliers du set, top 100, rangs en %, contenu des packs collection, **carte de saison** (visuels par variante : participant, top 100, faction) |
+| Thème d'interface | Envoi des variables CSS et des images, **aperçu en direct** sur l'accueil, le classeur et la saison, contrôle automatique du contraste AA et du poids (300 Ko maximum) |
+| Factions | Optionnel : liste des factions, couleurs, emblèmes, règles de points, « fronts » de la semaine programmés |
+| Communication | Annonces programmées : teaser à J−7 (3 HoF dévoilés), message Discord de lancement, rappel de fin à J−7, récap de fin |
+
+**Passer une saison à « prête »**
+
+Une **liste de contrôle** doit être entièrement cochée :
+- [ ] dates valides, sans chevauchement ;
+- [ ] set complet, avec une répartition conforme ;
+- [ ] **simulation lancée** (`pnpm sim:economy --season <id>`) et résultats dans les cibles, soit un régulier qui finit vers la semaine 8 ;
+- [ ] passe et missions remplis ;
+- [ ] carte de saison et thème d'interface envoyés et validés en aperçu ;
+- [ ] annonces rédigées ;
+- [ ] **validée par 2 admins** (Alexis et Alexandre).
+
+**Aperçu et test**
+- **Aperçu de la saison** : un admin voit l'accueil, la page Saison, le set et le thème comme ils seront le jour J.
+- **Bac à sable** : jouer la saison à l'avance sur des comptes de test, avec une horloge accélérée (`SEASON_TIME_SCALE`). Rien n'est visible des joueurs.
+- **Exporter et importer** une saison en JSON, pour la dupliquer, la sauvegarder ou la préparer en local.
+
+**Bascule automatique**
+- À la date de début, le job de changement de saison (26.13) bascule tout seul. Il prévient sur Discord (salon admin) et par email une fois que c'est fait.
+- **Si la saison suivante n'est pas « prête » à J−3** : alerte. **À J0**, la saison en cours est **prolongée** automatiquement d'une semaine, jamais de trou.
+- **Une fois la saison en cours, le set et les taux sont verrouillés.** Seuls les textes et les visuels peuvent encore être corrigés, et chaque changement est inscrit dans le journal.
+
+**Avant la bêta :** S0, S1 et S2 sont **préparées et à l'état « prête »** dans le planificateur. S0 est programmée au lancement de la bêta.
+
+### 26.4 Définir un jeu « connu »
+
+**Proposition :** un jeu est « connu » s'il remplit **au moins un** de ces critères :
+
+| Critère IGDB | Seuil de départ |
+|---|---|
+| `total_rating_count` | ≥ 20 |
+| `follows` + `hypes` | ≥ 30 |
+| Fait partie d'une `franchise` ou d'une `collection` | Qui compte au moins 3 jeux |
+| Classé Combo ou plus | Toujours connu |
+
+Il faut aussi, dans tous les cas, une **jaquette** et une **description**.
+
+À faire avant de valider : Claude Code compte combien de Starter et de Bonus passent ce filtre, au total et par thème de saison. Cibles : au moins 15 000 Starter connus au total, et au moins 5 000 par thème. Si on n'y arrive pas, on baisse les seuils.
+
+Le champ `is_known` est calculé à l'import et stocké sur `games`, pour ne pas recalculer à chaque tirage.
+
+### 26.5 Taux du Hall of Fame
+
+| Option | 1 HoF tous les… (régulier) | 1 HoF précis de saison | 1 HoF précis hors saison |
+|---|---|---|---|
+| 0,2 % (actuel) | 5 jours | ~8 mois (35 % de chances dans la saison) | ~1,8 an |
+| **0,1 % (recommandé)** | 10 jours | ~16 mois (19 % dans la saison) | ~3,7 ans |
+
+**Recommandation : passer à 0,1 %.**
+- Le 0,1 % retiré va à la Boss finale, qui passe de 0,8 % à 0,9 %.
+- Le HoF redevient un moment fort (environ 3 par mois).
+- La carte précise qu'on chasse est garantie par la **forge** (26.7), pas par le hasard.
+- Il faut modifier le taux affiché et la page de transparence. Il n'y a **pas d'effet rétroactif** : les HoF déjà tirés restent.
+
+### 26.6 Économie des éclats
+
+**Sources**
+
+| Source | Valeur | Compte dans le plafond ? |
+|---|---|---|
+| Inscription | 300, une fois | Non |
+| Connexion quotidienne | 15 par jour (30 par jour les 7 premiers jours) | Non |
+| Recyclage de doublons | Barème ci-dessous | **Oui** |
+| Missions du jour | 3 × 10 | Non |
+| Missions de la semaine | 3 × 50 | Non |
+| Passe de saison, paliers de collection | Variable | Non |
+
+**Nouveau barème de recyclage**
+
+| Rareté | Actuel | Proposé |
+|---|---|---|
+| Starter | 1 | 1 |
+| Bonus | 3 | 1 |
+| Combo | 10 | 3 |
+| Boss | 40 | 10 |
+| Boss final | 150 | 30 |
+| Hall of Fame | 500 | 100 |
+
+**Plafond de recyclage : 700 éclats par semaine** (remise à zéro le lundi à 0 h, heure de Paris).
+- Une jauge « Recyclage cette semaine : 520 / 700 » est affichée sur l'écran Doublons.
+- Une fois le plafond atteint, les doublons **restent dans le classeur**, rien n'est perdu. Le joueur pourra les recycler la semaine suivante.
+- Le recyclage automatique des Starter (option de profil) s'arrête aussi au plafond.
+
+**Dépenses**
+
+| Dépense | Prix | Limite |
+|---|---|---|
+| Pack de boutique (thématique, §5.5) | 100 | **10 par semaine** |
+| Forge (26.7) | 20 à 6 000 | 1 HoF et 3 Boss finals par saison |
+| Plus tard : cosmétiques de profil | 200 à 1 500 | — |
+
+**Budget hebdomadaire d'un joueur régulier en rythme de croisière**
+
+| Ligne | Éclats par semaine |
+|---|---|
+| Connexion | 105 |
+| Missions du jour + de la semaine | 210 + 150 |
+| Recyclage | ~400 à 700 |
+| **Total** | **~865 à 1 165** |
+| Boutique (6 à 10 packs) | −600 à −1 000 |
+| **Reste pour la forge** | **~150 à 550** |
+
+Ça fait environ **une fabrication Hall of Fame par saison** pour un régulier qui économise. C'est la cible.
+
+**Résultats simulés** (nouveau barème, plafond de 700, boutique limitée, sans missions) :
+
+| Profil | Packs de boutique par an | Stock d'éclats médian à J90 / J364 |
+|---|---|---|
+| Occasionnel | 108 (2 par semaine) | 58 / 75 |
+| Régulier | 310 (6 par semaine) | 134 / 51 |
+| Assidu | 409 (8 par semaine) | 60 / 46 |
+
+L'inflation disparaît : sans plafond, l'assidu avait 16 000 éclats à J90. Les missions ajoutent environ 360 éclats par semaine, qui vont à la forge.
+
+**Comptes existants**
+- Les soldes actuels sont **conservés**.
+- Les soldes au-dessus de 6 000 sont signalés dans le back-office : avec l'ancien barème, ça ne devrait concerner que des comptes de test ou des abus.
+- Annonce du changement 1 semaine avant, dans les notes de saison.
+
+### 26.7 La forge
+
+Fabriquer une carte précise avec des éclats.
+
+| Rareté | Coût | Délai au plafond seul (700 par semaine) |
+|---|---|---|
+| Starter | 20 | — |
+| Bonus | 50 | — |
+| Combo | 150 | 2 jours |
+| Boss | 600 | 1 semaine |
+| Boss final | 2 000 | 3 semaines |
+| Hall of Fame | 6 000 | ~9 semaines |
+
+**Règles**
+- **Seulement les cartes découvertes** : déjà tirées au moins une fois par ce joueur, même si elles ont été recyclées depuis. On ne fabrique pas une carte jamais vue, la découverte reste le cœur du jeu.
+- **La carte fabriquée est liée au compte.** Elle n'est ni échangeable, ni vendable, et **ne peut pas être recyclée**. Sinon, fabriquer puis recycler permettrait de transformer des éclats en autre chose.
+- Finition **normale** uniquement. Holo, Full art et Arène restent réservées au tirage et aux événements.
+- **Limites par saison** : 1 Hall of Fame et 3 Boss finals. Pas de limite en dessous.
+- Le recyclage rapporte 1/60 du coût de fabrication pour un Hall of Fame (100 contre 6 000). C'est voulu : les doublons de HoF sont fréquents (un tous les 10 jours), la forge doit rester un objectif de plusieurs semaines.
+- L'**historique de la forge** est journalisé (`currency_ledger`, `reason = 'forge'`).
+
+**Interface**
+- Bouton « Fabriquer » sur la fiche d'une carte découverte que le joueur ne possède plus, ou en exemplaire supplémentaire.
+- Une **liste de souhaits** (jusqu'à 5 cartes), avec une jauge « 4 200 / 6 000 éclats pour Zelda BOTW » à l'accueil.
+
+**JONUM :** les éclats ne s'achètent jamais et ne se convertissent jamais. La forge donne des cartes liées. Aucun lien avec l'argent réel.
+
+### 26.8 Passe de combat de saison (gratuit)
+
+- **40 paliers de 100 XP**, soit 4 000 XP au total.
+- Le passe est gratuit, et toutes ses récompenses sont liées au compte.
+
+**Sources d'XP**
+
+| Action | XP |
+|---|---|
+| Ouvrir un pack classique | 1 |
+| Ouvrir un pack de saison | 5 |
+| Mission du jour | 10 (3 par jour) |
+| Mission de la semaine | 40 (3 par semaine) |
+| Set terminé | 25 |
+| Bon pronostic (§18) | 15 |
+| Combat gagné (§23, plus tard) | 5, avec un maximum de 15 par jour |
+
+**Rythme visé**
+
+| Profil | Passe fini |
+|---|---|
+| Assidu | Vers la semaine 8 |
+| Régulier | Vers la semaine 10 |
+| Occasionnel | Palier 26 à 28 en fin de saison |
+
+**Récompenses (40 paliers)**
+
+| Type | Nombre de paliers | Contenu |
+|---|---|---|
+| Packs de saison bonus | 8 | +1 ou +2 packs de saison. Ils ne disparaissent **pas** à minuit et restent jusqu'à la fin de la saison |
+| Jetons de saison | 10 | 50 à 150 jetons |
+| **Pixels** | 8 | 100 à 150 Pixels, pour acheter quelques packs classiques (voir plus bas) |
+| Éclats | 4 | 100 à 200 |
+| Cosmétiques de profil | 8 | Avatar, cadre, fond, emblème de clan, réaction animée |
+| Palier 20 | 1 | **Dos de carte de la saison**, exclusif |
+| Palier 40 | 1 | **Titre de la saison**, exclusif |
+
+Après le palier 40 : 1 pack de saison bonus tous les 300 XP, avec un maximum de 10.
+
+**Pixels (monnaie du passe)**
+- Ils ne viennent **que du passe** : environ 1 000 Pixels sur toute la saison.
+- **Un pack classique coûte 100 Pixels, avec un maximum de 3 par semaine**, soit environ 10 packs par saison. C'est volontairement peu, pour ne pas déséquilibrer la boutique et le stock classique.
+- Les Pixels ne s'achètent jamais et ne servent qu'à ça. Ceux qui restent en fin de saison sont perdus, et un rappel est affiché pendant la semaine 12.
+- Le nom « Pixels » est choisi pour coller à l'univers Pixpedia. On n'emploie **jamais** « coins », qui désigne la monnaie payante du marché (§17), pour éviter toute confusion vis-à-vis du joueur et de la conformité JONUM.
+
+**Le reste**
+- Les récompenses non réclamées sont données automatiquement en fin de saison.
+- **Passe VIP (plus tard, avec l'abonnement)** : une deuxième ligne de récompenses, avec uniquement des cosmétiques et des cartes liées. Il ne donne **ni XP en plus, ni packs de saison en plus par jour**. Le classement reste équitable.
+
+### 26.9 Missions
+
+**3 missions du jour**, tirées au hasard dans une liste. Remise à zéro à 0 h. Le joueur peut **remplacer 1 mission par jour** gratuitement.
+
+| Exemple | Objectif |
+|---|---|
+| Ouvrir des packs | 10 packs |
+| Tirer une rareté | 1 Combo ou plus |
+| Saison | Ouvrir tous les packs de saison du jour |
+| Collection | Ajouter 3 nouvelles cartes à un set |
+| Communauté | Réagir à 3 entrées du fil (§25) |
+
+**3 missions de la semaine.** Exemples :
+- ouvrir 100 packs ;
+- terminer un set ;
+- faire 5 bons pronostics ;
+- recycler 50 doublons ;
+- participer à l'objectif de clan.
+
+Règles :
+- **Aucune mission ne demande de payer** ou d'acheter en boutique.
+- Les missions sont faisables par un joueur régulier en 1 ou 2 passages.
+
+### 26.10 Démarrage d'un nouveau joueur (7 premiers jours)
+
+| Moment | Ce qui se passe |
+|---|---|
+| Inscription | 300 éclats + choix d'une **franchise favorite** parmi 8 (Zelda, Mario, Pokémon, FF, Sonic, GTA, Call of Duty, Street Fighter) |
+| 1er pack | Contient obligatoirement 1 jeu de la franchise choisie (Combo ou plus si possible) |
+| Packs 1 à 15 | **Boss garanti** au plus tard au 15e pack |
+| J1 à J7 | Connexion à 30 éclats par jour, et une mission bonus quotidienne « découverte » (ouvrir la boutique, regarder un set, fabriquer une Combo…) |
+| J1 | Le set de la franchise choisie est épinglé à l'accueil |
+| J7 | Récompense « 1re semaine » : 2 packs de saison bonus, qui ne disparaissent pas à minuit |
+
+Objectif : en 7 jours, le joueur a vu un Boss, tiré des jeux qu'il connaît, utilisé la boutique et la forge, et a un set à moitié fait.
+
+### 26.11 Décisions
+
+**Tranché le 14/10/2026 :**
+
+| # | Question | Décision |
+|---|---|---|
+| 1 | Cartes des packs de saison liées au compte | **Oui**, pour protéger le classement |
+| 2 | Plusieurs passages par jour pour les packs de saison ? | **Non au lancement** : le stock tient jusqu'à minuit, et un passage le soir suffit. On mesure les packs perdus (26.12) et on ajuste à la saison 2 si besoin |
+| 3 | Seuil de participation (carte d'événement + thème) | **20 packs de saison et palier 5 du passe** |
+| 4 | Nom de la monnaie du passe | **Pixels** |
+| 5 | Thèmes des premières saisons | **S0 et S1 « PRESS START »** (bêta, puis lancement, même thème) et **S2 « CONSOLE WARS »**. Planificateur de saisons dans le back-office (26.3 quater et quinquies) |
+| 6 | Thème d'interface de saison | **Un thème par saison, gardé pour toujours par les participants** |
+| 7 | Doublons dans les packs de saison | **Protection anti-doublon progressive** sur le 1er pack du jour (80 % / 95 %) + **HoF garanti tous les 120 packs de saison** |
+| 8 | Récompenses au-delà du top 100 | **Rangs Top 1 % / 5 % / 10 %** + rang exact sur le profil |
+
+**Validé ensuite (14/10/2026, soir) :**
+
+| # | Question | Décision |
+|---|---|---|
+| 9 | Taux du Hall of Fame dans les packs classiques | **Validé** : 0,1 % (le reste va à la Boss finale) |
+| 10 | Taille du set et nombre de packs de saison | **Validé** : 328 cartes et 4 par jour, à reconfirmer par la simulation sur la vraie base |
+| 11 | Plafond de recyclage des éclats | **Validé** : 700 par semaine |
+| 12 | Coût de la forge HoF (catalogue classique) | **Validé** : 6 000, avec 1 par saison |
+| 13 | Critère « jeu connu » | **Validé** : seuils de 26.4, à ajuster après comptage |
+
+### 26.12 Mesures et pilotage
+
+**Tableau de bord interne** (back-office, mis à jour chaque jour) :
+
+| Indicateur | Cible de départ | Si on est en dessous |
+|---|---|---|
+| Rétention J1 / J7 / J30 | 40 % / 20 % / 10 % | Revoir le démarrage (26.10) |
+| Jours avant le 1er Boss (médiane) | ≤ 1 | Avancer la garantie |
+| Jours avant le 1er set terminé | ≤ 21 | Plus de petits sets de franchise |
+| Cartes « connues » par pack | ≥ 2,5 sur 5 | Baisser le seuil de 26.4 ou monter la part de saison |
+| Stock d'éclats médian à J90 | 100 à 2 000 | Ajuster le plafond ou les prix |
+| Fabrications HoF par joueur et par saison | 0,3 à 0,6 | Ajuster le coût de la forge |
+| Passe fini (réguliers) | 60 à 80 % | Ajuster l'XP |
+| Set de saison fini (participants) | 50 à 70 % | Ajuster la taille du set, les packs par jour ou les jetons |
+| Packs de saison perdus à minuit | Moins de 40 % | Ajouter un rappel, ou passer à 3 packs par jour |
+
+- Les réglages changent **entre deux saisons**, pas pendant, sauf bug ou abus.
+- Chaque changement est annoncé dans les notes de saison.
+- Tous les réglages sont dans une table `economy_config` versionnée par saison.
+
+### 26.13 Technique
+
+**Tables**
+
+| Table | Colonnes |
+|---|---|
+| `seasons` | `id, name, theme_rules jsonb, starts_at, ends_at, status` |
+| `season_set` | `season_id, game_id, rarity` (les 328 cartes) |
+| `season_packs` | `user_id, day, available, opened, bonus_available` (le stock quotidien qui expire, plus les packs bonus du passe) |
+| `season_pity` | `user_id, season_id, packs_since_hof` (garantie HoF) |
+| `season_completion` | `user_id, season_id, completed_at, rank, tier` |
+| `season_event_cards` | `season_id, user_id, serial, variant` |
+| `season_wallet` | `user_id, season_id, tokens, pixels` |
+| `economy_config` | `season_id, key, value`. Contient les taux, le barème, le plafond, les prix et les coûts de forge |
+| `user_season` | `user_id, season_id, xp, pass_tier, claimed jsonb` |
+| `missions`, `user_missions` | `user_id, mission_id, period, progress, completed_at, rerolled` |
+| `user_discovered` | `user_id, game_id, first_seen_at`. Sert à la forge et aux dos spéciaux (correctifs, point 2) |
+| `forge_log` | `user_id, game_id, season_id, cost, created_at` |
+| `recycle_weekly` | `user_id, week, earned`. Sert au plafond |
+| `games.is_known` | Booléen calculé à l'import |
+
+**Règles d'implémentation**
+
+- **Tirage :**
+  - pack classique : tirage habituel dans tout le catalogue ;
+  - pack de saison : rareté selon les taux de 26.3, puis une carte au hasard du `season_set`. Le stock est calculé à la demande, comme pour les packs classiques (0 h / 6 h / 12 h / 18 h, remis à zéro à minuit, heure de Paris) ;
+  - tout se fait côté serveur, avec `draw_pool` reconstruit à chaque changement de saison.
+- **Plafond, forge et limites :** vérifiés dans la même transaction SQL que le mouvement d'éclats, avec un verrou sur la ligne `recycle_weekly`.
+- **Changement de saison :** un job planifié qui :
+  - gèle la saison ;
+  - distribue les récompenses non réclamées ;
+  - construit le `season_pool` suivant ;
+  - reconstruit `draw_pool` ;
+  - remet à zéro les compteurs.
+
+  Il est **testable à sec** (`--dry-run`).
+- **Simulation :** une commande `pnpm sim:economy --profile regular --days 364 --config season2.json` reprend le modèle de cette section sur les vraies données. On la lance avant chaque changement de réglage.
 
