@@ -22,3 +22,4 @@ export * from './editions';
 export * from './sim-economy';
 export * from './missions';
 export * from './onboarding';
+export * from './season-set';

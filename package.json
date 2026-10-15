@@ -23,6 +23,7 @@
     "worker:shop": "pnpm --filter @pixpedia/worker cli shop",
     "worker:admin": "pnpm --filter @pixpedia/worker cli admin",
     "worker:flag": "pnpm --filter @pixpedia/worker cli flag",
+    "worker:season": "pnpm --filter @pixpedia/worker cli season",
     "worker:reclassify": "pnpm --filter @pixpedia/worker cli reclassify",
     "worker:popularity": "pnpm --filter @pixpedia/worker cli popularity",
     "worker:merge-editions": "pnpm --filter @pixpedia/worker cli merge-editions",

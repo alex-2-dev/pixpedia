@@ -1,7 +1,10 @@
 import { parseArgs } from 'node:util';
 import { desc, sql } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createDb, featureFlags, moderationLog, series, users } from '@pixpedia/db';
-import { FEATURE_FLAG_KEYS, isFeatureFlag } from '@pixpedia/shared';
+import { FEATURE_FLAG_KEYS, PRESS_START_RULES, isFeatureFlag } from '@pixpedia/shared';
+import { createSeason, deleteDraftSeason, listSeasons } from './seasons';
 import { loadIgdbEnv } from './config';
 import { IgdbClient } from './igdb/client';
 import { reclassifyFromDb, runImport } from './import';
@@ -28,6 +31,11 @@ const USAGE = `Usage : cli <commande> [options]
   popularity                    Télécharge la popularité IGDB (vues, envie, joueurs) de tous les jeux
   shop                          Régénère les packs de la boutique (un par set assez grand)
   reclassify                    Reclasse la quarantaine et les jeux sortis, sans appeler IGDB
+  season list                   Liste les saisons
+  season create S0 --name "PRESS START" --starts <ISO> --play-days 28 --transition-days 7
+                [--number 0] [--theme press-start] [--economy fichier.json] [--dry-run]
+                                Crée une saison programmée, avec son set (best-of) et ses réglages
+  season delete S0              Supprime une saison sans joueur (essais)
   flag <FEATURE_…> on|off       Ouvre ou coupe un lot (comme le back-office, inscrit au journal)
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   schedule                      Planificateur unique : lance les jobs dus (sync IGDB à WORKER_SYNC_HOUR…)
@@ -63,6 +71,13 @@ async function main(): Promise<void> {
       remove: { type: 'boolean', default: false },
       types: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
+      name: { type: 'string' },
+      number: { type: 'string' },
+      starts: { type: 'string' },
+      'play-days': { type: 'string' },
+      'transition-days': { type: 'string' },
+      theme: { type: 'string', default: 'press-start' },
+      economy: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -143,6 +158,58 @@ async function main(): Promise<void> {
       case 'reclassify': {
         const n = await reclassifyFromDb(db, await loadReferenceData(db));
         log(`${n} jeux reclassés (quarantaine et sorties passées).`);
+        break;
+      }
+      case 'season': {
+        const action = positionals[1];
+        if (action === 'list') {
+          for (const s of await listSeasons(db)) {
+            log(
+              `${s.code.padEnd(4)} ${s.status.padEnd(10)} ${s.name} · ${s.startsAt.toISOString()} → ${s.endsAt.toISOString()} · ${s.cards} cartes`,
+            );
+          }
+        } else if (action === 'create') {
+          const code = positionals[2];
+          if (!code || !values.name || !values.starts) {
+            throw new Error('season create <code> : --name et --starts sont obligatoires');
+          }
+          const startsAt = new Date(values.starts);
+          if (Number.isNaN(startsAt.getTime())) throw new Error('--starts : date ISO invalide');
+          const set = await createSeason(
+            db,
+            {
+              code,
+              number: intOption(values.number, 'number') ?? Number(code.replace(/\D/g, '') || 0),
+              name: values.name,
+              themeSlug: values.theme!,
+              startsAt,
+              playDays: intOption(values['play-days'], 'play-days') ?? 84,
+              transitionDays: intOption(values['transition-days'], 'transition-days') ?? 7,
+              rules: PRESS_START_RULES,
+              economy: values.economy
+                ? (JSON.parse(
+                    readFileSync(
+                      resolve(process.env.INIT_CWD ?? process.cwd(), values.economy),
+                      'utf8',
+                    ),
+                  ) as Record<string, unknown>)
+                : undefined,
+            },
+            { dryRun: values['dry-run'], log },
+          );
+          if (values['dry-run']) {
+            for (const e of set.slice(0, 30))
+              log(`  #${e.number} ${e.rarity} ${e.era} carte ${e.cardId}`);
+            log('  …');
+          }
+        } else if (action === 'delete') {
+          if (!values.code || values.code === DEFAULT_SERIES)
+            throw new Error('season delete --code S0');
+          await deleteDraftSeason(db, values.code);
+          log(`Saison ${values.code} supprimée.`);
+        } else {
+          throw new Error('season list | create | delete');
+        }
         break;
       }
       case 'flag': {

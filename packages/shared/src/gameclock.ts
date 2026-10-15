@@ -89,6 +89,13 @@ export function nextParisMidnight(date: Date): Date {
   return fromParis(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
 }
 
+/** Même heure de Paris, `days` jours de calendrier plus tard (23 h ou 25 h aux changements d'heure). */
+export function addParisDays(date: Date, days: number): Date {
+  const p = parisParts(date);
+  const d = new Date(Date.UTC(p.year, p.month - 1, p.day + days));
+  return fromParis(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), p.hour, p.minute);
+}
+
 /** Nombre de jours de Paris entre deux instants (0 = même jour), changements d'heure compris. */
 export function parisDaysBetween(from: Date, to: Date): number {
   const a = parisParts(from);

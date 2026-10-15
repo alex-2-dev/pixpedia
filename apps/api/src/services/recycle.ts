@@ -81,6 +81,8 @@ export async function recycle(
         sql`${userCards.eventId} is null`,
         // Une carte fabriquée à la forge ne se recycle jamais (spec §26.7).
         eq(userCards.forged, false),
+        // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
+        sql`${userCards.seasonId} is null`,
       );
       const [row] = await tx
         .select({
@@ -176,6 +178,8 @@ export async function listDuplicates(
         eq(userCards.userId, userId),
         ne(userCards.finish, 'arena'),
         eq(userCards.forged, false),
+        // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
+        sql`${userCards.seasonId} is null`,
         gt(userCards.quantity, 1),
         rarities?.length ? inArray(cards.rarity, [...rarities]) : undefined,
       ),
@@ -224,6 +228,8 @@ export async function markForTrade(
       eq(userCards.isBound, false),
       sql`${userCards.eventId} is null`,
       eq(userCards.forged, false),
+      // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
+      sql`${userCards.seasonId} is null`,
     );
     const [row] = await tx
       .select({ quantity: userCards.quantity, locked: userCards.lockedQuantity })

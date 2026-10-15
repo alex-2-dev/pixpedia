@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addParisDays,
   fromParis,
   parisDaysBetween,
   gameTime,
@@ -122,5 +123,13 @@ describe('parisDaysBetween', () => {
     expect(
       parisDaysBetween(new Date('2026-10-24T12:00:00Z'), new Date('2026-10-26T12:00:00Z')),
     ).toBe(2);
+  });
+});
+
+describe('addParisDays', () => {
+  it('garde minuit à Paris à travers le changement d’heure', () => {
+    const start = fromParis(2026, 10, 19);
+    expect(addParisDays(start, 28).toISOString()).toBe(fromParis(2026, 11, 16).toISOString());
+    expect(parisParts(addParisDays(start, 28)).hour).toBe(0);
   });
 });

@@ -691,6 +691,11 @@ export const userCards = pgTable(
     isBound: boolean('is_bound').notNull().default(false),
     /** Événement d'une Édition Arène (obligatoire pour arena, vide sinon). */
     eventId: integer('event_id').references(() => events.id),
+    /**
+     * Édition Saison (spec §26.3) : carte tirée dans un pack de saison, liée, avec le sceau de
+     * sa saison. Comptée à part de la même carte en version classique, et par saison.
+     */
+    seasonId: integer('season_id'),
     quantity: integer('quantity').notNull().default(1),
     /** Doublons marqués « disponibles à l'échange » (cartes libres seulement) : jamais recyclés. */
     forTrade: integer('for_trade').notNull().default(0),
@@ -706,7 +711,7 @@ export const userCards = pgTable(
     firstObtainedAt: timestamptz('first_obtained_at').notNull().defaultNow(),
   },
   (t) => [
-    // Les doublons se comptent par carte, finition, liaison et événement.
+    // Les doublons se comptent par carte, finition, liaison, événement, forge et saison.
     uniqueIndex('user_cards_copy_unique').on(
       t.userId,
       t.cardId,
@@ -714,7 +719,10 @@ export const userCards = pgTable(
       t.isBound,
       sql`coalesce(${t.eventId}, 0)`,
       t.forged,
+      sql`coalesce(${t.seasonId}, 0)`,
     ),
+    // Une Édition Saison est toujours liée au compte (classement, spec §26.11 n° 1).
+    check('user_cards_season_check', sql`${t.seasonId} is null or ${t.isBound}`),
     check('user_cards_quantity_check', sql`${t.quantity} > 0`),
     // Le dernier exemplaire n'est jamais échangé, vendu ni recyclé.
     check(
@@ -1085,4 +1093,142 @@ export const userRewards = pgTable(
     grantedAt: timestamptz('granted_at'),
   },
   (t) => [uniqueIndex('user_rewards_reason_idx').on(t.userId, t.reason)],
+);
+
+/* ---------- Saisons (lot 3, spec §26.3 à §26.13) ---------- */
+
+/**
+ * Saisons : 13 semaines (12 de jeu, 1 de transition) ; la S0 de la bêta en dure 5. Statut
+ * brouillon → prête → programmée → en cours → transition → terminée (planificateur, lot 3c).
+ * Réglages propres à la saison : `economy_config.season_id`.
+ */
+export const seasons = pgTable(
+  'seasons',
+  {
+    id: serial('id').primaryKey(),
+    /** « S0 », « S1 »… : sceau des Éditions Saison. */
+    code: text('code').notNull().unique(),
+    number: integer('number').notNull(),
+    name: text('name').notNull(),
+    /** Thème d'interface et visuels (pack, édition, carte de saison) : « press-start ». */
+    themeSlug: text('theme_slug').notNull(),
+    /** Critères du set (générateur) et réglages du thème. */
+    themeRules: jsonb('theme_rules').notNull().default({}),
+    startsAt: timestamptz('starts_at').notNull(),
+    /** Fin des packs de saison ; ensuite, la semaine de transition. */
+    playEndsAt: timestamptz('play_ends_at').notNull(),
+    endsAt: timestamptz('ends_at').notNull(),
+    status: text('status').notNull().default('draft'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'seasons_status_check',
+      sql`${t.status} in ('draft', 'ready', 'scheduled', 'active', 'transition', 'ended')`,
+    ),
+    check('seasons_dates_check', sql`${t.startsAt} < ${t.playEndsAt} and ${t.playEndsAt} <= ${t.endsAt}`),
+  ],
+);
+
+/** Set de saison (328 cartes) : rareté propre au set (§26.3, décision du 15/10/2026). */
+export const seasonCards = pgTable(
+  'season_cards',
+  {
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    cardId: integer('card_id')
+      .notNull()
+      .references(() => cards.id),
+    /** Numéro dans le set (1..328). */
+    number: integer('number').notNull(),
+    rarity: text('rarity').notNull(),
+    /** Index de tirage 1..n par rareté. */
+    drawIdx: integer('draw_idx').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.seasonId, t.cardId] }),
+    uniqueIndex('season_cards_draw_idx').on(t.seasonId, t.rarity, t.drawIdx),
+    check('season_cards_rarity_check', rarityCheck(t.rarity)),
+  ],
+);
+
+/**
+ * Progression d'un joueur dans une saison : passe (XP, palier), jetons, Pixels, garantie Hall of
+ * Fame, packs de saison bonus (qui ne disparaissent pas à minuit) et fin du set.
+ */
+export const userSeasons = pgTable(
+  'user_seasons',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    xp: integer('xp').notNull().default(0),
+    tier: integer('tier').notNull().default(0),
+    tokens: integer('tokens').notNull().default(0),
+    pixels: integer('pixels').notNull().default(0),
+    bonusPacks: integer('bonus_packs').notNull().default(0),
+    /** Packs bonus déjà versés après le dernier palier (1 tous les 300 XP, 10 au plus). */
+    overflowPacks: integer('overflow_packs').notNull().default(0),
+    packsSinceHof: integer('packs_since_hof').notNull().default(0),
+    packsOpened: integer('packs_opened').notNull().default(0),
+    /** Heure exacte de la dernière carte du set (classement, §26.3 bis). */
+    completedAt: timestamptz('completed_at'),
+    joinedAt: timestamptz('joined_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.seasonId] }),
+    check(
+      'user_seasons_values_check',
+      sql`${t.xp} >= 0 and ${t.tokens} >= 0 and ${t.pixels} >= 0 and ${t.bonusPacks} >= 0`,
+    ),
+  ],
+);
+
+/** Packs de saison ouverts par jour de Paris : le stock du jour se calcule à la demande. */
+export const seasonPacksDaily = pgTable(
+  'season_packs_daily',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    opened: integer('opened').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.seasonId, t.day] })],
+);
+
+/** Packs de base achetés en Pixels par semaine (3 au plus, §26.8). */
+export const pixelWeekly = pgTable(
+  'pixel_weekly',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    week: date('week', { mode: 'string' }).notNull(),
+    packs: integer('packs').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.week] })],
+);
+
+/** Cosmétiques gagnés (passe, paliers du set, événements) : jamais achetés (§17.1). */
+export const userCosmetics = pgTable(
+  'user_cosmetics',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** « s0:avatar:4 », « s0:card-back »… */
+    cosmeticRef: text('cosmetic_ref').notNull(),
+    kind: text('kind').notNull(),
+    seasonId: integer('season_id').references(() => seasons.id),
+    obtainedAt: timestamptz('obtained_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.cosmeticRef] })],
 );
