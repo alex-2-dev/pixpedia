@@ -37,6 +37,12 @@ export default defineConfig({
       testMatch: /anti-leak\.spec\.ts/,
       use: { ...devices['Pixel 7'], browserName: 'chromium' },
     },
+    // Calques des cartes et sens de rotation : vérifiés aussi sur WebKit (Safari).
+    {
+      name: 'cards-webkit',
+      testMatch: /card-layers\.spec\.ts/,
+      use: { ...devices['iPhone 13'], browserName: 'webkit' },
+    },
     {
       name: 'anti-leak-firefox',
       testMatch: /anti-leak\.spec\.ts/,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { CARD_MOTION, tiltToward } from './cardMotion';
 import { CardBack, CardFront } from './fronts';
 import { RARITY_STYLE, type CardData } from './types';
 import './card.css';
@@ -6,8 +7,8 @@ import './card.css';
 /** Taille de référence du design ; les autres tailles sont obtenues par mise à l'échelle. */
 export const CARD_W = 240;
 export const CARD_H = 336;
-/** Demi-retournement : la face change à mi-course (90°). */
-const HALF_TURN_MS = 250;
+/** Demi-retournement : la face change à mi-course (−90°, sens unique de cardMotion.ts). */
+const HALF_TURN_MS = CARD_MOTION.halfTurnMs;
 
 const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,20 +55,25 @@ export function Card({
   // Retournement en deux temps : la face visible change à mi-rotation.
   useEffect(() => {
     if (target === shown) return;
-    if (reducedMotion()) {
-      const t = setTimeout(() => setShown(target));
-      return () => clearTimeout(t);
-    }
+    // Mode réduit : même enchaînement, mais un fondu court à la place de la rotation (CSS).
+    const half = reducedMotion() ? 150 : HALF_TURN_MS;
     const timers = [
       setTimeout(() => setTurn('out')),
       setTimeout(() => {
         setShown(target);
         setTurn('in');
-      }, HALF_TURN_MS),
-      setTimeout(() => setTurn('idle'), HALF_TURN_MS * 2),
+      }, half),
     ];
     return () => timers.forEach(clearTimeout);
   }, [target, shown]);
+
+  // Fin de l'entrée : à part, car le changement de face relance l'effet ci-dessus (et
+  // annulerait ce minuteur).
+  useEffect(() => {
+    if (turn !== 'in') return;
+    const t = setTimeout(() => setTurn('idle'), reducedMotion() ? 150 : HALF_TURN_MS);
+    return () => clearTimeout(t);
+  }, [turn]);
 
   const activate = () => (onActivate ? onActivate() : setSelfFlipped((f) => !f));
   const onKey = (e: KeyboardEvent) => {
@@ -82,8 +88,9 @@ export function Card({
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const y = (e.clientY - r.top) / r.height;
-    el.style.setProperty('--rx', `${((0.5 - y) * 18).toFixed(1)}deg`);
-    el.style.setProperty('--ry', `${((x - 0.5) * 22).toFixed(1)}deg`);
+    const { rx, ry } = tiltToward(x, y);
+    el.style.setProperty('--rx', `${rx.toFixed(1)}deg`);
+    el.style.setProperty('--ry', `${ry.toFixed(1)}deg`);
     el.style.setProperty('--mx', `${x * 100}%`);
     el.style.setProperty('--my', `${y * 100}%`);
   };

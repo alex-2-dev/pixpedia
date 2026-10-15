@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { tiltToward } from '../card/cardMotion';
 import { formatRemaining } from '@pixpedia/shared';
 import { PackArt, stackOffset } from '../features/pack-opening/PackStack';
 import { usePackClock } from '../packClock';
@@ -29,10 +30,12 @@ export function HomePack({
     if (reduced) return;
     const onTilt = (e: DeviceOrientationEvent) => {
       if (e.beta === null || e.gamma === null) return;
-      setTilt({
-        x: Math.max(-10, Math.min(10, (e.beta - 45) / 3)),
-        y: Math.max(-12, Math.min(12, e.gamma / 3)),
-      });
+      // Même formule que la souris : la position du téléphone ramenée de 0 à 1.
+      const t = tiltToward(
+        Math.max(0, Math.min(1, 0.5 + e.gamma / 72)),
+        Math.max(0, Math.min(1, 0.5 + (e.beta - 45) / 60)),
+      );
+      setTilt({ x: t.rx, y: t.ry });
     };
     window.addEventListener('deviceorientation', onTilt);
     return () => window.removeEventListener('deviceorientation', onTilt);
@@ -55,9 +58,10 @@ export function HomePack({
         onPointerMove={(e) => {
           if (reduced || e.pointerType !== 'mouse') return;
           const r = ref.current!.getBoundingClientRect();
+          const t = tiltToward((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
           setTilt({
-            x: -((e.clientY - r.top) / r.height - 0.5) * 16,
-            y: ((e.clientX - r.left) / r.width - 0.5) * 20,
+            x: t.rx,
+            y: t.ry,
           });
         }}
         onPointerLeave={() => setTilt({ x: 0, y: 0 })}

@@ -174,14 +174,14 @@
 }
 
 .op-float {
-  animation: opPkFloat 3s ease-in-out infinite alternate;
+  animation: opPkFloat 3.5s ease-in-out infinite alternate;
 }
 @keyframes opPkFloat {
   from {
-    transform: perspective(900px) rotateY(-10deg) rotateX(4deg);
+    transform: var(--card-breath-from);
   }
   to {
-    transform: perspective(900px) rotateY(6deg) rotateX(2deg) translateY(-6px);
+    transform: var(--card-breath-to);
   }
 }
 
@@ -327,7 +327,7 @@
 }
 @keyframes opRvTurn {
   0% {
-    transform: perspective(900px) rotateY(90deg) scale(0.96);
+    transform: perspective(900px) rotateY(var(--card-flip-in)) scale(0.96);
   }
   100% {
     transform: perspective(900px) rotateY(0) scale(1);

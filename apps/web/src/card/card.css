@@ -1,5 +1,15 @@
 /* PIXPEDIA · COMPOSANT CARTE — styles repris du design (pixpedia-carte.html). */
 :root {
+  /* Sens de rotation unique (card/cardMotion.ts) : sortie vers −90°, entrée depuis +90°. */
+  --card-flip-out: -90deg;
+  --card-flip-in: 90deg;
+  --card-spin-in: 1080deg;
+  --card-sheen-angle: 105deg;
+  /* Respiration au repos : même amplitude et même phase pour toutes les cartes et les packs. */
+  --card-breath-from: perspective(1000px) rotateY(-6deg) rotateX(3deg);
+  --card-breath-to: perspective(1000px) rotateY(6deg) rotateX(1deg) translateY(-6px);
+}
+:root {
   --r-starter: #8a93a6;
   --r-bonus: #3fb27f;
   --r-combo: #3d8bff;
@@ -64,15 +74,25 @@
     transform: perspective(1000px) rotateY(0);
   }
   to {
-    transform: perspective(1000px) rotateY(90deg);
+    transform: perspective(1000px) rotateY(var(--card-flip-out));
   }
 }
 @keyframes pxTurnIn {
   from {
-    transform: perspective(1000px) rotateY(-90deg);
+    transform: perspective(1000px) rotateY(var(--card-flip-in));
   }
   to {
     transform: perspective(1000px) rotateY(0);
+  }
+}
+@keyframes pxFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pxFadeIn {
+  from {
+    opacity: 0;
   }
 }
 .pxcard__face {
@@ -319,7 +339,7 @@
   left: -60%;
   width: 45%;
   background: linear-gradient(
-    105deg,
+    var(--card-sheen-angle),
     rgba(255, 255, 255, 0),
     var(--sh, rgba(255, 255, 255, 0.18)),
     rgba(255, 255, 255, 0)
@@ -352,7 +372,7 @@
   mix-blend-mode: color-dodge;
   opacity: 0.5;
   background: linear-gradient(
-    115deg,
+    var(--card-sheen-angle),
     rgba(46, 230, 255, 0) 20%,
     rgba(46, 230, 255, 0.6) 35%,
     rgba(255, 79, 176, 0.6) 50%,
@@ -360,7 +380,7 @@
     rgba(255, 210, 63, 0) 80%
   );
   background-size: 250% 250%;
-  animation: foil 4s ease-in-out infinite alternate;
+  animation: foil 4s linear infinite;
 }
 @keyframes foil {
   from {
@@ -372,11 +392,15 @@
 }
 .gold {
   background-size: 200% 200%;
-  animation: gold 5s ease-in-out infinite alternate;
+  animation: gold 5s linear infinite;
 }
+/* Reflet d'or de gauche à droite, comme tous les reflets. */
 @keyframes gold {
-  to {
+  from {
     background-position: 100% 100%;
+  }
+  to {
+    background-position: 0 0;
   }
 }
 .flame {
@@ -429,9 +453,12 @@
   .sheen::after {
     animation: none;
   }
-  .pxcard__inner--out,
+  /* Mode réduit : pas de rotation, un fondu. */
+  .pxcard__inner--out {
+    animation: pxFadeOut 0.15s ease-in forwards;
+  }
   .pxcard__inner--in {
-    animation: none;
+    animation: pxFadeIn 0.15s ease-out both;
   }
   .pxcard__tilt {
     transition: none;
@@ -533,7 +560,7 @@
   }
 }
 .c-foil {
-  animation: cFoil 4s ease-in-out infinite alternate;
+  animation: cFoil 4s linear infinite;
 }
 @keyframes cFoil {
   from {
@@ -545,11 +572,15 @@
 }
 .c-gold {
   background-size: 200% 200%;
-  animation: cGold 5s ease-in-out infinite alternate;
+  animation: cGold 5s linear infinite;
 }
+/* Reflet d'or de gauche à droite, comme tous les reflets. */
 @keyframes cGold {
-  to {
+  from {
     background-position: 100% 100%;
+  }
+  to {
+    background-position: 0 0;
   }
 }
 .c-sheen::after {
@@ -560,7 +591,7 @@
   left: -60%;
   width: 45%;
   background: linear-gradient(
-    105deg,
+    var(--card-sheen-angle),
     rgba(255, 255, 255, 0),
     var(--sh, rgba(255, 255, 255, 0.18)),
     rgba(255, 255, 255, 0)

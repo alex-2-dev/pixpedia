@@ -536,7 +536,7 @@ function vip(d: CardData, R: RarityStyle) {
             style={abs({
               inset: 0,
               background:
-                'linear-gradient(115deg,rgba(255,231,160,0) 30%,rgba(255,231,160,.35) 50%,rgba(255,231,160,0) 70%)',
+                'linear-gradient(var(--card-sheen-angle),rgba(255,231,160,0) 30%,rgba(255,231,160,.35) 50%,rgba(255,231,160,0) 70%)',
               mixBlendMode: 'screen',
             })}
           />

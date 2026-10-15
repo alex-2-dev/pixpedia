@@ -1564,7 +1564,7 @@ export function HofBack() {
               mixBlendMode: 'color-dodge',
               opacity: '.45',
               background:
-                'linear-gradient(115deg,rgba(46,230,255,0) 20%,rgba(46,230,255,.6) 35%,rgba(255,79,176,.6) 50%,rgba(255,210,63,.6) 65%,rgba(255,210,63,0) 80%)',
+                'linear-gradient(var(--card-sheen-angle),rgba(46,230,255,0) 20%,rgba(46,230,255,.6) 35%,rgba(255,79,176,.6) 50%,rgba(255,210,63,.6) 65%,rgba(255,210,63,0) 80%)',
               backgroundSize: '250% 250%',
             }}
           ></div>
@@ -1977,7 +1977,7 @@ export function HoloBack() {
               mixBlendMode: 'color-dodge',
               opacity: '.6',
               background:
-                'linear-gradient(115deg,rgba(46,230,255,0) 15%,rgba(46,230,255,.55) 30%,rgba(160,92,255,.5) 42%,rgba(255,79,176,.55) 54%,rgba(255,210,63,.55) 66%,rgba(255,210,63,0) 80%)',
+                'linear-gradient(var(--card-sheen-angle),rgba(46,230,255,0) 15%,rgba(46,230,255,.55) 30%,rgba(160,92,255,.5) 42%,rgba(255,79,176,.55) 54%,rgba(255,210,63,.55) 66%,rgba(255,210,63,0) 80%)',
               backgroundSize: '260% 260%',
             }}
           ></div>
