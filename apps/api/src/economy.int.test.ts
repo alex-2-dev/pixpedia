@@ -1,0 +1,221 @@
+import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  cards,
+  createDb,
+  createSettings,
+  drawPool,
+  drawPoolCounts,
+  games,
+  packTypes,
+  series,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
+import { DEFAULT_RARITY_PARAMS, RARITY_KEYS, perCardSlots, type Rarity } from '@pixpedia/shared';
+import { buildApp } from './app';
+
+const url = process.env.TEST_DATABASE_URL;
+
+/**
+ * Économie (lot 2, `FEATURE_ECONOMY` ouvert) : barème et plafond du recyclage, boutique
+ * limitée, éclats de départ et de connexion, forge, missions, 7 premiers jours.
+ * Un jeu par rareté et par numéro : carte `rarityIndex * 10 + n`.
+ */
+describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
+  let db: Db;
+  let end: () => Promise<void>;
+  let settings: Settings;
+  let app: Awaited<ReturnType<typeof buildApp>>;
+  // Lundi 12 octobre 2026, 10 h à Paris.
+  let now = new Date('2026-10-12T08:00:00Z');
+  let counter = 0;
+  const rng = (max: number) => (max === 10_000 ? 0 : counter++ % max);
+  const cardOf = (rarity: Rarity, n = 1) => RARITY_KEYS.indexOf(rarity) * 10 + n;
+
+  beforeAll(async () => {
+    const created = createDb(url);
+    db = created.db;
+    end = () => created.pool.end();
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url)),
+    });
+    await db.execute(
+      sql`truncate users, events, draw_pool, draw_pool_counts, pack_types, cards, series, games, feature_flags, economy_config restart identity cascade`,
+    );
+    const [s] = await db
+      .insert(series)
+      .values({ code: 'T0', name: 'Test', rarityParams: DEFAULT_RARITY_PARAMS })
+      .returning();
+    const [type] = await db
+      .insert(packTypes)
+      .values({ code: 'standard', name: 'Pack standard', odds: perCardSlots({ starter: 100 }) })
+      .returning();
+    for (const rarity of RARITY_KEYS) {
+      for (let n = 1; n <= 6; n++) {
+        const id = cardOf(rarity, n);
+        await db.insert(games).values({ id, name: `${rarity} ${n}`, slug: `jeu-${id}` });
+        await db.insert(cards).values({
+          id,
+          seriesId: s!.id,
+          gameId: id,
+          number: id,
+          rarity,
+          scoreAtPrint: 0,
+          atk: 50,
+          def: 50,
+          hp: 50,
+          spd: 50,
+          family: 'action',
+        });
+        await db.insert(drawPool).values({ packTypeId: type!.id, rarity, idx: n, cardId: id });
+      }
+      await db.insert(drawPoolCounts).values({ packTypeId: type!.id, rarity, n: 6 });
+    }
+    settings = createSettings(db, 0);
+    app = await buildApp({
+      db,
+      rateLimit: false,
+      cookieSecure: false,
+      settings,
+      randomInt: rng,
+      now: () => now,
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await end?.();
+  });
+
+  beforeEach(async () => {
+    await db.execute(sql`truncate users, feature_flags restart identity cascade`);
+    await db.execute(
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true)`,
+    );
+    now = new Date('2026-10-12T08:00:00Z');
+    counter = 0;
+  });
+
+  async function register(name = 'Joueur'): Promise<{ cookie: string; id: number }> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        username: name,
+        email: `${name}@test.fr`,
+        password: 'mot-de-passe-solide',
+        countryCode: 'FR',
+        ageConfirmed: true,
+        termsAccepted: true,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const cookie = res.cookies.find((c) => c.name === 'pixpedia_session')!;
+    return { cookie: `${cookie.name}=${cookie.value}`, id: res.json().user.id };
+  }
+
+  async function give(userId: number, cardId: number, quantity: number, isBound = false) {
+    await db.execute(sql`
+      insert into user_cards (user_id, card_id, quantity, is_bound) values (${userId}, ${cardId}, ${quantity}, ${isBound})
+    `);
+  }
+
+  const shards = async (userId: number) =>
+    (await db.execute<{ shards: number }>(sql`select shards from users where id = ${userId}`))
+      .rows[0]!.shards;
+
+  describe('recyclage', () => {
+    it('nouveau barème et plafond de 700 par semaine, doublons gardés au-delà', async () => {
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 0 where id = ${id}`);
+      // 10 Hall of Fame : 9 doublons à 100 éclats, seuls 7 passent sous le plafond.
+      await give(id, cardOf('hof'), 10);
+      const res = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle',
+        headers: { cookie },
+        payload: {
+          cardId: cardOf('hof'),
+          finish: 'normal',
+          quantity: 9,
+          idempotencyKey: randomUUID(),
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({
+        copies: 7,
+        shardsGained: 700,
+        capped: true,
+        weekly: { earned: 700, cap: 700 },
+      });
+      const again = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle',
+        headers: { cookie },
+        payload: {
+          cardId: cardOf('hof'),
+          finish: 'normal',
+          quantity: 1,
+          idempotencyKey: randomUUID(),
+        },
+      });
+      expect(again.statusCode).toBe(409);
+      expect(again.json().error).toBe('recycle_cap_reached');
+      const dupes = await app.inject({ url: '/collection/duplicates', headers: { cookie } });
+      expect(dupes.json()).toMatchObject({ copies: 2, weekly: { earned: 700, cap: 700 } });
+
+      // Lundi suivant, 0 h 30 à Paris : nouvelle semaine.
+      now = new Date('2026-10-18T22:30:00Z');
+      const next = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle',
+        headers: { cookie },
+        payload: {
+          cardId: cardOf('hof'),
+          finish: 'normal',
+          quantity: 2,
+          idempotencyKey: randomUUID(),
+        },
+      });
+      expect(next.json()).toMatchObject({ copies: 2, shardsGained: 200, capped: false });
+    });
+
+    it('l’action groupée recycle d’abord les doublons qui rapportent le plus', async () => {
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 0 where id = ${id}`);
+      await give(id, cardOf('starter'), 50);
+      await give(id, cardOf('hof'), 8);
+      const res = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle-duplicates',
+        headers: { cookie },
+        payload: { idempotencyKey: randomUUID() },
+      });
+      // 7 Hall of Fame (700) d'abord : plus de place pour les Starter.
+      expect(res.json()).toMatchObject({ shardsGained: 700, copies: 7, capped: true });
+    });
+
+    it('économie coupée : ancien barème, sans plafond', async () => {
+      await db.execute(sql`update feature_flags set enabled = false`);
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 0 where id = ${id}`);
+      await give(id, cardOf('hof'), 10);
+      const res = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle',
+        headers: { cookie },
+        payload: {
+          cardId: cardOf('hof'),
+          finish: 'normal',
+          quantity: 9,
+          idempotencyKey: randomUUID(),
+        },
+      });
+      expect(res.json()).toMatchObject({ copies: 9, shardsGained: 4500, capped: false });
+    });
+  });
+});

@@ -1,7 +1,15 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { currencyLedger, dropEvents, packOpenings, packTypes, users, type Db } from '@pixpedia/db';
-import { recycleCurrency, recycleValue, recyclableCopies, type Finish } from '@pixpedia/shared';
+import { recycleCurrency, recyclableCopies, type Finish } from '@pixpedia/shared';
 import { ApiError } from '../errors';
+import {
+  ECONOMY_OFF,
+  addRecycled,
+  copiesWithinCap,
+  lockRecycleWeek,
+  recycleUnit,
+  type EconomyRules,
+} from './economy';
 import type { DrawnCard } from './open-pack';
 
 export interface RevealResult {
@@ -21,6 +29,7 @@ export async function revealOpening(
   openingId: number,
   upTo: number,
   now: Date = new Date(),
+  rules: EconomyRules = ECONOMY_OFF,
 ): Promise<RevealResult> {
   return db.transaction(async (tx) => {
     const [opening] = await tx
@@ -45,6 +54,11 @@ export async function revealOpening(
         .from(users)
         .where(eq(users.id, userId))
         .for('update');
+      // Recyclage automatique des Starter : nouveau barème et plafond de la semaine (§26.6).
+      const allowance = settings?.autoRecycleStarter
+        ? await lockRecycleWeek(tx, userId, rules, now)
+        : null;
+      const starterUnit = recycleUnit(rules, 'starter');
       for (const card of newly) {
         const isBound = card.isBound ?? packType?.bindsCards ?? false;
         const { rows } = await tx.execute<{
@@ -55,7 +69,7 @@ export async function revealOpening(
         }>(sql`
           insert into user_cards (user_id, card_id, finish, is_bound, first_obtained_at)
           values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${opening.openedAt})
-          on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)))
+          on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged)
           do update set quantity = user_cards.quantity + 1
           returning id, quantity, for_trade, locked_quantity as locked
         `);
@@ -70,20 +84,22 @@ export async function revealOpening(
         const row = rows[0]!;
         const copy = { ...row, forTrade: row.for_trade, isBound, finish: card.finish as Finish };
         if (
-          settings?.autoRecycleStarter &&
+          allowance &&
           card.rarity === 'starter' &&
-          recyclableCopies(copy) >= 1
+          recyclableCopies(copy) >= 1 &&
+          copiesWithinCap(allowance, starterUnit, 1) === 1
         ) {
           const currency = recycleCurrency(copy);
+          await addRecycled(tx, userId, allowance, starterUnit);
           await tx.execute(sql`
             update user_cards set quantity = quantity - 1
             where user_id = ${userId} and card_id = ${card.cardId} and finish = ${card.finish}
-              and is_bound = ${isBound} and event_id is null
+              and is_bound = ${isBound} and event_id is null and not forged
           `);
           await tx.insert(currencyLedger).values({
             userId,
             currency,
-            delta: recycleValue('starter', 1),
+            delta: starterUnit,
             reason: 'recycle',
             refId: card.cardId,
           });
@@ -91,8 +107,8 @@ export async function revealOpening(
             .update(users)
             .set(
               currency === 'shards'
-                ? { shards: sql`${users.shards} + ${recycleValue('starter', 1)}` }
-                : { boundShards: sql`${users.boundShards} + ${recycleValue('starter', 1)}` },
+                ? { shards: sql`${users.shards} + ${starterUnit}` }
+                : { boundShards: sql`${users.boundShards} + ${starterUnit}` },
             )
             .where(eq(users.id, userId));
         }

@@ -82,6 +82,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   await app.register(settingsRoutes, { db: deps.db, settings });
   await app.register(playerRoutes, {
     db: deps.db,
+    settings,
     pack: deps.pack ?? { max: PACK_MAX, regenMs: PACK_REGEN_MINUTES * 60_000 },
     randomInt: deps.randomInt,
     now: deps.now,

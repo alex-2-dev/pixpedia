@@ -11,6 +11,7 @@ import {
   userCards,
   users,
   type Db,
+  type Settings,
 } from '@pixpedia/db';
 import {
   EXTRA_STANDARD_PACK_SHARDS,
@@ -33,10 +34,12 @@ import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
 import { revealOpening } from '../services/reveal';
+import { economyRules } from '../services/economy';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
 
 export interface PlayerRouteOptions {
   db: Db;
+  settings: Settings;
   pack: PackConfig;
   randomInt?: (max: number) => number;
   now?: () => Date;
@@ -53,7 +56,7 @@ const interfacePreferencesSchema = z.object({ sidebarCollapsed: z.boolean() }).s
 const revealSchema = z.object({ index: z.number().int().min(0).max(99) });
 
 export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, opts) => {
-  const { db, pack } = opts;
+  const { db, pack, settings } = opts;
 
   /** Vues des cartes révélées, avec leur finition et « nouvelle ». */
   const describeDrawn = async (drawn: DrawnCard[]) => {
@@ -191,7 +194,10 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   app.get('/collection/duplicates', { preHandler: requireUser }, async (req, reply) => {
     const parsed = duplicatesQuerySchema.safeParse(req.query);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
-    const list = await listDuplicates(db, req.user!.id, parsed.data.rarity);
+    const list = await listDuplicates(db, req.user!.id, parsed.data.rarity, {
+      rules: await economyRules(settings),
+      now: now(),
+    });
     const views = await loadCardViews(
       db,
       list.items.map((i) => i.cardId),
@@ -207,7 +213,10 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     const { idempotencyKey, ...item } = parsed.data;
     try {
-      return await recycle(db, req.user!.id, [item], idempotencyKey);
+      return await recycle(db, req.user!.id, [item], idempotencyKey, {
+        rules: await economyRules(settings),
+        now: now(),
+      });
     } catch (err) {
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
       throw err;
@@ -218,18 +227,21 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   app.post('/cards/recycle-duplicates', { preHandler: requireUser }, async (req, reply) => {
     const parsed = recycleDuplicatesSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
-    const { items } = await listDuplicates(db, req.user!.id, parsed.data.rarities);
+    const rules = await economyRules(settings);
+    const { items } = await listDuplicates(db, req.user!.id, parsed.data.rarities, {
+      rules,
+      now: now(),
+    });
     try {
       return await recycle(
         db,
         req.user!.id,
-        items.map(({ cardId, finish, isBound, quantity }) => ({
-          cardId,
-          finish,
-          isBound,
-          quantity,
-        })),
+        // Plafond hebdomadaire : les doublons qui rapportent le plus passent d'abord.
+        [...items]
+          .sort((a, b) => b.value / b.quantity - a.value / a.quantity)
+          .map(({ cardId, finish, isBound, quantity }) => ({ cardId, finish, isBound, quantity })),
         parsed.data.idempotencyKey,
+        { rules, now: now() },
       );
     } catch (err) {
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
@@ -348,6 +360,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           params.data.id,
           body.data.index + 1,
           now(),
+          await economyRules(settings),
         );
         const card = revealed[body.data.index];
         if (!card) return reply.code(404).send({ error: 'card_not_found' });
@@ -374,6 +387,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           params.data.id,
           Infinity,
           now(),
+          await economyRules(settings),
         );
         return { cards: await describeDrawn(revealed) };
       } catch (err) {

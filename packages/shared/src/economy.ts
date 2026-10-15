@@ -134,7 +134,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'seasonTokens.endConversionMax': 500,
   'seasonSet.distribution': rarities([100, 90, 70, 40, 20, 8]),
   'pass.tiers': 40,
-  'pass.xpPerTier': 100,
+  // 140 et non 100 (spec) : validé le 15/10 après simulation (passe fini en semaine 10 par un régulier).
+  'pass.xpPerTier': 140,
   'pass.xp': {
     classicPack: 1,
     seasonPack: 5,

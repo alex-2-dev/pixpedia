@@ -644,6 +644,8 @@ export const users = pgTable(
       .$type<Preferences>()
       .notNull()
       .default(sql`'{}'::jsonb`),
+    /** Franchise favorite choisie à l'inscription (7 premiers jours, spec §26.10). */
+    favoriteFranchiseId: integer('favorite_franchise_id'),
     /** Premier Hall of Fame vu : le saut de son animation est bloqué 1,5 s la première fois. */
     firstHofSeenAt: timestamptz('first_hof_seen_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
@@ -695,6 +697,11 @@ export const userCards = pgTable(
     /** Exemplaires engagés dans une annonce ou un échange (à venir) : ni recyclés ni démarqués. */
     lockedQuantity: integer('locked_quantity').notNull().default(0),
     isFavorite: boolean('is_favorite').notNull().default(false),
+    /**
+     * Fabriquée à la forge (spec §26.7) : liée, jamais recyclée, échangée ni vendue (sinon
+     * fabriquer puis recycler transformerait des éclats en autre chose). Ligne à part.
+     */
+    forged: boolean('forged').notNull().default(false),
     /** Date d'obtention du premier exemplaire (« Tirée le … », date de l'Édition Arène). */
     firstObtainedAt: timestamptz('first_obtained_at').notNull().defaultNow(),
   },
@@ -706,6 +713,7 @@ export const userCards = pgTable(
       t.finish,
       t.isBound,
       sql`coalesce(${t.eventId}, 0)`,
+      t.forged,
     ),
     check('user_cards_quantity_check', sql`${t.quantity} > 0`),
     // Le dernier exemplaire n'est jamais échangé, vendu ni recyclé.
@@ -718,6 +726,7 @@ export const userCards = pgTable(
       sql`(${t.forTrade} = 0 and ${t.lockedQuantity} = 0) or (not ${t.isBound} and ${t.finish} <> 'arena')`,
     ),
     check('user_cards_finish_check', sql`${t.finish} in ('normal', 'holo', 'fullart', 'arena')`),
+    check('user_cards_forged_check', sql`not ${t.forged} or (${t.isBound} and ${t.finish} = 'normal')`),
     // Une Édition Arène est toujours liée au compte et rattachée à son événement.
     check(
       'user_cards_arena_check',
@@ -942,4 +951,133 @@ export const emailVerifications = pgTable(
     usedAt: timestamptz('used_at'),
   },
   (t) => [index('email_verifications_user_idx').on(t.userId, t.createdAt.desc())],
+);
+
+/* ---------- Économie (lot 2, spec §26.6 à §26.10) ---------- */
+
+/** Éclats gagnés au recyclage par semaine (lundi 0 h, heure de Paris) : plafond `recycle.weeklyCap`. */
+export const recycleWeekly = pgTable(
+  'recycle_weekly',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    week: date('week', { mode: 'string' }).notNull(),
+    earned: integer('earned').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.week] })],
+);
+
+/** Packs payés en éclats par semaine : limite `shop.weeklyLimit`. */
+export const shopWeekly = pgTable(
+  'shop_weekly',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    week: date('week', { mode: 'string' }).notNull(),
+    packs: integer('packs').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.week] })],
+);
+
+/** Connexion quotidienne (jour de Paris) : éclats versés une fois par jour. */
+export const dailyLogins = pgTable(
+  'daily_logins',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    shards: integer('shards').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+/**
+ * Fabrications à la forge (spec §26.7) : historique et limites par saison (1 Hall of Fame,
+ * 3 Boss finals). `season_key` : id de saison (lot 3), d'ici là le trimestre (« 2026-T4 »).
+ */
+export const forgeLog = pgTable(
+  'forge_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cardId: integer('card_id')
+      .notNull()
+      .references(() => cards.id),
+    rarity: text('rarity').notNull(),
+    seasonKey: text('season_key').notNull(),
+    cost: integer('cost').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('forge_log_user_season_idx').on(t.userId, t.seasonKey)],
+);
+
+/** Liste de souhaits (5 cartes au plus, `forge.wishlistSize`), jauge à l'accueil. */
+export const wishlist = pgTable(
+  'wishlist',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cardId: integer('card_id')
+      .notNull()
+      .references(() => cards.id),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.cardId] })],
+);
+
+/**
+ * Missions tirées pour un joueur (spec §26.9) : 3 du jour (dont 1 remplaçable), 3 de la
+ * semaine, et 1 « découverte » par jour pendant les 7 premiers jours (§26.10). Définitions
+ * dans `MISSIONS` (shared). Récompense versée à la réussite, dans la même transaction.
+ */
+export const userMissions = pgTable(
+  'user_missions',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** day | week | discovery */
+    period: text('period').notNull(),
+    periodKey: date('period_key', { mode: 'string' }).notNull(),
+    slot: smallint('slot').notNull(),
+    code: text('code').notNull(),
+    target: integer('target').notNull(),
+    progress: integer('progress').notNull().default(0),
+    rewardShards: integer('reward_shards').notNull(),
+    rerolled: boolean('rerolled').notNull().default(false),
+    completedAt: timestamptz('completed_at'),
+  },
+  (t) => [
+    uniqueIndex('user_missions_slot_idx').on(t.userId, t.period, t.periodKey, t.slot),
+    check('user_missions_period_check', sql`${t.period} in ('day', 'week', 'discovery')`),
+  ],
+);
+
+/**
+ * Récompenses en attente de leur fonction (ex. cadeau de la 1re semaine : 2 packs de saison,
+ * versés quand les saisons existent, lot 3). `granted_at` une fois versée.
+ */
+export const userRewards = pgTable(
+  'user_rewards',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** season_packs | shards… */
+    kind: text('kind').notNull(),
+    amount: integer('amount').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    grantedAt: timestamptz('granted_at'),
+  },
+  (t) => [uniqueIndex('user_rewards_reason_idx').on(t.userId, t.reason)],
 );

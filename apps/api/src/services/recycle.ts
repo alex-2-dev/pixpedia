@@ -1,13 +1,14 @@
 import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { cards, currencyLedger, recycleRequests, userCards, users, type Db } from '@pixpedia/db';
-import {
-  recycleCurrency,
-  recycleValue,
-  recyclableCopies,
-  tradeableCopies,
-  type Rarity,
-} from '@pixpedia/shared';
+import { recycleCurrency, recyclableCopies, tradeableCopies, type Rarity } from '@pixpedia/shared';
 import { ApiError } from '../errors';
+import {
+  addRecycled,
+  copiesWithinCap,
+  lockRecycleWeek,
+  recycleUnit,
+  type EconomyRules,
+} from './economy';
 
 /** Exemplaires d'une ligne de collection à transformer (carte, finition, liaison). */
 export interface RecycleItem {
@@ -25,6 +26,9 @@ export interface RecycleResult {
   boundShards: number;
   /** Même clé d'idempotence déjà traitée (double clic) : résultat d'origine, rien de recyclé. */
   replayed: boolean;
+  /** Plafond de la semaine atteint : une partie des doublons reste dans le classeur. */
+  capped: boolean;
+  weekly: { earned: number; cap: number | null };
 }
 
 /**
@@ -38,6 +42,7 @@ export async function recycle(
   userId: number,
   items: RecycleItem[],
   idempotencyKey: string,
+  opts: { rules: EconomyRules; now: Date },
 ): Promise<RecycleResult> {
   return db.transaction(async (tx) => {
     const claimed = await tx
@@ -61,6 +66,9 @@ export async function recycle(
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
     if (!user) throw new ApiError(401, 'unauthenticated');
 
+    // Plafond hebdomadaire (spec §26.6) : au-delà, les doublons restent dans le classeur.
+    const allowance = await lockRecycleWeek(tx, userId, opts.rules, opts.now);
+    let capped = false;
     let copies = 0;
     const gained = { shards: 0, bound_shards: 0 };
     for (const item of items) {
@@ -70,6 +78,8 @@ export async function recycle(
         eq(userCards.finish, item.finish),
         eq(userCards.isBound, item.isBound),
         sql`${userCards.eventId} is null`,
+        // Une carte fabriquée à la forge ne se recycle jamais (spec §26.7).
+        eq(userCards.forged, false),
       );
       const [row] = await tx
         .select({
@@ -88,17 +98,23 @@ export async function recycle(
       if (item.quantity > available) throw new ApiError(409, 'not_enough_duplicates');
 
       const currency = recycleCurrency(item);
-      const value = recycleValue(row!.rarity as Rarity, item.quantity);
+      const unit = recycleUnit(opts.rules, row!.rarity as Rarity);
+      const quantity = copiesWithinCap(allowance, unit, item.quantity);
+      if (quantity < item.quantity) capped = true;
+      if (quantity === 0) continue;
+      const value = unit * quantity;
+      await addRecycled(tx, userId, allowance, value);
       await tx
         .update(userCards)
-        .set({ quantity: sql`${userCards.quantity} - ${item.quantity}` })
+        .set({ quantity: sql`${userCards.quantity} - ${quantity}` })
         .where(where);
       await tx
         .insert(currencyLedger)
         .values({ userId, currency, delta: value, reason: 'recycle', refId: item.cardId });
-      copies += item.quantity;
+      copies += quantity;
       gained[currency] += value;
     }
+    if (copies === 0 && capped) throw new ApiError(409, 'recycle_cap_reached');
 
     const result: RecycleResult = {
       copies,
@@ -107,6 +123,8 @@ export async function recycle(
       shards: user.shards + gained.shards,
       boundShards: user.boundShards + gained.bound_shards,
       replayed: false,
+      capped,
+      weekly: { earned: allowance.earned, cap: allowance.cap },
     };
     await tx
       .update(users)
@@ -133,7 +151,12 @@ export interface DuplicateItem extends RecycleItem {
  * Doublons transformables du joueur (toujours un exemplaire gardé de chaque carte, finition et
  * liaison), éventuellement limités à certaines raretés (ex. Starter et Bonus seulement).
  */
-export async function listDuplicates(db: Db, userId: number, rarities?: readonly Rarity[]) {
+export async function listDuplicates(
+  db: Db,
+  userId: number,
+  rarities: readonly Rarity[] | undefined,
+  opts: { rules: EconomyRules; now: Date },
+) {
   const rows = await db
     .select({
       cardId: userCards.cardId,
@@ -150,6 +173,7 @@ export async function listDuplicates(db: Db, userId: number, rarities?: readonly
       and(
         eq(userCards.userId, userId),
         ne(userCards.finish, 'arena'),
+        eq(userCards.forged, false),
         gt(userCards.quantity, 1),
         rarities?.length ? inArray(cards.rarity, [...rarities]) : undefined,
       ),
@@ -163,18 +187,21 @@ export async function listDuplicates(db: Db, userId: number, rarities?: readonly
         isBound: r.isBound,
         quantity,
         rarity: r.rarity as Rarity,
-        value: recycleValue(r.rarity as Rarity, quantity),
+        value: recycleUnit(opts.rules, r.rarity as Rarity) * quantity,
         currency: recycleCurrency(r),
       };
     })
     .filter((i) => i.quantity > 0);
   const sum = (currency: DuplicateItem['currency']) =>
     items.filter((i) => i.currency === currency).reduce((a, i) => a + i.value, 0);
+  const allowance = await lockRecycleWeek(db, userId, opts.rules, opts.now);
   return {
     items,
     copies: items.reduce((a, i) => a + i.quantity, 0),
     shards: sum('shards'),
     boundShards: sum('bound_shards'),
+    // Jauge « Recyclage cette semaine : 520 / 700 » (spec §26.6).
+    weekly: { earned: allowance.earned, cap: allowance.cap },
   };
 }
 
@@ -194,6 +221,7 @@ export async function markForTrade(
       eq(userCards.finish, item.finish),
       eq(userCards.isBound, false),
       sql`${userCards.eventId} is null`,
+      eq(userCards.forged, false),
     );
     const [row] = await tx
       .select({ quantity: userCards.quantity, locked: userCards.lockedQuantity })
