@@ -85,6 +85,12 @@ export const games = pgTable(
     editionParentId: integer('edition_parent_id'),
     editionKind: text('edition_kind'),
     mergeOverride: boolean('merge_override').notNull().default(false),
+    /**
+     * Jaquette affichée par la carte d'une famille d'éditions : celle du remake ou remaster le
+     * plus récent (décision du 15/10/2026, « plus clean »). Nom, année et sets restent ceux de
+     * l'original. `null` = sa propre jaquette.
+     */
+    displayCoverGameId: integer('display_cover_game_id'),
     totalRating: real('total_rating'),
     totalRatingCount: integer('total_rating_count').notNull().default(0),
     timeToBeatSec: integer('time_to_beat_sec'),

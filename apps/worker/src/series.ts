@@ -268,9 +268,9 @@ export async function printSeries(
     // Familles d'éditions, jeux connus, popularité, et jeux récents retirés des packs.
     await tx.execute(sql`
       update games set is_known = false, popularity_rank = null, edition_parent_id = null,
-        edition_kind = null
+        edition_kind = null, display_cover_game_id = null
       where is_known or edition_parent_id is not null or edition_kind is not null
-         or popularity_rank is not null
+         or popularity_rank is not null or display_cover_game_id is not null
     `);
     const members = [...rootOf.entries()];
     for (let i = 0; i < members.length; i += CHUNK) {
@@ -295,6 +295,20 @@ export async function printSeries(
     await tx.execute(sql`
       update games set is_drawable = (status = 'eligible' and not (id = any(${sql.param(recent)}::int[])))
       where status = 'eligible' or is_drawable
+    `);
+
+    // Jaquette de la carte : le remake ou remaster le plus récent qui en a une (pas les
+    // portages, qui reprennent presque toujours la jaquette d'origine).
+    await tx.execute(sql`
+      update games r set display_cover_game_id = latest.id
+      from (
+        select distinct on (e.edition_parent_id) e.edition_parent_id as root, e.id
+        from games e
+        where e.edition_parent_id is not null and e.edition_kind in ('remake', 'remaster')
+          and e.cover_image_id is not null
+        order by e.edition_parent_id, e.first_release_date desc nulls last, e.id desc
+      ) latest
+      where r.id = latest.root
     `);
 
     sets = await rebuildSets(tx, seriesId);

@@ -201,6 +201,7 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
         slug: 'original-remake',
         summary: 'Le remake.',
         gameType: 8,
+        coverImageId: 'remake-cover',
         firstReleaseDate: new Date('2019-01-01'),
         releaseDecade: 2010,
         totalRating: 88,
@@ -240,6 +241,13 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
       { id: 101, edition_parent_id: 100, edition_kind: 'remake', is_known: false },
       { id: 102, edition_parent_id: 100, edition_kind: 'port', is_known: false },
     ]);
+    // La carte affiche la jaquette du remake le plus récent (pas du portage).
+    const [original] = (
+      await db.execute<{ display_cover_game_id: number | null }>(
+        sql`select display_cover_game_id from games where id = 100`,
+      )
+    ).rows;
+    expect(original!.display_cover_game_id).toBe(101);
   });
 
   it('un jeu inconnu reste une carte des sets, hors du pack de base', async () => {

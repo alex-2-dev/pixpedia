@@ -64,7 +64,10 @@ export async function loadCardViews(db: Db, cardIds: number[]): Promise<Map<numb
   if (!cardIds.length) return new Map();
   const { rows } = await db.execute<CardViewRow>(sql`
     select c.id as card_id, c.number, g.id as game_id, s.code as series_code, g.name, g.first_release_date::text,
-           case when gm.cover_hidden then null else g.cover_image_id end as cover_image_id,
+           -- Jaquette de la version la plus récente (remake, remaster) si la carte en a une.
+           case when gm.cover_hidden then null
+                when dg.id is not null and not coalesce(dgm.cover_hidden, false) then dg.cover_image_id
+                else g.cover_image_id end as cover_image_id,
            g.game_type, pg.name as parent_name, pc.id as parent_card_id, c.rarity, c.family, c.atk, c.def, c.hp, c.spd,
            (select coalesce(p.abbreviation, p.name) from game_platforms gp
               join platforms p on p.id = gp.platform_id
@@ -74,6 +77,8 @@ export async function loadCardViews(db: Db, cardIds: number[]): Promise<Map<numb
     join games g on g.id = c.game_id
     join series s on s.id = c.series_id
     left join game_moderation gm on gm.game_id = g.id
+    left join games dg on dg.id = g.display_cover_game_id
+    left join game_moderation dgm on dgm.game_id = dg.id
     left join games pg on pg.id = g.parent_game_id
     left join cards pc on pc.game_id = pg.id and pc.series_id = c.series_id
     where c.id = any(${sql.param(cardIds)}::int[])

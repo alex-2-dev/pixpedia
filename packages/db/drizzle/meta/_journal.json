@@ -190,6 +190,13 @@
       "when": 1792061919304,
       "tag": "0026_user_card_editions",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1792070269377,
+      "tag": "0027_display_cover",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "games" ADD COLUMN "display_cover_game_id" integer;
