@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { desc, sql } from 'drizzle-orm';
-import { createDb, series, users } from '@pixpedia/db';
+import { createDb, featureFlags, moderationLog, series, users } from '@pixpedia/db';
+import { FEATURE_FLAG_KEYS, isFeatureFlag } from '@pixpedia/shared';
 import { loadIgdbEnv } from './config';
 import { IgdbClient } from './igdb/client';
 import { reclassifyFromDb, runImport } from './import';
@@ -27,6 +28,7 @@ const USAGE = `Usage : cli <commande> [options]
   popularity                    Télécharge la popularité IGDB (vues, envie, joueurs) de tous les jeux
   shop                          Régénère les packs de la boutique (un par set assez grand)
   reclassify                    Reclasse la quarantaine et les jeux sortis, sans appeler IGDB
+  flag <FEATURE_…> on|off       Ouvre ou coupe un lot (comme le back-office, inscrit au journal)
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   schedule                      Planificateur unique : lance les jobs dus (sync IGDB à WORKER_SYNC_HOUR…)
   jobs                          Liste les jobs et leur dernière exécution
@@ -141,6 +143,27 @@ async function main(): Promise<void> {
       case 'reclassify': {
         const n = await reclassifyFromDb(db, await loadReferenceData(db));
         log(`${n} jeux reclassés (quarantaine et sorties passées).`);
+        break;
+      }
+      case 'flag': {
+        const [key, state] = positionals.slice(1);
+        if (!key || !isFeatureFlag(key) || (state !== 'on' && state !== 'off')) {
+          throw new Error(`Usage : cli flag <${FEATURE_FLAG_KEYS.join('|')}> on|off`);
+        }
+        const enabled = state === 'on';
+        await db.transaction(async (tx) => {
+          await tx
+            .insert(featureFlags)
+            .values({ key, enabled })
+            .onConflictDoUpdate({
+              target: featureFlags.key,
+              set: { enabled, updatedAt: sql`now()`, updatedBy: null },
+            });
+          await tx
+            .insert(moderationLog)
+            .values({ adminId: null, action: 'flag', details: { key, enabled, by: 'cli' } });
+        });
+        log(`${key} : ${enabled ? 'ouvert' : 'coupé'}.`);
         break;
       }
       case 'admin': {
