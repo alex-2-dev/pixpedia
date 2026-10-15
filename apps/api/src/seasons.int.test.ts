@@ -1,0 +1,348 @@
+import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  cards,
+  createDb,
+  createSettings,
+  drawPool,
+  drawPoolCounts,
+  games,
+  packTypes,
+  seasonCards,
+  seasons,
+  series,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
+import { DEFAULT_RARITY_PARAMS, RARITY_KEYS, perCardSlots, type Rarity } from '@pixpedia/shared';
+import { buildApp } from './app';
+
+const url = process.env.TEST_DATABASE_URL;
+
+/**
+ * Moteur de saison (lot 3a, `FEATURE_SEASONS`) : stock quotidien de packs de saison, cartes
+ * liées de l'Édition Saison, doublons en jetons, set complet daté, XP et paliers du passe.
+ * Set de saison : 6 cartes par rareté (carte `rarityIndex * 10 + n`), saison S0 lancée le
+ * lundi 12 octobre 2026 à minuit (Paris), 4 semaines de jeu.
+ */
+describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
+  let db: Db;
+  let end: () => Promise<void>;
+  let settings: Settings;
+  let app: Awaited<ReturnType<typeof buildApp>>;
+  let seasonId = 0;
+  let seasonPackId = 0;
+  // Lundi 12 octobre 2026, 10 h à Paris : packs de 0 h et 6 h arrivés.
+  let now = new Date('2026-10-12T08:00:00Z');
+  let counter = 0;
+  const rng = (max: number) => (max === 10_000 ? 0 : counter++ % max);
+  const cardOf = (rarity: Rarity, n = 1) => RARITY_KEYS.indexOf(rarity) * 10 + n;
+  const SET_SIZE = RARITY_KEYS.length * 6;
+
+  beforeAll(async () => {
+    const created = createDb(url);
+    db = created.db;
+    end = () => created.pool.end();
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url)),
+    });
+    await db.execute(
+      sql`truncate users, seasons, events, draw_pool, draw_pool_counts, pack_types, cards, series, games, feature_flags, economy_config restart identity cascade`,
+    );
+    const [s] = await db
+      .insert(series)
+      .values({ code: 'T0', name: 'Test', rarityParams: DEFAULT_RARITY_PARAMS })
+      .returning();
+    const [type] = await db
+      .insert(packTypes)
+      .values({ code: 'standard', name: 'Pack standard', odds: perCardSlots({ starter: 100 }) })
+      .returning();
+    const [seasonType] = await db
+      .insert(packTypes)
+      .values({
+        code: 'season',
+        name: 'Pack de saison',
+        filter: { season: true },
+        odds: perCardSlots({ starter: 100 }),
+        finishOdds: { holo: 0, fullart: 0 },
+        bindsCards: true,
+        isActive: false,
+      })
+      .returning();
+    seasonPackId = seasonType!.id;
+    const [season] = await db
+      .insert(seasons)
+      .values({
+        code: 'S0',
+        number: 0,
+        name: 'PRESS START',
+        themeSlug: 'press-start',
+        themeRules: {},
+        startsAt: new Date('2026-10-11T22:00:00Z'),
+        playEndsAt: new Date('2026-11-08T23:00:00Z'),
+        endsAt: new Date('2026-11-15T23:00:00Z'),
+        status: 'active',
+      })
+      .returning();
+    seasonId = season!.id;
+    let idx = 0;
+    for (const rarity of RARITY_KEYS) {
+      for (let n = 1; n <= 6; n++) {
+        const id = cardOf(rarity, n);
+        await db.insert(games).values({ id, name: `${rarity} ${n}`, slug: `jeu-${id}` });
+        await db.insert(cards).values({
+          id,
+          seriesId: s!.id,
+          gameId: id,
+          number: id,
+          rarity,
+          scoreAtPrint: 0,
+          atk: 50,
+          def: 50,
+          hp: 50,
+          spd: 50,
+          family: 'action',
+        });
+        await db.insert(drawPool).values({ packTypeId: type!.id, rarity, idx: n, cardId: id });
+        await db
+          .insert(seasonCards)
+          .values({ seasonId, cardId: id, number: ++idx, rarity, drawIdx: idx });
+      }
+      await db.insert(drawPoolCounts).values({ packTypeId: type!.id, rarity, n: 6 });
+    }
+    settings = createSettings(db, 0);
+    app = await buildApp({
+      db,
+      rateLimit: false,
+      cookieSecure: false,
+      settings,
+      randomInt: rng,
+      now: () => now,
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await end?.();
+  });
+
+  beforeEach(async () => {
+    await db.execute(sql`truncate users, feature_flags restart identity cascade`);
+    await db.execute(
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_SEASONS', true)`,
+    );
+    now = new Date('2026-10-12T08:00:00Z');
+    counter = 0;
+  });
+
+  async function register(name = 'Joueur'): Promise<{ cookie: string; id: number }> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        username: name,
+        email: `${name}@test.fr`,
+        password: 'mot-de-passe-solide',
+        countryCode: 'FR',
+        ageConfirmed: true,
+        termsAccepted: true,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const cookie = res.cookies.find((c) => c.name === 'pixpedia_session')!;
+    return { cookie: `${cookie.name}=${cookie.value}`, id: res.json().user.id };
+  }
+
+  const openSeason = (cookie: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/packs/open',
+      headers: { cookie },
+      payload: { packTypeId: seasonPackId, idempotencyKey: randomUUID() },
+    });
+
+  const revealAll = async (cookie: string, openingId: number) =>
+    (
+      await app.inject({
+        method: 'POST',
+        url: `/packs/openings/${openingId}/reveal-all`,
+        headers: { cookie },
+      })
+    ).json<{ cards: { cardId: number; rarity: Rarity }[] }>().cards;
+
+  const progress = async (userId: number) => {
+    const { rows } = await db.execute<{
+      xp: number;
+      tier: number;
+      tokens: number;
+      pixels: number;
+      bonus_packs: number;
+      packs_opened: number;
+      packs_since_hof: number;
+      completed_at: Date | null;
+    }>(sql`select * from user_seasons where user_id = ${userId} and season_id = ${seasonId}`);
+    return rows[0];
+  };
+
+  const ownSeasonCards = async (userId: number, except: number[] = []) => {
+    await db.execute(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, season_id)
+      select ${userId}, card_id, 'normal', true, ${seasonId} from season_cards
+      where season_id = ${seasonId} and not (card_id = any(${sql.param(except)}::int[]))
+    `);
+  };
+
+  it('lot coupé : pas de pack de saison, le pack de base ne donne pas d’XP', async () => {
+    await db.execute(sql`update feature_flags set enabled = false where key = 'FEATURE_SEASONS'`);
+    const { cookie, id } = await register();
+    expect((await openSeason(cookie)).statusCode).toBe(409);
+    await app.inject({
+      method: 'POST',
+      url: '/packs/open',
+      headers: { cookie },
+      payload: { packTypeId: 1, idempotencyKey: randomUUID() },
+    });
+    expect(await progress(id)).toBeUndefined();
+  });
+
+  it('stock du jour : les packs des créneaux passés, cartes liées de l’Édition Saison', async () => {
+    const { cookie, id } = await register();
+    const first = await openSeason(cookie);
+    expect(first.statusCode).toBe(200);
+    // Anti-fuite : rien sur les cartes avant la révélation.
+    expect(first.json().cards).toBeUndefined();
+    expect(first.json().total).toBe(5);
+    expect((await openSeason(cookie)).statusCode).toBe(200);
+    expect((await openSeason(cookie)).json()).toEqual({ error: 'no_season_packs' });
+    // Rien dans la collection avant la révélation.
+    const { rows: before } = await db.execute(
+      sql`select 1 from user_cards where user_id = ${id} and season_id is not null`,
+    );
+    expect(before).toHaveLength(0);
+
+    const drawn = await revealAll(cookie, first.json().openingId);
+    expect(drawn).toHaveLength(5);
+    expect(new Set(drawn.map((c) => c.cardId)).size).toBe(5);
+    const { rows } = await db.execute<{ is_bound: boolean; season_id: number }>(
+      sql`select is_bound, season_id from user_cards where user_id = ${id} and season_id is not null`,
+    );
+    expect(rows).toHaveLength(5);
+    expect(rows.every((r) => r.is_bound && r.season_id === seasonId)).toBe(true);
+    // 5 XP par pack de saison.
+    expect(await progress(id)).toMatchObject({ xp: 10, packs_opened: 2 });
+
+    // 12 h : un pack de plus ; le lendemain, le stock repart de zéro.
+    now = new Date('2026-10-12T10:30:00Z');
+    expect((await openSeason(cookie)).statusCode).toBe(200);
+    expect((await openSeason(cookie)).statusCode).toBe(409);
+    now = new Date('2026-10-13T03:00:00Z');
+    expect((await openSeason(cookie)).statusCode).toBe(200);
+  });
+
+  it('packs bonus quand le stock du jour est vide', async () => {
+    const { cookie, id } = await register();
+    await openSeason(cookie);
+    await openSeason(cookie);
+    await db.execute(
+      sql`update user_seasons set bonus_packs = 1 where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    expect((await openSeason(cookie)).statusCode).toBe(200);
+    expect((await progress(id))!.bonus_packs).toBe(0);
+    expect((await openSeason(cookie)).statusCode).toBe(409);
+  });
+
+  it('un doublon de saison devient des jetons (barème par rareté)', async () => {
+    const { cookie, id } = await register();
+    await ownSeasonCards(id);
+    const opened = await openSeason(cookie);
+    const drawn = await revealAll(cookie, opened.json().openingId);
+    const perDup = { starter: 1, bonus: 1, combo: 3, boss: 8, final: 20, hof: 50 };
+    const expected = drawn.reduce((a, c) => a + perDup[c.rarity], 0);
+    expect((await progress(id))!.tokens).toBe(expected);
+    const { rows } = await db.execute<{ n: number }>(
+      sql`select sum(quantity)::int as n from user_cards where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    expect(rows[0]!.n).toBe(SET_SIZE);
+  });
+
+  it('protection anti-doublon et set complet daté', async () => {
+    const { cookie, id } = await register();
+    const missing = cardOf('hof', 6);
+    await ownSeasonCards(id, [missing]);
+    // 35/36 = 97 % : le 1er pack du jour contient forcément la carte qui manque.
+    const opened = await openSeason(cookie);
+    const drawn = await revealAll(cookie, opened.json().openingId);
+    expect(drawn.map((c) => c.cardId)).toContain(missing);
+    const p = await progress(id);
+    expect(p!.completed_at).not.toBeNull();
+    expect(new Date(p!.completed_at!).toISOString()).toBe(now.toISOString());
+  });
+
+  it('Hall of Fame garanti au 120e pack sans Hall of Fame', async () => {
+    const { cookie, id } = await register();
+    await openSeason(cookie);
+    await db.execute(
+      sql`update user_seasons set packs_since_hof = 119 where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    const opened = await openSeason(cookie);
+    const drawn = await revealAll(cookie, opened.json().openingId);
+    expect(drawn.some((c) => c.rarity === 'hof')).toBe(true);
+    expect((await progress(id))!.packs_since_hof).toBe(0);
+  });
+
+  it('passe : XP du pack de base, paliers franchis payés tout de suite', async () => {
+    const { cookie, id } = await register();
+    await app.inject({
+      method: 'POST',
+      url: '/packs/open',
+      headers: { cookie },
+      payload: { packTypeId: 1, idempotencyKey: randomUUID() },
+    });
+    expect((await progress(id))!.xp).toBe(1);
+    // 136 + 5 = 141 : palier 1 (50 jetons).
+    await db.execute(
+      sql`update user_seasons set xp = 136 where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    await openSeason(cookie);
+    expect(await progress(id)).toMatchObject({ xp: 141, tier: 1, tokens: 50 });
+  });
+
+  it('passe : 10 XP par mission du jour, 40 par mission de la semaine', async () => {
+    const { cookie, id } = await register();
+    // 19 h : les 4 créneaux sont passés. Missions de saison posées sur le 1er emplacement.
+    now = new Date('2026-10-12T17:00:00Z');
+    await app.inject({ url: '/missions', headers: { cookie } });
+    // Les autres emplacements : des missions que l'ouverture ne fait pas avancer.
+    await db.execute(sql`
+      update user_missions set code = case period when 'week' then 'week_recycle_50' else 'day_recycle_10' end
+      where user_id = ${id} and period in ('day', 'week') and slot > 0
+    `);
+    await db.execute(sql`
+      update user_missions set code = 'day_season_all', target = 4, progress = 0
+      where user_id = ${id} and period = 'day' and slot = 0
+    `);
+    await db.execute(sql`
+      update user_missions set code = 'week_season_20', target = 20, progress = 18
+      where user_id = ${id} and period = 'week' and slot = 0
+    `);
+    for (let i = 0; i < 4; i++) expect((await openSeason(cookie)).statusCode).toBe(200);
+    // 4 packs (20) + mission du jour (10) + mission de la semaine (40).
+    expect((await progress(id))!.xp).toBe(70);
+  });
+
+  it('hors des jours de jeu (transition) : plus de pack de saison ni d’XP', async () => {
+    const { cookie, id } = await register();
+    now = new Date('2026-11-10T10:00:00Z');
+    expect((await openSeason(cookie)).json()).toEqual({ error: 'no_season' });
+    await app.inject({
+      method: 'POST',
+      url: '/packs/open',
+      headers: { cookie },
+      payload: { packTypeId: 1, idempotencyKey: randomUUID() },
+    });
+    expect(await progress(id)).toBeUndefined();
+  });
+});

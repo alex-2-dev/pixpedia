@@ -27,7 +27,7 @@ export const shopRoutes: FastifyPluginAsync<{
         db,
         userId,
         [{ type: 'shop_viewed' }],
-        await economyRules(settings),
+        await economyRules(settings, db, now()),
         now(),
       );
     }

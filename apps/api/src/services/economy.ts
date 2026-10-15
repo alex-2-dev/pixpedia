@@ -13,6 +13,8 @@ import {
   type Rarity,
 } from '@pixpedia/shared';
 
+import { seasonContext, type SeasonContext } from './season';
+
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /**
@@ -24,6 +26,8 @@ export interface EconomyRules {
   config: EconomyConfig;
   /** Drapeaux des lots : les missions d'un lot pas encore ouvert ne sont pas proposées. */
   flags: FeatureFlags;
+  /** Saison en cours (lot ouvert) : XP du passe, missions de saison. */
+  season: SeasonContext | null;
 }
 
 /** Économie coupée : règles d'avant le lot 2 (valeur par défaut des services). */
@@ -31,12 +35,18 @@ export const ECONOMY_OFF: EconomyRules = {
   enabled: false,
   config: ECONOMY_DEFAULTS,
   flags: resolveFlags([]),
+  season: null,
 };
 
-export async function economyRules(settings: Settings): Promise<EconomyRules> {
+export async function economyRules(settings: Settings, db: Db, now: Date): Promise<EconomyRules> {
   const flags = await settings.flags();
   const enabled = flags.FEATURE_ECONOMY;
-  return { enabled, config: enabled ? await settings.economy(null) : ECONOMY_DEFAULTS, flags };
+  return {
+    enabled,
+    config: enabled ? await settings.economy(null) : ECONOMY_DEFAULTS,
+    flags,
+    season: await seasonContext(db, settings, now),
+  };
 }
 
 /** Éclats d'un doublon recyclé. */

@@ -30,6 +30,7 @@ import {
 import { ApiError } from '../errors';
 import { ECONOMY_OFF, ShopLimitError, takeShopSlot, type EconomyRules } from './economy';
 import { trackMissions } from './missions';
+import { addSeasonXp } from './season';
 
 export interface PackConfig {
   max: number;
@@ -55,6 +56,8 @@ export interface DrawnCard {
   isNew: boolean;
   /** Édition tirée (remake, remaster, portage), absente ou `null` pour l'original. */
   editionGameId?: number | null;
+  /** Édition Saison (pack de saison) : carte liée, sceau de la saison. */
+  seasonId?: number;
 }
 
 export interface OpenPackResult {
@@ -332,6 +335,10 @@ export async function openPack(
       deps.rules ?? ECONOMY_OFF,
       now,
     );
+    // XP du passe : 1 par pack de base (§26.8).
+    const season = deps.rules?.season ?? null;
+    if (season && !setId)
+      await addSeasonXp(tx, userId, season, season.eco['pass.xp'].classicPack, now);
     if (shardCost > 0) {
       await tx.insert(currencyLedger).values({
         userId,

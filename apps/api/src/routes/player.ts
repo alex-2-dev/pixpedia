@@ -33,6 +33,7 @@ import { loadCardViews, loadEditionLooks, withEdition } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
+import { SEASON_PACK_CODE, openSeasonPack } from '../services/season-pack';
 import { revealOpening } from '../services/reveal';
 import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeekUsage } from '../services/economy';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
@@ -83,7 +84,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
 
   app.get('/me', { preHandler: requireUser }, async (req) => {
     const at = now();
-    const rules = await economyRules(settings);
+    const rules = await economyRules(settings, db, now());
     // Connexion du jour : éclats versés une fois par jour (économie ouverte).
     const [created] = await db
       .select({ createdAt: users.createdAt })
@@ -214,7 +215,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const parsed = duplicatesQuerySchema.safeParse(req.query);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     const list = await listDuplicates(db, req.user!.id, parsed.data.rarity, {
-      rules: await economyRules(settings),
+      rules: await economyRules(settings, db, now()),
       now: now(),
     });
     const views = await loadCardViews(
@@ -233,7 +234,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const { idempotencyKey, ...item } = parsed.data;
     try {
       return await recycle(db, req.user!.id, [item], idempotencyKey, {
-        rules: await economyRules(settings),
+        rules: await economyRules(settings, db, now()),
         now: now(),
       });
     } catch (err) {
@@ -246,7 +247,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   app.post('/cards/recycle-duplicates', { preHandler: requireUser }, async (req, reply) => {
     const parsed = recycleDuplicatesSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
-    const rules = await economyRules(settings);
+    const rules = await economyRules(settings, db, now());
     const { items } = await listDuplicates(db, req.user!.id, parsed.data.rarities, {
       rules,
       now: now(),
@@ -286,13 +287,26 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       const parsed = openPackSchema.safeParse(req.body);
       if (!parsed.success) return sendInvalid(reply, parsed.error);
       try {
-        const result = await openPack(
-          { db, randomInt: rng, now, pack, rules: await economyRules(settings) },
-          req.user!.id,
-          parsed.data.packTypeId,
-          parsed.data.idempotencyKey,
-          parsed.data.useShards,
-        );
+        const rules = await economyRules(settings, db, now());
+        // Pack de saison (lot 3a) : même route, même révélation, tirage dans le set de la saison.
+        const [type] = await db
+          .select({ code: packTypes.code })
+          .from(packTypes)
+          .where(eq(packTypes.id, parsed.data.packTypeId));
+        const result =
+          type?.code === SEASON_PACK_CODE
+            ? await openSeasonPack(
+                { db, settings, randomInt: rng, now, rules },
+                req.user!.id,
+                parsed.data.idempotencyKey,
+              )
+            : await openPack(
+                { db, randomInt: rng, now, pack, rules },
+                req.user!.id,
+                parsed.data.packTypeId,
+                parsed.data.idempotencyKey,
+                parsed.data.useShards,
+              );
         // Règle anti-fuite : ni rareté ni finition avant la révélation. Seul le nombre de cartes
         // part, plus celles déjà révélées si la requête est rejouée (rechargement de la page).
         const { cards: all, revealedCount, ...rest } = result;
@@ -379,7 +393,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           params.data.id,
           body.data.index + 1,
           now(),
-          await economyRules(settings),
+          await economyRules(settings, db, now()),
         );
         const card = revealed[body.data.index];
         if (!card) return reply.code(404).send({ error: 'card_not_found' });
@@ -406,7 +420,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           params.data.id,
           Infinity,
           now(),
-          await economyRules(settings),
+          await economyRules(settings, db, now()),
         );
         return { cards: await describeDrawn(revealed) };
       } catch (err) {

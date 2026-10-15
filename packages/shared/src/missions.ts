@@ -15,7 +15,8 @@ export type MissionEvent =
   | { type: 'forged'; rarity: Rarity }
   | { type: 'set_viewed' }
   | { type: 'shop_viewed' }
-  | { type: 'wishlist_added' };
+  | { type: 'wishlist_added' }
+  | { type: 'season_pack_opened' };
 
 export type MissionPeriod = 'day' | 'week' | 'discovery';
 
@@ -63,6 +64,14 @@ export const MISSIONS: MissionDef[] = [
     progress: (e) => (e.type === 'recycled' ? e.copies : 0),
   },
   {
+    code: 'day_season_all',
+    period: 'day',
+    label: 'Ouvrir tes 4 packs de saison du jour',
+    target: 4,
+    progress: (e) => (e.type === 'season_pack_opened' ? 1 : 0),
+    requires: 'FEATURE_SEASONS',
+  },
+  {
     code: 'day_open_20',
     period: 'day',
     label: 'Ouvrir 20 packs',
@@ -90,6 +99,14 @@ export const MISSIONS: MissionDef[] = [
     label: 'Tirer 3 cartes Boss ou mieux',
     target: 3,
     progress: (e) => (e.type === 'card_revealed' && atLeast(e.rarity, 'boss') ? 1 : 0),
+  },
+  {
+    code: 'week_season_20',
+    period: 'week',
+    label: 'Ouvrir 20 packs de saison',
+    target: 20,
+    progress: (e) => (e.type === 'season_pack_opened' ? 1 : 0),
+    requires: 'FEATURE_SEASONS',
   },
   {
     code: 'week_new_30',

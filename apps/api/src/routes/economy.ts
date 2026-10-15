@@ -40,7 +40,7 @@ export const economyRoutes: FastifyPluginAsync<{
         db,
         req.user!.id,
         params.data.cardId,
-        await economyRules(settings),
+        await economyRules(settings, db, now()),
         now(),
       );
     } catch (err) {
@@ -63,7 +63,7 @@ export const economyRoutes: FastifyPluginAsync<{
           req.user!.id,
           params.data.cardId,
           body.data.idempotencyKey,
-          await economyRules(settings),
+          await economyRules(settings, db, now()),
           now(),
         );
       } catch (err) {
@@ -75,7 +75,7 @@ export const economyRoutes: FastifyPluginAsync<{
 
   /** Liste de souhaits, avec la jauge « 4 200 / 6 000 éclats » de chaque carte. */
   app.get('/wishlist', { preHandler: guard }, async (req) => {
-    const rules = await economyRules(settings);
+    const rules = await economyRules(settings, db, now());
     const rows = await db
       .select({ cardId: wishlist.cardId })
       .from(wishlist)
@@ -102,7 +102,7 @@ export const economyRoutes: FastifyPluginAsync<{
   app.put('/wishlist/:cardId', { preHandler: guard }, async (req, reply) => {
     const params = cardParams.safeParse(req.params);
     if (!params.success) return sendInvalid(reply, params.error);
-    const rules = await economyRules(settings);
+    const rules = await economyRules(settings, db, now());
     const userId = req.user!.id;
     const { rows } = await db.execute<{ discovered: boolean; count: number }>(sql`
       select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${params.data.cardId}) as discovered,
@@ -138,14 +138,21 @@ export const economyRoutes: FastifyPluginAsync<{
 
   /** Missions du jour, de la semaine et « découverte » (7 premiers jours). */
   app.get('/missions', { preHandler: guard }, async (req) => {
-    return { missions: await listMissions(db, req.user!.id, await economyRules(settings), now()) };
+    return {
+      missions: await listMissions(
+        db,
+        req.user!.id,
+        await economyRules(settings, db, now()),
+        now(),
+      ),
+    };
   });
 
   app.post('/missions/:id/reroll', { preHandler: guard }, async (req, reply) => {
     const params = missionParams.safeParse(req.params);
     if (!params.success) return sendInvalid(reply, params.error);
     try {
-      const rules = await economyRules(settings);
+      const rules = await economyRules(settings, db, now());
       await rerollMission(db, req.user!.id, params.data.id, rules, now());
       return { missions: await listMissions(db, req.user!.id, rules, now()) };
     } catch (err) {

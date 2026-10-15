@@ -1,4 +1,5 @@
 import { desc, eq, sql } from 'drizzle-orm';
+import { ensurePackTypes } from './pool';
 import { economyConfig, seasonCards, seasons, series, type Db } from '@pixpedia/db';
 import {
   ECONOMY_DEFAULTS,
@@ -80,6 +81,7 @@ export async function createSeason(
   if (opts.dryRun) return set;
 
   await db.transaction(async (tx) => {
+    await ensurePackTypes(tx);
     const [season] = await tx
       .insert(seasons)
       .values({

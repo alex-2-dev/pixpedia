@@ -12,6 +12,7 @@ import {
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
+import { addSeasonXp } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -126,6 +127,7 @@ export async function trackMissions(
     .for('update');
   const completed: string[] = [];
   let gained = 0;
+  let xp = 0;
   for (const m of open) {
     const def = MISSIONS_BY_CODE.get(m.code);
     if (!def) continue;
@@ -140,6 +142,12 @@ export async function trackMissions(
     if (done) {
       completed.push(m.code);
       gained += m.rewardShards;
+      // XP du passe (§26.8) : 10 par mission du jour, 40 par mission de la semaine.
+      if (rules.season) {
+        const passXp = rules.season.eco['pass.xp'];
+        xp +=
+          m.period === 'week' ? passXp.weeklyMission : m.period === 'day' ? passXp.dailyMission : 0;
+      }
       await tx.insert(currencyLedger).values({
         userId,
         currency: 'shards',
@@ -155,6 +163,7 @@ export async function trackMissions(
       .set({ shards: sql`${users.shards} + ${gained}` })
       .where(eq(users.id, userId));
   }
+  await addSeasonXp(tx, userId, rules.season, xp, now);
   return completed;
 }
 

@@ -144,7 +144,7 @@ export const setsRoutes: FastifyPluginAsync<{
         db,
         req.user.id,
         [{ type: 'set_viewed' }],
-        await economyRules(settings),
+        await economyRules(settings, db, now()),
         now(),
       );
     }

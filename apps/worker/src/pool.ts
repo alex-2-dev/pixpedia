@@ -21,13 +21,29 @@ export interface PoolSummary {
 /** Filtre d'un pack thématique : le pool est un set de la série. */
 export interface PackFilter {
   set?: { type: SetType; key: string };
+  /** Pack de saison : tiré dans `season_cards`, taux de la saison (`economy_config`). */
+  season?: true;
 }
 
-/** Crée le pack standard s'il n'existe pas. */
+/**
+ * Crée le pack standard et le pack de saison s'ils n'existent pas. Le pack de saison n'est
+ * jamais en boutique (inactif ici) : il s'ouvre par `/packs/open`, sur le stock de la saison.
+ */
 export async function ensurePackTypes(db: Db | Tx): Promise<void> {
   await db
     .insert(packTypes)
-    .values({ code: 'standard', name: 'Pack standard', odds: CLASSIC_PACK_ODDS })
+    .values([
+      { code: 'standard', name: 'Pack standard', odds: CLASSIC_PACK_ODDS },
+      {
+        code: 'season',
+        name: 'Pack de saison',
+        filter: { season: true },
+        odds: CLASSIC_PACK_ODDS,
+        finishOdds: { holo: 0, fullart: 0 },
+        bindsCards: true,
+        isActive: false,
+      },
+    ])
     .onConflictDoNothing({ target: packTypes.code });
 }
 
@@ -95,7 +111,10 @@ export async function rebuildShopPacks(
 export async function rebuildDrawPool(tx: Tx, seriesId: number): Promise<PoolSummary[]> {
   await ensurePackTypes(tx);
   // Les packs de set tirent directement dans `set_cards` (index `draw_idx`) : pas de copie.
-  const types = (await tx.select().from(packTypes)).filter((t) => !(t.filter as PackFilter).set);
+  const types = (await tx.select().from(packTypes)).filter((t) => {
+    const f = t.filter as PackFilter;
+    return !f.set && !f.season;
+  });
   const summaries: PoolSummary[] = [];
 
   for (const type of types) {

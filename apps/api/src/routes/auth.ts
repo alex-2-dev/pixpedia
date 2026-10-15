@@ -80,7 +80,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       }
 
       const passwordHash = await hashPassword(input.password);
-      const rules = await economyRules(settings);
+      const rules = await economyRules(settings, db, gameNow());
       const signupShards = rules.enabled ? rules.config['shards.signup'] : 0;
       // Bêta fermée : le code est vérifié et consommé dans la même transaction que l'inscription.
       const user = await db.transaction(async (tx) => {
