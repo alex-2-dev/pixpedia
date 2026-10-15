@@ -219,8 +219,18 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
         totalRatingCount: 5,
       },
     ]);
+    // Édition collector sortie le même jour que le remake, sans vote : jamais choisie.
+    await db.insert(games).values({
+      id: 103,
+      name: 'Original Remake : édition collector',
+      slug: 'original-remake-collector',
+      gameType: 8,
+      coverImageId: 'collector-cover',
+      firstReleaseDate: new Date('2019-01-01'),
+      totalRatingCount: 0,
+    });
     await db.execute(sql`
-      insert into game_versions values (100, 101, 'remake'), (100, 102, 'port')
+      insert into game_versions values (100, 101, 'remake'), (100, 102, 'port'), (100, 103, 'remake')
     `);
     await printSeries(db, 'S0', log);
     const cardGames = (await cardsOf()).map((c) => c.game_id);
@@ -240,6 +250,7 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
       { id: 100, edition_parent_id: null, edition_kind: 'original', is_known: true },
       { id: 101, edition_parent_id: 100, edition_kind: 'remake', is_known: false },
       { id: 102, edition_parent_id: 100, edition_kind: 'port', is_known: false },
+      { id: 103, edition_parent_id: 100, edition_kind: 'remake', is_known: false },
     ]);
     // La carte affiche la jaquette du remake le plus récent (pas du portage).
     const [original] = (

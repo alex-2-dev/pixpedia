@@ -306,7 +306,9 @@ export async function printSeries(
         from games e
         where e.edition_parent_id is not null and e.edition_kind in ('remake', 'remaster')
           and e.cover_image_id is not null
-        order by e.edition_parent_id, e.first_release_date desc nulls last, e.id desc
+        -- Même date (édition collector sortie le même jour) : la plus votée.
+        order by e.edition_parent_id, e.first_release_date desc nulls last,
+                 e.total_rating_count desc, e.id
       ) latest
       where r.id = latest.root
     `);
