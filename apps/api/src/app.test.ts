@@ -52,7 +52,7 @@ describe('toGameDto', () => {
     card_id: 7,
     series_code: 'S0',
     rarity: 'hof',
-    family: 'aventure',
+    family: 'rpg',
     atk: 97,
     def: 95,
     hp: 60,
@@ -69,7 +69,7 @@ describe('toGameDto', () => {
       rarity: 'hof',
       rarityLabel: 'Hall of Fame',
       cost: 6,
-      familyLabel: 'Aventure',
+      familyLabel: 'RPG & Aventure',
       atk: 97,
       scoreAtPrint: 287.5,
     });

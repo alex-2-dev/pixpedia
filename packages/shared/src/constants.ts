@@ -28,24 +28,29 @@ export function maxRarity(a: Rarity, b: Rarity): Rarity {
   return rarityRank(a) >= rarityRank(b) ? a : b;
 }
 
-/** Familles de combat, déduites des genres IGDB. */
-export const FAMILY_KEYS = ['action', 'strategie', 'vitesse', 'aventure', 'rpg'] as const;
+/** Familles du duel (spec §23.0), déduites des genres IGDB. */
+export const FAMILY_KEYS = ['action', 'strategie', 'reflexion', 'tir', 'course', 'rpg'] as const;
 export type Family = (typeof FAMILY_KEYS)[number];
 
 export const FAMILY_LABELS: Record<Family, string> = {
   action: 'Action',
   strategie: 'Stratégie',
-  vitesse: 'Vitesse',
-  aventure: 'Aventure',
-  rpg: 'RPG',
+  reflexion: 'Réflexion',
+  tir: 'Tir',
+  course: 'Course & Sport',
+  rpg: 'RPG & Aventure',
 };
 
-/** Cycle d'avantage : chaque famille bat la suivante. Action > Stratégie > Vitesse > Aventure > RPG > Action. */
+/**
+ * Roue d'avantage (spec §23.0) : chaque famille bat la suivante.
+ * Action > Stratégie > Réflexion > Tir > Course & Sport > RPG & Aventure > Action.
+ */
 export const FAMILY_BEATS: Record<Family, Family> = {
   action: 'strategie',
-  strategie: 'vitesse',
-  vitesse: 'aventure',
-  aventure: 'rpg',
+  strategie: 'reflexion',
+  reflexion: 'tir',
+  tir: 'course',
+  course: 'rpg',
   rpg: 'action',
 };
 

@@ -6,48 +6,46 @@ import { FAMILY_ADVANTAGE_MULTIPLIER, FAMILY_BEATS, type Family } from './consta
  */
 export const GENRE_FAMILY: Readonly<Record<string, Family>> = {
   fighting: 'action',
-  shooter: 'action',
   'hack-and-slash-beat-em-up': 'action',
   arcade: 'action',
   pinball: 'action',
+  platform: 'action',
+  music: 'action',
 
   'real-time-strategy-rts': 'strategie',
   strategy: 'strategie',
   'turn-based-strategy-tbs': 'strategie',
   tactical: 'strategie',
   moba: 'strategie',
-  'card-and-board-game': 'strategie',
-  puzzle: 'strategie',
-  'quiz-trivia': 'strategie',
   simulator: 'strategie',
 
-  racing: 'vitesse',
-  sport: 'vitesse',
-  platform: 'vitesse',
-  music: 'vitesse',
+  puzzle: 'reflexion',
+  'quiz-trivia': 'reflexion',
+  'card-and-board-game': 'reflexion',
 
-  adventure: 'aventure',
-  'point-and-click': 'aventure',
-  'visual-novel': 'aventure',
+  shooter: 'tir',
+
+  racing: 'course',
+  sport: 'course',
 
   'role-playing-rpg': 'rpg',
+  adventure: 'rpg',
+  'point-and-click': 'rpg',
+  'visual-novel': 'rpg',
 };
 
-/** Ordre de départage quand deux familles ont autant de genres. */
-const TIEBREAK: readonly Family[] = ['rpg', 'strategie', 'aventure', 'vitesse', 'action'];
+/**
+ * Ordre de départage quand deux familles ont autant de genres : la famille la plus petite
+ * d'abord. Un jeu sur trois est à égalité (souvent « aventure » + un autre genre) ; avec RPG en
+ * premier, RPG & Aventure prenait la moitié des jeux connus (lot 1, docs/decisions.md).
+ */
+const TIEBREAK: readonly Family[] = ['reflexion', 'course', 'tir', 'action', 'strategie', 'rpg'];
 
 export const DEFAULT_FAMILY: Family = 'action';
 
-/**
- * Genres secondaires : ils ne comptent que si le jeu n'a aucun autre genre reconnu.
- * Le puzzle accompagne souvent l'aventure ou la plateforme (Zelda, Portal) sans en être le cœur.
- */
-export const SECONDARY_GENRES: ReadonlySet<string> = new Set(['puzzle']);
-
 /** Famille majoritaire parmi les genres du jeu, avec départage fixe, Action par défaut. */
 export function familyFromGenres(genreSlugs: readonly string[]): Family {
-  const primary = genreSlugs.filter((s) => GENRE_FAMILY[s] && !SECONDARY_GENRES.has(s));
-  const counted = primary.length > 0 ? primary : genreSlugs;
+  const counted = genreSlugs;
   const counts = new Map<Family, number>();
   for (const slug of counted) {
     const family = GENRE_FAMILY[slug];

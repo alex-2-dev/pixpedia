@@ -37,7 +37,23 @@ export interface CardData {
   discovered?: boolean;
   /** DLC ou extension d'un jeu (badge sur la carte). */
   addon?: 'dlc' | 'expansion' | null;
+  /**
+   * Édition de l'exemplaire (remake, remaster, portage) : bandeau sur l'illustration
+   * (maquette, section 3 bis). Jaquette, année et plateforme sont déjà celles de l'édition.
+   */
+  edition?: {
+    kind: 'remake' | 'remaster' | 'port';
+    year: number | null;
+    platforms: string | null;
+    originalYear: number | null;
+  } | null;
 }
+
+export const EDITION_TEXT: Record<'remake' | 'remaster' | 'port', string> = {
+  remake: 'REMAKE',
+  remaster: 'REMASTER',
+  port: 'PORTAGE',
+};
 
 export interface RarityStyle {
   label: string;
@@ -93,10 +109,12 @@ export const RARITY_STYLE: Record<Rarity, RarityStyle> = {
   },
 };
 
+/** Texte court sur la carte (place limitée) ; libellés complets dans `FAMILY_LABELS`. */
 export const FAMILY_TEXT: Record<Family, string> = {
   action: 'ACTION',
   strategie: 'STRATÉGIE',
-  vitesse: 'VITESSE',
-  aventure: 'AVENTURE',
+  reflexion: 'RÉFLEXION',
+  tir: 'TIR',
+  course: 'COURSE',
   rpg: 'RPG',
 };
