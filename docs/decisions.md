@@ -12,6 +12,7 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - **Pack de base** : taux par carte 55 / 28 / 12 / 4 / 0,9 / 0,1 (migration 0024, journalisée), mêmes taux pour la boutique ; garantie Boss après 10 packs gardée. Tableau des taux simplifié en « Chaque carte ».
 - **Jeux récents** : sortis il y a moins d'un an, hors des packs (de base et boutique) avant 6 mois et 10 notes ; ils restent au catalogue.
 - Résultat en dev : 196 420 cartes, 18 181 jeux connus, 7 856 éditions regroupées. Pack de base : 6 614 Starter, 6 654 Bonus, 2 466 Combo, 1 047 Boss, 527 Boss final, 200 Hall of Fame. Un joueur régulier aurait toutes les cartes du pack de base en environ 27 ans avec les seuls packs (le Hall of Fame bloque) : collection de long terme voulue, le set de saison étant l'objectif qu'on finit.
+- **En prod le 15/10** : 196 421 cartes, 18 176 jeux connus, pack de base de 17 502 cartes (6 610 Starter, 6 653 Bonus, 2 465 Combo, 1 047 Boss, 527 Boss final, 200 Hall of Fame). Premier essai annulé (transaction entière) : `card_reviews` empêchait de supprimer les cartes des remakes fusionnés ; la revue d'une carte retirée part maintenant avec elle. 108 lignes possédées (3 comptes de l'équipe) sont des éditions à fusionner.
 - Reste dans ce lot : fusion des exemplaires déjà possédés (`--dry-run` d'abord), bandeau d'édition sur la carte, choix des remakes gardés à part, 6 familles.
 
 ## 2026-10-15 — Socle des lots
