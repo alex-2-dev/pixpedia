@@ -47,7 +47,8 @@ export interface CreateSeasonInput {
   name: string;
   themeSlug: string;
   startsAt: Date;
-  playDays: number;
+  /** `null` : saison sans date de fin (fixée plus tard par `endSeason`). */
+  playDays: number | null;
   transitionDays: number;
   rules: BestOfRules;
   /** Réglages propres à la saison (ex. S0 accélérée), validés clé par clé. */
@@ -73,10 +74,10 @@ export async function createSeason(
   const set = generateBestOfSet(await loadSetCandidates(db), input.rules, distribution);
   // En jours de calendrier de Paris : une saison qui traverse un changement d'heure finit
   // toujours à la même heure qu'elle a commencé.
-  const playEndsAt = addParisDays(input.startsAt, input.playDays);
-  const endsAt = addParisDays(playEndsAt, input.transitionDays);
+  const playEndsAt = input.playDays === null ? null : addParisDays(input.startsAt, input.playDays);
+  const endsAt = playEndsAt ? addParisDays(playEndsAt, input.transitionDays) : null;
   opts.log(
-    `Saison ${input.code} « ${input.name} » : du ${input.startsAt.toISOString()} au ${endsAt.toISOString()} (${input.playDays} jours de jeu), set de ${set.length} cartes, ${economy.length} réglages propres.`,
+    `Saison ${input.code} « ${input.name} » : du ${input.startsAt.toISOString()} ${endsAt ? `au ${endsAt.toISOString()} (${input.playDays} jours de jeu)` : 'sans date de fin'}, set de ${set.length} cartes, ${economy.length} réglages propres.`,
   );
   if (opts.dryRun) return set;
 
@@ -146,4 +147,22 @@ export async function deleteDraftSeason(db: Db, code: string): Promise<void> {
     await tx.delete(economyConfig).where(eq(economyConfig.seasonId, season.id));
     await tx.delete(seasons).where(eq(seasons.id, season.id));
   });
+}
+
+/**
+ * Fixe la fin d'une saison lancée sans date de fin : fin des packs de saison à `playEndsAt`
+ * (heure de Paris), puis `transitionDays` jours de transition.
+ */
+export async function endSeason(
+  db: Db,
+  code: string,
+  playEndsAt: Date,
+  transitionDays: number,
+): Promise<{ playEndsAt: Date; endsAt: Date }> {
+  const [season] = await db.select().from(seasons).where(eq(seasons.code, code));
+  if (!season) throw new Error(`Saison inconnue : ${code}`);
+  if (playEndsAt <= season.startsAt) throw new Error('La fin doit venir après le début.');
+  const endsAt = addParisDays(playEndsAt, transitionDays);
+  await db.update(seasons).set({ playEndsAt, endsAt }).where(eq(seasons.id, season.id));
+  return { playEndsAt, endsAt };
 }

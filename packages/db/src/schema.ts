@@ -734,7 +734,10 @@ export const userCards = pgTable(
       sql`(${t.forTrade} = 0 and ${t.lockedQuantity} = 0) or (not ${t.isBound} and ${t.finish} <> 'arena')`,
     ),
     check('user_cards_finish_check', sql`${t.finish} in ('normal', 'holo', 'fullart', 'arena')`),
-    check('user_cards_forged_check', sql`not ${t.forged} or (${t.isBound} and ${t.finish} = 'normal')`),
+    check(
+      'user_cards_forged_check',
+      sql`not ${t.forged} or (${t.isBound} and ${t.finish} = 'normal')`,
+    ),
     // Une Édition Arène est toujours liée au compte et rattachée à son événement.
     check(
       'user_cards_arena_check',
@@ -1115,9 +1118,12 @@ export const seasons = pgTable(
     /** Critères du set (générateur) et réglages du thème. */
     themeRules: jsonb('theme_rules').notNull().default({}),
     startsAt: timestamptz('starts_at').notNull(),
-    /** Fin des packs de saison ; ensuite, la semaine de transition. */
-    playEndsAt: timestamptz('play_ends_at').notNull(),
-    endsAt: timestamptz('ends_at').notNull(),
+    /**
+     * Fin des packs de saison ; ensuite, la semaine de transition. `null` : saison sans date de
+     * fin (la S0, décision du 15/10), fixée plus tard par `pnpm worker:season end`.
+     */
+    playEndsAt: timestamptz('play_ends_at'),
+    endsAt: timestamptz('ends_at'),
     status: text('status').notNull().default('draft'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
@@ -1126,7 +1132,10 @@ export const seasons = pgTable(
       'seasons_status_check',
       sql`${t.status} in ('draft', 'ready', 'scheduled', 'active', 'transition', 'ended')`,
     ),
-    check('seasons_dates_check', sql`${t.startsAt} < ${t.playEndsAt} and ${t.playEndsAt} <= ${t.endsAt}`),
+    check(
+      'seasons_dates_check',
+      sql`(${t.playEndsAt} is null and ${t.endsAt} is null) or (${t.startsAt} < ${t.playEndsAt} and ${t.playEndsAt} <= ${t.endsAt})`,
+    ),
   ],
 );
 

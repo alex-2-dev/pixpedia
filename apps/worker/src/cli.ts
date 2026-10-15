@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createDb, featureFlags, moderationLog, series, users } from '@pixpedia/db';
 import { FEATURE_FLAG_KEYS, PRESS_START_RULES, isFeatureFlag } from '@pixpedia/shared';
-import { createSeason, deleteDraftSeason, listSeasons } from './seasons';
+import { createSeason, deleteDraftSeason, endSeason, listSeasons } from './seasons';
 import { loadIgdbEnv } from './config';
 import { IgdbClient } from './igdb/client';
 import { reclassifyFromDb, runImport } from './import';
@@ -35,6 +35,9 @@ const USAGE = `Usage : cli <commande> [options]
   season create S0 --name "PRESS START" --starts <ISO> --play-days 28 --transition-days 7
                 [--number 0] [--theme press-start] [--economy fichier.json] [--dry-run]
                                 Crée une saison programmée, avec son set (best-of) et ses réglages
+                [--open-ended]  Sans date de fin (fixée plus tard avec « season end »)
+  season end S0 --play-ends <ISO> [--transition-days 7]
+                                Fixe la fin des packs de saison, puis la transition
   season delete S0              Supprime une saison sans joueur (essais)
   flag <FEATURE_…> on|off       Ouvre ou coupe un lot (comme le back-office, inscrit au journal)
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
@@ -76,6 +79,8 @@ async function main(): Promise<void> {
       starts: { type: 'string' },
       'play-days': { type: 'string' },
       'transition-days': { type: 'string' },
+      'play-ends': { type: 'string' },
+      'open-ended': { type: 'boolean', default: false },
       theme: { type: 'string', default: 'press-start' },
       economy: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
@@ -165,7 +170,7 @@ async function main(): Promise<void> {
         if (action === 'list') {
           for (const s of await listSeasons(db)) {
             log(
-              `${s.code.padEnd(4)} ${s.status.padEnd(10)} ${s.name} · ${s.startsAt.toISOString()} → ${s.endsAt.toISOString()} · ${s.cards} cartes`,
+              `${s.code.padEnd(4)} ${s.status.padEnd(10)} ${s.name} · ${s.startsAt.toISOString()} → ${s.endsAt?.toISOString() ?? 'sans fin'} · ${s.cards} cartes`,
             );
           }
         } else if (action === 'create') {
@@ -183,7 +188,9 @@ async function main(): Promise<void> {
               name: values.name,
               themeSlug: values.theme!,
               startsAt,
-              playDays: intOption(values['play-days'], 'play-days') ?? 84,
+              playDays: values['open-ended']
+                ? null
+                : (intOption(values['play-days'], 'play-days') ?? 84),
               transitionDays: intOption(values['transition-days'], 'transition-days') ?? 7,
               rules: PRESS_START_RULES,
               economy: values.economy
@@ -202,13 +209,28 @@ async function main(): Promise<void> {
               log(`  #${e.number} ${e.rarity} ${e.era} carte ${e.cardId}`);
             log('  …');
           }
+        } else if (action === 'end') {
+          const code = positionals[2];
+          const end = new Date(values['play-ends'] ?? '');
+          if (!code || Number.isNaN(end.getTime())) {
+            throw new Error('season end <code> --play-ends <ISO> [--transition-days 7]');
+          }
+          const r = await endSeason(
+            db,
+            code,
+            end,
+            intOption(values['transition-days'], 'transition-days') ?? 7,
+          );
+          log(
+            `Saison ${code} : fin des packs le ${r.playEndsAt.toISOString()}, fin le ${r.endsAt.toISOString()}.`,
+          );
         } else if (action === 'delete') {
-          if (!values.code || values.code === DEFAULT_SERIES)
-            throw new Error('season delete --code S0');
-          await deleteDraftSeason(db, values.code);
-          log(`Saison ${values.code} supprimée.`);
+          const code = positionals[2] ?? values.code;
+          if (!code || code === DEFAULT_SERIES) throw new Error('season delete S0');
+          await deleteDraftSeason(db, code);
+          log(`Saison ${code} supprimée.`);
         } else {
-          throw new Error('season list | create | delete');
+          throw new Error('season list | create | end | delete');
         }
         break;
       }

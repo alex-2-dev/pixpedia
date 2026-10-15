@@ -8,7 +8,8 @@ import { fromParis, nextParisMidnight, parisParts } from './gameclock';
 
 export interface SeasonWindow {
   startsAt: Date;
-  playEndsAt: Date;
+  /** `null` : saison sans date de fin. */
+  playEndsAt: Date | null;
 }
 
 export interface DailyStock {
@@ -31,7 +32,8 @@ export function seasonDailyStock(
 ): DailyStock {
   const p = parisParts(now);
   const midnight = nextParisMidnight(now);
-  const inSeason = (t: Date) => t >= window.startsAt && t < window.playEndsAt;
+  const inSeason = (t: Date) =>
+    t >= window.startsAt && (window.playEndsAt === null || t < window.playEndsAt);
   const slots = [...hours].sort((a, b) => a - b).map((h) => fromParis(p.year, p.month, p.day, h));
   const arrived = slots.filter((t) => t <= now && inSeason(t)).length;
   const tomorrow = parisParts(midnight);
@@ -45,7 +47,7 @@ export function seasonDailyStock(
     available: Math.max(0, arrived - openedToday),
     arrived,
     nextAt: upcoming ?? null,
-    expiresAt: window.playEndsAt < midnight ? window.playEndsAt : midnight,
+    expiresAt: window.playEndsAt && window.playEndsAt < midnight ? window.playEndsAt : midnight,
   };
 }
 

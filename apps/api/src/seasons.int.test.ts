@@ -420,4 +420,23 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     now = new Date('2026-10-19T08:00:00Z');
     expect((await buy()).json()).toEqual({ pixels: 50, boughtThisWeek: 1 });
   });
+
+  it('saison sans date de fin : les packs tombent toujours, la page n’affiche pas de fin', async () => {
+    await db.execute(
+      sql`update seasons set play_ends_at = null, ends_at = null where id = ${seasonId}`,
+    );
+    try {
+      const { cookie } = await register();
+      now = new Date('2027-03-10T19:00:00Z');
+      expect((await openSeason(cookie)).statusCode).toBe(200);
+      const res = await app.inject({ url: '/season', headers: { cookie } });
+      expect(res.json().season).toMatchObject({ playing: true, playEndsAt: null, endsAt: null });
+      expect(res.json().daily).toMatchObject({ arrived: 4, available: 3 });
+    } finally {
+      await db.execute(sql`
+        update seasons set play_ends_at = '2026-11-08T23:00:00Z', ends_at = '2026-11-15T23:00:00Z'
+        where id = ${seasonId}
+      `);
+    }
+  });
 });

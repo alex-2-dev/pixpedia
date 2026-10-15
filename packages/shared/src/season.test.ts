@@ -32,6 +32,13 @@ describe('seasonDailyStock', () => {
     expect(seasonDailyStock(hours, noon, 0, fromParis(2026, 10, 19, 20)).arrived).toBe(2);
   });
 
+  it('saison sans date de fin : les packs tombent toujours', () => {
+    const open = { startsAt: window.startsAt, playEndsAt: null };
+    const s = seasonDailyStock(hours, open, 0, fromParis(2027, 6, 1, 20));
+    expect(s).toMatchObject({ available: 4, arrived: 4 });
+    expect(s.nextAt!.toISOString()).toBe(fromParis(2027, 6, 2).toISOString());
+  });
+
   it('un jour de changement d’heure garde ses 4 créneaux', () => {
     const w = { startsAt: fromParis(2026, 10, 1), playEndsAt: fromParis(2026, 11, 1) };
     expect(seasonDailyStock(hours, w, 0, fromParis(2026, 10, 25, 23)).arrived).toBe(4);

@@ -304,8 +304,9 @@ export interface SeasonView {
     name: string;
     themeSlug: string;
     startsAt: string;
-    playEndsAt: string;
-    endsAt: string;
+    /** `null` : saison sans date de fin. */
+    playEndsAt: string | null;
+    endsAt: string | null;
     playing: boolean;
   };
   packTypeId: number | null;

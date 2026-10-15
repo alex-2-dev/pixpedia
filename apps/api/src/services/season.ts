@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   currencyLedger,
   pixelWeekly,
@@ -40,7 +40,7 @@ export async function currentSeason(db: Db | Tx, now: Date): Promise<SeasonRow |
       and(
         inArray(seasons.status, ['scheduled', 'active', 'transition']),
         lte(seasons.startsAt, now),
-        gt(seasons.endsAt, now),
+        or(isNull(seasons.endsAt), gt(seasons.endsAt, now)),
       ),
     )
     .orderBy(desc(seasons.startsAt))
@@ -57,7 +57,8 @@ export async function seasonContext(
   if (!(await settings.flags()).FEATURE_SEASONS) return null;
   const season = await currentSeason(db, now);
   if (!season) return null;
-  return { season, playing: now < season.playEndsAt, eco: await settings.economy(season.id) };
+  const playing = season.playEndsAt === null || now < season.playEndsAt;
+  return { season, playing, eco: await settings.economy(season.id) };
 }
 
 /** Ligne de progression du joueur dans la saison (créée à la première action). */

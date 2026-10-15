@@ -124,7 +124,7 @@ export function Season() {
   const { season, daily, pass } = view;
   const seal = { code: season.code, number: season.number, cards: view.set.total };
   const toOpen = Math.min(MAX_BATCH, daily.available + view.bonusPacks);
-  const playEnd = Date.parse(season.playEndsAt);
+  const playEnd = season.playEndsAt ? Date.parse(season.playEndsAt) : null;
   const expiresIn = Date.parse(daily.expiresAt) - now;
   // Rappel : il reste des packs du jour et ils disparaissent dans moins d'une heure.
   const lastHour = daily.available > 0 && expiresIn > 0 && expiresIn <= 3_600_000;
@@ -178,7 +178,9 @@ export function Season() {
               </h1>
             </div>
             <div className="season-countdown">
-              {season.playing ? (
+              {playEnd === null ? (
+                <span className="season-amber">SAISON EN COURS</span>
+              ) : season.playing ? (
                 <>
                   <span className="season-dim">FIN DES PACKS DANS</span>
                   <span className="season-amber">{days(playEnd - now)} J</span>
@@ -186,7 +188,9 @@ export function Season() {
               ) : (
                 <>
                   <span className="season-dim">TRANSITION · FIN DANS</span>
-                  <span className="season-amber">{days(Date.parse(season.endsAt) - now)} J</span>
+                  <span className="season-amber">
+                    {days(Date.parse(season.endsAt ?? season.playEndsAt!) - now)} J
+                  </span>
                 </>
               )}
             </div>
@@ -251,7 +255,7 @@ export function Season() {
                 <span>
                   PALIER {pass.tier} / {pass.tiers}
                 </span>
-                <span>FIN DANS {days(playEnd - now)} J</span>
+                {playEnd !== null && <span>FIN DANS {days(playEnd - now)} J</span>}
               </div>
               <div
                 className="season-gauge"
