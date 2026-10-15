@@ -28,6 +28,7 @@ import {
   type Rarity,
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
+import { ECONOMY_OFF, ShopLimitError, takeShopSlot, type EconomyRules } from './economy';
 
 export interface PackConfig {
   max: number;
@@ -40,6 +41,8 @@ export interface OpenPackDeps {
   randomInt: (max: number) => number;
   now: () => Date;
   pack: PackConfig;
+  /** Règles d'économie (limite hebdomadaire de la boutique) ; coupées par défaut. */
+  rules?: EconomyRules;
 }
 
 export interface DrawnCard {
@@ -126,6 +129,15 @@ export async function openPack(
       throw new ApiError(409, 'no_packs_available');
     }
     if (user.shards < shardCost) throw new ApiError(409, 'not_enough_shards');
+    // Boutique limitée : 10 packs payés en éclats par semaine au plus (spec §26.6).
+    if (shardCost > 0) {
+      try {
+        await takeShopSlot(tx, userId, deps.rules ?? ECONOMY_OFF, now);
+      } catch (err) {
+        if (err instanceof ShopLimitError) throw new ApiError(409, err.code);
+        throw err;
+      }
+    }
 
     // Pool : `draw_pool` pour le pack standard ; pour un pack de set, les cartes du set de la
     // série en cours, directement dans `set_cards` (spec §5.5, aucune copie du pool).

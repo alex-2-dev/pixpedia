@@ -34,7 +34,7 @@ import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
 import { revealOpening } from '../services/reveal';
-import { economyRules } from '../services/economy';
+import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeek } from '../services/economy';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
 
 export interface PlayerRouteOptions {
@@ -82,8 +82,15 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   const rng = opts.randomInt ?? ((max: number) => randomInt(max));
 
   app.get('/me', { preHandler: requireUser }, async (req) => {
-    const [u] = await db.select().from(users).where(eq(users.id, req.user!.id));
     const at = now();
+    const rules = await economyRules(settings);
+    // Connexion du jour : éclats versés une fois par jour (économie ouverte).
+    const [created] = await db
+      .select({ createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, req.user!.id));
+    const dailyReward = await claimDailyLogin(db, req.user!.id, created!.createdAt, rules, at);
+    const [u] = await db.select().from(users).where(eq(users.id, req.user!.id));
     const stock = computePackStock(
       { available: u!.packsAvailable, updatedAt: u!.packsUpdatedAt },
       at,
@@ -109,6 +116,18 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       preferences: u!.preferences,
       /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
       hofSeen: u!.firstHofSeenAt !== null,
+      /** Éclats de connexion versés à l'instant (toast), `null` sinon. */
+      dailyReward,
+      /** Jauges de la semaine (économie ouverte), `null` sinon. */
+      economy: rules.enabled
+        ? {
+            shop: await shopWeek(db, u!.id, rules, at),
+            recycle: await lockRecycleWeek(db, u!.id, rules, at).then((a) => ({
+              earned: a.earned,
+              cap: a.cap,
+            })),
+          }
+        : null,
     };
   });
 
@@ -268,7 +287,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       if (!parsed.success) return sendInvalid(reply, parsed.error);
       try {
         const result = await openPack(
-          { db, randomInt: rng, now, pack },
+          { db, randomInt: rng, now, pack, rules: await economyRules(settings) },
           req.user!.id,
           parsed.data.packTypeId,
           parsed.data.idempotencyKey,

@@ -1,12 +1,13 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { inviteCodes, users, type Db, type Settings } from '@pixpedia/db';
+import { currencyLedger, inviteCodes, users, type Db, type Settings } from '@pixpedia/db';
 import { loginSchema, registerSchema } from '@pixpedia/shared';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../auth/password';
 import { SESSION_COOKIE, createSession, deleteSession } from '../auth/sessions';
 import { requireUser } from '../auth/plugin';
 import { sendInvalid } from '../errors';
+import { economyRules } from '../services/economy';
 import { sendVerificationEmail, verifyEmailToken } from '../services/email-verification';
 import type { Mailer } from '../services/mailer';
 
@@ -22,12 +23,15 @@ export interface AuthRouteOptions {
   mailer: Mailer;
   /** Adresse publique du jeu, pour les liens des emails (`https://alex2-server.fr/pixpedia`). */
   publicUrl: string;
+  /** Heure du jeu (accélérée en dev) : date de création du compte, 7 premiers jours. */
+  now?: () => Date;
 }
 
 export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app,
-  { db, cookieSecure, cookiePath, registrationMode, settings, mailer, publicUrl },
+  { db, cookieSecure, cookiePath, registrationMode, settings, mailer, publicUrl, now: clock },
 ) => {
+  const gameNow = clock ?? (() => new Date());
   /** Envoi du lien de vérification, sans jamais faire échouer la requête qui le déclenche. */
   const sendVerification = async (userId: number) => {
     try {
@@ -76,6 +80,8 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       }
 
       const passwordHash = await hashPassword(input.password);
+      const rules = await economyRules(settings);
+      const signupShards = rules.enabled ? rules.config['shards.signup'] : 0;
       // Bêta fermée : le code est vérifié et consommé dans la même transaction que l'inscription.
       const user = await db.transaction(async (tx) => {
         let inviteCode: string | null = null;
@@ -99,7 +105,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
             .where(eq(inviteCodes.code, invite.code));
           inviteCode = invite.code;
         }
-        const now = new Date();
+        const now = gameNow();
         const [created] = await tx
           .insert(users)
           .values({
@@ -110,8 +116,19 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
             ageConfirmedAt: now,
             termsAcceptedAt: now,
             inviteCode,
+            createdAt: now,
+            // Éclats de départ (spec §26.6) : la boutique sert dès le premier jour.
+            shards: signupShards,
           })
           .returning({ id: users.id, username: users.username });
+        if (signupShards > 0) {
+          await tx.insert(currencyLedger).values({
+            userId: created!.id,
+            currency: 'shards',
+            delta: signupShards,
+            reason: 'signup',
+          });
+        }
         return created!;
       });
       if (!user) return reply.code(403).send({ error: 'invalid_invite' });

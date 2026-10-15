@@ -218,4 +218,63 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect(res.json()).toMatchObject({ copies: 9, shardsGained: 4500, capped: false });
     });
   });
+
+  describe('éclats de départ, connexion et boutique', () => {
+    const me = async (cookie: string) =>
+      (await app.inject({ url: '/me', headers: { cookie } })).json<{
+        shards: number;
+        dailyReward: number | null;
+        economy: { shop: { packs: number; limit: number } } | null;
+      }>();
+
+    it('300 éclats à l’inscription, puis la connexion : 30 la 1re semaine, 15 ensuite, une fois par jour', async () => {
+      const { cookie, id } = await register();
+      expect(await shards(id)).toBe(300);
+      expect((await me(cookie)).dailyReward).toBe(30);
+      expect((await me(cookie)).dailyReward).toBeNull();
+      expect(await shards(id)).toBe(330);
+      // Lendemain, 0 h 05 à Paris.
+      now = new Date('2026-10-12T22:05:00Z');
+      expect((await me(cookie)).dailyReward).toBe(30);
+      // 8e jour du compte.
+      now = new Date('2026-10-19T10:00:00Z');
+      expect((await me(cookie)).dailyReward).toBe(15);
+      const ledger = await db.execute<{ reason: string; n: number }>(sql`
+        select reason, count(*)::int as n from currency_ledger where user_id = ${id} group by reason order by reason
+      `);
+      expect(ledger.rows).toEqual([
+        { reason: 'daily_login', n: 3 },
+        { reason: 'signup', n: 1 },
+      ]);
+    });
+
+    it('économie coupée : ni éclats de départ, ni connexion', async () => {
+      await db.execute(sql`update feature_flags set enabled = false`);
+      const { cookie, id } = await register();
+      expect(await shards(id)).toBe(0);
+      expect((await me(cookie)).dailyReward).toBeNull();
+      expect((await me(cookie)).economy).toBeNull();
+    });
+
+    it('boutique : 10 packs payés en éclats par semaine au plus', async () => {
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 10000, packs_available = 0 where id = ${id}`);
+      const buy = () =>
+        app.inject({
+          method: 'POST',
+          url: '/packs/open',
+          headers: { cookie },
+          payload: { packTypeId: 1, idempotencyKey: randomUUID(), useShards: true },
+        });
+      for (let i = 0; i < 10; i++) expect((await buy()).statusCode).toBe(200);
+      const refused = await buy();
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().error).toBe('shop_weekly_limit');
+      expect((await me(cookie)).economy!.shop).toEqual({ packs: 10, limit: 10 });
+      // Le refus n'a coûté aucun éclat.
+      expect(await shards(id)).toBe(10000 - 10 * 50 + 30);
+      now = new Date('2026-10-19T10:00:00Z');
+      expect((await buy()).statusCode).toBe(200);
+    });
+  });
 });

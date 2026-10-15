@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { Db, Settings } from '@pixpedia/db';
 import {
   ECONOMY_DEFAULTS,
+  parisDayKey,
+  startOfParisDay,
   SHARDS_PER_DUPLICATE,
   parisWeekKey,
   type EconomyConfig,
@@ -79,4 +81,76 @@ export async function addRecycled(
     update recycle_weekly set earned = earned + ${value}
     where user_id = ${userId} and week = ${allowance.week}
   `);
+}
+
+/**
+ * Packs payés en éclats cette semaine (boutique et pack standard en plus), limite
+ * `shop.weeklyLimit` (spec §26.6). Compte le pack demandé, ou refuse s'il n'y a plus de place.
+ */
+export async function takeShopSlot(
+  tx: Tx,
+  userId: number,
+  rules: EconomyRules,
+  now: Date,
+): Promise<void> {
+  if (!rules.enabled) return;
+  const week = parisWeekKey(now);
+  const { rows } = await tx.execute<{ packs: number }>(sql`
+    insert into shop_weekly (user_id, week, packs) values (${userId}, ${week}, 1)
+    on conflict (user_id, week) do update set packs = shop_weekly.packs + 1
+    returning packs
+  `);
+  if (rows[0]!.packs > rules.config['shop.weeklyLimit']) {
+    throw new ShopLimitError();
+  }
+}
+
+/** Limite atteinte : la transaction est annulée (le compteur n'augmente pas). */
+export class ShopLimitError extends Error {
+  readonly status = 409;
+  readonly code = 'shop_weekly_limit';
+}
+
+export async function shopWeek(
+  db: Db,
+  userId: number,
+  rules: EconomyRules,
+  now: Date,
+): Promise<{ packs: number; limit: number } | null> {
+  if (!rules.enabled) return null;
+  const { rows } = await db.execute<{ packs: number }>(sql`
+    select packs from shop_weekly where user_id = ${userId} and week = ${parisWeekKey(now)}
+  `);
+  return { packs: rows[0]?.packs ?? 0, limit: rules.config['shop.weeklyLimit'] };
+}
+
+/**
+ * Connexion quotidienne (spec §26.6, §26.10) : éclats versés une fois par jour de Paris, plus
+ * pendant les 7 premiers jours du compte. Renvoie les éclats versés, `null` si déjà fait.
+ */
+export async function claimDailyLogin(
+  db: Db,
+  userId: number,
+  createdAt: Date,
+  rules: EconomyRules,
+  now: Date,
+): Promise<number | null> {
+  if (!rules.enabled) return null;
+  const daily = rules.config['shards.daily'];
+  const accountDay = Math.floor(
+    (startOfParisDay(now).getTime() - startOfParisDay(createdAt).getTime()) / 86_400_000 + 0.5,
+  );
+  const amount = accountDay < daily.firstWeekDays ? daily.firstWeek : daily.normal;
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ shards: number }>(sql`
+      insert into daily_logins (user_id, day, shards) values (${userId}, ${parisDayKey(now)}, ${amount})
+      on conflict do nothing returning shards
+    `);
+    if (!rows.length) return null;
+    await tx.execute(sql`update users set shards = shards + ${amount} where id = ${userId}`);
+    await tx.execute(sql`
+      insert into currency_ledger (user_id, currency, delta, reason) values (${userId}, 'shards', ${amount}, 'daily_login')
+    `);
+    return amount;
+  });
 }

@@ -72,6 +72,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     mailer: deps.mailer ?? createMailer(process.env, (m) => app.log.warn(m)),
     publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
+    now: deps.now,
   });
   await app.register(setsRoutes, { db: deps.db });
   await app.register(catalogueRoutes, { db: deps.db });
