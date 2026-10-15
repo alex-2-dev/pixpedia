@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { VerifyEmail } from './components/EmailVerification';
 import { Login, Register } from './pages/Auth';
 import { LegalNotice, Privacy, Terms } from './pages/Legal';
 import { Admin } from './pages/Admin';
@@ -96,6 +97,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 <Route path="sets" element={<Sets />} />
                 <Route path="catalogue" element={<Catalogue />} />
                 <Route path="boutique" element={<Shop />} />
+                <Route path="verifier-email" element={<VerifyEmail />} />
                 <Route path="mentions-legales" element={<LegalNotice />} />
                 <Route path="confidentialite" element={<Privacy />} />
                 <Route path="cgu" element={<Terms />} />

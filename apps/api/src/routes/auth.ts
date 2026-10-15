@@ -1,10 +1,16 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { eq, sql } from 'drizzle-orm';
-import { inviteCodes, users, type Db } from '@pixpedia/db';
+import { z } from 'zod';
+import { inviteCodes, users, type Db, type Settings } from '@pixpedia/db';
 import { loginSchema, registerSchema } from '@pixpedia/shared';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../auth/password';
 import { SESSION_COOKIE, createSession, deleteSession } from '../auth/sessions';
+import { requireUser } from '../auth/plugin';
 import { sendInvalid } from '../errors';
+import { sendVerificationEmail, verifyEmailToken } from '../services/email-verification';
+import type { Mailer } from '../services/mailer';
+
+const verifyBody = z.object({ token: z.string().min(20).max(100) }).strict();
 
 export interface AuthRouteOptions {
   db: Db;
@@ -12,12 +18,26 @@ export interface AuthRouteOptions {
   /** Chemin du cookie : /pixpedia/ en prod, pour ne pas l'envoyer aux autres sites du domaine. */
   cookiePath: string;
   registrationMode: 'open' | 'invite';
+  settings: Settings;
+  mailer: Mailer;
+  /** Adresse publique du jeu, pour les liens des emails (`https://alex2-server.fr/pixpedia`). */
+  publicUrl: string;
 }
 
 export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app,
-  { db, cookieSecure, cookiePath, registrationMode },
+  { db, cookieSecure, cookiePath, registrationMode, settings, mailer, publicUrl },
 ) => {
+  /** Envoi du lien de vérification, sans jamais faire échouer la requête qui le déclenche. */
+  const sendVerification = async (userId: number) => {
+    try {
+      return await sendVerificationEmail(db, mailer, { userId, publicUrl });
+    } catch (err) {
+      app.log.error(err, 'email de vérification non envoyé');
+      return 'not_sent' as const;
+    }
+  };
+
   /** Ce que le formulaire d'inscription doit demander. */
   app.get('/auth/config', async () => ({ inviteOnly: registrationMode === 'invite' }));
 
@@ -97,6 +117,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       if (!user) return reply.code(403).send({ error: 'invalid_invite' });
       const session = await createSession(db, user!.id);
       setSessionCookie(reply, session.token, session.expiresAt);
+      if ((await settings.flags()).FEATURE_EMAIL_VERIFICATION) await sendVerification(user.id);
       return reply.code(201).send({ user });
     },
   );
@@ -130,4 +151,29 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
     reply.clearCookie(SESSION_COOKIE, { path: cookiePath });
     return reply.code(204).send();
   });
+
+  /** Lien reçu par email : marche aussi sans être connecté (autre appareil). */
+  app.post(
+    '/auth/verify-email',
+    { config: { rateLimit: { max: 20, timeWindow: '1 hour' } } },
+    async (req, reply) => {
+      const body = verifyBody.safeParse(req.body);
+      if (!body.success) return sendInvalid(reply, body.error);
+      const result = await verifyEmailToken(db, body.data.token);
+      if (result === 'invalid') return reply.code(400).send({ error: 'invalid_token' });
+      return { verified: true };
+    },
+  );
+
+  /** « Renvoyer le mail » : 3 fois par heure au plus. */
+  app.post(
+    '/me/email-verification',
+    { preHandler: requireUser, config: { rateLimit: { max: 3, timeWindow: '1 hour' } } },
+    async (req, reply) => {
+      const result = await sendVerification(req.user!.id);
+      if (result === 'already_verified') return reply.code(409).send({ error: 'already_verified' });
+      if (result === 'not_sent') return reply.code(503).send({ error: 'mail_unavailable' });
+      return { sent: true };
+    },
+  );
 };

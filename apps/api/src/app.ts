@@ -18,6 +18,7 @@ import { setsRoutes } from './routes/sets';
 import { dropsRoutes } from './routes/drops';
 import { settingsRoutes } from './routes/settings';
 import type { PackConfig } from './services/open-pack';
+import { createMailer, type Mailer } from './services/mailer';
 
 export interface AppDeps {
   db: Db;
@@ -35,6 +36,10 @@ export interface AppDeps {
   registrationMode?: 'open' | 'invite';
   /** Feature flags et réglages d'économie (lus en base avec un cache court par défaut). */
   settings?: Settings;
+  /** Envoi d'emails (SMTP, ou logs en dev). */
+  mailer?: Mailer;
+  /** Adresse publique du jeu, pour les liens des emails. */
+  publicUrl?: string;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -64,6 +69,9 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     cookieSecure: deps.cookieSecure ?? true,
     cookiePath: deps.cookiePath ?? '/',
     registrationMode: deps.registrationMode ?? 'open',
+    settings,
+    mailer: deps.mailer ?? createMailer(process.env, (m) => app.log.warn(m)),
+    publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
   });
   await app.register(setsRoutes, { db: deps.db });
   await app.register(catalogueRoutes, { db: deps.db });

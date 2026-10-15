@@ -1,3 +1,4 @@
+import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../api';
@@ -101,6 +102,7 @@ export function Settings() {
 
   return (
     <>
+      <EmailVerificationBanner />
       <section className="panel form">
         <h1>Réglages</h1>
         <label className="check">

@@ -83,7 +83,9 @@ export function Privacy() {
       <ul>
         <li>
           À l’inscription : pseudo, email, pays, mot de passe (stocké chiffré, jamais en clair),
-          confirmation de l’âge et des CGU, code d’invitation éventuel.
+          confirmation de l’âge et des CGU, code d’invitation éventuel. Ton email sert aussi à
+          t’envoyer un lien de confirmation (valable 48 heures) ; on ne t’écrit pour rien d’autre
+          sans ton accord.
         </li>
         <li>
           En jouant : ta collection, tes ouvertures de packs, tes éclats, tes réglages et
@@ -112,9 +114,10 @@ export function Privacy() {
       </p>
       <h2>Destinataires et sous-traitants</h2>
       <p>
-        Les éditeurs seuls. Hébergement : serveur d’Alexandre Bouvy, en France. Transit : Cloudflare
-        (États-Unis, encadré par les clauses contractuelles types de la Commission européenne). IGDB
-        ne reçoit aucune donnée te concernant.
+        Les éditeurs seuls. Hébergement : serveur d’Alexandre Bouvy, en France. Envoi des emails :
+        le serveur de messagerie de l’éditeur, qui reçoit seulement ton adresse et le message.
+        Transit : Cloudflare (États-Unis, encadré par les clauses contractuelles types de la
+        Commission européenne). IGDB ne reçoit aucune donnée te concernant.
       </p>
       <h2>Cookies</h2>
       <p>

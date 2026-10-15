@@ -1,3 +1,4 @@
+import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { RARITIES, RARITY_KEYS } from '@pixpedia/shared';
@@ -149,6 +150,7 @@ function PackHome() {
 
   return (
     <section className="pack-home">
+      <EmailVerificationBanner />
       <PendingOpenings />
       {standard && (
         <HomePack

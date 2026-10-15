@@ -26,6 +26,9 @@ const MESSAGES: Record<string, string> = {
   invalid_invite: 'Code d’invitation invalide, déjà utilisé ou expiré.',
   wrong_password: 'Mot de passe incorrect.',
   forbidden: 'Accès réservé.',
+  already_verified: 'Ton adresse email est déjà confirmée.',
+  mail_unavailable: 'L’envoi d’emails est indisponible pour le moment, réessaie plus tard.',
+  invalid_token: 'Ce lien n’est plus valable.',
 };
 
 export function errorMessage(err: unknown): string {

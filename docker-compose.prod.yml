@@ -46,6 +46,8 @@ services:
     environment:
       # Bêta fermée (phase 7) : inscription sur code d'invitation (back-office, onglet Invitations).
       REGISTRATION_MODE: invite
+      # Liens des emails (vérification de l'adresse). SMTP_* dans .env.prod.
+      PUBLIC_URL: https://alex2-server.fr/pixpedia
     depends_on:
       migrate: { condition: service_completed_successfully }
 
