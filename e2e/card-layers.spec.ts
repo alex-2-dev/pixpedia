@@ -95,6 +95,7 @@ async function laurelsUnclipped(page: Page): Promise<number> {
         const cs = getComputedStyle(el);
         const clips =
           cs.overflow !== 'visible' ||
+          cs.clipPath !== 'none' ||
           cs.contentVisibility === 'auto' ||
           /paint|strict|content/.test(cs.contain);
         if (!clips) continue;
@@ -158,4 +159,39 @@ test('couronne de lauriers entière : classeur, fiche, révélation', async ({ p
     timeout: 15_000,
   });
   expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
+  // Hall of Fame Full art : la couronne reste entière à la fin de la finition.
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByTestId('play-hof-fullart').click();
+  await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-state', 'final', {
+    timeout: 15_000,
+  });
+  expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
+});
+
+test('révélation Full art : plus de bandes, aucun mouvement vertical', async ({ page }) => {
+  await page.goto('/dev/animations');
+  await page.getByTestId('play-fullart').click();
+  await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-step', 'finish-fullart');
+  expect(await page.locator('.fa-strip').count()).toBe(0);
+  // Déplacement vertical de l'illustration (gros plan et apparition) sur toute l'animation.
+  const maxShiftY = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let max = 0;
+        const start = performance.now();
+        const tick = () => {
+          for (const el of document.querySelectorAll('.fa-kb, .fa-reveal')) {
+            const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+            max = Math.max(max, Math.abs(m.m42));
+          }
+          if (performance.now() - start < 3000) requestAnimationFrame(tick);
+          else resolve(max);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  expect(maxShiftY).toBeLessThan(0.5);
+  await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-state', 'final', {
+    timeout: 5000,
+  });
 });

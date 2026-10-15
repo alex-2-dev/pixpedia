@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { Card } from '../../../card/Card';
 import { DropBack, type SceneProps } from '../drops/shared';
 
@@ -25,11 +24,11 @@ const DUST: [number, number, number, number, number, number][] = [
 ];
 
 const GOLD = '#F5E3B0';
-const vars = (v: Record<string, string>) => v as CSSProperties;
 
 /**
- * Finition Full art, ~3 s : bandes « cinéma », illustration en 8 bandes qui glissent en
- * alternance, travelling, projecteur et poussière, reflet de vernis, cadre doré et cartel.
+ * Finition Full art, ~3 s (maquette, section Animations) : bandes « cinéma », retournement,
+ * carte qui apparaît d'un coup dans un flash blanc, gros plan qui dézoome sans aucun mouvement
+ * vertical, projecteur et poussière, reflet de vernis, cadre doré et cartel.
  */
 export function FullArtFinish({ card }: SceneProps) {
   return (
@@ -55,23 +54,14 @@ export function FullArtFinish({ card }: SceneProps) {
           <div className="fa-back dp-fill">
             <DropBack />
           </div>
-          <div className="dp-fill" style={{ borderRadius: 12, overflow: 'hidden' }}>
+          {/* Masque du gros plan, relâché à la fin du dézoom : les ornements de rareté qui
+              dépassent (couronne, lauriers, bannière) restent entiers sur la carte révélée. */}
+          <div className="fa-mask dp-fill">
+            {/* Gros plan qui dézoome (sans mouvement vertical), carte qui apparaît dans un flash. */}
             <div className="fa-kb dp-fill">
-              {Array.from({ length: 8 }, (_, i) => (
-                <div
-                  key={i}
-                  className="fa-strip dp-fill"
-                  style={{
-                    clipPath: `inset(0 ${210 - i * 30}px 0 ${i * 30}px)`,
-                    ...vars({
-                      '--from': i % 2 ? '-360px' : '360px',
-                      '--d': `${(0.55 + i * 0.05).toFixed(2)}s`,
-                    }),
-                  }}
-                >
-                  <Card data={card} width={240} tilt={false} onActivate={() => {}} />
-                </div>
-              ))}
+              <div className="fa-reveal dp-fill">
+                <Card data={card} width={240} tilt={false} onActivate={() => {}} />
+              </div>
             </div>
           </div>
           <div
