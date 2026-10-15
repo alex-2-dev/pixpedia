@@ -89,6 +89,15 @@ export function nextParisMidnight(date: Date): Date {
   return fromParis(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
 }
 
+/** Nombre de jours de Paris entre deux instants (0 = même jour), changements d'heure compris. */
+export function parisDaysBetween(from: Date, to: Date): number {
+  const a = parisParts(from);
+  const b = parisParts(to);
+  return Math.round(
+    (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000,
+  );
+}
+
 /** Lundi 0 h (heure de Paris) de la semaine de `date` : remise à zéro des plafonds hebdomadaires. */
 export function startOfParisWeek(date: Date): Date {
   const p = parisParts(date);

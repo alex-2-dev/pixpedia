@@ -100,6 +100,8 @@ export const ECONOMY_SCHEMAS = {
   /** §26.9 : missions. */
   'missions.daily': z.object({ count, rerolls: count, shards: count }).strict(),
   'missions.weekly': z.object({ count, shards: count }).strict(),
+  /** §26.10 : mission « découverte » des 7 premiers jours (récompense non chiffrée par la spec). */
+  'missions.discovery': z.object({ shards: count }).strict(),
   /** §26.3 bis : seuil de participation (carte de saison et thème). */
   'season.participation': z.object({ seasonPacks: count, passTier: count }).strict(),
 } as const;
@@ -195,6 +197,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'pixels.weeklyLimit': 3,
   'missions.daily': { count: 3, rerolls: 1, shards: 10 },
   'missions.weekly': { count: 3, shards: 50 },
+  'missions.discovery': { shards: 20 },
   'season.participation': { seasonPacks: 20, passTier: 5 },
 };
 

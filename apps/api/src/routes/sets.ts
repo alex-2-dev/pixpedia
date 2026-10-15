@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { Db } from '@pixpedia/db';
+import type { Db, Settings } from '@pixpedia/db';
 import {
   SET_TYPE_KEYS,
   decodeList,
@@ -13,6 +13,8 @@ import {
 import { loadCardViews } from '../cards';
 import { sendInvalid } from '../errors';
 import { nameMatches } from '../games';
+import { economyRules } from '../services/economy';
+import { trackMissionsNow } from '../services/missions';
 
 const setParams = z.object({ type: z.enum(SET_TYPE_KEYS), key: z.string().min(1).max(200) });
 
@@ -30,7 +32,11 @@ const ownedCounts = (userId: number) => sql`
   group by sc.set_id
 `;
 
-export const setsRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
+export const setsRoutes: FastifyPluginAsync<{
+  db: Db;
+  settings?: Settings;
+  now?: () => Date;
+}> = async (app, { db, settings, now = () => new Date() }) => {
   app.get('/sets', async (req, reply) => {
     const parsed = setsQuerySchema.safeParse(req.query);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
@@ -132,6 +138,16 @@ export const setsRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
   app.get('/sets/:type/:key', async (req, reply) => {
     const params = setParams.safeParse(req.params);
     if (!params.success) return sendInvalid(reply, params.error);
+    // Mission « découverte » : regarder un set.
+    if (req.user && settings) {
+      await trackMissionsNow(
+        db,
+        req.user.id,
+        [{ type: 'set_viewed' }],
+        await economyRules(settings),
+        now(),
+      );
+    }
     const query = setCardsQuerySchema.safeParse(req.query);
     if (!query.success) return sendInvalid(reply, query.error);
     const { type, key } = params.data;

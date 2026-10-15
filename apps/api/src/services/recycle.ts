@@ -9,6 +9,7 @@ import {
   recycleUnit,
   type EconomyRules,
 } from './economy';
+import { trackMissions } from './missions';
 
 /** Exemplaires d'une ligne de collection à transformer (carte, finition, liaison). */
 export interface RecycleItem {
@@ -115,6 +116,7 @@ export async function recycle(
       gained[currency] += value;
     }
     if (copies === 0 && capped) throw new ApiError(409, 'recycle_cap_reached');
+    await trackMissions(tx, userId, [{ type: 'recycled', copies }], opts.rules, opts.now);
 
     const result: RecycleResult = {
       copies,

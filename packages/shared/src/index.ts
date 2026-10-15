@@ -20,3 +20,4 @@ export * from './economy';
 export * from './gameclock';
 export * from './editions';
 export * from './sim-economy';
+export * from './missions';

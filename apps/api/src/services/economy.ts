@@ -3,7 +3,9 @@ import type { Db, Settings } from '@pixpedia/db';
 import {
   ECONOMY_DEFAULTS,
   parisDayKey,
-  startOfParisDay,
+  parisDaysBetween,
+  resolveFlags,
+  type FeatureFlags,
   SHARDS_PER_DUPLICATE,
   parisWeekKey,
   type EconomyConfig,
@@ -19,14 +21,21 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 export interface EconomyRules {
   enabled: boolean;
   config: EconomyConfig;
+  /** Drapeaux des lots : les missions d'un lot pas encore ouvert ne sont pas proposées. */
+  flags: FeatureFlags;
 }
 
 /** Économie coupée : règles d'avant le lot 2 (valeur par défaut des services). */
-export const ECONOMY_OFF: EconomyRules = { enabled: false, config: ECONOMY_DEFAULTS };
+export const ECONOMY_OFF: EconomyRules = {
+  enabled: false,
+  config: ECONOMY_DEFAULTS,
+  flags: resolveFlags([]),
+};
 
 export async function economyRules(settings: Settings): Promise<EconomyRules> {
-  const enabled = (await settings.flags()).FEATURE_ECONOMY;
-  return { enabled, config: enabled ? await settings.economy(null) : ECONOMY_DEFAULTS };
+  const flags = await settings.flags();
+  const enabled = flags.FEATURE_ECONOMY;
+  return { enabled, config: enabled ? await settings.economy(null) : ECONOMY_DEFAULTS, flags };
 }
 
 /** Éclats d'un doublon recyclé. */
@@ -111,7 +120,7 @@ export class ShopLimitError extends Error {
   readonly code = 'shop_weekly_limit';
 }
 
-export async function shopWeek(
+export async function shopWeekUsage(
   db: Db,
   userId: number,
   rules: EconomyRules,
@@ -137,9 +146,7 @@ export async function claimDailyLogin(
 ): Promise<number | null> {
   if (!rules.enabled) return null;
   const daily = rules.config['shards.daily'];
-  const accountDay = Math.floor(
-    (startOfParisDay(now).getTime() - startOfParisDay(createdAt).getTime()) / 86_400_000 + 0.5,
-  );
+  const accountDay = parisDaysBetween(createdAt, now);
   const amount = accountDay < daily.firstWeekDays ? daily.firstWeek : daily.normal;
   return db.transaction(async (tx) => {
     const { rows } = await tx.execute<{ shards: number }>(sql`

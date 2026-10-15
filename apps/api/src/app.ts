@@ -75,11 +75,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
     now: deps.now,
   });
-  await app.register(setsRoutes, { db: deps.db });
+  await app.register(setsRoutes, { db: deps.db, settings, now: deps.now });
   await app.register(catalogueRoutes, { db: deps.db });
   await app.register(moderationRoutes, { db: deps.db });
   await app.register(betaRoutes, { db: deps.db, cookiePath: deps.cookiePath ?? '/' });
-  await app.register(shopRoutes, { db: deps.db, now: deps.now });
+  await app.register(shopRoutes, { db: deps.db, now: deps.now, settings });
   await app.register(dropsRoutes, { db: deps.db });
   await app.register(settingsRoutes, { db: deps.db, settings });
   await app.register(economyRoutes, {

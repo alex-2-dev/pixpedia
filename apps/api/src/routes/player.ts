@@ -34,7 +34,7 @@ import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
 import { revealOpening } from '../services/reveal';
-import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeek } from '../services/economy';
+import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeekUsage } from '../services/economy';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
 
 export interface PlayerRouteOptions {
@@ -121,7 +121,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       /** Jauges de la semaine (économie ouverte), `null` sinon. */
       economy: rules.enabled
         ? {
-            shop: await shopWeek(db, u!.id, rules, at),
+            shop: await shopWeekUsage(db, u!.id, rules, at),
             recycle: await lockRecycleWeek(db, u!.id, rules, at).then((a) => ({
               earned: a.earned,
               cap: a.cap,

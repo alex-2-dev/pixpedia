@@ -3,6 +3,13 @@ import { cards, currencyLedger, forgeLog, games, users, type Db } from '@pixpedi
 import { parisParts, type Rarity } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
+import { trackMissions } from './missions';
+
+/** Éclats ajoutés par une mission terminée pendant la fabrication (solde relu). */
+async function missionBonus(tx: Tx, userId: number, before: number): Promise<number> {
+  const [u] = await tx.select({ shards: users.shards }).from(users).where(eq(users.id, userId));
+  return (u?.shards ?? before) - before;
+}
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -125,6 +132,11 @@ export async function forgeCard(
       on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged)
       do update set quantity = user_cards.quantity + 1
     `);
-    return { cost: s.cost, shards, replayed: false };
+    await trackMissions(tx, userId, [{ type: 'forged', rarity: s.rarity }], rules, now);
+    return {
+      cost: s.cost,
+      shards: shards + (await missionBonus(tx, userId, shards)),
+      replayed: false,
+    };
   });
 }

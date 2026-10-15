@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fromParis,
+  parisDaysBetween,
   gameTime,
   nextParisMidnight,
   parisDayKey,
@@ -105,5 +106,21 @@ describe('temps accéléré', () => {
   it('laisse le temps réel à l’échelle 1', () => {
     const ts = parseTimeScale({});
     expect(gameTime(1_000_000, ts).getTime()).toBe(1_000_000);
+  });
+});
+
+describe('parisDaysBetween', () => {
+  it('compte les jours de Paris, pas les tranches de 24 h', () => {
+    // 23 h 50 puis 0 h 10 à Paris : jour suivant.
+    expect(
+      parisDaysBetween(new Date('2026-10-14T21:50:00Z'), new Date('2026-10-14T22:10:00Z')),
+    ).toBe(1);
+    expect(
+      parisDaysBetween(new Date('2026-10-14T08:00:00Z'), new Date('2026-10-14T20:00:00Z')),
+    ).toBe(0);
+    // Changement d'heure (25 octobre 2026).
+    expect(
+      parisDaysBetween(new Date('2026-10-24T12:00:00Z'), new Date('2026-10-26T12:00:00Z')),
+    ).toBe(2);
   });
 });

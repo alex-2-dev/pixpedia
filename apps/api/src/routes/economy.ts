@@ -8,10 +8,12 @@ import { loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { forgeCard, forgeStatus } from '../services/forge';
+import { listMissions, rerollMission, trackMissionsNow } from '../services/missions';
 import { requireFlag } from './settings';
 
 const cardParams = z.object({ cardId: z.coerce.number().int().positive() });
 const forgeBody = z.object({ idempotencyKey: z.uuid() }).strict();
+const missionParams = z.object({ id: z.coerce.number().int().positive() });
 
 /** Forge et liste de souhaits (spec §26.7), derrière `FEATURE_ECONOMY`. */
 export const economyRoutes: FastifyPluginAsync<{
@@ -111,6 +113,9 @@ export const economyRoutes: FastifyPluginAsync<{
         .where(and(eq(wishlist.userId, userId), eq(wishlist.cardId, params.data.cardId)));
       return reply.code(409).send({ error: 'wishlist_full' });
     }
+    if (inserted.length) {
+      await trackMissionsNow(db, userId, [{ type: 'wishlist_added' }], rules, now());
+    }
     return { cardId: params.data.cardId, wished: true };
   });
 
@@ -121,5 +126,23 @@ export const economyRoutes: FastifyPluginAsync<{
       .delete(wishlist)
       .where(and(eq(wishlist.userId, req.user!.id), eq(wishlist.cardId, params.data.cardId)));
     return { cardId: params.data.cardId, wished: false };
+  });
+
+  /** Missions du jour, de la semaine et « découverte » (7 premiers jours). */
+  app.get('/missions', { preHandler: guard }, async (req) => {
+    return { missions: await listMissions(db, req.user!.id, await economyRules(settings), now()) };
+  });
+
+  app.post('/missions/:id/reroll', { preHandler: guard }, async (req, reply) => {
+    const params = missionParams.safeParse(req.params);
+    if (!params.success) return sendInvalid(reply, params.error);
+    try {
+      const rules = await economyRules(settings);
+      await rerollMission(db, req.user!.id, params.data.id, rules, now());
+      return { missions: await listMissions(db, req.user!.id, rules, now()) };
+    } catch (err) {
+      if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+      throw err;
+    }
   });
 };

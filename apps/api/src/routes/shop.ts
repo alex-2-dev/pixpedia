@@ -1,9 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { packTypes, users, type Db } from '@pixpedia/db';
+import { packTypes, users, type Db, type Settings } from '@pixpedia/db';
 import { EXTRA_STANDARD_PACK_SHARDS, featuredPacks, shopWeek } from '@pixpedia/shared';
 import { sendInvalid } from '../errors';
+import { economyRules } from '../services/economy';
+import { trackMissionsNow } from '../services/missions';
 
 const packParams = z.object({ id: z.coerce.number().int().positive() });
 
@@ -12,12 +14,23 @@ const packParams = z.object({ id: z.coerce.number().int().positive() });
  * dans chaque set et les packs « À la une » de la semaine. Achat : `POST /packs/open`
  * (payé en éclats, jamais en éclats liés ; cartes libres).
  */
-export const shopRoutes: FastifyPluginAsync<{ db: Db; now?: () => Date }> = async (
-  app,
-  { db, now = () => new Date() },
-) => {
+export const shopRoutes: FastifyPluginAsync<{
+  db: Db;
+  now?: () => Date;
+  settings?: Settings;
+}> = async (app, { db, now = () => new Date(), settings }) => {
   app.get('/shop', async (req) => {
     const userId = req.user?.id ?? 0;
+    // Mission « découverte » : faire un tour dans la boutique.
+    if (req.user && settings) {
+      await trackMissionsNow(
+        db,
+        userId,
+        [{ type: 'shop_viewed' }],
+        await economyRules(settings),
+        now(),
+      );
+    }
     const { rows } = await db.execute<{
       id: number;
       code: string;

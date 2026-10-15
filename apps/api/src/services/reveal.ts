@@ -10,6 +10,7 @@ import {
   recycleUnit,
   type EconomyRules,
 } from './economy';
+import { trackMissions } from './missions';
 import type { DrawnCard } from './open-pack';
 
 export interface RevealResult {
@@ -59,6 +60,7 @@ export async function revealOpening(
         ? await lockRecycleWeek(tx, userId, rules, now)
         : null;
       const starterUnit = recycleUnit(rules, 'starter');
+      let autoRecycled = 0;
       for (const card of newly) {
         const isBound = card.isBound ?? packType?.bindsCards ?? false;
         const { rows } = await tx.execute<{
@@ -91,6 +93,7 @@ export async function revealOpening(
         ) {
           const currency = recycleCurrency(copy);
           await addRecycled(tx, userId, allowance, starterUnit);
+          autoRecycled++;
           await tx.execute(sql`
             update user_cards set quantity = quantity - 1
             where user_id = ${userId} and card_id = ${card.cardId} and finish = ${card.finish}
@@ -113,6 +116,21 @@ export async function revealOpening(
             .where(eq(users.id, userId));
         }
       }
+      // Missions : cartes révélées (rareté, nouvelle) et doublons recyclés automatiquement.
+      await trackMissions(
+        tx,
+        userId,
+        [
+          ...newly.map((c) => ({
+            type: 'card_revealed' as const,
+            rarity: c.rarity,
+            isNew: c.isNew,
+          })),
+          ...(autoRecycled ? [{ type: 'recycled' as const, copies: autoRecycled }] : []),
+        ],
+        rules,
+        now,
+      );
       const hofs = newly.filter((c) => c.rarity === 'hof');
       if (hofs.length) {
         await tx

@@ -29,6 +29,7 @@ import {
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { ECONOMY_OFF, ShopLimitError, takeShopSlot, type EconomyRules } from './economy';
+import { trackMissions } from './missions';
 
 export interface PackConfig {
   max: number;
@@ -294,6 +295,13 @@ export async function openPack(
       .values({ userId, packTypeId: type.id, idempotencyKey, cards: result, openedAt: now })
       .returning({ id: packOpenings.id });
     // L'annonce d'un Hall of Fame (card_drop_hof) n'est écrite qu'à la révélation de la carte.
+    await trackMissions(
+      tx,
+      userId,
+      [{ type: 'pack_opened', count: 1 }],
+      deps.rules ?? ECONOMY_OFF,
+      now,
+    );
     if (shardCost > 0) {
       await tx.insert(currencyLedger).values({
         userId,

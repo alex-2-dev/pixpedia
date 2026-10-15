@@ -271,8 +271,12 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect(refused.statusCode).toBe(409);
       expect(refused.json().error).toBe('shop_weekly_limit');
       expect((await me(cookie)).economy!.shop).toEqual({ packs: 10, limit: 10 });
-      // Le refus n'a coûté aucun éclat.
-      expect(await shards(id)).toBe(10000 - 10 * 50 + 30);
+      // Le refus n'a coûté aucun éclat : 10 achats seulement au journal.
+      const { rows } = await db.execute<{ n: number; total: number }>(sql`
+        select count(*)::int as n, sum(delta)::int as total from currency_ledger
+        where user_id = ${id} and reason = 'pack_purchase'
+      `);
+      expect(rows[0]).toEqual({ n: 10, total: -500 });
       now = new Date('2026-10-19T10:00:00Z');
       expect((await buy()).statusCode).toBe(200);
     });
@@ -358,6 +362,103 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       await db.execute(sql`update feature_flags set enabled = false`);
       const { cookie } = await register();
       expect((await forge(cookie, cardOf('boss'))).statusCode).toBe(404);
+    });
+  });
+
+  describe('missions', () => {
+    type Mission = {
+      id: number;
+      period: string;
+      code: string;
+      progress: number;
+      target: number;
+      completed: boolean;
+      canReroll: boolean;
+      rewardShards: number;
+    };
+    const missions = async (cookie: string) =>
+      (await app.inject({ url: '/missions', headers: { cookie } })).json<{ missions: Mission[] }>()
+        .missions;
+    const open = async (cookie: string, n: number) => {
+      for (let i = 0; i < n; i++) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/packs/open',
+          headers: { cookie },
+          payload: { packTypeId: 1, idempotencyKey: randomUUID() },
+        });
+        expect(res.statusCode).toBe(200);
+      }
+    };
+
+    it('3 du jour, 3 de la semaine et 1 découverte, stables dans la journée', async () => {
+      const { cookie } = await register();
+      const list = await missions(cookie);
+      expect(list.map((m) => m.period)).toEqual([
+        'discovery',
+        'day',
+        'day',
+        'day',
+        'week',
+        'week',
+        'week',
+      ]);
+      expect(list[0]).toMatchObject({ code: 'disc_set', rewardShards: 20 });
+      expect((await missions(cookie)).map((m) => m.code)).toEqual(list.map((m) => m.code));
+    });
+
+    it('avancent avec le jeu et versent la récompense une seule fois', async () => {
+      const { cookie, id } = await register();
+      // Mission découverte du 1er jour : regarder un set.
+      await app.inject({ url: '/sets/decade/2000', headers: { cookie } });
+      expect((await missions(cookie))[0]).toMatchObject({ code: 'disc_set', completed: true });
+      await db.execute(sql`update users set packs_available = 10 where id = ${id}`);
+      await open(cookie, 10);
+      const list = await missions(cookie);
+      const week = list.find((m) => m.code === 'week_open_100');
+      if (week) expect(week.progress).toBe(10);
+      const day = list.find((m) => m.code === 'day_open_10');
+      if (day) expect(day.completed).toBe(true);
+      const { rows } = await db.execute<{ n: number }>(sql`
+        select count(*)::int as n from currency_ledger where user_id = ${id} and reason = 'mission'
+      `);
+      expect(rows[0]!.n).toBe(list.filter((m) => m.completed).length);
+    });
+
+    it('une mission du jour se remplace une fois par jour, jamais une mission réussie', async () => {
+      const { cookie } = await register();
+      const day = (await missions(cookie)).filter((m) => m.period === 'day');
+      const reroll = (id: number) =>
+        app.inject({ method: 'POST', url: `/missions/${id}/reroll`, headers: { cookie } });
+      const res = await reroll(day[0]!.id);
+      expect(res.statusCode).toBe(200);
+      const after = res.json<{ missions: Mission[] }>().missions.filter((m) => m.period === 'day');
+      expect(after.map((m) => m.code)).not.toContain(day[0]!.code);
+      expect(new Set(after.map((m) => m.code)).size).toBe(3);
+      expect(after.every((m) => !m.canReroll)).toBe(true);
+      expect((await reroll(day[1]!.id)).json().error).toBe('reroll_used');
+      // Le lendemain : nouvelles missions, nouveau remplacement.
+      now = new Date('2026-10-13T08:00:00Z');
+      expect(
+        (await missions(cookie)).filter((m) => m.period === 'day').every((m) => m.canReroll),
+      ).toBe(true);
+    });
+
+    it('après 7 jours, plus de mission découverte', async () => {
+      const { cookie } = await register();
+      now = new Date('2026-10-19T08:00:00Z');
+      expect((await missions(cookie)).some((m) => m.period === 'discovery')).toBe(false);
+    });
+
+    it('lot coupé : ni missions ni récompense', async () => {
+      await db.execute(sql`update feature_flags set enabled = false`);
+      const { cookie, id } = await register();
+      expect((await app.inject({ url: '/missions', headers: { cookie } })).statusCode).toBe(404);
+      await open(cookie, 10);
+      const { rows } = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from user_missions where user_id = ${id}`,
+      );
+      expect(rows[0]!.n).toBe(0);
     });
   });
 });
