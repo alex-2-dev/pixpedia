@@ -151,4 +151,28 @@ describe('assignRarities (v2)', () => {
     const r = assignRarities(year(2015, 200_000, 0, (i) => i % 500));
     expect(r.size).toBe(200_000);
   });
+
+  it('un jeu récent ne prend pas de place et reste Combo au maximum', () => {
+    const games = year(2025, 300);
+    const hofBefore = assignRarities(games).get(3)!.rarity;
+    const hype: RarityInput = {
+      id: 999,
+      year: 2025,
+      rating: 95,
+      votes: 3000,
+      popularity: pop(0.01),
+      hasSummary: true,
+      provisional: true,
+    };
+    const r = assignRarities([...games, hype]);
+    expect(r.get(999)?.rarity).toBe('combo');
+    // Le 3e jeu installé garde sa place de Hall of Fame.
+    expect(r.get(3)?.rarity).toBe(hofBefore);
+    expect(hofBefore).toBe('hof');
+  });
+
+  it('année sans jeu installé : rareté provisoire entre jeux récents', () => {
+    const r = assignRarities(year(2026, 100).map((g) => ({ ...g, provisional: true })));
+    expect(Object.keys(countBy(r)).sort()).toEqual(['bonus', 'combo', 'starter']);
+  });
 });

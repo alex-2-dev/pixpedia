@@ -21,6 +21,7 @@ import {
   packOddsSchema,
   resetsPity,
   finishOddsSchema,
+  pickEdition,
   rollFinish,
   rollRarity,
   type Finish,
@@ -48,6 +49,8 @@ export interface DrawnCard {
   finish: Finish;
   isBound: boolean;
   isNew: boolean;
+  /** Édition tirée (remake, remaster, portage), absente ou `null` pour l'original. */
+  editionGameId?: number | null;
 }
 
 export interface OpenPackResult {
@@ -214,15 +217,41 @@ export async function openPack(
           .where(inArray(cards.id, ids))
       ).map((c) => [c.id, c.gameId]),
     );
+    // Édition de chaque carte (spec §3.3 bis) : l'original ou une de ses versions, au hasard
+    // en proportion des votes. Les versions exclues pour leur contenu ne sont jamais tirées.
+    const roots = [...new Set(gameIds.values())];
+    const { rows: versionRows } = await tx.execute<{ id: number; root: number; votes: number }>(sql`
+      select g.id, coalesce(g.edition_parent_id, g.id) as root, g.total_rating_count as votes
+      from games g
+      where (g.id = any(${sql.param(roots)}::int[]) or g.edition_parent_id = any(${sql.param(roots)}::int[]))
+        and g.status <> 'quarantine' and coalesce(g.status_reason, '') not like 'content:%'
+    `);
+    const versionsOf = new Map<number, { gameId: number; votes: number }[]>();
+    for (const v of versionRows) {
+      const list = versionsOf.get(v.root) ?? [];
+      list.push({ gameId: v.id, votes: v.votes });
+      versionsOf.set(v.root, list);
+    }
+    const editionOf = (gameId: number): number | null => {
+      const versions = versionsOf.get(gameId);
+      if (!versions || versions.length < 2) return null;
+      const picked = pickEdition(versions, randomInt);
+      return picked === gameId ? null : picked;
+    };
+
     // Ordre de révélation, décidé par le serveur : la carte la plus rare du pack en dernier.
     const result: DrawnCard[] = drawn
-      .map((d, slot) => ({
-        ...d,
-        gameId: gameIds.get(d.cardId) as number,
-        isBound,
-        isNew: !owned.has(d.cardId),
-        slot,
-      }))
+      .map((d, slot) => {
+        const gameId = gameIds.get(d.cardId) as number;
+        return {
+          ...d,
+          gameId,
+          isBound,
+          isNew: !owned.has(d.cardId),
+          editionGameId: editionOf(gameId),
+          slot,
+        };
+      })
       .sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity) || a.slot - b.slot)
       .map(({ slot: _slot, ...c }) => c);
 

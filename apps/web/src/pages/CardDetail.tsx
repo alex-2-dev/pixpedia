@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  DEFAULT_PACK_ODDS,
+  CLASSIC_PACK_ODDS,
   formatChance,
   getRevealAnimation,
   normalizeFinish,
   perCardChance,
+  type EditionView,
   type SlotOdds,
 } from '@pixpedia/shared';
 import { api, errorMessage, type CardDetail as Detail, type PacksResponse } from '../api';
@@ -17,6 +18,12 @@ import { RevealOverlay } from '../components/reveal/RevealOverlay';
 import { useSession } from '../session';
 import { useCardWidth } from '../useCardWidth';
 import { useReducedMotionPref } from '../useReducedMotion';
+
+const EDITION_LABEL: Record<EditionView['kind'], string> = {
+  remake: 'remake',
+  remaster: 'remaster',
+  port: 'portage',
+};
 
 const FINISH_LABEL: Record<string, string> = {
   normal: 'Normale',
@@ -64,7 +71,7 @@ export function CardDetail() {
   const [version, setVersion] = useState(0);
   const [selectedCopyId, setSelectedCopyId] = useState<number | null>(null);
   const [dropOpen, setDropOpen] = useState(false);
-  const [odds, setOdds] = useState<SlotOdds[]>(DEFAULT_PACK_ODDS);
+  const [odds, setOdds] = useState<SlotOdds[]>(CLASSIC_PACK_ODDS);
   const reduced = useReducedMotionPref();
 
   // Chances affichées dans le drop : celles du pack standard.
@@ -227,6 +234,17 @@ export function CardDetail() {
                   {o.isBound ? ' · liée au compte' : ''} · depuis le{' '}
                   {new Date(o.firstObtainedAt).toLocaleDateString('fr-FR')}
                   {o.eventName ? ` · ${o.eventName}` : ''}
+                  {o.editions.length > 0 && (
+                    <span className="owned-editions" data-testid="owned-editions">
+                      {' · dont '}
+                      {o.editions
+                        .map(
+                          (e) =>
+                            `${EDITION_LABEL[e.kind]}${e.year ? ` ${e.year}` : ''} ×${e.quantity}`,
+                        )
+                        .join(', ')}
+                    </span>
+                  )}
                   <CopyActions
                     cardId={card.cardId}
                     name={card.name}

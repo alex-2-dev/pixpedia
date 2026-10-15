@@ -28,7 +28,7 @@ import {
   settingsSchema,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
-import { loadCardViews } from '../cards';
+import { loadCardViews, loadEditionLooks, withEdition } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
@@ -61,8 +61,15 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       db,
       drawn.map((c) => c.cardId),
     );
+    const looks = await loadEditionLooks(
+      db,
+      drawn.flatMap((c) => (c.editionGameId ? [c.editionGameId] : [])),
+    );
     return drawn.map((c) => ({
-      ...views.get(c.cardId)!,
+      ...withEdition(
+        views.get(c.cardId)!,
+        c.editionGameId ? looks.get(c.editionGameId) : undefined,
+      ),
       finish: c.finish,
       isBound: c.isBound ?? false,
       isNew: c.isNew,
@@ -482,6 +489,22 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           .where(and(eq(userCards.userId, req.user.id), eq(userCards.cardId, cardId)))
           .orderBy(asc(userCards.firstObtainedAt))
       : [];
+    // Éditions possédées de chaque exemplaire (le reste de `quantity` est l'original).
+    const { rows: editionRows } = owned.length
+      ? await db.execute<{ copy_id: number; game_id: number; quantity: number }>(sql`
+          select user_card_id as copy_id, game_id, quantity from user_card_editions
+          where user_card_id = any(${sql.param(owned.map((o) => o.copyId))}::bigint[])
+        `)
+      : { rows: [] };
+    const editionLooks = await loadEditionLooks(db, [
+      ...new Set(editionRows.map((e) => e.game_id)),
+    ]);
+    const ownedWithEditions = owned.map((o) => ({
+      ...o,
+      editions: editionRows
+        .filter((e) => Number(e.copy_id) === o.copyId)
+        .map((e) => ({ ...editionLooks.get(e.game_id)!.edition, quantity: e.quantity })),
+    }));
     if (game!.status !== 'eligible' && owned.length === 0) {
       return reply.code(404).send({ error: 'card_not_found' });
     }
@@ -497,7 +520,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       platforms: platforms.map((p) => p.name),
       // Attribution et lien vers la fiche IGDB (spec §20.2).
       igdbUrl: `https://www.igdb.com/games/${game!.slug}`,
-      owned,
+      owned: ownedWithEditions,
       /**
        * Découverte = au moins un exemplaire possédé (les lignes user_cards ne sont jamais
        * supprimées). Sans découverte, le front n'affiche que le dos standard (spec §24.4).

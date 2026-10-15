@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveEditions, type EditionEdge, type EditionNode } from './editions';
+import { pickEdition, resolveEditions, type EditionEdge, type EditionNode } from './editions';
 
 const node = (id: number, year: number, eligible = true, keepSeparate = false): EditionNode => ({
   id,
@@ -81,5 +81,28 @@ describe('resolveEditions', () => {
     const { rootOf } = resolveEditions([node(2, 2000), node(3, 2001), node(7, 2002)], edges);
     expect(rootOf.get(7)).toBe(7);
     expect(new Set([rootOf.get(2), rootOf.get(3)]).size).toBe(1);
+  });
+});
+
+describe('pickEdition', () => {
+  const candidates = [
+    { gameId: 1, votes: 300 },
+    { gameId: 2, votes: 100 },
+    { gameId: 3, votes: 0 },
+  ];
+
+  it('tire en proportion des votes (au moins 1 par édition)', () => {
+    const counts = new Map<number, number>();
+    for (let roll = 0; roll < 401; roll++) {
+      const id = pickEdition(candidates, () => roll);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(counts)).toEqual({ 1: 300, 2: 100, 3: 1 });
+  });
+
+  it('ne tire rien au hasard quand il n’y a qu’une édition', () => {
+    let calls = 0;
+    expect(pickEdition([{ gameId: 9, votes: 5 }], () => (calls++, 0))).toBe(9);
+    expect(calls).toBe(0);
   });
 });

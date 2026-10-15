@@ -31,8 +31,12 @@ const TABS: [Tab, string][] = [
   ['settings', 'Lots et réglages'],
   ['log', 'Journal'],
 ];
-const ACTION_LABEL: Record<ModerationAction | 'odds' | 'review_all' | 'flag', string> = {
+const ACTION_LABEL: Record<
+  ModerationAction | 'odds' | 'review_all' | 'flag' | 'merge_editions',
+  string
+> = {
   flag: 'Lot ouvert ou coupé',
+  merge_editions: 'Remakes fusionnés dans leur carte d’origine',
   odds: 'Taux de drop modifiés',
   review_all: 'Revue validée en bloc',
   approve: 'Valider',
@@ -73,7 +77,7 @@ interface QuarantinedGame {
 type ReviewCard = CardView & { verdict: 'ok' | 'problem' | null; discovered: boolean };
 interface LogEntry {
   id: number;
-  action: ModerationAction | 'odds' | 'review_all' | 'flag';
+  action: ModerationAction | 'odds' | 'review_all' | 'flag' | 'merge_editions';
   game: string | null;
   admin: string;
   details: {

@@ -21,6 +21,16 @@ export const GALLERY: { title: string; card: CardData }[] = [
       obtainedAt: '2026-10-12T12:00:00Z',
     },
   },
+  {
+    title: 'ÉDITION REMAKE',
+    card: {
+      ...DEMO_BY_RARITY.final,
+      isNew: false,
+      year: 2024,
+      platform: 'PS5',
+      edition: { kind: 'remake', year: 2024, platforms: 'PS5 · PC', originalYear: 2011 },
+    },
+  },
   { title: 'VARIANTE VIP', card: { ...DEMO_BY_RARITY.combo, variant: 'vip', isBound: true } },
   {
     title: 'CARTE ÉQUIPE (ÉVÉNEMENT)',

@@ -44,6 +44,24 @@ describe('toCardData', () => {
       variant: 'normal',
       discovered: false,
       addon: null,
+      edition: null,
+    });
+  });
+
+  it('reprend le bandeau d’édition d’un remake', () => {
+    const edition = {
+      gameId: 9,
+      kind: 'remake' as const,
+      name: 'The Witcher 3 (remake)',
+      year: 2030,
+      platforms: 'PS6 · PC',
+      originalYear: 2015,
+    };
+    expect(toCardData({ ...view, edition }).edition).toEqual({
+      kind: 'remake',
+      year: 2030,
+      platforms: 'PS6 · PC',
+      originalYear: 2015,
     });
   });
 

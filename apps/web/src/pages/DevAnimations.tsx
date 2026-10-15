@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  DEFAULT_PACK_ODDS,
+  CLASSIC_PACK_ODDS,
   formatChance,
   perCardChance,
   rarityRank,
@@ -105,7 +105,7 @@ export function DevAnimations() {
   const [cues, setCues] = useState<string[]>([]);
   const [opening, setOpening] = useState<{ count: number; run: number } | null>(null);
   const [banner, setBanner] = useState(false);
-  const chance = (r: Rarity) => formatChance(perCardChance(r, DEFAULT_PACK_ODDS));
+  const chance = (r: Rarity) => formatChance(perCardChance(r, CLASSIC_PACK_ODDS));
 
   return (
     <section className="dev-anim">

@@ -35,5 +35,13 @@ export function toCardData(v: CardView & CopyInfo): CardData {
     variant: 'normal',
     discovered: v.discovered ?? false,
     addon: v.addon ?? null,
+    edition: v.edition
+      ? {
+          kind: v.edition.kind,
+          year: v.edition.year,
+          platforms: v.edition.platforms,
+          originalYear: v.edition.originalYear,
+        }
+      : null,
   };
 }

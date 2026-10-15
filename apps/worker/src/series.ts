@@ -145,6 +145,17 @@ export async function printSeries(
     };
   });
 
+  const recent = roots
+    .filter((r) =>
+      isRecentBlocked(
+        r.row.first_release_date ? new Date(r.row.first_release_date) : null,
+        r.votes,
+        now,
+      ),
+    )
+    .map((r) => r.row.id);
+  const recentIds = new Set(recent);
+
   const overrides = new Map(
     (await db.select().from(rarityOverrides)).map((o) => [o.gameId, o.minRarity as Rarity]),
   );
@@ -157,6 +168,7 @@ export async function printSeries(
       votes: r.votes,
       popularity: r.pop,
       hasSummary: r.row.has_summary,
+      provisional: recentIds.has(r.row.id),
     })),
     params,
     overrides,
@@ -182,15 +194,6 @@ export async function printSeries(
     .sort((a, b) => a.gameId - b.gameId)
     .map((c, i) => ({ ...c, number: i + 1 }));
   const known = roots.filter((r) => rarities.get(r.row.id)!.isKnown).length;
-  const recent = roots
-    .filter((r) =>
-      isRecentBlocked(
-        r.row.first_release_date ? new Date(r.row.first_release_date) : null,
-        r.votes,
-        now,
-      ),
-    )
-    .map((r) => r.row.id);
 
   let pools: PoolSummary[] = [];
   let shopPacks = 0;

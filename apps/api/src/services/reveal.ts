@@ -48,6 +48,7 @@ export async function revealOpening(
       for (const card of newly) {
         const isBound = card.isBound ?? packType?.bindsCards ?? false;
         const { rows } = await tx.execute<{
+          id: number;
           quantity: number;
           for_trade: number;
           locked: number;
@@ -56,8 +57,15 @@ export async function revealOpening(
           values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${opening.openedAt})
           on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)))
           do update set quantity = user_cards.quantity + 1
-          returning quantity, for_trade, locked_quantity as locked
+          returning id, quantity, for_trade, locked_quantity as locked
         `);
+        // Édition de l'exemplaire (remake, remaster, portage) : l'original n'est pas noté.
+        if (card.editionGameId) {
+          await tx.execute(sql`
+            insert into user_card_editions (user_card_id, game_id) values (${rows[0]!.id}, ${card.editionGameId})
+            on conflict (user_card_id, game_id) do update set quantity = user_card_editions.quantity + 1
+          `);
+        }
         // Réglage du profil : un doublon Starter part directement en éclats (spec §5.6).
         const row = rows[0]!;
         const copy = { ...row, forTrade: row.for_trade, isBound, finish: card.finish as Finish };

@@ -1,3 +1,4 @@
+import type { EditionView } from './editions';
 import { z } from 'zod';
 import { FAMILY_KEYS, GAME_STATUSES, RARITY_KEYS } from './constants';
 import { FINISHES } from './finishes';
@@ -174,6 +175,11 @@ export interface CardView {
   addon: 'dlc' | 'expansion' | null;
   /** Jeu principal d'un DLC ou d'une extension, avec sa carte s'il en a une. */
   parentGame: { name: string; cardId: number | null } | null;
+  /**
+   * Édition de cet exemplaire (remake, remaster, portage), `null` pour l'original : jaquette,
+   * année et plateforme ci-dessus sont alors celles de l'édition (spec §3.3 bis).
+   */
+  edition?: EditionView | null;
 }
 
 /** Numéro de collection affiché sur la carte, ex. 655 → « #0655 ». */

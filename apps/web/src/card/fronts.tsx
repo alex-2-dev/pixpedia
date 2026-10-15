@@ -3,7 +3,7 @@ import { getCardBack } from '@pixpedia/shared';
 import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
 import { Lock, Logo, Px, Scene, Wordmark, step } from './pixel';
-import { FAMILY_TEXT, RARITY_STYLE, type CardData, type RarityStyle } from './types';
+import { EDITION_TEXT, FAMILY_TEXT, RARITY_STYLE, type CardData, type RarityStyle } from './types';
 
 const SHADOW = 'drop-shadow(3px 3px 0 rgba(0,0,0,.5))';
 const DEPTH = 'drop-shadow(0 20px 26px rgba(0,0,0,.5))';
@@ -704,7 +704,35 @@ function eventFront(d: CardData) {
   );
 }
 
+/** Bandeau d'édition (maquette, section 3 bis) : « REMAKE · 2019 », plateformes, original. */
+function EditionBanner({ e }: { e: NonNullable<CardData['edition']> }) {
+  return (
+    <>
+      <div className="f-edition" data-testid="edition-banner">
+        <span>
+          {EDITION_TEXT[e.kind]}
+          {e.year ? ` · ${e.year}` : ''}
+        </span>
+        {e.platforms && <span className="f-edition__platforms">{e.platforms.toUpperCase()}</span>}
+      </div>
+      {e.originalYear && <div className="f-edition__original">ORIGINAL {e.originalYear}</div>}
+    </>
+  );
+}
+
 export function CardFront({ data }: { data: CardData }) {
+  if (data.edition && !data.event) {
+    return (
+      <div style={{ position: 'absolute', inset: 0 }}>
+        <CardFrontBase data={data} />
+        <EditionBanner e={data.edition} />
+      </div>
+    );
+  }
+  return <CardFrontBase data={data} />;
+}
+
+function CardFrontBase({ data }: { data: CardData }) {
   const R = RARITY_STYLE[data.rarity];
   if (data.event) return eventFront(data);
   // Éditions : Full art et Arène ont leur propre recto ; Holo s'ajoute sur la carte de sa rareté.

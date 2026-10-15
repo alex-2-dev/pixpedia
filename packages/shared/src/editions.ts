@@ -89,3 +89,40 @@ export function resolveEditions(
   }
   return { rootOf, kindOf };
 }
+
+export interface EditionCandidate {
+  /** Jeu de la version (la racine = l'original de la carte). */
+  gameId: number;
+  votes: number;
+}
+
+/**
+ * Édition tirée pour une carte (spec §3.3 bis) : au hasard parmi l'original et ses versions, en
+ * proportion de leurs votes (au moins 1 chacun). `randomInt(max)` renvoie 0..max-1.
+ */
+export function pickEdition(
+  candidates: readonly EditionCandidate[],
+  randomInt: (max: number) => number,
+): number {
+  if (candidates.length === 1) return candidates[0]!.gameId;
+  const sorted = [...candidates].sort((a, b) => a.gameId - b.gameId);
+  const weights = sorted.map((c) => Math.max(1, Math.round(c.votes)));
+  let roll = randomInt(weights.reduce((a, b) => a + b, 0));
+  for (let i = 0; i < sorted.length; i++) {
+    roll -= weights[i]!;
+    if (roll < 0) return sorted[i]!.gameId;
+  }
+  return sorted.at(-1)!.gameId;
+}
+
+/** Bandeau d'édition d'un exemplaire : « REMAKE · 2019 », plateformes, « ORIGINAL 1998 ». */
+export interface EditionView {
+  gameId: number;
+  kind: Exclude<EditionKind, 'original'>;
+  name: string;
+  year: number | null;
+  /** Plateformes principales de l'édition (abréviations), ex. « PS5 · PC ». */
+  platforms: string | null;
+  /** Année de l'original. */
+  originalYear: number | null;
+}

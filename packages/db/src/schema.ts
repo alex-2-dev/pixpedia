@@ -436,7 +436,7 @@ export const cards = pgTable(
     check('cards_rarity_check', rarityCheck(t.rarity)),
     check(
       'cards_family_check',
-      sql`${t.family} in ('action', 'strategie', 'vitesse', 'aventure', 'rpg')`,
+      sql`${t.family} in ('action', 'strategie', 'reflexion', 'tir', 'course', 'rpg')`,
     ),
     check(
       'cards_stats_check',
@@ -718,6 +718,29 @@ export const userCards = pgTable(
       sql`${t.finish} <> 'arena' or (${t.isBound} and ${t.eventId} is not null)`,
     ),
     index('user_cards_user_idx').on(t.userId, t.firstObtainedAt.desc()),
+  ],
+);
+
+/**
+ * Éditions des exemplaires (spec §3.3 bis) : combien des `quantity` d'une ligne `user_cards`
+ * sont un remake, un remaster ou un portage tiré ; le reste est l'original. Les doublons se
+ * comptent par carte, toutes éditions confondues (la ligne `user_cards`). Quand `quantity`
+ * baisse (recyclage, échange), un déclencheur retire d'abord les originaux, puis l'édition la
+ * plus nombreuse (migration 0026).
+ */
+export const userCardEditions = pgTable(
+  'user_card_editions',
+  {
+    userCardId: bigint('user_card_id', { mode: 'number' })
+      .notNull()
+      .references(() => userCards.id, { onDelete: 'cascade' }),
+    /** Jeu de l'édition (remake, remaster, portage). */
+    gameId: integer('game_id').notNull(),
+    quantity: integer('quantity').notNull().default(1),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userCardId, t.gameId] }),
+    check('user_card_editions_quantity_check', sql`${t.quantity} > 0`),
   ],
 );
 

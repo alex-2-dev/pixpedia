@@ -1,4 +1,4 @@
-import { maxRarity, type Rarity } from './constants';
+import { maxRarity, rarityRank, type Rarity } from './constants';
 import { DEFAULT_CONFIDENCE, catalogueMean, weightedRating } from './prestige';
 
 /**
@@ -83,7 +83,15 @@ export interface RarityInput {
   votes: number;
   popularity: Popularity;
   hasSummary: boolean;
+  /**
+   * Jeu récent (hors des packs avant 6 mois et 10 notes) : sa popularité de lancement n'est pas
+   * fiable. Il ne prend pas de place aux autres jeux de son année et reste Combo au maximum.
+   */
+  provisional?: boolean;
 }
+
+/** Plafond de la rareté provisoire d'un jeu récent. */
+export const PROVISIONAL_MAX_RARITY: Rarity = 'combo';
 
 export interface RarityResult {
   rarity: Rarity;
@@ -149,6 +157,7 @@ export function assignRarities(
 
   const result = new Map<number, RarityResult>();
   const groups = new Map<string, { id: number; votes: number; score: number }[]>();
+  const provisional = new Map<string, { id: number; votes: number; score: number }[]>();
 
   games.forEach((g, i) => {
     const popularityRank = 100 * KINDS.reduce((a, k) => a + w[k] * ranks[k][i]!, 0);
@@ -170,12 +179,18 @@ export function assignRarities(
     result.set(g.id, { rarity: 'starter', score, isKnown, popularityRank });
     if (!isKnown) return;
     const key = yearGroup(g.year, params.groups);
+    if (g.provisional) {
+      let list = provisional.get(key);
+      if (!list) provisional.set(key, (list = []));
+      list.push({ id: g.id, votes: g.votes, score });
+      return;
+    }
     let bucket = groups.get(key);
     if (!bucket) groups.set(key, (bucket = []));
     bucket.push({ id: g.id, votes: g.votes, score });
   });
 
-  for (const bucket of groups.values()) {
+  for (const [key, bucket] of groups) {
     bucket.sort((a, b) => b.score - a.score || b.votes - a.votes || a.id - b.id);
     const n = bucket.length;
     // Fin (exclue) de chaque palier dans le classement, places garanties comprises.
@@ -187,9 +202,34 @@ export function assignRarities(
       return Math.max(Math.ceil(n * cumulative - 1e-9), t.minPerGroup);
     });
     const bonusEnd = Math.round(n * (cumulative + params.bonusShare));
+    const rarityAt = (pos: number, votes: number): Rarity => {
+      const tier = params.tiers.find((t, k) => pos < ends[k]! && votes >= t.minVotes);
+      return tier ? tier.rarity : pos < bonusEnd ? 'bonus' : 'starter';
+    };
     bucket.forEach((g, pos) => {
-      const tier = params.tiers.find((t, k) => pos < ends[k]! && g.votes >= t.minVotes);
-      result.get(g.id)!.rarity = tier ? tier.rarity : pos < bonusEnd ? 'bonus' : 'starter';
+      result.get(g.id)!.rarity = rarityAt(pos, g.votes);
+    });
+    // Jeux récents : place qu'ils auraient dans le classement, sans déplacer personne.
+    for (const g of provisional.get(key) ?? []) {
+      const pos = bucket.filter((b) => b.score > g.score).length;
+      const rarity = rarityAt(pos, g.votes);
+      result.get(g.id)!.rarity =
+        rarityRank(rarity) > rarityRank(PROVISIONAL_MAX_RARITY) ? PROVISIONAL_MAX_RARITY : rarity;
+    }
+    provisional.delete(key);
+  }
+  // Année sans aucun jeu installé (année en cours) : rareté provisoire calculée entre eux.
+  for (const list of provisional.values()) {
+    list.sort((a, b) => b.score - a.score || b.votes - a.votes || a.id - b.id);
+    list.forEach((g, pos) => {
+      const share = pos / list.length;
+      const combo = params.tiers.reduce((a, t) => a + t.share, 0);
+      result.get(g.id)!.rarity =
+        share < combo && g.votes >= params.tiers.at(-1)!.minVotes
+          ? PROVISIONAL_MAX_RARITY
+          : share < combo + params.bonusShare
+            ? 'bonus'
+            : 'starter';
     });
   }
 

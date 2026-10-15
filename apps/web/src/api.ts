@@ -1,4 +1,12 @@
-import type { CardView, Preferences, Finish, Rarity, SetType, SlotOdds } from '@pixpedia/shared';
+import type {
+  CardView,
+  EditionView,
+  Preferences,
+  Finish,
+  Rarity,
+  SetType,
+  SlotOdds,
+} from '@pixpedia/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -150,6 +158,8 @@ export type CardDetail = CardView & {
     locked: number;
     firstObtainedAt: string;
     eventName: string | null;
+    /** Exemplaires d'une édition (remake, remaster, portage) ; le reste est l'original. */
+    editions: (EditionView & { quantity: number })[];
   }[];
 };
 

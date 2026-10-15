@@ -7,6 +7,7 @@ import {
   cardNumber,
   igdbCoverUrl,
   type CardView,
+  type EditionView,
   type Family,
   type Rarity,
 } from '@pixpedia/shared';
@@ -78,4 +79,74 @@ export async function loadCardViews(db: Db, cardIds: number[]): Promise<Map<numb
     where c.id = any(${sql.param(cardIds)}::int[])
   `);
   return new Map(rows.map((r) => [r.card_id, toCardView(r)]));
+}
+
+export interface EditionLook {
+  coverUrl: string | null;
+  year: number | null;
+  platform: string | null;
+  edition: EditionView;
+}
+
+/**
+ * Apparence des éditions (remake, remaster, portage) d'exemplaires : jaquette, année et
+ * plateforme de la version, plus le bandeau (spec §3.3 bis, maquette section 3 bis).
+ */
+export async function loadEditionLooks(
+  db: Db,
+  gameIds: number[],
+): Promise<Map<number, EditionLook>> {
+  if (!gameIds.length) return new Map();
+  const { rows } = await db.execute<{
+    id: number;
+    name: string;
+    kind: string | null;
+    year: number | null;
+    original_year: number | null;
+    cover_image_id: string | null;
+    platforms: string | null;
+  }>(sql`
+    select e.id, e.name, e.edition_kind as kind,
+           extract(year from e.first_release_date)::int as year,
+           extract(year from o.first_release_date)::int as original_year,
+           case when gm.cover_hidden then null else e.cover_image_id end as cover_image_id,
+           (select string_agg(x.label, ' · ') from (
+              select coalesce(p.abbreviation, p.name) as label from game_platforms gp
+              join platforms p on p.id = gp.platform_id
+              where gp.game_id = e.id and p.is_official order by p.id desc limit 2) x) as platforms
+    from games e
+    left join games o on o.id = e.edition_parent_id
+    left join game_moderation gm on gm.game_id = e.id
+    where e.id = any(${sql.param(gameIds)}::int[])
+  `);
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        coverUrl: r.cover_image_id ? igdbCoverUrl(r.cover_image_id) : null,
+        year: r.year,
+        platform: r.platforms?.split(' · ')[0] ?? null,
+        edition: {
+          gameId: r.id,
+          kind: r.kind === 'remaster' || r.kind === 'port' ? r.kind : 'remake',
+          name: r.name,
+          year: r.year,
+          platforms: r.platforms,
+          originalYear: r.original_year,
+        },
+      },
+    ]),
+  );
+}
+
+/** Vue d'un exemplaire : celle de la carte, habillée de son édition s'il en a une. */
+export function withEdition(view: CardView, look: EditionLook | undefined): CardView {
+  if (!look) return { ...view, edition: null };
+  return {
+    ...view,
+    coverUrl: look.coverUrl ?? view.coverUrl,
+    year: look.year ?? view.year,
+    platform: look.platform ?? view.platform,
+    edition: look.edition,
+  };
 }

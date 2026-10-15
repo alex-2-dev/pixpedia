@@ -7,6 +7,7 @@ import { reclassifyFromDb, runImport } from './import';
 import { loadReferenceData } from './references';
 import { rebuildShopPacks } from './pool';
 import { probe } from './probe';
+import { formatMergeReport, mergeOwnedEditions } from './merge-editions';
 import { refreshPopularity } from './popularity';
 import { formatReport, emptyReport } from './report';
 import { buildJobs } from './jobs';
@@ -22,6 +23,7 @@ const USAGE = `Usage : cli <commande> [options]
                                 Import complet du catalogue (pagination par id)
   sync [--no-series]            Synchronisation incrémentale (updated_at)
   series [--code S0]            Recalcule une série brouillon (rareté + stats figées)
+  merge-editions [--dry-run]    Fusionne les exemplaires possédés des remakes dans la carte d'origine
   popularity                    Télécharge la popularité IGDB (vues, envie, joueurs) de tous les jeux
   shop                          Régénère les packs de la boutique (un par set assez grand)
   reclassify                    Reclasse la quarantaine et les jeux sortis, sans appeler IGDB
@@ -130,6 +132,9 @@ async function main(): Promise<void> {
         await scheduler.runJob(job, scheduler.nowFor(job), values['dry-run']);
         break;
       }
+      case 'merge-editions':
+        log(formatMergeReport(await mergeOwnedEditions(db, { dryRun: values['dry-run'], log })));
+        break;
       case 'popularity':
         await refreshPopularity(db, makeIgdb(), log);
         break;
