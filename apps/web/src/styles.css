@@ -501,6 +501,28 @@ th {
   align-items: center;
   gap: 8px;
 }
+/*
+ * Grilles de cartes (classeur, sets, catalogue, saison) : une carte hors de l'écran n'est ni
+ * calculée ni peinte (flammes, reflets et holo compris) tant qu'on n'y arrive pas en défilant.
+ * La marge intérieure garde visibles la couronne, les flammes et l'étiquette d'édition, qui
+ * débordent de la carte (le rendu à la demande coupe tout ce qui dépasse de la cellule).
+ */
+.card-grid {
+  gap: 4px 6px;
+}
+.card-grid .card-cell {
+  padding: 22px 8px 20px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--card-w, 180px) + 16px) auto
+    calc(var(--card-w, 180px) * 1.4 + 76px);
+}
+/* « Afficher plus » : bien en dessous des flammes et des étiquettes des dernières cartes. */
+.load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
+  padding-bottom: 16px;
+}
 .burst {
   position: absolute;
   inset: -12%;
@@ -2020,10 +2042,6 @@ html[data-tabbar] {
 }
 .season-h2 {
   margin: 8px 0 0;
-}
-/* Cadre de l'Édition Saison et bandeau qui dépassent de la carte. */
-.season-cards .card-cell {
-  padding: 6px 6px 16px;
 }
 .season-craft {
   display: flex;

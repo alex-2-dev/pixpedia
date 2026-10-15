@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   FINISHES,
   FAMILY_KEYS,
@@ -18,8 +18,7 @@ import {
   type DuplicatesResponse,
   type OwnedCard,
 } from '../api';
-import { toCardData } from '../card/adapt';
-import { Card } from '../card/Card';
+import { CardLink } from '../components/CardLink';
 import { shardsLabel } from '../components/CopyActions';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { useListState } from '../useListState';
@@ -71,7 +70,6 @@ const PLATFORM_GROUPS = PLATFORM_FAMILIES.map((family) => ({
 }));
 
 export function Collection() {
-  const navigate = useNavigate();
   const list = useListState('codex');
   const { state, value, update, ready } = list;
   const width = useCardWidth(180, 2);
@@ -211,19 +209,14 @@ export function Collection() {
       <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
         {cards.map((c) => (
           <li key={c.copyId} className="card-cell">
-            <Card
-              data={toCardData(c)}
-              width={width}
-              specialBack
-              onActivate={() => navigate(`/carte/${c.cardId}`)}
-            />
+            <CardLink view={c} width={width} />
             {c.quantity > 1 && <span className="qty px-label">×{c.quantity}</span>}
           </li>
         ))}
       </ul>
 
       {total !== null && cards.length < total && (
-        <div className="center">
+        <div className="load-more">
           <button
             type="button"
             className="btn btn-ghost"

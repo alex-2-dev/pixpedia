@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { RARITIES, RARITY_KEYS, SET_TYPES, encodeList } from '@pixpedia/shared';
 import { api, errorMessage, type SetDetail as Detail } from '../api';
-import { toCardData } from '../card/adapt';
-import { Card } from '../card/Card';
+import { CardLink } from '../components/CardLink';
 import { Silhouette } from '../card/Silhouette';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { Progress } from '../components/Progress';
@@ -33,7 +32,6 @@ const SHOWS = [
  */
 export function SetDetail() {
   const { type, key } = useParams();
-  const navigate = useNavigate();
   const width = useCardWidth(160, 2);
   const list = useListState('setDetail');
   const { state, value, update, ready } = list;
@@ -131,16 +129,7 @@ export function SetDetail() {
       <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
         {cards.map((c) => (
           <li key={c.cardId} className="card-cell">
-            {c.owned ? (
-              <Card
-                data={toCardData(c)}
-                width={width}
-                specialBack
-                onActivate={() => navigate(`/carte/${c.cardId}`)}
-              />
-            ) : (
-              <Silhouette card={c} width={width} />
-            )}
+            {c.owned ? <CardLink view={c} width={width} /> : <Silhouette card={c} width={width} />}
           </li>
         ))}
       </ul>
@@ -155,7 +144,7 @@ export function SetDetail() {
       )}
 
       {cards.length < detail.matching && (
-        <div className="center">
+        <div className="load-more">
           <button
             type="button"
             className="btn btn-ghost"

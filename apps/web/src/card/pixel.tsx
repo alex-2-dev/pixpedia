@@ -199,10 +199,34 @@ export const PX = {
 
 export type PxName = keyof typeof PX;
 
-function cells(rows: readonly string[]) {
-  const out: { x: number; y: number }[] = [];
-  rows.forEach((row, y) => [...row].forEach((c, x) => c === '#' && out.push({ x, y })));
-  return out;
+/**
+ * Tracé SVG d'un dessin pixel : un seul `<path>` (une bande par suite de pixels sur une ligne)
+ * au lieu d'un `<rect>` par pixel. Une carte affiche des dizaines d'icônes : ça divise le nombre
+ * d'éléments du DOM par 20 environ. Mis en cache par dessin.
+ */
+const pathCache = new Map<string, string>();
+function pixelPath(rows: readonly string[], keep: (x: number, y: number) => boolean = () => true) {
+  let d = '';
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (row[x] === '#' && keep(x, y)) {
+        const start = x;
+        while (x < row.length && row[x] === '#' && keep(x, y)) x++;
+        d += `M${start} ${y}h${x - start}v1h${start - x}z`;
+      } else x++;
+    }
+  });
+  return d;
+}
+function cachedPath(
+  key: string,
+  rows: readonly string[],
+  keep?: (x: number, y: number) => boolean,
+) {
+  let d = pathCache.get(key);
+  if (d === undefined) pathCache.set(key, (d = pixelPath(rows, keep)));
+  return d;
 }
 
 export function Px({
@@ -229,12 +253,12 @@ export function Px({
       aria-hidden="true"
       style={style}
     >
-      {cells(rows).map(({ x, y }) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} />
-      ))}
+      <path d={cachedPath(name, rows)} />
     </svg>
   );
 }
+
+const inLogoCenter = (x: number, y: number) => y >= 3 && y <= 8 && x >= 3 && x <= 8;
 
 /** Logo Pixpedia : losange central en couleur d'accent. */
 export function Logo({ size = 16, col = '#EADFC8', acc = '#4FE3D1' }) {
@@ -246,16 +270,8 @@ export function Logo({ size = 16, col = '#EADFC8', acc = '#4FE3D1' }) {
       shapeRendering="crispEdges"
       aria-hidden="true"
     >
-      {cells(PX.logo).map(({ x, y }) => (
-        <rect
-          key={`${x}-${y}`}
-          x={x}
-          y={y}
-          width={1}
-          height={1}
-          fill={y >= 3 && y <= 8 && x >= 3 && x <= 8 ? acc : col}
-        />
-      ))}
+      <path fill={col} d={cachedPath('logo:edge', PX.logo, (x, y) => !inLogoCenter(x, y))} />
+      <path fill={acc} d={cachedPath('logo:center', PX.logo, inLogoCenter)} />
     </svg>
   );
 }

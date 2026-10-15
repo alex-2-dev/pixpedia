@@ -184,7 +184,7 @@ export function Sets() {
       </ul>
 
       {total !== null && sets.length < total && (
-        <div className="center">
+        <div className="load-more">
           <button type="button" className="btn btn-ghost" onClick={() => setPage((p) => p + 1)}>
             Afficher plus
           </button>

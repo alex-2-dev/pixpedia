@@ -42,11 +42,10 @@ test.afterAll(async () => {
 async function register(page: Page) {
   const id = randomUUID().slice(0, 8);
   // Une adresse par joueur : la limite d'ouvertures (30 par minute) est comptée par IP.
-  await page.setExtraHTTPHeaders({
-    'cf-connecting-ip': `10.${Math.floor(Math.random() * 250)}.43.${Math.floor(Math.random() * 250)}`,
-  });
+  const ip = `10.${Math.floor(Math.random() * 250)}.43.${Math.floor(Math.random() * 250)}`;
+  await page.setExtraHTTPHeaders({ 'cf-connecting-ip': ip });
   const res = await page.request.post('/api/auth/register', {
-    headers: { 'cf-connecting-ip': `10.${Math.floor(Math.random() * 250)}.42.9` },
+    headers: { 'cf-connecting-ip': ip },
     data: {
       username: `saison_${id}`,
       email: `saison_${id}@example.fr`,

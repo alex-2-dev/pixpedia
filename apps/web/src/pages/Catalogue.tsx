@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { RARITIES, RARITY_KEYS, encodeList, type CardView } from '@pixpedia/shared';
 import { api, errorMessage } from '../api';
-import { toCardData } from '../card/adapt';
-import { Card } from '../card/Card';
+import { CardLink } from '../components/CardLink';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { useCardWidth } from '../useCardWidth';
 import { useListState } from '../useListState';
@@ -27,7 +25,6 @@ interface CataloguePage {
  * (spec §24.4) ; sa fiche reste ouverte à tous, animation comprise.
  */
 export function Catalogue() {
-  const navigate = useNavigate();
   const list = useListState('catalogue');
   const { state, value, update, ready } = list;
   const width = useCardWidth(160, 2);
@@ -99,17 +96,12 @@ export function Catalogue() {
       <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
         {cards.map((c) => (
           <li key={c.cardId} className="card-cell">
-            <Card
-              data={toCardData(c)}
-              width={width}
-              specialBack
-              onActivate={() => navigate(`/carte/${c.cardId}`)}
-            />
+            <CardLink view={c} width={width} />
           </li>
         ))}
       </ul>
       {total !== null && cards.length < total && (
-        <div className="center">
+        <div className="load-more">
           <button
             type="button"
             className="btn btn-ghost"

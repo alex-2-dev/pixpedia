@@ -16,10 +16,10 @@ test.afterAll(async () => {
 
 async function register(page: Page) {
   const id = randomUUID().slice(0, 8);
-  await page.setExtraHTTPHeaders({
-    'cf-connecting-ip': `10.${Math.floor(Math.random() * 250)}.44.${Math.floor(Math.random() * 250)}`,
-  });
+  const ip = `10.${Math.floor(Math.random() * 250)}.44.${Math.floor(Math.random() * 250)}`;
+  await page.setExtraHTTPHeaders({ 'cf-connecting-ip': ip });
   const res = await page.request.post('/api/auth/register', {
+    headers: { 'cf-connecting-ip': ip },
     data: {
       username: `look_${id}`,
       email: `look_${id}@example.fr`,
@@ -29,7 +29,7 @@ async function register(page: Page) {
       termsAccepted: true,
     },
   });
-  expect(res.ok()).toBe(true);
+  expect(res.ok(), await res.text()).toBe(true);
   return (await res.json()).user.id as number;
 }
 
