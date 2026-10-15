@@ -4,6 +4,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { RARITIES, RARITY_KEYS, sharedSlotOdds } from '@pixpedia/shared';
 import { api, type OpenResult, type PackType, type PacksResponse } from '../api';
 import { HomePack } from '../components/HomePack';
+import { FirstWeek } from '../components/economy/FirstWeek';
+import { Missions } from '../components/economy/Missions';
+import { WishlistGauge } from '../components/economy/Wishlist';
+import { useFeature } from '../flags';
 import { useSession } from '../session';
 import { openPackState } from './OpenPack';
 import { formatRemaining, usePackClock } from '../packClock';
@@ -27,6 +31,22 @@ function Landing() {
         </Link>
       </div>
     </section>
+  );
+}
+
+/** « +30 éclats de connexion », une fois par jour (spec §26.6). */
+function DailyReward({ amount }: { amount: number | null }) {
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!amount) return;
+    const t = setTimeout(() => setDismissed(true), 4000);
+    return () => clearTimeout(t);
+  }, [amount]);
+  if (!amount || dismissed) return null;
+  return (
+    <div className="pack-toast" role="status" data-testid="daily-reward">
+      +{amount} éclats de connexion
+    </div>
   );
 }
 
@@ -128,6 +148,7 @@ function PackHome() {
   const navigate = useNavigate();
   const [packs, setPacks] = useState<PackType[]>([]);
   const [extraCost, setExtraCost] = useState(50);
+  const economy = useFeature('FEATURE_ECONOMY');
   const [opening, setOpening] = useState(false);
   useEffect(() => {
     api<PacksResponse>('/packs').then(
@@ -153,6 +174,8 @@ function PackHome() {
   return (
     <section className="pack-home">
       <EmailVerificationBanner />
+      {economy && <DailyReward amount={me.dailyReward ?? null} />}
+      {economy && <FirstWeek />}
       <PendingOpenings />
       {standard && (
         <HomePack
@@ -215,6 +238,8 @@ function PackHome() {
         </p>
       </div>
 
+      {economy && <Missions />}
+      {economy && <WishlistGauge />}
       <div className="panel shop-teaser">
         <div>
           <h2>Boutique</h2>

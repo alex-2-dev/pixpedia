@@ -1634,3 +1634,116 @@ html[data-tabbar] {
     min-width: 0;
   }
 }
+
+/* ---------- Économie : missions, souhaits, forge, première semaine (lot 2) ---------- */
+.missions,
+.wishlist,
+.first-week,
+.recycle-gauge {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.missions h2,
+.wishlist h2,
+.first-week h2 {
+  margin: 0;
+}
+.missions__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.missions__group ul,
+.wishlist ul,
+.franchise-grid {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.mission,
+.wishlist li {
+  display: grid;
+  gap: 4px;
+}
+.mission__text,
+.mission__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.mission__reward {
+  flex: none;
+  color: var(--rune);
+}
+.mission.is-done .mission__text span:first-child {
+  color: var(--ash);
+  text-decoration: line-through;
+}
+/* Jauge pixel : blocs pleins, sans dégradé. */
+.mission__bar {
+  height: 10px;
+  border: 2px solid var(--shadow);
+  background: var(--ink);
+}
+.mission__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--rune);
+}
+.mission.is-done .mission__bar > span,
+.mission__bar.is-ready > span {
+  background: #ffd23f;
+}
+.wishlist__name {
+  color: var(--parch);
+}
+.franchise-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 479px) {
+  .franchise-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.franchise {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 8px;
+  border: 2px solid var(--shadow);
+  background: var(--ink);
+  color: var(--parch);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--hard);
+}
+.franchise:hover,
+.franchise:focus-visible {
+  border-color: var(--rune);
+}
+.franchise img,
+.franchise__blank {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--stone);
+}
+.forge {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding-top: 12px;
+  border-top: 2px solid var(--shadow);
+}
+.forge p {
+  margin: 0;
+}
+.forge__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

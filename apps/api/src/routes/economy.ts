@@ -170,8 +170,17 @@ export const economyRoutes: FastifyPluginAsync<{
            join games g on g.id = gf.game_id
            left join games dg on dg.id = g.display_cover_game_id
           where gf.franchise_id = f.id and g.is_known
-          order by g.popularity_rank desc nulls last limit 1) as cover
-      from franchises f where f.slug = any(${sql.param(FAVORITE_FRANCHISES.map((f) => f.slug))}::text[])
+            and coalesce(dg.cover_image_id, g.cover_image_id) is not null
+            and not exists (select 1 from game_moderation gm where gm.game_id = g.id and gm.cover_hidden)
+          -- Un jeu de la série elle-même d'abord (pas un crossover comme Smash Bros).
+          order by px_unaccent(g.name) ilike '%' || px_unaccent(t.title) || '%' desc,
+                   g.popularity_rank desc nulls last
+          limit 1) as cover
+      from franchises f
+      join unnest(
+        ${sql.param(FAVORITE_FRANCHISES.map((f) => f.slug))}::text[],
+        ${sql.param(FAVORITE_FRANCHISES.map((f) => f.title))}::text[]
+      ) as t(slug, title) on t.slug = f.slug
     `);
     const bySlug = new Map(rows.map((r) => [r.slug, r]));
     const day = parisDaysBetween(user!.createdAt, now());

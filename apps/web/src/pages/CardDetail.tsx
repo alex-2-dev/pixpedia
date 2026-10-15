@@ -16,6 +16,8 @@ import { CopyActions } from '../components/CopyActions';
 import { ReportButton } from '../components/ReportButton';
 import { RevealOverlay } from '../components/reveal/RevealOverlay';
 import { useSession } from '../session';
+import { ForgePanel } from '../components/economy/ForgePanel';
+import { useFeature } from '../flags';
 import { useCardWidth } from '../useCardWidth';
 import { useReducedMotionPref } from '../useReducedMotion';
 
@@ -85,6 +87,7 @@ export function CardDetail() {
     );
   }, []);
   const { refresh } = useSession();
+  const economy = useFeature('FEATURE_ECONOMY');
 
   useEffect(() => {
     let cancelled = false;
@@ -261,6 +264,16 @@ export function CardDetail() {
           </div>
         ) : (
           <p className="muted small">Tu ne possèdes pas encore cette carte.</p>
+        )}
+        {economy && (
+          <ForgePanel
+            cardId={card.cardId}
+            name={card.name}
+            onForged={() => {
+              void refresh();
+              setVersion((v) => v + 1);
+            }}
+          />
         )}
         <p className="small">
           Données et fiche du jeu :{' '}

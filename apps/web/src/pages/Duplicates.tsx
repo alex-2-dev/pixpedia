@@ -52,7 +52,10 @@ export function Duplicates() {
         r.boundShardsGained ? shardsLabel(r.boundShardsGained, true) : null,
       ].filter(Boolean);
       setMessage(
-        `${r.copies} doublon${r.copies > 1 ? 's' : ''} transformé${r.copies > 1 ? 's' : ''} : +${gains.join(' et +')}.`,
+        `${r.copies} doublon${r.copies > 1 ? 's' : ''} transformé${r.copies > 1 ? 's' : ''} : +${gains.join(' et +')}.` +
+          (r.capped
+            ? ' Plafond de la semaine atteint : les autres doublons restent dans ton codex jusqu’à lundi.'
+            : ''),
       );
       await refresh();
       setVersion((v) => v + 1);
@@ -81,6 +84,27 @@ export function Duplicates() {
         Éditions Arène ne sont jamais transformés. Les cartes liées donnent des éclats liés, qui ne
         servent jamais à acheter des packs.
       </p>
+      {data?.weekly?.cap != null && (
+        <div className="panel recycle-gauge" data-testid="recycle-gauge">
+          <span className="px-label">Recyclage cette semaine</span>
+          <div
+            className={`mission__bar${data.weekly.earned >= data.weekly.cap ? ' is-ready' : ''}`}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={data.weekly.cap}
+            aria-valuenow={data.weekly.earned}
+            aria-label="Éclats gagnés au recyclage cette semaine"
+          >
+            <span
+              style={{ width: `${Math.min(100, (data.weekly.earned / data.weekly.cap) * 100)}%` }}
+            />
+          </div>
+          <span className="px-label muted">
+            {data.weekly.earned} / {data.weekly.cap} éclats
+            {data.weekly.earned >= data.weekly.cap ? ' · plafond atteint, rien n’est perdu' : ''}
+          </span>
+        </div>
+      )}
 
       <div className="filters-chips">
         <ChipFilter

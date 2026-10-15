@@ -2,15 +2,16 @@
  * 7 premiers jours (spec §26.10) : franchise favorite choisie à l'inscription (le 1er pack en
  * contient un jeu, son set est épinglé à l'accueil), cadeau de la 1re semaine.
  */
+/** `title` : texte du titre des jeux phares, pour choisir la jaquette (pas Smash Bros). */
 export const FAVORITE_FRANCHISES = [
-  { slug: 'the-legend-of-zelda', label: 'Zelda' },
-  { slug: 'mario', label: 'Mario' },
-  { slug: 'pokemon', label: 'Pokémon' },
-  { slug: 'final-fantasy', label: 'Final Fantasy' },
-  { slug: 'sonic-the-hedgehog', label: 'Sonic' },
-  { slug: 'grand-theft-auto', label: 'GTA' },
-  { slug: 'call-of-duty', label: 'Call of Duty' },
-  { slug: 'street-fighter', label: 'Street Fighter' },
+  { slug: 'the-legend-of-zelda', label: 'Zelda', title: 'Zelda' },
+  { slug: 'mario', label: 'Mario', title: 'Mario' },
+  { slug: 'pokemon', label: 'Pokémon', title: 'Pokémon' },
+  { slug: 'final-fantasy', label: 'Final Fantasy', title: 'Final Fantasy' },
+  { slug: 'sonic-the-hedgehog', label: 'Sonic', title: 'Sonic' },
+  { slug: 'grand-theft-auto', label: 'GTA', title: 'Grand Theft Auto' },
+  { slug: 'call-of-duty', label: 'Call of Duty', title: 'Call of Duty' },
+  { slug: 'street-fighter', label: 'Street Fighter', title: 'Street Fighter' },
 ] as const;
 
 export type FavoriteFranchiseSlug = (typeof FAVORITE_FRANCHISES)[number]['slug'];

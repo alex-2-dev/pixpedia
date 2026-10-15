@@ -143,6 +143,12 @@ export function Shop() {
         {me && (
           <span className="px-label shards" data-testid="shop-shards">
             ◆ {shards} éclats
+            {me.economy?.shop && (
+              <span className="muted" data-testid="shop-week">
+                {' '}
+                · {me.economy.shop.packs}/{me.economy.shop.limit} packs cette semaine
+              </span>
+            )}
           </span>
         )}
       </header>

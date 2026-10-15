@@ -37,6 +37,17 @@ const MESSAGES: Record<string, string> = {
   already_verified: 'Ton adresse email est déjà confirmée.',
   mail_unavailable: 'L’envoi d’emails est indisponible pour le moment, réessaie plus tard.',
   invalid_token: 'Ce lien n’est plus valable.',
+  recycle_cap_reached:
+    'Plafond de la semaine atteint : tes doublons t’attendent, tu pourras les transformer lundi.',
+  shop_weekly_limit: 'Tu as acheté tes 10 packs de la semaine. Nouveaux achats lundi.',
+  forge_not_discovered: 'Seules les cartes que tu as déjà tirées se fabriquent.',
+  forge_season_limit: 'Limite de la saison atteinte pour cette rareté.',
+  forge_not_enough_shards: 'Pas assez d’éclats pour la fabriquer.',
+  forge_not_eligible: 'Cette carte ne peut pas être fabriquée.',
+  wishlist_full: 'Ta liste de souhaits est pleine (5 cartes).',
+  reroll_used: 'Tu as déjà remplacé une mission aujourd’hui.',
+  mission_completed: 'Cette mission est déjà réussie.',
+  first_week_over: 'Le choix de la franchise favorite se fait pendant ta première semaine.',
 };
 
 export function errorMessage(err: unknown): string {
@@ -90,6 +101,41 @@ export interface Me {
   preferences: Preferences;
   /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
   hofSeen: boolean;
+  /** Éclats de connexion versés à cet appel (économie ouverte), `null` sinon. */
+  dailyReward?: number | null;
+  /** Jauges de la semaine (économie ouverte), `null` sinon. */
+  economy?: {
+    shop: { packs: number; limit: number } | null;
+    recycle: { earned: number; cap: number | null };
+  } | null;
+}
+
+export interface MissionView {
+  id: number;
+  period: 'day' | 'week' | 'discovery';
+  code: string;
+  label: string;
+  progress: number;
+  target: number;
+  rewardShards: number;
+  completed: boolean;
+  canReroll: boolean;
+}
+
+export interface ForgeStatus {
+  cost: number;
+  allowed: boolean;
+  reason: 'not_discovered' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
+  used: number;
+  limit: number | null;
+}
+
+export interface Onboarding {
+  day: number;
+  firstWeek: boolean;
+  franchises: { slug: string; label: string; coverUrl: string | null }[];
+  favorite: string | null;
+  pendingRewards: { kind: string; amount: number }[];
 }
 
 export interface PackType {
@@ -206,6 +252,9 @@ export interface RecycleResult {
   shards: number;
   boundShards: number;
   replayed: boolean;
+  /** Plafond de la semaine atteint : une partie des doublons reste dans le classeur. */
+  capped?: boolean;
+  weekly?: { earned: number; cap: number | null };
 }
 
 export interface DuplicateItem {
@@ -225,4 +274,6 @@ export interface DuplicatesResponse {
   copies: number;
   shards: number;
   boundShards: number;
+  /** Recyclage de la semaine ; `cap` à `null` quand il n'y a pas de plafond. */
+  weekly?: { earned: number; cap: number | null };
 }
