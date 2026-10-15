@@ -47,7 +47,7 @@ services:
 
   worker:
     <<: *node
-    # Planificateur : synchronisation incrémentale IGDB chaque jour à WORKER_SYNC_HOUR.
+    # Planificateur unique (job_runs) : sync IGDB à WORKER_SYNC_HOUR, puis saisons et événements.
     command: ['node_modules/.bin/tsx', 'apps/worker/src/cli.ts', 'schedule']
     depends_on:
       migrate: { condition: service_completed_successfully }

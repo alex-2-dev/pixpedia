@@ -820,6 +820,10 @@ export const jobRuns = pgTable(
   (t) => [
     check('job_runs_status_check', sql`${t.status} in ('running', 'ok', 'error', 'skipped')`),
     index('job_runs_job_started_idx').on(t.job, t.startedAt.desc()),
+    // Jamais deux exécutions réelles du même job en même temps.
+    uniqueIndex('job_runs_one_running_idx')
+      .on(t.job)
+      .where(sql`${t.status} = 'running' and not ${t.dryRun}`),
   ],
 );
 

@@ -9,6 +9,21 @@ interface FlagRow {
   updatedAt: string | null;
   updatedBy: string | null;
 }
+interface JobRun {
+  id: number;
+  job: string;
+  status: 'running' | 'ok' | 'error' | 'skipped';
+  dryRun: boolean;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+}
+const STATUS_LABEL: Record<JobRun['status'], string> = {
+  running: 'En cours',
+  ok: 'OK',
+  error: 'Erreur',
+  skipped: 'Sauté',
+};
 interface EconomyEntry {
   key: string;
   value: unknown;
@@ -44,12 +59,14 @@ function formatValue(value: unknown): string {
 export function SettingsTab() {
   const [flags, setFlags] = useState<FlagRow[] | null>(null);
   const [economy, setEconomy] = useState<EconomyEntry[] | null>(null);
+  const [runs, setRuns] = useState<JobRun[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<FeatureFlag | null>(null);
 
   const load = useCallback(() => {
     void api<{ flags: FlagRow[] }>('/admin/flags').then((r) => setFlags(r.flags));
     void api<{ entries: EconomyEntry[] }>('/admin/economy').then((r) => setEconomy(r.entries));
+    void api<{ runs: JobRun[] }>('/admin/jobs').then((r) => setRuns(r.runs));
   }, []);
   useEffect(load, [load]);
 
@@ -137,6 +154,43 @@ export function SettingsTab() {
                         {SOURCE_LABEL[e.source]}
                       </span>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section className="panel">
+        <h2>Planificateur</h2>
+        <p className="muted">Les 30 dernières exécutions des jobs du worker.</p>
+        {!runs ? (
+          <p className="muted">Chargement…</p>
+        ) : !runs.length ? (
+          <p className="muted">Aucune exécution pour l’instant.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="admin-log">
+              <thead>
+                <tr>
+                  <th>Début</th>
+                  <th>Job</th>
+                  <th>État</th>
+                  <th>Détail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((r) => (
+                  <tr key={r.id}>
+                    <td>{date(r.startedAt)}</td>
+                    <td>
+                      <code>{r.job}</code>
+                      {r.dryRun && <span className="px-label muted"> · à sec</span>}
+                    </td>
+                    <td>
+                      <span className={`px-label job-${r.status}`}>{STATUS_LABEL[r.status]}</span>
+                    </td>
+                    <td>{r.error ?? ''}</td>
                   </tr>
                 ))}
               </tbody>

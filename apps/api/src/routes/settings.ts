@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   economyConfig,
   featureFlags,
+  jobRuns,
   moderationLog,
   users,
   type Db,
@@ -111,5 +112,11 @@ export const settingsRoutes: FastifyPluginAsync<{ db: Db; settings: Settings }> 
       seasonId: q.data.season ?? null,
       entries: ECONOMY_KEYS.map((key) => ({ key, value: config[key], source: sources[key] })),
     };
+  });
+
+  /** Dernières exécutions du planificateur (sync IGDB, puis saisons et événements). */
+  app.get('/admin/jobs', { preHandler: requireAdmin }, async () => {
+    const runs = await db.select().from(jobRuns).orderBy(desc(jobRuns.startedAt)).limit(30);
+    return { runs };
   });
 };

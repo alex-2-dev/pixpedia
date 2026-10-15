@@ -8,7 +8,8 @@ import { loadReferenceData } from './references';
 import { rebuildShopPacks } from './pool';
 import { probe } from './probe';
 import { formatReport, emptyReport } from './report';
-import { runSchedule } from './schedule';
+import { buildJobs } from './jobs';
+import { createScheduler, runSchedulerLoop } from './scheduler';
 import { printSeries } from './series';
 
 const log = (m: string) => console.log(m);
@@ -23,7 +24,9 @@ const USAGE = `Usage : cli <commande> [options]
   shop                          Régénère les packs de la boutique (un par set assez grand)
   reclassify                    Reclasse la quarantaine et les jeux sortis, sans appeler IGDB
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
-  schedule                      Lance la sync incrémentale chaque jour à WORKER_SYNC_HOUR`;
+  schedule                      Planificateur unique : lance les jobs dus (sync IGDB à WORKER_SYNC_HOUR…)
+  jobs                          Liste les jobs et leur dernière exécution
+  job <nom> [--dry-run]         Lance un job tout de suite (à sec : rien n'est modifié)`;
 
 function makeIgdb(): IgdbClient {
   const env = loadIgdbEnv();
@@ -53,6 +56,7 @@ async function main(): Promise<void> {
       code: { type: 'string', default: DEFAULT_SERIES },
       remove: { type: 'boolean', default: false },
       types: { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -62,8 +66,10 @@ async function main(): Promise<void> {
     return;
   }
 
+  const jobs = buildJobs({ makeIgdb, seriesCode: DEFAULT_SERIES });
   if (command === 'schedule') {
-    await runSchedule({ makeIgdb, seriesCode: DEFAULT_SERIES, log });
+    const { db } = createDb();
+    await runSchedulerLoop({ db, jobs, log });
     return;
   }
   if (command === 'probe') {
@@ -103,6 +109,23 @@ async function main(): Promise<void> {
           return rebuildShopPacks(tx, latest.id);
         });
         log(`Boutique : ${n} packs actifs.`);
+        break;
+      }
+      case 'jobs': {
+        const scheduler = createScheduler({ db, jobs, log });
+        for (const { job, last } of await scheduler.status()) {
+          const when = last ? `${last.status} le ${last.startedAt.toISOString()}` : 'jamais lancé';
+          log(`${job.name.padEnd(14)} ${when}  ·  ${job.description}`);
+        }
+        break;
+      }
+      case 'job': {
+        const name = positionals[1];
+        const job = jobs.find((j) => j.name === name);
+        if (!job)
+          throw new Error(`Job inconnu « ${name ?? ''} » : ${jobs.map((j) => j.name).join(', ')}`);
+        const scheduler = createScheduler({ db, jobs, log });
+        await scheduler.runJob(job, scheduler.nowFor(job), values['dry-run']);
         break;
       }
       case 'reclassify': {

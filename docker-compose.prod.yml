@@ -51,7 +51,7 @@ services:
 
   worker:
     <<: *node
-    # Synchronisation IGDB chaque nuit à WORKER_SYNC_HOUR (UTC).
+    # Planificateur unique (job_runs) : sync IGDB chaque nuit à WORKER_SYNC_HOUR (UTC), puis saisons et événements.
     command: ['node_modules/.bin/tsx', 'apps/worker/src/cli.ts', 'schedule']
     depends_on:
       migrate: { condition: service_completed_successfully }

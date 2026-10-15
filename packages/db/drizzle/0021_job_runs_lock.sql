@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "job_runs_one_running_idx" ON "job_runs" USING btree ("job") WHERE "job_runs"."status" = 'running' and not "job_runs"."dry_run";
