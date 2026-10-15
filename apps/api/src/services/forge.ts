@@ -77,8 +77,8 @@ export async function forgeStatus(
   now: Date,
 ): Promise<ForgeStatus> {
   const [user] = await db.select({ shards: users.shards }).from(users).where(eq(users.id, userId));
-  const { rarity: _r, ...rest } = await status(db, userId, cardId, user?.shards ?? 0, rules, now);
-  return rest;
+  const s = await status(db, userId, cardId, user?.shards ?? 0, rules, now);
+  return { cost: s.cost, allowed: s.allowed, reason: s.reason, used: s.used, limit: s.limit };
 }
 
 /**
