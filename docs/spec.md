@@ -1,7 +1,9 @@
 # TCG Jeux Vidéo — Spécification du projet
 
 > Jeu web de cartes à collectionner où **chaque carte est un jeu vidéo**.
-> Nom du projet : à définir. Version du document : 1.9 (14 octobre 2026).
+> Nom du projet : Pixpedia. Version du document : 1.10 (15 octobre 2026).
+>
+> **Nouveautés de la v1.10 :** décisions de l'audit avant la bêta (lot 0, détail dans `docs/decisions.md`). Règle des 6 mois limitée aux jeux récents (3.3), pack classique tiré dans les seuls jeux « connus » et popularité IGDB (26.4), nombre de votes minimum par rareté haute (5.2), taux du pack classique par carte (5.4), rareté propre au set de saison (26.3), S0 de 5 semaines à rythme accéléré (26.3 quater), prix de la boutique selon la taille du set (26.6), rappel de 23 h (26.3).
 >
 > **Nouveautés de la v1.1 :** rareté figée par score de prestige et finitions (5.2), monétisation et marché (17), événements esport et pronostics (18), partenariats avec les boutiques (19). Les sections 1 à 16 gardent leur numérotation.
 >
@@ -140,7 +142,7 @@
 Un jeu devient une carte si **toutes** les conditions sont vraies :
 
 - [ ] C'est un jeu principal (pas un DLC, une extension, un mod, un bundle, une saison)
-- [ ] Il est sorti **depuis au moins 6 mois**, et a **au moins 10 notes** (`total_rating_count`) : on attend que ses notes soient stables avant de calculer sa rareté (décision du 14/10/2026)
+- [ ] Il est sorti **depuis au moins 6 mois**, et a **au moins 10 notes** (`total_rating_count`) : on attend que ses notes soient stables avant de calculer sa rareté (décision du 14/10/2026). **Précision du 15/10/2026 :** cette condition ne vise que les **jeux récents**, ceux sortis il y a moins de 6 mois au moment où ils arrivent dans le catalogue. Un jeu plus ancien sans note reste une carte (Starter) ; c'est le critère « connu » (26.4) qui décide s'il sort des packs classiques. Un jeu récent retiré du tirage y entre automatiquement quand il remplit les deux conditions, et les exemplaires déjà possédés restent dans les classeurs
 - [ ] Il a une jaquette
 - [ ] Il est disponible sur au moins une plateforme de la liste blanche
 - [ ] Il passe le filtre de contenu (section 4)
@@ -172,7 +174,7 @@ Règles :
 - **Rareté et stats** : celles de la meilleure version (score de prestige maximal). Elles sont calculées à l'import et figées comme les autres (§23.1).
 - **L'édition tirée** est choisie au hasard parmi les versions, en proportion de leur popularité. Elle change l'apparence de la carte : jaquette, année, plateformes, et un bandeau « REMAKE 2019 » ou « REMASTER ».
 - On garde la trace de l'édition sur l'exemplaire possédé (`edition_game_id`). Les doublons se comptent **par carte**, toutes éditions confondues.
-- Tables : `games.parent_game_id`, `games.edition_kind` (`original` | `remake` | `remaster` | `port`), plus un `merge_override` manuel.
+- Tables : `games.edition_parent_id` (le jeu d'origine), `games.edition_kind` (`original` | `remake` | `remaster` | `port`), plus un `merge_override` manuel. `games.parent_game_id` reste réservé aux DLC et extensions, qui sont des cartes à part (décision du 15/10/2026).
 
 ### 3.4 Pipeline d'import
 
@@ -366,6 +368,12 @@ Elles créent de la chasse même sur les Communs, sans ajouter de paliers.
 
 Les valeurs 50, 250, 1 500, 4 %, 10 % et les minimums par décennie sont des réglages de départ, à ajuster après le premier import.
 
+**Correction du 15/10/2026 (audit avant la bêta) :** les minimums par décennie donnaient des raretés hautes à des jeux presque inconnus des années 70 (« Basketball », 1978, 14 votes : Boss). Deux garde-fous s'ajoutent, en configuration :
+- un **nombre de votes minimum par rareté haute** (Combo, Boss, Boss final, Hall of Fame) : un jeu qui ne l'atteint pas descend au palier inférieur ;
+- des **minimums par décennie revus à la baisse**.
+
+Les seuils sont fixés au lot 1 sur les vraies données, avec une liste d'exemples par rareté et par décennie validée par l'équipe, avant de figer la série.
+
 ### 5.3 Stats
 
 | Stat | Formule de départ | Plage |
@@ -393,6 +401,8 @@ Les stats ne servent qu'à l'affichage en V1. Elles prennent leur sens avec les 
 | 1 à 3 | 75 % | 22 % | 3 % | — | — | — |
 | 4 | — | 70 % | 24 % | 5 % | 1 % | — |
 | 5 | — | — | 70 % | 22 % | 7 % | 1 % |
+
+**Remplacé le 15/10/2026 :** le pack classique passe à des **taux par carte**, les mêmes pour les 5 cartes, ceux de la page de transparence et de la simulation (26.5, 23.0 ter) : Starter 55 %, Bonus 28 %, Combo 12 %, Boss 4 %, Boss final 0,9 %, Hall of Fame 0,1 %. Le tableau par emplacement ci-dessus n'est plus appliqué. La garantie ci-dessous est conservée.
 
 **Garantie (pity) :** après 10 packs consécutifs sans carte Épique ou supérieure, l'emplacement 5 du pack suivant est Épique au minimum. Le compteur revient à zéro à chaque Épique ou plus.
 
@@ -429,6 +439,8 @@ Les doublons sont comptés (`quantity`) et recyclables en **éclats** :
 |---|---|
 | Pack thématique | 100 éclats |
 | Pack standard supplémentaire | 50 éclats |
+
+**Remplacé par 26.6** (barème, plafond hebdomadaire, boutique limitée). Le prix des packs de boutique reste celui validé le 14/10/2026 : 75 éclats pour un set de plus de 1 000 cartes, 100 de 200 à 1 000, 150 en dessous de 200.
 
 Aucun achat en argent réel en V1. Les éclats sont la monnaie **gagnée en jouant** ; la monnaie payante (coins) est décrite en section 17.
 
@@ -2226,12 +2238,13 @@ Il achète environ 780 packs de boutique par an : la boutique triple ses packs g
 | Cartes obtenues | Libres (règles habituelles) | **Liées au compte** (voir plus bas) |
 
 - Un compteur affiche « Packs de saison : 2 disponibles · le prochain dans 3 h 12 · expirent à minuit ».
-- Une notification « Tes packs de saison expirent dans 1 h » est envoyée à 23 h, si le joueur l'a activée.
+- Une notification « Tes packs de saison expirent dans 1 h » est envoyée à 23 h, si le joueur l'a activée. **Précision du 15/10/2026 :** un rappel dans l'application (bandeau et pastille sur l'onglet Saison) pour tous, et une notification push que le joueur active lui-même. Sur iPhone, la notification push ne fonctionne que si l'application est installée sur l'écran d'accueil : le rappel dans l'application sert de secours.
 - **Pourquoi des cartes liées :** le set de saison sert au classement. Si on pouvait échanger ces cartes, plusieurs comptes pourraient alimenter un compte principal pour finir plus vite. Ces cartes ont une finition « Édition Saison » (un tampon de saison sur la carte), et le même jeu peut exister à côté en version libre, tirée dans un pack classique.
 
 **Le set de saison**
 - **328 cartes**, choisies selon le thème de la saison (critères IGDB : plateformes, années, genres, franchises).
 - Que des jeux « connus » (26.4).
+- **Rareté propre au set (décision du 15/10/2026).** Un set de jeux connus contient presque aucun Starter du catalogue : la répartition ci-dessous serait impossible. Les 328 cartes sont donc rangées par score de prestige à l'intérieur du set, puis réparties en 100 / 90 / 70 / 40 / 20 / 8. Cette rareté de saison s'affiche sur l'Édition Saison et sert aux taux, aux jetons et à la garantie. La carte classique du même jeu garde sa rareté du catalogue. Elle peut être retouchée à la main dans le planificateur.
 
 | Rareté dans le set | Cartes | Taux dans un pack de saison |
 |---|---|---|
@@ -2420,7 +2433,7 @@ Chaque saison a **son thème d'interface**, conçu pour l'occasion et assorti au
 |---|---|
 | Thème | **Le best-of du jeu vidéo** : les jeux les plus emblématiques, toutes époques et toutes plateformes. Tout le monde reconnaît les cartes |
 | Set | 328 cartes, **le même en S0 et en S1**. La progression d'un set est propre à chaque saison : les cartes Édition Saison portent le sceau « S0 » ou « S1 ». Les testeurs recommencent donc le set en S1 à égalité avec les autres, et gardent leurs cartes S0 comme souvenir |
-| Durée | S0 : réglable, **6 semaines** par défaut (set et passe réduits en proportion, ou mêmes valeurs avec un temps accéléré, à décider après la simulation). S1 : 13 semaines |
+| Durée | S0 : réglable, **5 semaines** par défaut : 4 semaines de jeu et 1 semaine de transition avant l'ouverture de la S1 (décision du 15/10/2026). **Même set de 328 cartes, avec un rythme accéléré** dans l'`economy_config` de la S0 (plus de packs de saison par jour, plus d'XP et de jetons), pour que les testeurs vivent tout le cycle : fin du set, classement, récompenses. Valeurs fixées par `sim:economy`, cible : un régulier finit le set vers la fin de la semaine 3. S1 : 13 semaines |
 | Thème d'interface | **« Écran de démarrage »** : fond CRT noir et vert phosphore, « PRESS START » qui clignote, bruit d'écran discret. Les participants de S0 le gardent dès la bêta |
 | Carte de saison S0 | **« Testeur de la première heure »**, numérotée. Elle ne sera plus jamais distribuée |
 | Carte de saison S1 | **« Pionnier PRESS START »**, numérotée. Design différent de la carte S0 |
@@ -2531,6 +2544,11 @@ Il faut aussi, dans tous les cas, une **jaquette** et une **description**.
 
 Le champ `is_known` est calculé à l'import et stocké sur `games`, pour ne pas recalculer à chaque tirage.
 
+**Décisions du 15/10/2026 (audit avant la bêta) :**
+- **Le pack classique ne tire que dans les jeux connus.** En prod, deux cartes tirées sur trois venaient de jeux avec moins de 10 votes, inconnus du public visé. Les jeux non connus restent des cartes : ils sont dans le catalogue et dans les sets (en silhouette), mais ne sortent plus des packs classiques. Les exemplaires déjà possédés restent dans les classeurs.
+- **La popularité ne se limite pas aux notes.** Beaucoup de jeux connus ont peu de notes sur IGDB. Le critère utilise aussi les indicateurs de popularité d'IGDB (`popularity_primitives` : visites, « veulent y jouer », « y ont joué », joueurs Steam), importés par le worker.
+- Les seuils sont fixés au lot 1 avec les comptages par rareté et par thème, et une liste d'exemples validée par l'équipe.
+
 ### 26.5 Taux du Hall of Fame
 
 | Option | 1 HoF tous les… (régulier) | 1 HoF précis de saison | 1 HoF précis hors saison |
@@ -2577,7 +2595,7 @@ Le champ `is_known` est calculé à l'import et stocké sur `games`, pour ne pas
 
 | Dépense | Prix | Limite |
 |---|---|---|
-| Pack de boutique (thématique, §5.5) | 100 | **10 par semaine** |
+| Pack de boutique (thématique, §5.5) | 75, 100 ou 150 selon la taille du set (décision du 14/10/2026, en configuration par saison) | **10 par semaine** |
 | Forge (26.7) | 20 à 6 000 | 1 HoF et 3 Boss finals par saison |
 | Plus tard : cosmétiques de profil | 200 à 1 500 | — |
 

@@ -2,6 +2,24 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-15 — Lot 0 : audit avant la bêta
+
+La bêta fermée attend que le jeu soit complet (spec v1.9 : saisons, économie, duel, communauté). Le travail est découpé en lots validés un par un (`docs/roadmap.md`). Audit fait sur le code et sur la base de prod en lecture seule : 3 comptes, tous de l'équipe, 4 079 cartes possédées, série S0 encore en brouillon. Spec passée en v1.10 pour refléter les décisions ci-dessous.
+
+- **Règle des 6 mois et 10 notes (§3.3)** : seulement pour les jeux sortis il y a moins de 6 mois. Appliquée à tout le catalogue, elle le ramenait de 198 467 à 10 865 cartes, sans un seul Starter.
+- **Jeux inconnus** : deux cartes tirées sur trois en prod venaient de jeux avec moins de 10 votes. Le pack classique ne tirera plus que dans les jeux « connus » (§26.4), calculés aussi avec les indicateurs de popularité d'IGDB. Les autres restent des cartes du catalogue et des sets.
+- **Rareté** : les minimums par décennie donnaient Boss ou Combo à des jeux des années 70 avec 9 à 14 votes. Ajout d'un nombre de votes minimum par rareté haute et baisse des minimums par décennie, seuils fixés au lot 1 sur liste d'exemples.
+- **Taux du pack classique** : par carte, 55 / 28 / 12 / 4 / 0,9 / 0,1 (Starter → Hall of Fame), au lieu du tirage par emplacement (environ 45 / 27 / 21 / 5,4 / 1,6 / 0,2 par carte). Sinon le pack classique donnait plus de Combo que le pack de combat, censé être boosté. Garantie Boss après 10 packs conservée.
+- **Familles** : passage aux 6 familles du duel (§23.0) au lot 1, tant que la série est en brouillon.
+- **Set de saison** : rareté propre au set (rang de prestige dans le set, 100 / 90 / 70 / 40 / 20 / 8). La carte classique garde sa rareté du catalogue.
+- **S0** : 5 semaines (4 de jeu, 1 de transition avant la S1). Même set que la S1, rythme accéléré dans son `economy_config`, valeurs fixées par la simulation (cible : set fini par un régulier vers la fin de la semaine 3).
+- **Menu** : barre d'onglets en bas sur mobile (Accueil, Classeur, Saison, Profil, et « Plus » pour le reste), barre latérale sur desktop.
+- **Boutique** : prix 75 / 100 / 150 éclats selon la taille du set conservés, en configuration.
+- **Éditions** : colonnes `edition_parent_id`, `edition_kind`, `merge_override` ; `parent_game_id` reste aux DLC et extensions.
+- **Email** : vérification activée (obligatoire pour le classement et le parrainage), envoi par SMTP configuré dans `.env`.
+- **Rappel de 23 h** : bandeau dans l'application pour tous, notification push activée par le joueur.
+- **Série** : la série « S0 » (catalogue) est renommée « Série 1 » pour ne pas la confondre avec la saison S0, et figée au lot 10, juste avant la bêta.
+
 ## 2026-10-14 — DLC, extensions et éditions en quarantaine
 
 - **Revue Boss et plus** : validée en bloc à la demande d'Alexis (1 725 cartes, journal `review_all`).

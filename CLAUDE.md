@@ -1,7 +1,8 @@
 # Pixpedia — règles du projet
 
 Jeu web de cartes à collectionner, chaque carte = un jeu vidéo réel (IGDB). Studio Alex² (GIE, 2 devs).
-Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** Décisions : `docs/decisions.md`.
+Spec : `docs/spec.md` (v1.10). **Les règles ci-dessous priment sur la spec.** Décisions : `docs/decisions.md`.
+Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, validation, code, tests, récap).
 
 ## Stack et commandes
 
@@ -25,7 +26,7 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
   Défauts : ATK 40 sans note, PV/VIT 50 sans durée. **Figées à la création de la carte.**
 - **Familles** (depuis les genres IGDB) : Action, Stratégie, Vitesse, Aventure, RPG.
   Cycle Action > Stratégie > Vitesse > Aventure > RPG > Action, +20 % de dégâts.
-- Le **système de combat n'est pas tranché** : ne pas le coder. Champ `cards.combat` (jsonb) réservé.
+- **Duel** : règles validées le 14/10 (spec §23.0), codé au lot 4. Champ `cards.combat` (jsonb) réservé.
 - Tirage : taux par emplacement dans `pack_types.odds`, `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
 - Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) reconstruits avec la série.
   **Boutique** : un pack par set assez grand (`SHOP_MIN_CARDS`, prix `thematicPackCost`, shared `shop.ts`), généré par
@@ -39,6 +40,15 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
   **Modération** (phase 6) : signalements (`reports`, quarantaine auto au 3e), décisions gardées aux réimports
   (`game_moderation` lu par `classifyGame`, exclusion via `blocked_games`), effet immédiat (le tirage saute les jeux non
   éligibles). Back-office `/admin` (rôle donné par `pnpm worker:admin <pseudo>`), journal `moderation_log`.
+
+## Lots avant la bêta (règles communes)
+
+- Chaque lot est derrière un **feature flag** (`FEATURE_*`), activable ou coupable depuis le back-office sans redéployer.
+- Toute valeur d'équilibrage (taux, barèmes, plafonds, coûts, XP) est dans `economy_config` (par saison), jamais en dur.
+- Tirages, garanties, plafonds, classements et duels : côté serveur, en transaction SQL quand de la monnaie bouge.
+- Rien de ce qui est ajouté ne s'achète ; éclats, jetons, Pixels et packs ne se convertissent jamais en argent.
+- Mobile d'abord. Capture mobile et desktop de chaque nouvel écran avant de passer au lot suivant.
+- À la fin d'un lot : CLAUDE.md, `docs/decisions.md` et `docs/roadmap.md` à jour, récap (fait, testé dont iPhone et Safari, reste).
 
 ## Bêta fermée (phase 7)
 
@@ -78,7 +88,7 @@ Spec : `docs/spec.md` (v1.5). **Les règles ci-dessous priment sur la spec.** D�
   catalogue, fiche, silhouettes des sets, drops du catalogue. `getCardBack(card, { special, discovered })` (shared).
 - **Anti-fuite des packs** : le tirage complet reste privé dans `pack_openings`. `/packs/open` ne renvoie que l'identifiant et le nombre ; ne crée pas l'exemplaire dans `user_cards` et ne révèle pas son lien au joueur via `/collection` ou les exemplaires de `/cards/:id` avant la révélation serveur. L'upsert `user_cards` se fait dans la transaction de reveal. Garder le test WebKit `e2e/anti-leak.spec.ts` vert.
 - Ombres dures en pixel, pas de halos flous.
-- **Animations** : référence exacte `docs/design/pixpedia-animations.html`. Ouverture dans `apps/web/src/features/pack-opening/` (keyframes `op-`), révélations plein écran dans `apps/web/src/components/reveal/` (`RevealOverlay` enchaîne drop puis finition ; préfixes `bs-`, `ff-`, `hf-` pour les drops, `hl-`, `fa-`, `ae-` pour les finitions, jamais de nom de keyframe sans préfixe). Rareté + finition → étapes : `getRevealAnimation(rarity, finish)` (shared). Uniquement `transform` et `opacity` (sauf halos flous et holo), 40 particules max, tout démonté à la fin, pas de `will-change` permanent.
+- **Animations** : référence exacte `docs/design/pixpedia-cartes-animations.html` (section 6 ; sections 3 et 4 : saison PRESS START, Édition Combat). Ouverture dans `apps/web/src/features/pack-opening/` (keyframes `op-`), révélations plein écran dans `apps/web/src/components/reveal/` (`RevealOverlay` enchaîne drop puis finition ; préfixes `bs-`, `ff-`, `hf-` pour les drops, `hl-`, `fa-`, `ae-` pour les finitions, jamais de nom de keyframe sans préfixe). Rareté + finition → étapes : `getRevealAnimation(rarity, finish)` (shared). Uniquement `transform` et `opacity` (sauf halos flous et holo), 40 particules max, tout démonté à la fin, pas de `will-change` permanent.
 - Saut des animations, blocage 1,5 s du premier Hall of Fame (profil), mode réduit (`prefers-reduced-motion` ou option du profil) : à respecter pour toute nouvelle animation.
 - Validation visuelle : `/dev/animations` (dev) et `pnpm test:e2e` (Playwright en Docker, captures dans `e2e/captures/`).
 - 3D et animations en CSS (`transform`, `opacity`) avec des hooks à minuteries ; @use-gesture prévu pour la déchirure au doigt (V2). Toujours respecter `prefers-reduced-motion`.

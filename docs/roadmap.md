@@ -1,0 +1,36 @@
+# Feuille de route avant la bêta fermée
+
+État d'avancement des lots. Spec de référence : `docs/spec.md` (v1.10). Décisions : `docs/decisions.md`.
+
+**Statut global : en développement. La bêta fermée n'est pas encore ouverte.**
+
+Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot à la fois.
+
+| Ordre | Lot                       | Contenu                                                                                                       | Taille | État         |
+| ----- | ------------------------- | ------------------------------------------------------------------------------------------------------------- | ------ | ------------ |
+| 0     | Audit                     | Écarts entre le code et la spec, plan des lots, migrations                                                    | —      | Fait (15/10) |
+| 0 bis | Socle                     | Feature flags, `economy_config`, horloge de Paris et `SEASON_TIME_SCALE`, job planifié, onglets mobile, email | M      | En cours     |
+| 1     | Catalogue                 | Éditions (remakes), jeux connus, popularité IGDB, rareté corrigée, 6 familles, taux par carte                 | L      | À faire      |
+| 2     | Économie                  | `sim:economy`, barème, plafond, boutique limitée, forge, missions, 7 premiers jours                           | L      | À faire      |
+| 3a    | Moteur de saison          | Tables, packs de saison, set, jetons, protections, passe, Pixels, page Saison                                 | XL     | À faire      |
+| 3b    | Récompenses de saison     | Paliers, pack collection, classement, carte de saison numérotée, thème d'interface                            | L      | À faire      |
+| 3c    | Planificateur de saisons  | Frise, éditeur, liste de contrôle, bac à sable, factions, S0, S1 et S2 prêtes                                 | XL     | À faire      |
+| 4a    | Moteur de duel            | `packages/shared/duel`, bots, `sim:duel`                                                                      | M      | À faire      |
+| 4b    | Duel jouable              | WebSocket, decks, tutoriel, pack et Édition Combat, classement                                                | XL     | À faire      |
+| 5     | Communauté                | Discord et Twitch, profils, amis, fil d'activité, clans                                                       | L      | À faire      |
+| 6     | Échanges, succès, partage | Échanges, succès, image du tirage, bandeau Hall of Fame en direct, sons                                       | L      | À faire      |
+| 7     | Événements                | §18 et planificateur d'événements                                                                             | XL     | À faire      |
+| 8     | Parrainage                | §22                                                                                                           | S      | À faire      |
+| 9     | Traduction FR             | §24                                                                                                           | S      | À faire      |
+| 10    | Prêt pour la bêta         | Accès, retours, tableau de bord, fiabilité, charge, e2e, remise à zéro de la bêta, gel de la série            | L      | À faire      |
+
+## Hors de ce plan (volontairement)
+
+Monétisation (abonnement, coins, marché, passe VIP), boutiques partenaires (§19), chat de clan, ouverture à l'international. L'architecture les prévoit sans les coder.
+
+## Critères de fin
+
+- Tous les lots validés, tests verts.
+- S0, S1 et S2 « prêtes » dans le planificateur ; enchaînement S0 → remise à zéro → S1 → S2 joué en accéléré sur une copie de la base, avec un événement de chaque type.
+- Parcours complet d'un nouveau joueur sur iPhone.
+- Ce fichier indique « prêt pour la bêta fermée ».
