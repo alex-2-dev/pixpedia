@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cardLayersOf } from './card-layers';
 import type { Rarity } from './constants';
 
 /**
@@ -58,23 +59,35 @@ export const canTrade = (c: Copy) => !c.isBound && c.finish !== 'arena';
 export const canSell = (c: Copy) => !c.isBound && c.finish !== 'arena';
 
 export type CardBackKind =
-  'standard' | 'boss' | 'final' | 'hof' | 'holo' | 'fullart' | 'arena' | 'vip' | 'event';
+  | 'standard'
+  | 'boss'
+  | 'final'
+  | 'hof'
+  | 'holo'
+  | 'fullart'
+  | 'arena'
+  | 'vip'
+  | 'event'
+  | 'season'
+  | 'combat';
 
 /**
- * Dos d'une carte. Priorité : Arène > Full art > Holo > VIP / événement > rareté > standard.
- * Le dos spécial ne s'affiche que si `special` (jamais pendant l'ouverture de packs, pour ne
- * rien trahir avant la révélation) **et** `discovered` : le joueur possède ou a possédé la carte.
+ * Dos d'une carte, d'après `resolveCardLayers` (card-layers.ts) : Boss et plus gardent toujours
+ * le dos de leur rareté ; Starter à Combo suivent la priorité Arène > Full art > Holo > Saison >
+ * Combat > VIP / événement > standard. Le dos spécial ne s'affiche que si `special` (jamais
+ * pendant l'ouverture de packs, pour ne rien trahir avant la révélation) **et** `discovered` :
+ * le joueur possède ou a possédé la carte.
  */
 export function getCardBack(
-  card: { rarity: Rarity; finish: Finish; variant?: 'normal' | 'vip' | 'event' },
+  card: {
+    rarity: Rarity;
+    finish: Finish;
+    variant?: 'normal' | 'vip' | 'event';
+    season?: unknown;
+    combat?: boolean;
+  },
   { special = true, discovered }: { special?: boolean; discovered: boolean },
 ): CardBackKind {
   if (!special || !discovered) return 'standard';
-  if (card.finish === 'arena') return 'arena';
-  if (card.finish === 'fullart') return 'fullart';
-  if (card.finish === 'holo') return 'holo';
-  if (card.variant === 'vip' || card.variant === 'event') return card.variant;
-  if (card.rarity === 'boss' || card.rarity === 'final' || card.rarity === 'hof')
-    return card.rarity;
-  return 'standard';
+  return cardLayersOf(card).back;
 }

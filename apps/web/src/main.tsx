@@ -15,6 +15,7 @@ import { Duplicates } from './pages/Duplicates';
 import { Gallery } from './pages/Gallery';
 import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
+import { DevCards } from './pages/DevCards';
 import { Season } from './pages/Season';
 import { Sets } from './pages/Sets';
 import { Shop } from './pages/Shop';
@@ -121,6 +122,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 <Route path="sets/:type/:key" element={<SetDetail />} />
                 {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
                 {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}
+                {import.meta.env.DEV && <Route path="dev/cards" element={<DevCards />} />}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

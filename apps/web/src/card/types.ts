@@ -49,6 +49,8 @@ export interface CardData {
     platforms: string | null;
     originalYear: number | null;
   } | null;
+  /** Édition Combat (gagnée en duel, lot 4) : 2ᵉ cadre acier, rayures, bandeau. */
+  combat?: boolean;
   /** Édition Saison (maquette, section 3) : cadre PRESS START, sceau, dos BIOS. */
   season?: SeasonSeal | null;
 }

@@ -88,31 +88,32 @@ describe('règles Arène et cartes liées', () => {
 describe('getCardBack (priorité des dos)', () => {
   it('dos spécial seulement si specialBack et carte découverte', () => {
     const boss = { rarity: 'boss', finish: 'holo' } as const;
-    expect(getCardBack(boss, { special: true, discovered: true })).toBe('holo');
+    expect(getCardBack(boss, { special: true, discovered: true })).toBe('boss');
     expect(getCardBack(boss, { special: true, discovered: false })).toBe('standard');
     expect(getCardBack(boss, { special: false, discovered: true })).toBe('standard');
     expect(getCardBack(boss, { special: false, discovered: false })).toBe('standard');
   });
 
-  it('Arène > Full art > Holo > VIP / événement > rareté > standard', () => {
-    expect(
-      getCardBack({ rarity: 'hof', finish: 'arena', variant: 'vip' }, { discovered: true }),
-    ).toBe('arena');
-    expect(
-      getCardBack({ rarity: 'hof', finish: 'fullart', variant: 'vip' }, { discovered: true }),
-    ).toBe('fullart');
-    expect(
-      getCardBack({ rarity: 'hof', finish: 'holo', variant: 'vip' }, { discovered: true }),
-    ).toBe('holo');
-    expect(
-      getCardBack({ rarity: 'hof', finish: 'normal', variant: 'vip' }, { discovered: true }),
-    ).toBe('vip');
-    expect(
-      getCardBack({ rarity: 'hof', finish: 'normal', variant: 'event' }, { discovered: true }),
-    ).toBe('event');
-    expect(getCardBack({ rarity: 'hof', finish: 'normal' }, { discovered: true })).toBe('hof');
-    expect(getCardBack({ rarity: 'final', finish: 'normal' }, { discovered: true })).toBe('final');
-    expect(getCardBack({ rarity: 'boss', finish: 'normal' }, { discovered: true })).toBe('boss');
+  it('Boss et plus : toujours le dos de leur rareté, quelle que soit l’édition', () => {
+    for (const rarity of ['boss', 'final', 'hof'] as const) {
+      for (const finish of FINISHES) {
+        for (const variant of ['normal', 'vip', 'event'] as const) {
+          expect(getCardBack({ rarity, finish, variant }, { discovered: true })).toBe(rarity);
+        }
+      }
+    }
+  });
+
+  it('Starter à Combo : Arène > Full art > Holo > Saison > VIP / événement > standard', () => {
+    const combo = { rarity: 'combo' } as const;
+    const back = (c: object) =>
+      getCardBack({ ...combo, finish: 'normal', ...c }, { discovered: true });
+    expect(back({ finish: 'arena', variant: 'vip' })).toBe('arena');
+    expect(back({ finish: 'fullart', variant: 'vip' })).toBe('fullart');
+    expect(back({ finish: 'holo', variant: 'vip' })).toBe('holo');
+    expect(back({ season: { code: 'S1' }, variant: 'vip' })).toBe('season');
+    expect(back({ variant: 'vip' })).toBe('vip');
+    expect(back({ variant: 'event' })).toBe('event');
   });
 
   it('Starter, Bonus et Combo ont le dos standard', () => {
