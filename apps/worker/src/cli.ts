@@ -43,6 +43,8 @@ const USAGE = `Usage : cli <commande> [options]
   season delete S0              Supprime une saison sans joueur (essais)
   flag <FEATURE_…> on|off       Ouvre ou coupe un lot (comme le back-office, inscrit au journal)
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
+  grant combat-pack <pseudo> [--count 1]
+                                Crédite des packs de combat (inscrit au journal)
   schedule                      Planificateur unique : lance les jobs dus (sync IGDB à WORKER_SYNC_HOUR…)
   jobs                          Liste les jobs et leur dernière exécution
   job <nom> [--dry-run]         Lance un job tout de suite (à sec : rien n'est modifié)`;
@@ -84,6 +86,7 @@ async function main(): Promise<void> {
       'play-ends': { type: 'string' },
       'open-ended': { type: 'boolean', default: false },
       grant: { type: 'boolean', default: false },
+      count: { type: 'string', default: '1' },
       theme: { type: 'string', default: 'press-start' },
       economy: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
@@ -269,6 +272,30 @@ async function main(): Promise<void> {
             .values({ adminId: null, action: 'flag', details: { key, enabled, by: 'cli' } });
         });
         log(`${key} : ${enabled ? 'ouvert' : 'coupé'}.`);
+        break;
+      }
+      case 'grant': {
+        // Packs de combat offerts (tests, compensation) : jamais vendus, comme les autres.
+        const [kind, username] = positionals.slice(1);
+        const n = intOption(values.count, 'count') ?? 1;
+        if (kind !== 'combat-pack' || !username || n < 1 || n > 20) {
+          throw new Error('Usage : cli grant combat-pack <pseudo> [--count 1] (20 au plus)');
+        }
+        const granted = await db.transaction(async (tx) => {
+          const rows = await tx
+            .update(users)
+            .set({ combatPacks: sql`${users.combatPacks} + ${n}` })
+            .where(sql`lower(${users.username}) = lower(${username})`)
+            .returning({ id: users.id, username: users.username, combatPacks: users.combatPacks });
+          if (!rows.length) throw new Error(`Aucun joueur « ${username} ».`);
+          await tx.insert(moderationLog).values({
+            adminId: null,
+            action: 'grant',
+            details: { kind: 'combat_pack', userId: rows[0]!.id, count: n, by: 'cli' },
+          });
+          return rows[0]!;
+        });
+        log(`${granted.username} : +${n} pack(s) de combat (${granted.combatPacks} en stock).`);
         break;
       }
       case 'admin': {
