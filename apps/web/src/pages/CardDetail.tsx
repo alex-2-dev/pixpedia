@@ -67,6 +67,12 @@ function BackButton() {
   );
 }
 
+/** Nom d'un exemplaire : son édition (Combat) ou sa finition (Normale, Holo, Full art…). */
+const copyLabel = (o: { finish: string; combat?: boolean }) => {
+  const finish = FINISH_LABEL[normalizeFinish(o.finish)] ?? o.finish;
+  return o.combat ? (finish === 'Normale' ? 'Combat' : `Combat · ${finish}`) : finish;
+};
+
 export function CardDetail() {
   const { id } = useParams();
   // Version affichée : classique ou Saison (`?version=S0`), gardée dans l'URL.
@@ -149,7 +155,8 @@ export function CardDetail() {
 
   const preferred =
     card.owned.find((o) => normalizeFinish(o.finish) === 'fullart') ??
-    card.owned.find((o) => o.finish === 'holo');
+    card.owned.find((o) => o.finish === 'holo') ??
+    card.owned.find((o) => o.combat);
   const selected =
     card.owned.find((o) => o.copyId === selectedCopyId) ?? preferred ?? card.owned[0];
   const selectedFinish = selected ? normalizeFinish(selected.finish) : 'normal';
@@ -157,6 +164,7 @@ export function CardDetail() {
     ...card,
     finish: selectedFinish,
     eventName: selected?.eventName,
+    combat: selected?.combat ?? false,
     obtainedAt: selected?.firstObtainedAt,
   });
   const animation = getRevealAnimation(card.rarity, selectedFinish);
@@ -209,7 +217,7 @@ export function CardDetail() {
             >
               {card.owned.map((o) => (
                 <option key={o.copyId} value={o.copyId}>
-                  {FINISH_LABEL[normalizeFinish(o.finish)] ?? o.finish}
+                  {copyLabel(o)}
                   {o.eventName ? ` · ${o.eventName}` : ''}
                   {` · ${new Date(o.firstObtainedAt).toLocaleDateString('fr-FR')}`}
                 </option>
@@ -327,7 +335,7 @@ export function CardDetail() {
             <ul className="owned">
               {card.owned.map((o) => (
                 <li key={o.copyId}>
-                  {FINISH_LABEL[o.finish] ?? o.finish} ×{o.quantity}
+                  {copyLabel(o)} ×{o.quantity}
                   {o.isBound ? ' · liée au compte' : ''} · depuis le{' '}
                   {new Date(o.firstObtainedAt).toLocaleDateString('fr-FR')}
                   {o.eventName ? ` · ${o.eventName}` : ''}

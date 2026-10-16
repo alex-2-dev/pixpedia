@@ -137,3 +137,33 @@ for (const vp of VIEWPORTS) {
     await page.screenshot({ path: `captures/combat-pack-${vp.name}.png` });
   });
 }
+
+test('fiche : un Hall of Fame en Édition Combat se choisit dans « Exemplaire »', async ({
+  page,
+  baseURL,
+}) => {
+  const userId = await player(page, baseURL!);
+  const { rows } = await pool.query(
+    `select c.id from cards c join games g on g.id = c.game_id
+     where c.series_id = (select max(id) from series) and c.rarity = 'hof' and g.cover_image_id is not null
+     order by c.id limit 1`,
+  );
+  const cardId = rows[0].id as number;
+  await pool.query(
+    `insert into user_cards (user_id, card_id, finish, is_bound, combat) values
+       ($1, $2, 'normal', false, false), ($1, $2, 'normal', true, true)`,
+    [userId, cardId],
+  );
+  await page.goto(`/carte/${cardId}`);
+  const select = page.getByLabel('Exemplaire affiché');
+  await expect(select.locator('option')).toHaveCount(2);
+  await expect(select.locator('option').filter({ hasText: 'Combat' })).toHaveCount(1);
+  // L'Édition Combat est choisie d'office, avec son effet sur la carte.
+  await expect(select).toHaveValue(/\d+/);
+  await expect(page.locator('.detail-card [data-overlay="combat"]')).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/combat-hof-detail.png' });
+  // Repasser sur l'exemplaire normal retire l'effet.
+  await select.selectOption({ label: (await select.locator('option').first().textContent())! });
+  await expect(page.locator('.detail-card [data-overlay="combat"]')).toHaveCount(0);
+});

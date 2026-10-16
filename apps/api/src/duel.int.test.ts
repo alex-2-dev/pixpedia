@@ -345,6 +345,10 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     expect(codex.cards.every((c: { copyEdition: string }) => c.copyEdition === 'combat')).toBe(
       true,
     );
+    // Fiche : l'exemplaire est bien marqué Édition Combat (liste « Exemplaire »).
+    const first = codex.cards[0] as { cardId: number };
+    const detail = (await call(a.cookie, 'GET', `/cards/${first.cardId}`)).json();
+    expect(detail.owned.every((o: { combat: boolean }) => o.combat)).toBe(true);
     // Plus de pack : refusé.
     const again = await call(a.cookie, 'POST', '/packs/open', {
       packTypeId: combatTypeId,

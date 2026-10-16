@@ -252,6 +252,8 @@ export type CardDetail = CardView & {
     locked: number;
     firstObtainedAt: string;
     eventName: string | null;
+    /** Édition Combat (pack de combat). */
+    combat: boolean;
     /** Exemplaires d'une édition (remake, remaster, portage) ; le reste est l'original. */
     editions: (EditionView & { quantity: number })[];
   }[];

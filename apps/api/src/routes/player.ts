@@ -781,6 +781,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
             firstObtainedAt: userCards.firstObtainedAt,
             eventName: events.name,
             seasonId: userCards.seasonId,
+            combat: userCards.combat,
           })
           .from(userCards)
           .leftJoin(events, eq(events.id, userCards.eventId))

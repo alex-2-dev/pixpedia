@@ -3917,3 +3917,8 @@ button.duel-tile:disabled {
     font-size: 14px;
   }
 }
+/* Fiche : place pour le bandeau d'édition qui dépasse sous la carte (Combat, Arène…). */
+.detail-card > .pxcard + p,
+.detail-card > div + p.muted.small {
+  padding-top: 10px;
+}
