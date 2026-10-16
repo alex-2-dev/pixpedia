@@ -37,7 +37,13 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Défauts : ATK 40 sans note, PV/VIT 50 sans durée. **Figées à la création de la carte.**
 - **Familles** (6, spec §23.0, depuis les genres IGDB) : Action, Stratégie, Réflexion, Tir, Course & Sport, RPG & Aventure.
   Roue Action > Stratégie > Réflexion > Tir > Course > RPG > Action, +20 % de dégâts. Égalité : la plus petite famille.
-- **Duel** : règles validées le 14/10 (spec §23.0), codé au lot 4. Champ `cards.combat` (jsonb) réservé.
+- **Duel** (lot 4, `FEATURE_DUEL`) : moteur pur `packages/shared/src/duel` (`resolveTurn`, `playerView`, bots,
+  `simulateDuels`, tutoriel imposé), réglages `duel.rules`, `duel.costOverrides` (on équilibre par le coût, jamais par
+  les stats), `duel.ranking`, `combatPack`. `pnpm sim:duel [--rules '{…}']` avant tout changement. Serveur
+  `services/duel.ts` : état, choix verrouillés et échéance en base (`duels`), balayage `tickDuels` chaque seconde,
+  replays `duel_turns`, Elo `duel_ratings` par saison ; le WebSocket ne fait que prévenir. Jamais la main ni le choix
+  adverse dans une réponse. Decks = collection classique. Pack de combat : `openCombatPack`, Édition Combat =
+  `user_cards.combat` (dans l'unicité des doublons : toute requête `on conflict` sur `user_cards` inclut `combat`).
 - Tirage : taux dans `pack_types.odds` (pack de base : mêmes taux par carte, `CLASSIC_PACK_ODDS`), `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
 - Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) reconstruits avec la série.
   **Boutique** : un pack par set assez grand (`SHOP_MIN_CARDS`, prix `thematicPackCost`, shared `shop.ts`), généré par

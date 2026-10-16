@@ -2,6 +2,20 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Lot 4 : duel (moteur, bots, simulation, duel jouable)
+
+- **Moteur** (4a) : règles du §23.0 en fonctions pures (`packages/shared/src/duel`), tous les chiffres dans `duel.rules`. La pose est obligatoire quand une carte est payable ; le temps écoulé pose la moins chère en défense. La fatigue tombe à l'ouverture du tour. Fin : plus de cartes, ou après 20 tours le plus de cartes restantes, puis le plus de PV.
+- **Première simulation** (20 000 duels entre bots « joueur moyen », 17 166 vraies cartes, règles de la spec) : pose simultanée équitable (joueur 0 à 49,7 %), durée estimée 2 min 09 à 4 min 29 (environ 3 min). Trois signaux à trancher :
+  - **90 % des duels vont jusqu'à la limite de 20 tours** : on gagne presque toujours aux points. Fatigue au tour 6 : 29 % de victoires par épuisement ; avec en plus une limite à 24 tours : 53 %.
+  - **La VIT est un handicap** : le deck le plus rapide gagne 44 à 46 %. Raison : PV et VIT viennent du temps de jeu, l'un à l'endroit et l'autre à l'envers.
+  - **Familles** : RPG & Aventure à 54 % (au-dessus du plafond de 53 %), Action et Stratégie vers 45 à 47 %. Écarts de stats moyennes de 2 à 4 points (RPG a le plus d'ATK et de PV). Levier prévu par la spec : `duel.costOverrides` sur les cartes trop fortes, pas les stats.
+- **Duel jouable** (4b) : état, choix verrouillés et échéance en base, résolution dès les deux choix ou à l'échéance (balayage chaque seconde, survit aux redémarrages), déconnexion = défaite après 30 s. Le WebSocket ne fait que prévenir ; les données passent par l'API (jamais la main ni le choix adverse).
+- **Classé** : placement des 5 premiers duels contre des bots (Elo contre un bot coté au départ, K doublé), puis file d'attente (adversaire le plus proche en cotation, bot après 20 s, sans cotation). Elo caché, rangs Bronze à Légende (`duel.ranking`). Entraînement contre un bot : ni cotation ni pack.
+- **Récompenses** : 1 pack de combat par victoire en classé, 3 par jour (jour de Paris), 2 contre le même adversaire. Tutoriel : 1 pack la première fois. Pack de combat : taux du §23.0 ter, une Combo ou mieux, Édition Combat, lié avant 30 jours de compte.
+- **Decks** : 15 cartes de la collection classique (une version Saison est un autre album), en autant d'exemplaires possédés, 2 au plus par jeu, coût 40.
+- **Tutoriel** : decks et scénario imposés (cartes inventées, ids négatifs), le serveur impose le choix attendu à chaque tour. Les 10 étapes du §23.0 bis tombent aux tours 1 (stats, deck, énergie), 2 (la plus rapide frappe d'abord), 3 (attaque contre défense), 4 (défense contre défense), 5 (la carte survit), 6 (famille), 7 (énergie gardée, grosse carte) et 10 (fatigue, victoire).
+- **Reste** : visuel rouge sang du pack de combat à l'ouverture (le pack s'ouvre avec le visuel standard), saisons de combat avec retour partiel des rangs et cosmétiques de fin de saison, tableau de bord d'équilibrage (§23.5), replays partageables, matchmaking entre plusieurs instances d'API (file en mémoire, une seule instance).
+
 ## 2026-10-16 — Lot 3c : restes terminés
 
 - **Missions par saison** : réglage `missions.pool` (missions du jour et de la semaine et leur poids), édité dans l'onglet Missions du planificateur. Tirage pondéré stable (même joueur, même jour, même tirage), poids 0 = jamais. La liste de contrôle demande assez de missions actives pour le jour et la semaine.

@@ -15,8 +15,8 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | 3a    | Moteur de saison          | Tables, packs de saison, set, jetons, protections, passe, Pixels, page Saison                                 | XL     | Fait (15/10) |
 | 3b    | Récompenses de saison     | Paliers, pack collection, classement, carte de saison numérotée, thème d'interface                            | L      | Fait (16/10) |
 | 3c    | Planificateur de saisons  | Frise, éditeur, liste de contrôle, bac à sable, factions, S0, S1 et S2 prêtes                                 | XL     | Fait (16/10) |
-| 4a    | Moteur de duel            | `packages/shared/duel`, bots, `sim:duel`                                                                      | M      | À faire      |
-| 4b    | Duel jouable              | WebSocket, decks, tutoriel, pack et Édition Combat, classement                                                | XL     | À faire      |
+| 4a    | Moteur de duel            | `packages/shared/duel`, bots, `sim:duel`                                                                      | M      | Fait (16/10) |
+| 4b    | Duel jouable              | WebSocket, decks, tutoriel, pack et Édition Combat, classement                                                | XL     | Fait (16/10) |
 | 5     | Communauté                | Discord et Twitch, profils, amis, fil d'activité, clans                                                       | L      | À faire      |
 | 6     | Échanges, succès, partage | Échanges, succès, image du tirage, bandeau Hall of Fame en direct, sons                                       | L      | À faire      |
 | 7     | Événements                | §18 et planificateur d'événements                                                                             | XL     | À faire      |
