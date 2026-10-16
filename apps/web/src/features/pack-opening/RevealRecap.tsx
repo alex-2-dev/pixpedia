@@ -40,7 +40,7 @@ export interface RevealRecapProps {
   onReplay: () => void;
   replayLabel: string;
   /** Ouvre la fiche d'une carte ; le bouton retour ramène ici (URL `?reprise=`). */
-  onOpenCard?: (cardId: number) => void;
+  onOpenCard?: (cardId: number, version?: string) => void;
 }
 
 /**
@@ -117,7 +117,7 @@ export function RevealRecap({
               data={{ ...c.card, isNew: c.isNew }}
               width={width}
               tilt={false}
-              onActivate={onOpenCard ? () => onOpenCard(c.card.id) : () => {}}
+              onActivate={onOpenCard ? () => onOpenCard(c.card.id, c.card.season?.code) : () => {}}
             />
           </div>
         ))}

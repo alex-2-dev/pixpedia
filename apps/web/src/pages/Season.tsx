@@ -333,7 +333,7 @@ export function Season() {
                 data={toCardData(c.card)}
                 width={width}
                 specialBack
-                onActivate={() => navigate(`/carte/${c.card.cardId}`)}
+                onActivate={() => navigate(`/carte/${c.card.cardId}?version=${season.code}`)}
               />
             ) : (
               <>

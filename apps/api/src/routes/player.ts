@@ -27,12 +27,16 @@ import {
   recycleSchema,
   tradeMarkSchema,
   type ListKey,
+  parseCardVersion,
+  perCardSlots,
   settingsSchema,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import {
   applyLooks,
   loadCardViews,
+  loadSeasonVersions,
+  withSeasonVersion,
   loadEditionLooks,
   lookOptions,
   withEdition,
@@ -500,7 +504,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           isBound: userCards.isBound,
           eventName: events.name,
           quantity: userCards.quantity,
-          rarity: cards.rarity,
+          seasonId: userCards.seasonId,
           isFavorite: userCards.isFavorite,
           firstObtainedAt: userCards.firstObtainedAt,
         })
@@ -528,12 +532,24 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       ),
     );
 
+    const seasonVersions = await loadSeasonVersions(
+      db,
+      rows.filter((r) => r.seasonId).map((r) => r.cardId),
+    );
+
     return {
       page: q.page,
       pageSize: q.pageSize,
       total: total!.n,
-      // Toute carte du classeur est découverte : son dos spécial peut s'afficher.
-      cards: rows.map((r) => ({ ...views.get(r.cardId)!, ...r, discovered: true })),
+      // Toute carte du classeur est découverte : son dos spécial peut s'afficher. Un exemplaire
+      // de saison a la rareté du set de sa saison (Édition Saison).
+      cards: rows.map(({ seasonId, ...r }) => {
+        const view = views.get(r.cardId)!;
+        const v = seasonId
+          ? seasonVersions.get(r.cardId)?.find((x) => x.seasonId === seasonId)
+          : undefined;
+        return { ...(v ? withSeasonVersion(view, v) : view), ...r, discovered: true };
+      }),
     };
   });
 
@@ -577,9 +593,27 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
 
     const base = (await loadCardViews(db, [cardId])).get(cardId);
     if (!base) return reply.code(404).send({ error: 'card_not_found' });
-    const view = (await applyLooks(db, req.user?.id, new Map([[cardId, base]]))).get(cardId)!;
+    // Version affichée (`?version=classic|S0|S1…`) : la version Saison a la rareté du set de sa
+    // saison, son sceau, ses taux (packs de saison) et ses propres exemplaires.
+    const seasonVersions = (await loadSeasonVersions(db, [cardId])).get(cardId) ?? [];
+    const wanted = parseCardVersion((req.query as { version?: string }).version);
+    const season = seasonVersions.find((v) => v.code === wanted) ?? null;
+    const looked = (await applyLooks(db, req.user?.id, new Map([[cardId, base]]))).get(cardId)!;
+    const view = season ? withSeasonVersion(looked, season) : looked;
     // « Afficher comme » : la carte d'origine et les éditions déjà tirées par le joueur.
     const looks = req.user ? await lookOptions(db, req.user.id, cardId, base) : null;
+    const versions = [
+      { key: 'classic', label: 'Classique', rarity: base.rarity },
+      ...seasonVersions.map((v) => ({
+        key: v.code,
+        label: `Saison ${v.number}`,
+        rarity: v.rarity,
+        setName: v.name,
+      })),
+    ];
+    const odds = season
+      ? perCardSlots((await settings.economy(season.seasonId))['seasonPack.odds'])
+      : null;
     const [game] = await db
       .select({
         slug: games.slug,
@@ -600,12 +634,17 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
             locked: userCards.lockedQuantity,
             firstObtainedAt: userCards.firstObtainedAt,
             eventName: events.name,
+            seasonId: userCards.seasonId,
           })
           .from(userCards)
           .leftJoin(events, eq(events.id, userCards.eventId))
           .where(and(eq(userCards.userId, req.user.id), eq(userCards.cardId, cardId)))
           .orderBy(asc(userCards.firstObtainedAt))
       : [];
+    // Exemplaires de la version affichée (la découverte, elle, compte toute la carte).
+    const ownedHere = owned.filter((o) =>
+      season ? o.seasonId === season.seasonId : o.seasonId === null,
+    );
     // Éditions possédées de chaque exemplaire (le reste de `quantity` est l'original).
     const { rows: editionRows } = owned.length
       ? await db.execute<{ copy_id: number; game_id: number; quantity: number }>(sql`
@@ -616,7 +655,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const editionLooks = await loadEditionLooks(db, [
       ...new Set(editionRows.map((e) => e.game_id)),
     ]);
-    const ownedWithEditions = owned.map((o) => ({
+    const ownedWithEditions = ownedHere.map(({ seasonId: _s, ...o }) => ({
       ...o,
       editions: editionRows
         .filter((e) => Number(e.copy_id) === o.copyId)
@@ -639,6 +678,10 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       igdbUrl: `https://www.igdb.com/games/${game!.slug}`,
       owned: ownedWithEditions,
       looks,
+      version: season ? season.code : 'classic',
+      versions,
+      /** Taux par carte du pack de cette version (`null` : pack standard). */
+      odds,
       /**
        * Découverte = au moins un exemplaire possédé (les lignes user_cards ne sont jamais
        * supprimées). Sans découverte, le front n'affiche que le dos standard (spec §24.4).

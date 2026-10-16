@@ -2167,3 +2167,18 @@ button.season-craft:disabled {
     opacity: 0.4;
   }
 }
+
+/* Fiche carte : version classique ou Saison. */
+.version-switch {
+  align-self: center;
+  margin: 8px 0 4px;
+  flex-wrap: wrap;
+}
+
+/* Catalogue : la carte existe aussi en version Saison. */
+.also-season {
+  max-width: var(--card-w, 180px);
+  text-align: center;
+  font-size: 9px;
+  color: #39ff6a;
+}

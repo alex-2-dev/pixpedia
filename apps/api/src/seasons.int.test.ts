@@ -439,4 +439,53 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
       `);
     }
   });
+
+  it('version Saison : sa rareté de saison au classeur et sur la fiche, la classique à part', async () => {
+    const { cookie, id } = await register();
+    const card = cardOf('boss');
+    // Boss en classique, Combo dans le set de la saison.
+    await db.execute(
+      sql`update season_cards set rarity = 'combo' where season_id = ${seasonId} and card_id = ${card}`,
+    );
+    try {
+      await db.execute(sql`
+        insert into user_cards (user_id, card_id, finish, is_bound, season_id)
+        values (${id}, ${card}, 'normal', true, ${seasonId}), (${id}, ${card}, 'normal', false, null)
+      `);
+      const codex = await app.inject({ url: '/collection', headers: { cookie } });
+      const copies = codex.json().cards.filter((c: { cardId: number }) => c.cardId === card);
+      expect(
+        copies
+          .map((c: { rarity: string; season: unknown }) => [c.rarity, Boolean(c.season)])
+          .sort(),
+      ).toEqual([
+        ['boss', false],
+        ['combo', true],
+      ]);
+      const seasonView = await app.inject({
+        url: `/cards/${card}?version=S0`,
+        headers: { cookie },
+      });
+      expect(seasonView.json()).toMatchObject({
+        rarity: 'combo',
+        version: 'S0',
+        season: { code: 'S0' },
+        versions: [
+          { key: 'classic', rarity: 'boss' },
+          { key: 'S0', rarity: 'combo' },
+        ],
+      });
+      expect(seasonView.json().owned).toHaveLength(1);
+      expect(seasonView.json().owned[0].isBound).toBe(true);
+      expect(seasonView.json().odds[0].combo).toBe(15);
+      const classic = await app.inject({ url: `/cards/${card}`, headers: { cookie } });
+      expect(classic.json()).toMatchObject({ rarity: 'boss', version: 'classic', odds: null });
+      expect(classic.json().owned).toHaveLength(1);
+      expect(classic.json().owned[0].isBound).toBe(false);
+    } finally {
+      await db.execute(
+        sql`update season_cards set rarity = 'boss' where season_id = ${seasonId} and card_id = ${card}`,
+      );
+    }
+  });
 });

@@ -271,3 +271,64 @@ export async function lookOptions(
     ],
   };
 }
+
+/** Version Saison d'une carte : la saison et la rareté de la carte dans son set (figée). */
+export interface SeasonVersion {
+  seasonId: number;
+  code: string;
+  number: number;
+  name: string;
+  rarity: Rarity;
+  /** Taille du set (dos BIOS). */
+  cards: number;
+  /** Saison en cours (programmée, active ou en transition). */
+  current: boolean;
+}
+
+/** Versions Saison des cartes demandées (saisons créées, brouillons exclus), par numéro. */
+export async function loadSeasonVersions(
+  db: Db,
+  cardIds: number[],
+): Promise<Map<number, SeasonVersion[]>> {
+  const out = new Map<number, SeasonVersion[]>();
+  if (!cardIds.length) return out;
+  const { rows } = await db.execute<{
+    card_id: number;
+    season_id: number;
+    code: string;
+    number: number;
+    name: string;
+    rarity: Rarity;
+    cards: number;
+    current: boolean;
+  }>(sql`
+    select sc.card_id, s.id as season_id, s.code, s.number, s.name, sc.rarity,
+           s.status in ('scheduled', 'active', 'transition') as current,
+           (select count(*)::int from season_cards x where x.season_id = s.id) as cards
+    from season_cards sc join seasons s on s.id = sc.season_id
+    where sc.card_id = any(${sql.param(cardIds)}::int[]) and s.status <> 'draft'
+    order by s.number
+  `);
+  for (const r of rows) {
+    const list = out.get(r.card_id) ?? [];
+    list.push({
+      seasonId: r.season_id,
+      code: r.code,
+      number: r.number,
+      name: r.name,
+      rarity: r.rarity,
+      cards: r.cards,
+      current: r.current,
+    });
+    out.set(r.card_id, list);
+  }
+  return out;
+}
+
+/** Vue de la version Saison : rareté du set de la saison et sceau de la saison. */
+export function withSeasonVersion(view: CardView, v: SeasonVersion): CardView {
+  return {
+    ...withSeasonRarity(view, v.rarity),
+    season: { code: v.code, number: v.number, cards: v.cards },
+  };
+}

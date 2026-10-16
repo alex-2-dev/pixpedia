@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   CLASSIC_PACK_ODDS,
   formatChance,
   getRevealAnimation,
   normalizeFinish,
+  parseCardVersion,
   perCardChance,
+  RARITIES,
   type EditionView,
   type SlotOdds,
 } from '@pixpedia/shared';
@@ -67,6 +69,9 @@ function BackButton() {
 
 export function CardDetail() {
   const { id } = useParams();
+  // Version affichée : classique ou Saison (`?version=S0`), gardée dans l'URL.
+  const [search, setSearch] = useSearchParams();
+  const cardVersion = parseCardVersion(search.get('version'));
   const width = useCardWidth(300, 1);
   const [card, setCard] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,14 +126,14 @@ export function CardDetail() {
 
   useEffect(() => {
     let cancelled = false;
-    api<Detail>(`/cards/${id}`).then(
+    api<Detail>(`/cards/${id}?version=${cardVersion}`).then(
       (c) => !cancelled && setCard(c),
       (err) => !cancelled && setError(errorMessage(err)),
     );
     return () => {
       cancelled = true;
     };
-  }, [id, version]);
+  }, [id, version, cardVersion]);
 
   if (error) {
     return (
@@ -166,6 +171,31 @@ export function CardDetail() {
   return (
     <article className="detail">
       <BackButton />
+      {card.versions.length > 1 && (
+        <div className="segmented version-switch" role="group" aria-label="Version de la carte">
+          {card.versions.map((v) => (
+            <button
+              key={v.key}
+              type="button"
+              aria-pressed={card.version === v.key}
+              data-testid={`version-${v.key}`}
+              onClick={() =>
+                setSearch(
+                  (p) => {
+                    const next = new URLSearchParams(p);
+                    if (v.key === 'classic') next.delete('version');
+                    else next.set('version', v.key);
+                    return next;
+                  },
+                  { replace: true },
+                )
+              }
+            >
+              {v.label} · {RARITIES[v.rarity].label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="detail-card">
         <Card data={cardData} width={width} specialBack />
         <p className="muted small center">Touchez la carte pour la retourner</p>
@@ -243,7 +273,7 @@ export function CardDetail() {
         <RevealOverlay
           card={{ ...cardData, isNew: false }}
           steps={animation}
-          chance={formatChance(perCardChance(card.rarity, odds))}
+          chance={formatChance(perCardChance(card.rarity, card.odds ?? odds))}
           mode="catalogue"
           reduced={reduced}
           onClose={() => setDropOpen(false)}

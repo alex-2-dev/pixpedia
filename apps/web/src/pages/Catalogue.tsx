@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { RARITIES, RARITY_KEYS, encodeList, type CardView } from '@pixpedia/shared';
+import { Link } from 'react-router-dom';
+import { RARITIES, RARITY_KEYS, encodeList, type CardView, type Rarity } from '@pixpedia/shared';
 import { api, errorMessage } from '../api';
 import { CardLink } from '../components/CardLink';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
@@ -17,7 +18,11 @@ const SORTS = [
 interface CataloguePage {
   page: number;
   total: number;
-  cards: (CardView & { discovered: boolean })[];
+  cards: (CardView & {
+    discovered: boolean;
+    /** Version Saison de la saison en cours, si la carte est dans son set. */
+    alsoInSeason: { code: string; name: string; rarity: Rarity } | null;
+  })[];
 }
 
 /**
@@ -114,6 +119,15 @@ export function Catalogue() {
         {cards.map((c) => (
           <li key={c.cardId} className="card-cell">
             <CardLink view={c} width={width} />
+            {c.alsoInSeason && (
+              <Link
+                to={`/carte/${c.cardId}?version=${c.alsoInSeason.code}`}
+                className="also-season px-label"
+              >
+                Aussi dans le set {c.alsoInSeason.name} en rareté{' '}
+                {RARITIES[c.alsoInSeason.rarity].label}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

@@ -3,7 +3,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '@pixpedia/db';
 import { decodeList, sortDir } from '@pixpedia/shared';
-import { loadCardViews } from '../cards';
+import { loadCardViews, loadSeasonVersions } from '../cards';
 import { sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 
@@ -55,11 +55,23 @@ export const catalogueRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db 
       db,
       rows.map((r) => r.card_id),
     );
+    // « Aussi dans le set PRESS START en rareté Combo » : version Saison de la saison en cours.
+    const seasons = await loadSeasonVersions(
+      db,
+      rows.map((r) => r.card_id),
+    );
     return {
       page,
       pageSize,
       total: rows[0]?.matching ?? 0,
-      cards: rows.map((r) => ({ ...views.get(r.card_id)!, discovered: r.discovered })),
+      cards: rows.map((r) => {
+        const v = seasons.get(r.card_id)?.find((x) => x.current);
+        return {
+          ...views.get(r.card_id)!,
+          discovered: r.discovered,
+          alsoInSeason: v ? { code: v.code, name: v.name, rarity: v.rarity } : null,
+        };
+      }),
     };
   });
 };

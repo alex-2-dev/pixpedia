@@ -23,7 +23,10 @@ export const CardLink = memo(function CardLink({
       data={data}
       width={width}
       specialBack
-      onActivate={() => navigate(`/carte/${view.cardId}`)}
+      // Une carte de saison ouvre directement sa version Saison.
+      onActivate={() =>
+        navigate(`/carte/${view.cardId}${view.season ? `?version=${view.season.code}` : ''}`)
+      }
     />
   );
 });

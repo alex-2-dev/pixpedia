@@ -221,6 +221,11 @@ export type CardDetail = CardView & {
     /** Exemplaires d'une édition (remake, remaster, portage) ; le reste est l'original. */
     editions: (EditionView & { quantity: number })[];
   }[];
+  /** Version affichée (`classic` ou code de saison) et versions de la carte. */
+  version: string;
+  versions: { key: string; label: string; rarity: Rarity; setName?: string }[];
+  /** Taux par carte du pack de cette version, `null` pour le pack standard. */
+  odds: SlotOdds[] | null;
   /** « Afficher comme » (joueur connecté) : carte d'origine et éditions déjà tirées. */
   looks: { current: number | null; choices: LookChoice[] } | null;
 };

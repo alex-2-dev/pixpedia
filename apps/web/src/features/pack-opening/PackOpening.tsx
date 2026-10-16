@@ -42,7 +42,7 @@ export interface PackOpeningProps {
    */
   resume?: 'reveal' | 'recap';
   /** Clic sur une carte du récap : sa fiche (le retour ramène au récap). */
-  onOpenCard?: (cardId: number) => void;
+  onOpenCard?: (cardId: number, version?: string) => void;
 }
 
 /** Ouverture de packs : idle → tearing → reveal → recap (maquette pixpedia-animations.html). */
