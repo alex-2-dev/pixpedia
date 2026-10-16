@@ -203,7 +203,6 @@ export function SeasonBiosBack({ season }: { season: SeasonSeal }) {
   };
   return (
     <div
-      data-back="season"
       style={{
         position: 'absolute',
         inset: 0,
