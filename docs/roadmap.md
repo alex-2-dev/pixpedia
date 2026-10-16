@@ -31,6 +31,6 @@ Monétisation (abonnement, coins, marché, passe VIP), boutiques partenaires (§
 ## Critères de fin
 
 - Tous les lots validés, tests verts.
-- S0, S1 et S2 « prêtes » dans le planificateur ; enchaînement S0 → remise à zéro → S1 → S2 joué en accéléré sur une copie de la base, avec un événement de chaque type.
+- S0, S1 et S2 « prêtes » dans le planificateur ; enchaînement S0 → remise à zéro → S1 → S2 joué en accéléré sur une copie de la base, avec un événement de chaque type. _(16/10 : enchaînement joué par `pnpm sandbox` sans erreur ; restent la vraie remise à zéro, lot 10, et les événements, lot 7.)_
 - Parcours complet d'un nouveau joueur sur iPhone.
 - Ce fichier indique « prêt pour la bêta fermée ».
