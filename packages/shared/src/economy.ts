@@ -255,6 +255,20 @@ export const ECONOMY_SCHEMAS = {
         )
         .min(1)
         .max(10),
+      /** Retour partiel en début de saison : départ + (cote passée − départ) × `softReset`. */
+      softReset: z.number().min(0).max(1),
+      /** Cosmétiques de fin de saison, selon le meilleur rang atteint (`{season}` = code). */
+      seasonRewards: z
+        .array(
+          z
+            .object({
+              rank: z.string().min(1).max(20),
+              cosmetics: z.array(cosmeticKind).max(5),
+              title: z.string().max(60).nullable(),
+            })
+            .strict(),
+        )
+        .max(10),
     })
     .strict(),
   /**
@@ -451,6 +465,22 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
       { key: 'platinum', label: 'Platine', min: 1400 },
       { key: 'diamond', label: 'Diamant', min: 1600 },
       { key: 'legend', label: 'Légende', min: 1800 },
+    ],
+    softReset: 0.5,
+    seasonRewards: [
+      { rank: 'silver', cosmetics: ['badge'], title: null },
+      { rank: 'gold', cosmetics: ['badge', 'frame'], title: null },
+      { rank: 'platinum', cosmetics: ['badge', 'frame'], title: null },
+      {
+        rank: 'diamond',
+        cosmetics: ['badge', 'frame', 'cardBack'],
+        title: 'Diamant des duels {season}',
+      },
+      {
+        rank: 'legend',
+        cosmetics: ['badge', 'frame', 'cardBack'],
+        title: 'Légende des duels {season}',
+      },
     ],
   },
   'factions.winnerRewards': {

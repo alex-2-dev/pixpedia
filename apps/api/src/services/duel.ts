@@ -24,6 +24,7 @@ import {
   resolveTurn,
   seededRandom,
   smartBot,
+  softResetRating,
   eloDelta,
   type DuelCard,
   type DuelChoice,
@@ -234,6 +235,33 @@ const queue = new Map<number, Waiting>();
 /** Duel trouvé pour un joueur qui attendait (lu par `GET /duels/queue`). */
 const matched = new Map<number, number>();
 
+/**
+ * Cote de départ d'une saison : retour partiel depuis la dernière saison jouée (§23.3), sinon
+ * la cote de départ.
+ */
+async function initialRating(
+  db: Exec,
+  userId: number,
+  seasonKey: number,
+  ranking: EconomyConfig['duel.ranking'],
+): Promise<number> {
+  const [previous] = await db
+    .select({ rating: duelRatings.rating })
+    .from(duelRatings)
+    .where(and(eq(duelRatings.userId, userId), sql`${duelRatings.seasonKey} <> ${seasonKey}`))
+    .orderBy(desc(duelRatings.updatedAt))
+    .limit(1);
+  return softResetRating(previous?.rating ?? null, ranking.start, ranking.softReset);
+}
+
+/** Duels classés joués sur toute la carrière : le placement ne se fait qu'une fois. */
+async function careerGames(db: Exec, userId: number): Promise<number> {
+  const { rows } = await db.execute<{ n: number }>(sql`
+    select coalesce(sum(games), 0)::int as n from duel_ratings where user_id = ${userId}
+  `);
+  return rows[0]!.n;
+}
+
 /** Cotation du joueur pour la saison du jeu en cours (0 hors saison). */
 export async function ratingOf(db: Exec, settings: Settings, userId: number, now: Date) {
   const ctx = await seasonContext(db, settings, now);
@@ -243,14 +271,16 @@ export async function ratingOf(db: Exec, settings: Settings, userId: number, now
     .from(duelRatings)
     .where(and(eq(duelRatings.userId, userId), eq(duelRatings.seasonKey, seasonKey)));
   const eco = await settings.economy(null);
+  const start = row ? row.rating : await initialRating(db, userId, seasonKey, eco['duel.ranking']);
   return {
     seasonKey,
-    rating: row?.rating ?? eco['duel.ranking'].start,
+    career: await careerGames(db, userId),
+    rating: start,
     games: row?.games ?? 0,
     wins: row?.wins ?? 0,
     losses: row?.losses ?? 0,
     draws: row?.draws ?? 0,
-    peak: row?.peak ?? eco['duel.ranking'].start,
+    peak: row?.peak ?? start,
   };
 }
 
@@ -274,7 +304,7 @@ export async function joinRanked(
   }
   await deckEntries(db, userId, deckId);
   const me = await ratingOf(db, settings, userId, now);
-  if (me.games < eco['duel.ranking'].placementBotGames) {
+  if (me.career < eco['duel.ranking'].placementBotGames) {
     queue.delete(userId);
     const d = await createDuel(
       db,
@@ -527,9 +557,10 @@ async function finishDuel(
   const players = [duel.p0, duel.p1].filter((p): p is number => p !== null);
   const ratings = new Map<number, number>();
   for (const p of players) {
+    const start = await initialRating(tx, p, seasonKey, ranking);
     await tx
       .insert(duelRatings)
-      .values({ userId: p, seasonKey, rating: ranking.start, peak: ranking.start })
+      .values({ userId: p, seasonKey, rating: start, peak: start })
       .onConflictDoNothing();
     const [r] = await tx
       .select()
@@ -539,13 +570,7 @@ async function finishDuel(
     ratings.set(p, r!.rating);
   }
   // Contre un bot : la cotation ne bouge que pendant le placement (bot coté au départ).
-  const placement = async (p: number) => {
-    const [r] = await tx
-      .select({ games: duelRatings.games })
-      .from(duelRatings)
-      .where(and(eq(duelRatings.userId, p), eq(duelRatings.seasonKey, seasonKey)));
-    return (r?.games ?? 0) < ranking.placementBotGames;
-  };
+  const placement = async (p: number) => (await careerGames(tx, p)) < ranking.placementBotGames;
   const score = (side: Side) => (duel.winner === null ? 0.5 : duel.winner === side ? 1 : 0);
   const delta: Record<string, number> = {};
   if (duel.p1 !== null) {
@@ -676,7 +701,7 @@ export async function duelHub(db: Db, settings: Settings, userId: number, now: D
     rank: rankOf(rating.rating, eco['duel.ranking'].ranks),
     games: rating.games,
     wins: rating.wins,
-    placementLeft: Math.max(0, eco['duel.ranking'].placementBotGames - rating.games),
+    placementLeft: Math.max(0, eco['duel.ranking'].placementBotGames - rating.career),
     combatPacks: user?.combatPacks ?? 0,
     tutorial: { done: !!user?.tutorialDoneAt, step: user?.tutorialStep ?? 0 },
     tips: games[0]!.n < eco['duel.ranking'].tipsGames,

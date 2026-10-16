@@ -73,15 +73,13 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     for (const rarity of RARITY_KEYS) {
       for (let n = 1; n <= 10; n++) {
         const id = cardOf(rarity, n);
-        await db
-          .insert(games)
-          .values({
-            id,
-            name: `${rarity} ${n}`,
-            slug: `jeu-${id}`,
-            isKnown: true,
-            status: 'eligible',
-          });
+        await db.insert(games).values({
+          id,
+          name: `${rarity} ${n}`,
+          slug: `jeu-${id}`,
+          isKnown: true,
+          status: 'eligible',
+        });
         await db.insert(cards).values({
           id,
           seriesId: s!.id,
@@ -290,6 +288,16 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     await tickDuels(db, settings, now);
     const v = (await call(a.cookie, 'GET', `/duels/${id}`)).json();
     expect(v).toMatchObject({ status: 'over', reason: 'forfeit', winner: v.side });
+  });
+
+  it('nouvelle saison : la cote repart à mi-chemin de la précédente, sans nouveau placement', async () => {
+    const a = await player('Alice');
+    // Saison passée (clé 999) : 1400 après 30 duels classés.
+    await db.execute(
+      sql`insert into duel_ratings (user_id, season_key, rating, peak, games) values (${a.id}, 999, 1400, 1450, 30)`,
+    );
+    const hub = (await call(a.cookie, 'GET', '/duel')).json();
+    expect(hub).toMatchObject({ rating: 1200, placementLeft: 0, games: 0 });
   });
 
   it('tutoriel : scénario imposé, un pack de combat la première fois seulement', async () => {

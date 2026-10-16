@@ -11,6 +11,7 @@ import {
 } from '@pixpedia/db';
 import {
   EXTENSION_DAYS,
+  duelSeasonReward,
   factionStandings,
   NOT_READY_CRITICAL_DAYS,
   addParisDays,
@@ -169,6 +170,9 @@ export async function runSeasonLifecycle(
       opts.log(`[saisons] ${s.code} : terminée, thèmes gardés par les participants.`);
       if (!opts.dryRun) {
         await unlockSeasonThemes(db, s.id, now);
+        const duelists = await grantDuelSeasonRewards(db, settings, s, now);
+        if (duelists)
+          await notify(`${s.code} : récompenses de duel versées à ${duelists} joueurs classés.`);
         const winner = await grantFactionWinner(db, settings, s, now);
         if (winner) {
           await notify(
@@ -330,6 +334,52 @@ export async function grantFactionWinner(
     return users.length;
   });
   return { slug: winner.slug, name, members };
+}
+
+/**
+ * Fin d'une saison de combat (alignée sur la saison du jeu, décision du 16/10) : chaque joueur
+ * classé (placement fini) reçoit les cosmétiques de son meilleur rang atteint
+ * (`duel.ranking.seasonRewards`), une seule fois. Renvoie le nombre de joueurs récompensés.
+ */
+export async function grantDuelSeasonRewards(
+  db: Db,
+  settings: Settings,
+  season: typeof seasons.$inferSelect,
+  now: Date,
+): Promise<number> {
+  const ranking = (await settings.economy(season.id))['duel.ranking'];
+  const { rows } = await db.execute<{ user_id: number; peak: number }>(sql`
+    select user_id, peak from duel_ratings
+    where season_key = ${season.id} and games >= ${ranking.placementBotGames}
+  `);
+  let rewarded = 0;
+  await db.transaction(async (tx) => {
+    for (const r of rows) {
+      const reward = duelSeasonReward(r.peak, ranking.ranks, ranking.seasonRewards);
+      if (!reward) continue;
+      const refs: [string, string][] = [
+        ...reward.cosmetics.map(
+          (kind) => [`${season.code}:duel:${reward.rank}:${kind}`, kind] as [string, string],
+        ),
+        ...(reward.title
+          ? [
+              [
+                `${season.code}:title:${reward.title.replaceAll('{season}', season.code)}`,
+                'title',
+              ] as [string, string],
+            ]
+          : []),
+      ];
+      for (const [ref, kind] of refs) {
+        await tx.execute(sql`
+          insert into user_cosmetics (user_id, cosmetic_ref, kind, season_id, obtained_at)
+          values (${r.user_id}, ${ref}, ${kind}, ${season.id}, ${now}) on conflict do nothing
+        `);
+      }
+      rewarded++;
+    }
+  });
+  return rewarded;
 }
 
 /** Thème de la saison gardé pour toujours par ses participants (§26.3 ter). */

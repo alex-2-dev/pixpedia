@@ -17,3 +17,18 @@ export function rankOf(rating: number, ranks: readonly DuelRank[]): { key: strin
   const r = [...ranks].sort((a, b) => b.min - a.min).find((x) => rating >= x.min) ?? ranks[0]!;
   return { key: r.key, label: r.label };
 }
+
+/** Cote de départ d'une nouvelle saison : retour partiel vers le départ (§23.3). */
+export function softResetRating(previous: number | null, start: number, softReset: number): number {
+  return previous === null ? start : start + Math.round((previous - start) * softReset);
+}
+
+/** Récompense de fin de saison pour le meilleur rang atteint (`peak`), ou `null`. */
+export function duelSeasonReward<T extends { rank: string }>(
+  peak: number,
+  ranks: readonly DuelRank[],
+  rewards: readonly T[],
+): T | null {
+  const reached = rankOf(peak, ranks).key;
+  return rewards.find((r) => r.rank === reached) ?? null;
+}

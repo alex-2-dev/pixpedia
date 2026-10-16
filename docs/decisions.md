@@ -2,6 +2,16 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Propositions validées d'un bloc (« me va sur tes propositions »)
+
+- **Duel** : fatigue au tour 6 et limite à 24 tours (la moitié des duels se gagnent en vidant le deck adverse). Le tutoriel a ses règles figées (`TUTORIAL_RULES`) et enseigne la fatigue au tour 6.
+- **Coûts de duel** : `pnpm sim:duel --apply-costs 0.9` donne +1 de coût aux 10 % de cartes les plus fortes de chaque rareté (1 721 cartes en dev). Familles entre 45,8 et 52,8 %, sous le plafond de 53 %. Les corrections suivent les identifiants des cartes : à relancer à chaque nouvelle série, et à réajuster pendant la bêta.
+- **Saisons** : un pack de saison dès l'ouverture (S1 à 19 h n'attend plus minuit).
+- **Simulation de l'économie** : le régulier joue 5 jours sur 7. Il finit alors le set vers J69 (semaine 10) au lieu de la semaine 8 visée ; on ne touche pas aux réglages, l'équilibrage se fera pendant la bêta, et la case « simulation » du planificateur le signalera d'ici là.
+- **Dates** : S1 le 08/01/2027 à 19 h, S2 le 09/04/2027 ; S0 : fin des packs le 01/01/2027 à 19 h, fin le 08/01/2027.
+- **Saisons de combat** : retour partiel des cotes en début de saison (`duel.ranking.softReset`, à mi-chemin du départ), placement contre des bots une seule fois par compte ; en fin de saison, cosmétiques selon le meilleur rang atteint (`duel.ranking.seasonRewards` : badge dès Argent, cadre dès Or, dos de carte et titre en Diamant et Légende).
+- **Pack de combat** : visuel rouge sang à l'ouverture.
+
 ## 2026-10-16 — Saisons de combat = saisons du jeu (décision d'Alexis)
 
 - Les saisons de combat ont **le même rythme et le même thème** que les saisons du jeu : pas de calendrier ni de thème propres au combat. Seules les cartes changent d'habit : elles portent la **bordure de combat** (Édition Combat).

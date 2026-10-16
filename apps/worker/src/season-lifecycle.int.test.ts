@@ -298,4 +298,61 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
       server.close();
     }
   });
+
+  it('fin d’une saison de combat : cosmétiques du meilleur rang atteint, une seule fois', async () => {
+    await db.execute(sql`truncate seasons restart identity cascade`);
+    const settings = createSettings(db, 0);
+    const [s] = await db
+      .insert(seasons)
+      .values({
+        code: 'S3',
+        number: 3,
+        name: 'Boss Rush',
+        themeSlug: 'press-start',
+        startsAt: new Date('2027-07-16T00:00:00Z'),
+        playEndsAt: new Date('2027-10-08T00:00:00Z'),
+        endsAt: new Date('2027-10-15T00:00:00Z'),
+        status: 'transition',
+      })
+      .returning();
+    const made = await db
+      .insert(users)
+      .values(
+        [1, 2, 3, 4].map((i) => ({
+          username: `duelliste${i}`,
+          email: `duelliste${i}@test.fr`,
+          passwordHash: 'x',
+          countryCode: 'FR',
+          ageConfirmedAt: new Date('2026-09-01'),
+          createdAt: new Date('2026-09-01'),
+          emailVerifiedAt: new Date('2026-09-01'),
+        })) as never,
+      )
+      .returning({ id: users.id });
+    const [legend, gold, bronze, newbie] = made.map((u) => u.id);
+    await db.execute(sql`
+      insert into duel_ratings (user_id, season_key, rating, peak, games) values
+        (${legend}, ${s!.id}, 1700, 1850, 40), (${gold}, ${s!.id}, 1260, 1300, 12),
+        (${bronze}, ${s!.id}, 950, 1010, 9), (${newbie}, ${s!.id}, 1900, 1900, 3)
+    `);
+    await runSeasonLifecycle(db, settings, new Date('2027-10-16T00:00:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    const { rows } = await db.execute<{ user_id: number; cosmetic_ref: string }>(sql`
+      select user_id, cosmetic_ref from user_cosmetics where season_id = ${s!.id} order by cosmetic_ref
+    `);
+    const of = (id: number) => rows.filter((r) => r.user_id === id).map((r) => r.cosmetic_ref);
+    expect(of(legend!)).toEqual([
+      'S3:duel:legend:badge',
+      'S3:duel:legend:cardBack',
+      'S3:duel:legend:frame',
+      'S3:title:Légende des duels S3',
+    ]);
+    expect(of(gold!)).toEqual(['S3:duel:gold:badge', 'S3:duel:gold:frame']);
+    // Bronze : pas de palier récompensé ; placement pas fini : rien.
+    expect(of(bronze!)).toEqual([]);
+    expect(of(newbie!)).toEqual([]);
+  });
 });

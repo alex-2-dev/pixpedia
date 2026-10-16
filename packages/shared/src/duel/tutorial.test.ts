@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newDuel, resolveTurn, type DuelEvent } from './engine';
-import { eloDelta, rankOf } from './ranking';
+import { duelSeasonReward, eloDelta, rankOf, softResetRating } from './ranking';
 import {
   TUTORIAL_BOT_CHOICES,
   TUTORIAL_DECKS,
@@ -64,5 +64,27 @@ describe('classement de duel', () => {
     ];
     expect(rankOf(900, ranks).key).toBe('bronze');
     expect(rankOf(1300, ranks).label).toBe('Or');
+  });
+});
+
+describe('saison de combat', () => {
+  const ranks = [
+    { key: 'bronze', label: 'Bronze', min: 0 },
+    { key: 'gold', label: 'Or', min: 1250 },
+    { key: 'legend', label: 'Légende', min: 1800 },
+  ];
+  it('retour partiel : à mi-chemin du départ, dans les deux sens', () => {
+    expect(softResetRating(null, 1000, 0.5)).toBe(1000);
+    expect(softResetRating(1400, 1000, 0.5)).toBe(1200);
+    expect(softResetRating(800, 1000, 0.5)).toBe(900);
+  });
+  it('récompense du meilleur rang atteint, rien sans palier récompensé', () => {
+    const rewards = [
+      { rank: 'gold', cosmetics: ['badge'], title: null },
+      { rank: 'legend', cosmetics: ['badge', 'frame'], title: 'Légende {season}' },
+    ];
+    expect(duelSeasonReward(1900, ranks, rewards)?.rank).toBe('legend');
+    expect(duelSeasonReward(1300, ranks, rewards)?.rank).toBe('gold');
+    expect(duelSeasonReward(1000, ranks, rewards)).toBeNull();
   });
 });
