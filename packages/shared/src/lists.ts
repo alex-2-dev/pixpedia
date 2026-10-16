@@ -205,8 +205,14 @@ export const preferencesSchema = z.object({
     .object(Object.fromEntries(LIST_KEYS.map((k) => [k, listSchema(k).optional()])))
     .partial(),
   sidebarCollapsed: z.boolean().optional(),
+  theme: z.string().optional(),
 });
 export type Preferences = {
   lists?: { [K in ListKey]?: ListState<K> };
   sidebarCollapsed?: boolean;
+  /**
+   * Thème d'interface (§26.3 ter) : `auto` (celui de la saison en cours, par défaut),
+   * `pixpedia` (thème d'origine) ou le slug d'un thème débloqué.
+   */
+  theme?: string;
 };

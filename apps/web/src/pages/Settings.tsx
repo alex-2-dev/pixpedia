@@ -1,8 +1,9 @@
 import { EmailVerificationBanner } from '../components/EmailVerification';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../api';
 import { useSession } from '../session';
+import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
 
 /** Suppression du compte (RGPD) : définitive, mot de passe et confirmation demandés. */
 function DeleteAccount() {
@@ -138,8 +139,67 @@ export function Settings() {
             {error}
           </p>
         )}
+        <ThemePicker />
       </section>
       <DeleteAccount />
     </>
+  );
+}
+
+/**
+ * Apparence (§26.3 ter) : thème de la saison en cours (par défaut), thème Pixpedia d'origine, ou
+ * un thème gardé d'une saison passée. Les thèmes non gagnés restent visibles, verrouillés.
+ */
+function ThemePicker() {
+  const [view, setView] = useState<ThemesView | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    api<ThemesView>('/themes').then(setView, () => setView(null));
+  }, []);
+  if (!view || !view.themes.length) return null;
+  const choose = async (theme: string) => {
+    const next = { ...view, preference: theme };
+    setView(next);
+    applyUiTheme(effectiveTheme(next));
+    setSaving(true);
+    try {
+      await api('/me/preferences', { method: 'PATCH', body: { theme } });
+    } finally {
+      setSaving(false);
+    }
+  };
+  const options = [
+    { value: 'auto', label: 'Thème de la saison en cours', disabled: false },
+    { value: 'pixpedia', label: 'Pixpedia (d’origine)', disabled: false },
+    ...view.themes.map((t) => ({
+      value: t.slug,
+      label:
+        t.unlocked || t.current
+          ? `${t.name}${t.seasonCode ? ` · ${t.seasonCode}` : ''}`
+          : `${t.name} · réservé aux participants`,
+      disabled: !t.unlocked && !t.current,
+    })),
+  ];
+  return (
+    <fieldset className="theme-picker" data-testid="theme-picker" disabled={saving}>
+      <legend>Apparence</legend>
+      {options.map((o) => (
+        <label key={o.value} className={`check${o.disabled ? ' is-locked' : ''}`}>
+          <input
+            type="radio"
+            name="ui-theme"
+            value={o.value}
+            checked={view.preference === o.value}
+            disabled={o.disabled}
+            onChange={() => void choose(o.value)}
+          />
+          {o.label}
+        </label>
+      ))}
+      <p className="muted small">
+        Les cartes ne changent jamais d’apparence. Le thème d’une saison reste à ceux qui y ont
+        participé (20 packs de saison et le palier 5 du passe).
+      </p>
+    </fieldset>
   );
 }

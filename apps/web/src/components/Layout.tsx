@@ -8,6 +8,7 @@ import { FeedbackButton } from './FeedbackButton';
 import { useFeature } from '../flags';
 import { useSession } from '../session';
 import { useScrollRestoration } from '../useScrollRestoration';
+import { useUiTheme } from '../uiTheme';
 
 const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/', label: 'Accueil', icon: 'navHome', end: true },
@@ -194,6 +195,8 @@ export function Layout() {
   const location = useLocation();
   const mode = useMode();
   useScrollRestoration();
+  // Thème d'interface de la saison (ou celui choisi dans le profil).
+  useUiTheme();
   const [tabletOpen, setTabletOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);

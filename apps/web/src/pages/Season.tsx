@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
-import { api, errorMessage, type PassReward, type SeasonCard, type SeasonView } from '../api';
+import {
+  api,
+  errorMessage,
+  type PassReward,
+  type SeasonCard,
+  type SeasonLeaderboard,
+  type SeasonRewards,
+  type SeasonView,
+} from '../api';
 import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
-import { Crt, PressStart, SeasonPackArt, seasonMention } from '../card/season';
+import { Crt, PressStart, SeasonEventCard, SeasonPackArt, seasonMention } from '../card/season';
 import { Silhouette } from '../card/Silhouette';
 import { Progress } from '../components/Progress';
 import { useCardWidth } from '../useCardWidth';
@@ -314,6 +322,8 @@ export function Season() {
         </Crt>
       </div>
 
+      {view.rewards && <SeasonRewardsPanel view={view} rewards={view.rewards} seal={seal} />}
+
       <h2 className="season-h2">Set {season.name}</h2>
       <Progress
         owned={view.set.owned}
@@ -367,6 +377,155 @@ export function Season() {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Récompenses de la saison (lot 3b, spec §26.3 bis) : paliers du set, packs collection,
+ * participation et carte de saison numérotée, classement des plus rapides à finir le set.
+ */
+function SeasonRewardsPanel({
+  view,
+  rewards,
+  seal,
+}: {
+  view: SeasonView;
+  rewards: SeasonRewards;
+  seal: { code: string; number: number; cards: number };
+}) {
+  const navigate = useNavigate();
+  const [board, setBoard] = useState<SeasonLeaderboard | null>(null);
+  useEffect(() => {
+    api<SeasonLeaderboard>('/season/leaderboard').then(setBoard, () => setBoard(null));
+  }, []);
+  const pct = view.set.total ? (view.set.owned / view.set.total) * 100 : 0;
+  const p = rewards.participation;
+  const openCollection = () => {
+    if (!rewards.collectionPackTypeId || rewards.collectionPacks < 1) return;
+    navigate('/ouverture', {
+      state: openPackState(rewards.collectionPackTypeId, {
+        count: Math.min(10, rewards.collectionPacks),
+      }),
+    });
+  };
+  return (
+    <section className="season-rewards" data-testid="season-rewards">
+      <h2 className="season-h2">Paliers du set</h2>
+      <div className="season-tiers-bar" role="img" aria-label={`Set à ${Math.floor(pct)} %`}>
+        <span className="season-tiers-bar__fill" style={{ width: `${Math.min(100, pct)}%` }} />
+        {rewards.tiers
+          .filter((t) => t.beforeWeek === null)
+          .map((t) => (
+            <span
+              key={t.key}
+              className={`season-tiers-bar__mark${t.claimed ? ' is-claimed' : ''}`}
+              style={{ left: `${t.percent}%` }}
+            />
+          ))}
+      </div>
+      <ul className="season-tier-list">
+        {rewards.tiers.map((t) => (
+          <li key={t.key} className={t.claimed ? 'is-claimed' : undefined} data-tier={t.key}>
+            <span className="season-glow season-xs">{t.label}</span>
+            <span className="season-dim season-xs">
+              {t.beforeWeek
+                ? `100 % avant la fin de la semaine ${t.beforeWeek}`
+                : `${t.percent} % du set`}
+            </span>
+            <span className="season-xs">
+              {t.collectionPacks
+                ? `${t.collectionPacks} pack${t.collectionPacks > 1 ? 's' : ''} collection`
+                : 'Fond de profil'}
+            </span>
+            <span className="season-amber season-xs">{t.claimed ? '✓ OBTENU' : ''}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="season-reward-grid">
+        <div className="season-box">
+          <h3 className="season-glow">PACKS COLLECTION</h3>
+          <p className="muted small">
+            5 cartes liées hors du set de saison, au moins une Combo. Gagnés avec les paliers et le
+            classement.
+          </p>
+          <p className="season-big" data-testid="collection-packs">
+            {rewards.collectionPacks} À OUVRIR
+          </p>
+          <button
+            type="button"
+            className="btn season-btn"
+            disabled={rewards.collectionPacks < 1 || !rewards.collectionPackTypeId}
+            onClick={openCollection}
+          >
+            Ouvrir
+          </button>
+        </div>
+
+        <div className="season-box">
+          <h3 className="season-glow">CARTE DE SAISON</h3>
+          {p.number !== null ? (
+            <>
+              <SeasonEventCard season={seal} participant={p.number} width={180} />
+              <p className="muted small">
+                Participant n° {p.number}. Touche la carte pour la retourner.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="muted small">
+                Donnée à chaque participant, numérotée dans l’ordre d’arrivée, avec le thème
+                d’interface de la saison gardé pour toujours.
+              </p>
+              <p className="season-xs">
+                Packs de saison {Math.min(p.packsOpened, p.rule.seasonPacks)} / {p.rule.seasonPacks}
+              </p>
+              <Progress
+                owned={Math.min(p.packsOpened, p.rule.seasonPacks)}
+                total={p.rule.seasonPacks}
+              />
+              <p className="season-xs">
+                Palier du passe {Math.min(p.passTier, p.rule.passTier)} / {p.rule.passTier}
+              </p>
+              <Progress owned={Math.min(p.passTier, p.rule.passTier)} total={p.rule.passTier} />
+            </>
+          )}
+        </div>
+      </div>
+
+      <h2 className="season-h2">Classement des plus rapides</h2>
+      <p className="muted small">
+        Classé à la seconde près sur la dernière carte du set ; égalité départagée par le passe,
+        puis l’ancienneté du compte. Comptes créés avant la saison et email vérifié.
+      </p>
+      {board?.me && (
+        <p className="season-amber px-label" data-testid="my-rank">
+          Ton rang : {board.me.rank}
+          {board.me.rank === 1 ? 'er' : 'e'} sur {board.finishers}
+        </p>
+      )}
+      {board && board.top.length ? (
+        <ol className="season-board" data-testid="season-board">
+          {board.top.map((e) => (
+            <li key={e.rank}>
+              <span className="season-board__rank">{e.rank}</span>
+              <span className="season-board__name">{e.username}</span>
+              <span className="season-dim season-xs">
+                {new Date(e.completedAt).toLocaleString('fr-FR', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="muted small">Personne n’a encore fini le set.</p>
+      )}
     </section>
   );
 }

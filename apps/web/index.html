@@ -13,6 +13,13 @@
       href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@500;700&family=Silkscreen&display=swap"
     />
     <title>Pixpedia</title>
+    <script>
+      // Thème d'interface de saison posé avant le premier affichage (pas de flash).
+      try {
+        var t = localStorage.getItem('pixpedia:ui-theme');
+        if (t && /^[a-z0-9-]{1,40}$/.test(t)) document.documentElement.dataset.uiTheme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

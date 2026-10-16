@@ -85,6 +85,11 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   doublon ⇒ jetons, jamais recyclés). XP du passe : `addSeasonXp` dans la transaction de l'action. Création :
   `pnpm worker:season create|list|delete`. Front : `apps/web/src/card/season.tsx` (Édition Saison, dos BIOS, pack),
   page `/saison`.
+- **Récompenses de saison** (lot 3b, `FEATURE_SEASON_REWARDS`) : paliers du set via `afterSeasonCard` (révélation,
+  fabrication), participation via `checkParticipation` (dans `addSeasonXp`), pack collection (`openCollectionPack`),
+  classement `seasonLeaderboard` ; fin de saison par le job `season-lifecycle`, récompenses de classement versées après
+  vérification (`pnpm worker:season awards S0 --grant`). Thème d'interface : `data-ui-theme` sur `<html>` (jamais sur
+  les cartes ni l'ouverture), fichiers `apps/web/src/themes/*.css`, `useUiTheme`.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

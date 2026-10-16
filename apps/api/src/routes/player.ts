@@ -73,7 +73,16 @@ const pageQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
 const listParams = z.object({ list: z.enum(LIST_KEYS as [ListKey, ...ListKey[]]) });
-const interfacePreferencesSchema = z.object({ sidebarCollapsed: z.boolean() }).strict();
+const interfacePreferencesSchema = z
+  .object({
+    sidebarCollapsed: z.boolean().optional(),
+    theme: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .optional(),
+  })
+  .strict()
+  .refine((p) => Object.keys(p).length > 0, 'Rien à enregistrer');
 const revealSchema = z.object({ index: z.number().int().min(0).max(99) });
 
 export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, opts) => {

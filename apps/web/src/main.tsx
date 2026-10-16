@@ -25,6 +25,7 @@ import { FlagsProvider } from './flags';
 import { PackClockProvider } from './packClock';
 import { SessionProvider, useSession } from './session';
 import './styles.css';
+import './themes/press-start.css';
 
 /** Routes réservées aux joueurs connectés. */
 function Private({ children }: { children: React.ReactElement }) {

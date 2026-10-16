@@ -1,0 +1,42 @@
+/*
+ * Thème d'interface PRESS START (saisons S0 et S1, spec §26.3 ter et §26.3 quater) : fond CRT
+ * noir, vert phosphore et ambre, scanlines discrètes. Il remplace les jetons de la DA dans
+ * l'interface, jamais dans les cartes (recto, dos, raretés, finitions restent identiques).
+ * Contraste vérifié : texte #E8F5E8 sur #050A06 = 18,1:1, #9FB89F sur #050A06 = 9,3:1 (AA).
+ */
+:root[data-ui-theme='press-start'] {
+  --ink: #050a06;
+  --stone: #0b140d;
+  --shadow: #1b3a22;
+  --parch: #e8f5e8;
+  --ash: #9fb89f;
+  --rune: #39ff6a;
+  --hard: #020402;
+}
+:root[data-ui-theme='press-start'] body {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 80% 60% at 50% 0%, #0b2410, #050a06 70%);
+  background-attachment: fixed;
+}
+:root[data-ui-theme='press-start'] h1,
+:root[data-ui-theme='press-start'] h2 {
+  color: #e8f5e8;
+  text-shadow: 0 0 10px rgba(57, 255, 106, 0.35);
+}
+:root[data-ui-theme='press-start'] .btn {
+  box-shadow: 0 0 8px rgba(57, 255, 106, 0.45);
+}
+/* Les cartes et leurs écrans gardent la DA Pixpedia, quel que soit le thème. */
+:root[data-ui-theme] .pxcard-box,
+:root[data-ui-theme] .season-event-card,
+:root[data-ui-theme] .op-screen,
+:root[data-ui-theme] .dp-stage {
+  --ink: #120e1a;
+  --stone: #1e1828;
+  --shadow: #2e2639;
+  --parch: #eadfc8;
+  --ash: #a79db3;
+  --rune: #4fe3d1;
+  --hard: #0a0710;
+}

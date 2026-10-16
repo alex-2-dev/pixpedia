@@ -2,6 +2,17 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Lot 3b : récompenses de saison
+
+- Derrière **`FEATURE_SEASON_REWARDS`** (le moteur reste sous `FEATURE_SEASONS`). Tous les réglages dans `economy_config` : `seasonSet.tiers`, `collectionPack`, `season.topRewards`, `season.percentRanks`, `season.participation`. Règles pures dans shared `season-rewards.ts`.
+- **Paliers du set** (Bronze 50 %, Argent 80 %, Or 100 %, Or rapide avant la fin de la semaine 8) : versés dans la transaction de la carte qui les franchit (révélation ou fabrication), une fois chacun (`season_tier_claims`) : packs collection, cosmétiques (`user_cosmetics`), titre (texte gardé dans la référence).
+- **Pack collection** : type `collection` (migration 0035), ouvert par `/packs/open` sur les packs gagnés (`user_seasons.collection_packs`, même après la saison) : 5 cartes du pool du pack de base (jeux connus), jamais du set de la saison qui l'a donné, la dernière au moins Combo, toutes liées. Le thème PRESS START étant un « best of » de toutes les époques, le pack prend tout le catalogue connu hors du set.
+- **Participation** (20 packs de saison et palier 5) : numéro dans l'ordre d'arrivée (verrou par saison) et carte de saison donnée tout de suite (S0 « Testeur de la première heure », S1 « Pionnier PRESS START », maquette section 3), liée et jamais fabricable.
+- **Classement** en direct (`/season/leaderboard`) : heure exacte, puis passe, puis ancienneté ; comptes créés avant la saison, email vérifié, pas sanctionnés (`users.sanctioned_at`, nouveau). Récompenses du top 100 (Légende, Top 100, carte Holo numérotée) et des rangs en % des participants **calculées** à la fin des packs par le job `season-lifecycle`, **versées** après vérification à la main : `pnpm worker:season awards S0 [--grant]`.
+- **Thème d'interface** PRESS START (`ui_themes`, `user_ui_themes`) : activé pour tous pendant la saison, choix dans Profil → Apparence (saison en cours, Pixpedia, thèmes gardés), gardé pour toujours par les participants à la fin de la saison. Variables CSS dans `apps/web/src/themes/press-start.css` (quelques Ko, livré avec l'appli plutôt que servi à part), posé avant le premier affichage par `index.html` (`data-ui-theme`). Les cartes et l'ouverture gardent la DA Pixpedia. Contraste AA vérifié à la main.
+- Une saison sans date de fin (S0) reste en cours : pas de classement final tant que sa fin n'est pas fixée (`worker:season end`).
+- Reste pour plus tard : la conversion des jetons restants en fin de saison (`seasonTokens.endConversionMax`), le set permanent « Cartes de saison », l'affichage des titres et cadres sur un profil public (lot 5).
+
 ## 2026-10-16 — Classeur : éditions compact / complet, version Saison, plaque Boss final, recherche
 
 - **Classeur et cartes possédées d'un set** : modes Compact (par défaut, une vignette par jeu, édition choisie ou meilleure, flèches ‹ › / points / ← → / balayage) et Complet (une vignette par édition, ordre fixe). Règles pures dans shared `editions-view.ts` ; choix par jeu dans `user_card_display` (migration 0034, `PUT /collection/display/:gameId`) ; mode dans l'URL et le profil (`view`). Les exemplaires d'une même édition sont regroupés : deux Arène d'événements différents font une vignette Arène. Le compteur de collection compte des jeux.

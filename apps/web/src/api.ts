@@ -384,6 +384,8 @@ export interface SeasonView {
   pixels: { balance: number; packCost: number; weeklyLimit: number; boughtThisWeek: number };
   packsOpened: number;
   hofGuarantee: { every: number; sinceLast: number };
+  /** Lot 3b (`FEATURE_SEASON_REWARDS`), `null` sinon. */
+  rewards: SeasonRewards | null;
 }
 
 export interface SeasonCard {
@@ -391,4 +393,33 @@ export interface SeasonCard {
   owned: boolean;
   craftCost: number;
   card: CardView & { discovered: boolean };
+}
+
+/** Récompenses de saison (lot 3b) affichées sur la page Saison. */
+export interface SeasonRewards {
+  tiers: {
+    key: string;
+    label: string;
+    percent: number;
+    beforeWeek: number | null;
+    collectionPacks: number;
+    claimed: boolean;
+  }[];
+  collectionPacks: number;
+  collectionPackTypeId: number | null;
+  participation: {
+    packsOpened: number;
+    passTier: number;
+    rule: { seasonPacks: number; passTier: number };
+    number: number | null;
+  };
+  leaderboard: { finishers: number; participants: number; myRank: number | null };
+}
+
+export interface SeasonLeaderboard {
+  code: string;
+  finishers: number;
+  participants: number;
+  top: { rank: number; username: string; completedAt: string; passTier: number }[];
+  me: { rank: number; completedAt: string } | null;
 }

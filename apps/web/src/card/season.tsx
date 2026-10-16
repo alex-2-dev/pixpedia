@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Px } from './pixel';
 import type { SeasonSeal } from './types';
 
@@ -363,5 +363,313 @@ export function SeasonPackArt({ season, width = 210 }: { season: SeasonSeal; wid
         />
       </div>
     </div>
+  );
+}
+
+/** Textes de la carte de saison : la bêta (S0) et les saisons suivantes (S1 et après). */
+function seasonCardText(n: number) {
+  return n === 0
+    ? {
+        header: 'SAISON 0 · BÊTA FERMÉE',
+        lines: [
+          '> BETA_ACCESS ........ GRANTED',
+          '> BUGS_TROUVÉS ....... ∞',
+          '> STATUT ............. PIONNIER',
+        ],
+        title: ['TESTEUR DE LA', 'PREMIÈRE HEURE'],
+        tag: 'TESTEUR',
+        note: ['DONNÉE AUX TESTEURS DE LA BÊTA', 'NE SERA PLUS JAMAIS DISTRIBUÉE'],
+        back: 'BÊTA',
+      }
+    : {
+        header: `SAISON ${n} · LANCEMENT`,
+        lines: [
+          '> PLAYER_1 ............ READY',
+          `> SAISON ............. ${String(n).padStart(2, '0')}`,
+          '> INSERT COIN ......... FREE',
+        ],
+        title: ['PIONNIER', 'PRESS START'],
+        tag: 'PARTICIPANT',
+        note: ['DONNÉE AUX JOUEURS', `QUI ONT PARTICIPÉ À LA SAISON ${n}`],
+        back: 'LANCEMENT',
+      };
+}
+
+/**
+ * Carte de saison (spec §26.3 bis, maquette section 3) : donnée aux participants, numérotée dans
+ * l'ordre de participation, liée et jamais fabricable. Terminal CRT au recto, écran de saison
+ * au dos. `holo` : version Holo numérotée du top 100 (« #3 / 100 »).
+ */
+export function SeasonEventCard({
+  season,
+  participant,
+  holo,
+  width = 240,
+}: {
+  season: Pick<SeasonSeal, 'code' | 'number'>;
+  participant: number;
+  holo?: number | null;
+  width?: number;
+}) {
+  const [back, setBack] = useState(false);
+  const t = seasonCardText(season.number);
+  const line: CSSProperties = {
+    ...SILK,
+    fontSize: 6.5,
+    color: GREEN,
+    textShadow: `0 0 4px ${GREEN}`,
+    lineHeight: 1.8,
+    whiteSpace: 'nowrap',
+  };
+  const scale = width / 240;
+  return (
+    <button
+      type="button"
+      className="season-event-card"
+      data-testid="season-event-card"
+      aria-label={`Carte de saison ${season.code}, n° ${participant}${back ? ', dos' : ''}`}
+      onClick={() => setBack((b) => !b)}
+      style={{ width, height: width * 1.4 }}
+    >
+      <div
+        style={{
+          width: 240,
+          height: 336,
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+          position: 'relative',
+        }}
+      >
+        {!back ? (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              filter:
+                'drop-shadow(3px 3px 0 rgba(0,0,0,.5)) drop-shadow(0 0 20px rgba(57,255,106,.4)) drop-shadow(0 20px 26px rgba(0,0,0,.5))',
+            }}
+          >
+            <div
+              className={holo ? 'c-holo' : undefined}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: 12,
+                background: holo ? 'var(--holo)' : FRAME,
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                inset: 5,
+                borderRadius: 8,
+                background: 'linear-gradient(180deg,#0A140B,#050805)',
+                padding: 8,
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                textAlign: 'left',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  margin: '-8px -8px 0',
+                  padding: '5px 8px',
+                  borderRadius: '8px 8px 0 0',
+                  background: '#030803',
+                  borderBottom: `1px solid ${GREEN}`,
+                }}
+              >
+                <span
+                  style={{
+                    ...SILK,
+                    fontSize: 8,
+                    color: GREEN,
+                    letterSpacing: 1,
+                    textShadow: glow(GREEN),
+                  }}
+                >
+                  PRESS START
+                </span>
+                <span style={{ ...SILK, fontSize: 7, color: AMBER }}>{t.header}</span>
+              </div>
+              <Crt style={{ height: 150 }}>
+                <div style={{ position: 'absolute', left: 10, top: 8 }}>
+                  {t.lines.map((l) => (
+                    <div key={l} style={line}>
+                      {l}
+                    </div>
+                  ))}
+                </div>
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 12,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    filter: `drop-shadow(0 0 8px ${GREEN})`,
+                  }}
+                >
+                  <Px name={season.number === 0 ? 'bug' : 'pad'} color={GREEN} scale={6} />
+                </div>
+                <span
+                  className="ps-blink"
+                  style={{
+                    position: 'absolute',
+                    right: 8,
+                    bottom: 6,
+                    ...SILK,
+                    fontSize: 9,
+                    color: GREEN,
+                  }}
+                >
+                  █
+                </span>
+              </Crt>
+              <div style={{ textAlign: 'center', lineHeight: 1.05 }}>
+                <div
+                  style={{
+                    fontFamily: 'Cinzel, serif',
+                    fontWeight: 700,
+                    fontSize: 15,
+                    letterSpacing: 2,
+                    color: '#E8F5E8',
+                  }}
+                >
+                  {t.title[0]}
+                </div>
+                <div
+                  style={{
+                    fontFamily: 'Cinzel, serif',
+                    fontWeight: 700,
+                    fontSize: 15,
+                    letterSpacing: 2,
+                    color: GREEN,
+                    textShadow: `0 0 8px ${GREEN}88`,
+                  }}
+                >
+                  {t.title[1]}
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <span
+                  style={{
+                    ...SILK,
+                    fontSize: 8,
+                    color: AMBER,
+                    letterSpacing: 1,
+                    textShadow: glow(AMBER),
+                  }}
+                >
+                  {holo ? `TOP 100 · #${holo} / 100` : t.tag}
+                </span>
+              </div>
+              <div
+                style={{
+                  ...SILK,
+                  fontSize: 6.5,
+                  color: '#9FB89F',
+                  textAlign: 'center',
+                  lineHeight: 1.6,
+                }}
+              >
+                {t.note[0]}
+                <br />
+                {t.note[1]}
+              </div>
+              <div style={{ flexGrow: 1 }} />
+              <div
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+              >
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    background: '#030803',
+                    border: `1px solid ${AMBER}`,
+                    borderRadius: 3,
+                    padding: '2px 6px',
+                  }}
+                >
+                  <Px name="lock" color={AMBER} scale={2} />
+                  <span style={{ ...SILK, fontSize: 7, color: AMBER }}>LIÉE · NON FABRICABLE</span>
+                </div>
+                <span
+                  style={{ ...SILK, fontSize: 9, color: '#E8F5E8' }}
+                  data-testid="season-card-number"
+                >
+                  #{String(participant).padStart(4, '0')}
+                </span>
+              </div>
+              <div
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+              >
+                <span style={{ ...SILK, fontSize: 7, color: '#9FB89F' }}>#{season.code}-EV</span>
+                <SeasonWordmark fs={7} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              borderRadius: 14,
+              background: FRAME,
+              boxShadow: '3px 3px 0 rgba(0,0,0,.5),0 22px 34px rgba(0,0,0,.55)',
+            }}
+          >
+            <div style={{ position: 'absolute', inset: 4 }}>
+              <Crt style={{ height: 328, borderRadius: 11 }}>
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 12,
+                  }}
+                >
+                  <span
+                    style={{
+                      ...SILK,
+                      fontSize: 64,
+                      color: GREEN,
+                      letterSpacing: 2,
+                      textShadow: glow(GREEN),
+                    }}
+                  >
+                    {season.code}
+                  </span>
+                  <SeasonWordmark fs={16} />
+                  <div style={{ border: `1px solid ${AMBER}`, padding: '3px 8px' }}>
+                    <span
+                      style={{
+                        ...SILK,
+                        fontSize: 8,
+                        color: AMBER,
+                        letterSpacing: 1,
+                        textShadow: glow(AMBER),
+                      }}
+                    >
+                      {t.back}
+                    </span>
+                  </div>
+                </div>
+              </Crt>
+            </div>
+          </div>
+        )}
+      </div>
+    </button>
   );
 }

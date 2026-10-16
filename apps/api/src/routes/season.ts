@@ -168,6 +168,49 @@ export const seasonRoutes: FastifyPluginAsync<{
     };
   };
 
+  /**
+   * Thèmes d'interface (§26.3 ter) : celui de la saison en cours (activé pour tous, lot 3b
+   * ouvert), ceux que le joueur a gardés après ses saisons, et son choix (`auto` par défaut).
+   * Public : un visiteur voit aussi le thème de la saison.
+   */
+  app.get('/themes', async (req) => {
+    const ctx = await seasonContext(db, settings, now());
+    const userId = req.user?.id ?? 0;
+    const { rows } = await db.execute<{
+      slug: string;
+      name: string;
+      code: string | null;
+      season_id: number | null;
+      unlocked: boolean;
+    }>(sql`
+      select t.slug, t.name, s.code, t.season_id,
+             exists (select 1 from user_ui_themes u where u.user_id = ${userId} and u.theme_slug = t.slug) as unlocked
+      from ui_themes t left join seasons s on s.id = t.season_id
+      order by s.number nulls last
+    `);
+    const current =
+      ctx?.rewards && ctx.playing
+        ? (rows.find((r) => r.season_id === ctx.season.id)?.slug ?? null)
+        : null;
+    const { rows: pref } = userId
+      ? await db.execute<{ theme: string | null }>(
+          sql`select preferences->>'theme' as theme from users where id = ${userId}`,
+        )
+      : { rows: [] };
+    const preference = pref[0]?.theme ?? null;
+    return {
+      current,
+      preference: preference ?? 'auto',
+      themes: rows.map((r) => ({
+        slug: r.slug,
+        name: r.name,
+        seasonCode: r.code,
+        unlocked: r.unlocked,
+        current: r.slug === current,
+      })),
+    };
+  });
+
   /** Classement en direct : le top 100 et le rang du joueur s'il a fini le set. */
   app.get('/season/leaderboard', { preHandler: guard }, async (req, reply) => {
     const ctx = await seasonContext(db, settings, now());

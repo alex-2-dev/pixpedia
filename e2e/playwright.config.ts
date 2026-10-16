@@ -40,7 +40,7 @@ export default defineConfig({
     // Calques des cartes et sens de rotation : vérifiés aussi sur WebKit (Safari).
     {
       name: 'cards-webkit',
-      testMatch: /(card-layers|search|collection-views|season-version)\.spec\.ts/,
+      testMatch: /(card-layers|search|collection-views|season-version|season-rewards)\.spec\.ts/,
       use: { ...devices['iPhone 13'], browserName: 'webkit' },
     },
     {
