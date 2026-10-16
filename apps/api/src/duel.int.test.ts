@@ -239,7 +239,12 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     expect(await tickDuels(db, settings, now)).toEqual([duelId]);
     const v = (await call(a.cookie, 'GET', `/duels/${duelId}`)).json();
     expect(v.view.turn).toBe(2);
-    expect(v.view.me.field.position).toBe('defense');
+    // Choix par défaut : la carte la moins chère, posée en défense (le bot peut l'avoir détruite
+    // dans le même tour : on lit les événements, pas le terrain).
+    expect(v.last.events).toContainEqual({ type: 'position', side: 0, position: 'defense' });
+    expect(
+      v.last.events.some((e: { type: string; side?: number }) => e.type === 'pose' && e.side === 0),
+    ).toBe(true);
   });
 
   it('classé entre deux joueurs : Elo, pack de combat plafonné, déconnexion', async () => {
