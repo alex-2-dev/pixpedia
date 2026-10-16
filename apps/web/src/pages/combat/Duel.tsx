@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { DuelEvent, DuelUnit, Position } from '@pixpedia/shared';
 import { api, errorMessage } from '../../api';
-import { CombatPackArt } from '../../card/combat';
+import { CombatPackArt, ShieldIcon, SwordsIcon } from '../../card/combat';
+import { toCardData } from '../../card/adapt';
+import { Card } from '../../card/Card';
 import { openPackState } from '../OpenPack';
 import { DuelTile } from './DuelTile';
 import type { DuelCardView, DuelGame, DuelHub } from './types';
@@ -72,7 +74,11 @@ export function Duel() {
   const [play, setPlay] = useState<number | null>(null);
   const [position, setPosition] = useState<Position>('attack');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ turn: number; lines: string[] } | null>(null);
+  const [result, setResult] = useState<{
+    turn: number;
+    lines: string[];
+    events: DuelEvent[];
+  } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [rulesOpen, setRulesOpen] = useState(false);
   // Étape du tutoriel dans le tour en cours (repart à 0 à chaque tour).
@@ -87,7 +93,11 @@ export function Duel() {
           // Nouveau tour résolu : on montre son résultat pendant l'animation.
           if (g.last && g.last.turn > shownTurn.current) {
             if (shownTurn.current > 0 || g.view.turn > 1) {
-              setResult({ turn: g.last.turn, lines: describeEvents(g.last.events, g.side) });
+              setResult({
+                turn: g.last.turn,
+                lines: describeEvents(g.last.events, g.side),
+                events: g.last.events,
+              });
             }
             shownTurn.current = g.last.turn;
             setPlay(null);
@@ -240,32 +250,76 @@ export function Duel() {
     );
   }
 
-  const fieldTile = (f: DuelGame['view']['me']['field'], mine: boolean) =>
-    f ? (
-      <div className={`duel-slot is-${f.position}`} data-testid={mine ? 'my-field' : 'their-field'}>
-        <DuelTile
-          card={f.unit.card}
-          name={card(f.unit)?.name ?? '?'}
-          cover={card(f.unit)?.coverUrl}
-          hp={f.unit.hp}
-          size="field"
+  // Retour des coups pendant l'animation du résultat : dégâts reçus par côté, cartes détruites.
+  const other = (side: 0 | 1): 0 | 1 => (side === 0 ? 1 : 0);
+  const taken = (side: 0 | 1) =>
+    result?.events.reduce(
+      (n, e) => (e.type === 'hit' && other(e.from) === side ? n + e.damage : n),
+      0,
+    ) ?? 0;
+  // Cartes en jeu : plus petites sur mobile, pour que l'arène tienne à l'écran.
+  const fieldW = Math.min(150, Math.round(window.innerWidth * 0.28));
+  const fieldCard = (f: DuelGame['view']['me']['field'], side: 0 | 1, mine: boolean) => {
+    const hit = taken(side);
+    return f ? (
+      <div
+        className={`duel-slot is-${f.position}${hit ? ' is-hit' : ''}`}
+        data-testid={mine ? 'my-field' : 'their-field'}
+        key={`${f.unit.uid}-${result?.turn ?? 0}`}
+      >
+        <Card
+          data={toCardData({ ...card(f.unit)!, isNew: false })}
+          width={fieldW}
+          tilt={false}
+          onActivate={() => undefined}
         />
-        <span className="duel-pos px-label">
-          {f.position === 'attack' ? '⚔ Attaque' : '🛡 Défense'}
+        <span className="duel-hp" title={`PV ${f.unit.hp} / ${f.unit.card.hp}`}>
+          <span
+            className="duel-hp-bar"
+            style={{ width: `${Math.max(0, (f.unit.hp / f.unit.card.hp) * 100)}%` }}
+          />
+          <span className="px-label">
+            PV {f.unit.hp} / {f.unit.card.hp}
+          </span>
         </span>
+        <span className={`duel-pos-chip is-${f.position}`}>
+          {f.position === 'attack' ? (
+            <SwordsIcon size={12} color="currentColor" />
+          ) : (
+            <ShieldIcon size={12} color="currentColor" />
+          )}
+          <span className="px-label">{f.position === 'attack' ? 'Attaque' : 'Défense'}</span>
+        </span>
+        {hit > 0 && (
+          <span className="duel-dmg" aria-hidden="true">
+            −{hit}
+          </span>
+        )}
       </div>
     ) : (
-      <div className="duel-slot is-empty" data-testid={mine ? 'my-field' : 'their-field'}>
+      <div
+        className={`duel-slot is-empty${hit ? ' is-hit' : ''}`}
+        data-testid={mine ? 'my-field' : 'their-field'}
+        style={{ width: fieldW, height: Math.round(fieldW * 1.4) }}
+      >
         <span className="px-label muted">{mine ? 'Pose une carte' : 'Pas de carte'}</span>
       </div>
     );
+  };
+  const pips = (energy: number) => (
+    <span className="duel-pips" aria-label={`${energy} énergie`}>
+      {Array.from({ length: hub?.rules.energyMax ?? 10 }, (_, i) => (
+        <span key={i} className={i < energy ? 'is-on' : undefined} />
+      ))}
+    </span>
+  );
 
   return (
     <section className="duel" data-testid="duel">
       <header className="duel-bar">
-        <span className="px-label">
-          {tutorial ? 'Tutoriel' : game.mode === 'ranked' ? 'Classé' : 'Entraînement'} · tour{' '}
-          {view.turn}
+        <span className="px-label duel-mode">
+          {tutorial ? 'Tutoriel' : game.mode === 'ranked' ? 'Duel classé' : 'Entraînement'}
+          <span className="duel-turn">Tour {view.turn}</span>
         </span>
         <span className="duel-bar-actions">
           <button
@@ -288,78 +342,105 @@ export function Duel() {
         </span>
       </header>
 
-      <div className="duel-side duel-them" data-testid="their-side">
-        <span className="duel-who">
-          <strong>{game.opponent ?? 'Bot'}</strong>
-          <span className="px-label muted">
-            {them.left} cartes · {them.hand} en main · ⚡{them.energy}
-          </span>
-          {game.opponentLocked && <span className="px-label duel-ready">a choisi</span>}
-        </span>
-        {fieldTile(them.field, false)}
-      </div>
-
-      <div className="duel-center" data-tuto={step?.highlight === 'result' ? 'hl' : undefined}>
-        {result ? (
-          <ul className="duel-result" data-testid="duel-result" aria-live="polite">
-            {result.lines.length ? (
-              result.lines.map((l, i) => <li key={i}>{l}</li>)
-            ) : (
-              <li>Les cartes sont posées.</li>
-            )}
-          </ul>
-        ) : left !== null ? (
-          <div className="duel-timer" role="timer" aria-label={`${left} secondes`}>
-            <span
-              className="duel-timer-bar"
-              style={{ width: `${Math.min(100, (left / (hub?.rules.poseSeconds ?? 10)) * 100)}%` }}
-            />
-            <span className="px-label">
-              {game.myChoiceLocked ? 'En attente de l’adversaire…' : `${left} s`}
+      <div className="duel-arena">
+        <div className="duel-side duel-them" data-testid="their-side">
+          <div className="duel-plate">
+            <span className="duel-avatar" aria-hidden="true">
+              {(game.opponent ?? 'B').slice(0, 1).toUpperCase()}
             </span>
+            <span className="duel-plate-text">
+              <strong>{game.opponent ?? 'Bot'}</strong>
+              <span className="px-label muted">
+                {them.left} cartes · {them.hand} en main
+              </span>
+            </span>
+            {pips(them.energy)}
+            {game.opponentLocked && <span className="px-label duel-ready">Prêt</span>}
           </div>
-        ) : (
-          <span className="px-label muted">Prends ton temps.</span>
-        )}
-        {tip && <p className="duel-tip px-label">💡 {tip}</p>}
+          {fieldCard(them.field, other(game.side), false)}
+        </div>
+
+        <div className="duel-center" data-tuto={step?.highlight === 'result' ? 'hl' : undefined}>
+          <span className="duel-vs" aria-hidden="true">
+            VS
+          </span>
+          {result ? (
+            <ul className="duel-result" data-testid="duel-result" aria-live="polite">
+              {result.lines.length ? (
+                result.lines.map((l, i) => <li key={i}>{l}</li>)
+              ) : (
+                <li>Les cartes sont posées.</li>
+              )}
+            </ul>
+          ) : left !== null ? (
+            <div className="duel-timer" role="timer" aria-label={`${left} secondes`}>
+              <span className="duel-timer-segs" aria-hidden="true">
+                {Array.from({ length: hub?.rules.poseSeconds ?? 10 }, (_, i) => (
+                  <span
+                    key={i}
+                    className={i < left ? (left <= 3 ? 'is-on is-low' : 'is-on') : undefined}
+                  />
+                ))}
+              </span>
+              <span className="px-label">
+                {game.myChoiceLocked ? 'En attente de l’adversaire…' : `${left} s pour choisir`}
+              </span>
+            </div>
+          ) : (
+            <span className="px-label muted">Prends ton temps.</span>
+          )}
+          {tip && <p className="duel-tip px-label">{tip}</p>}
+        </div>
+
+        <div className="duel-side duel-me" data-testid="my-side">
+          <div
+            data-tuto={
+              step?.highlight === 'field' || (step?.highlight === 'stats' && me.field)
+                ? 'hl'
+                : undefined
+            }
+          >
+            {fieldCard(me.field, game.side, true)}
+          </div>
+          <div
+            className="duel-position"
+            role="radiogroup"
+            aria-label="Position"
+            data-tuto={step?.highlight === 'position' ? 'hl' : undefined}
+          >
+            {(['attack', 'defense'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={position === p}
+                className={`duel-pos-btn is-${p}${position === p ? ' is-on' : ''}`}
+                disabled={game.myChoiceLocked}
+                onClick={() => setPosition(p)}
+                data-testid={`pos-${p}`}
+              >
+                {p === 'attack' ? (
+                  <SwordsIcon size={14} color="currentColor" />
+                ) : (
+                  <ShieldIcon size={14} color="currentColor" />
+                )}
+                {p === 'attack' ? 'Attaque' : 'Défense'}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="duel-side duel-me" data-testid="my-side">
-        <div
-          data-tuto={
-            step?.highlight === 'field' || (step?.highlight === 'stats' && me.field)
-              ? 'hl'
-              : undefined
-          }
-        >
-          {fieldTile(me.field, true)}
-        </div>
-        <div
-          className="duel-position"
-          role="radiogroup"
-          aria-label="Position"
-          data-tuto={step?.highlight === 'position' ? 'hl' : undefined}
-        >
-          {(['attack', 'defense'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              role="radio"
-              aria-checked={position === p}
-              className={`duel-pos-btn${position === p ? ' is-on' : ''}`}
-              disabled={game.myChoiceLocked}
-              onClick={() => setPosition(p)}
-              data-testid={`pos-${p}`}
-            >
-              {p === 'attack' ? '⚔ Attaque' : '🛡 Défense'}
-            </button>
-          ))}
-        </div>
+      <div className="duel-dock">
         <div className="duel-me-info">
-          <span className="px-label" data-tuto={step?.highlight === 'energy' ? 'hl' : undefined}>
-            ⚡ {me.energy} énergie
+          <span className="duel-energy" data-tuto={step?.highlight === 'energy' ? 'hl' : undefined}>
+            <span className="px-label">Énergie {me.energy}</span>
+            {pips(me.energy)}
           </span>
-          <span className="px-label" data-tuto={step?.highlight === 'deck' ? 'hl' : undefined}>
+          <span
+            className="px-label duel-deckinfo"
+            data-tuto={step?.highlight === 'deck' ? 'hl' : undefined}
+          >
             {me.left} cartes restantes · {me.deck} dans le deck
           </span>
         </div>
@@ -400,7 +481,11 @@ export function Duel() {
           onClick={() => void submit()}
           data-testid="duel-submit"
         >
-          {game.myChoiceLocked ? 'Choix verrouillé' : 'Valider'}
+          {game.myChoiceLocked
+            ? 'Choix verrouillé'
+            : mustPose && play === null && me.playable.length
+              ? 'Choisis une carte'
+              : 'Valider'}
         </button>
       </div>
 

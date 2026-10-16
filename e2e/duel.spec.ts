@@ -90,7 +90,7 @@ for (const vp of VIEWPORTS) {
     await page.screenshot({ path: `captures/duel-choice-${vp.name}.png` });
     await page.getByTestId('duel-submit').click();
     await expect(page.getByTestId('duel-result')).toBeVisible();
-    await expect(page.locator('.duel-bar')).toContainText('tour 2');
+    await expect(page.locator('.duel-bar')).toContainText('Tour 2');
     await page.screenshot({ path: `captures/duel-result-${vp.name}.png` });
 
     // Quelques tours de plus, puis abandon : écran de fin.
@@ -124,7 +124,7 @@ for (const vp of VIEWPORTS) {
       const free = page.getByTestId('my-hand').locator('button.duel-tile:not([disabled])');
       if (await free.count()) await free.first().click();
       await page.getByTestId('duel-submit').click();
-      if (turn < 10) await expect(page.locator('.duel-bar')).toContainText(`tour ${turn + 1}`);
+      if (turn < 10) await expect(page.locator('.duel-bar')).toContainText(`Tour ${turn + 1}`);
     }
     await expect(page.getByTestId('duel-end')).toContainText('Tutoriel terminé');
     await expect(page.getByTestId('duel-end')).toContainText('+1 pack de combat');

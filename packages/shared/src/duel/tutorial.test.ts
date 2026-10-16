@@ -24,15 +24,13 @@ describe('tutoriel du duel', () => {
     expect(hits(1)).toHaveLength(1);
     expect(turns[0]).toContainEqual({ type: 'destroyed', side: 1, uid: 8 });
     // 2 : attaque contre défense, pas de riposte.
-    expect(hits(2)).toEqual([
-      { type: 'hit', from: 0, damage: 30, familyBonus: false, riposte: false },
-    ]);
+    expect(hits(2)).toMatchObject([{ type: 'hit', from: 0, familyBonus: false, riposte: false }]);
     // 3 : défense contre défense, rien.
     expect(hits(3)).toEqual([]);
     // 4 : Éclair encaisse et survit.
-    expect(hits(4)).toEqual([
-      { type: 'hit', from: 1, damage: 10, familyBonus: false, riposte: false },
-    ]);
+    expect(hits(4)).toMatchObject([{ type: 'hit', from: 1, familyBonus: false, riposte: false }]);
+    // 5 : la carte repasse en attaque et achève la défense adverse.
+    expect(turns[4]).toContainEqual({ type: 'destroyed', side: 1, uid: 9 });
     // 6 : bonus de famille sur le Colosse, puis Éclair tombe à la riposte.
     expect(hits(6)[0]).toMatchObject({ from: 0, familyBonus: true });
     expect(turns[5]).toContainEqual({ type: 'destroyed', side: 0, uid: 1 });

@@ -3516,3 +3516,404 @@ button.duel-tile:disabled {
   margin-top: 10px;
   width: 100%;
 }
+
+/* ---------- Duel : arène (refonte du 16/10) ---------- */
+.duel-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.duel-turn {
+  padding: 2px 8px;
+  border: 2px solid var(--shadow);
+  background: var(--ink);
+}
+.duel-arena {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 12px 10px;
+  border: 2px solid var(--shadow);
+  box-shadow: 4px 4px 0 var(--hard);
+  background:
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(226, 66, 63, 0.16), transparent 70%),
+    radial-gradient(ellipse 80% 40% at 50% 100%, rgba(79, 227, 209, 0.14), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 24px),
+    var(--ink);
+}
+.duel-arena .duel-side {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.duel-plate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid #5a1418;
+}
+.duel-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: #4a1418;
+  border: 2px solid #e2423f;
+  color: #ffd1c9;
+  font-family: Silkscreen, monospace;
+  font-size: 14px;
+}
+.duel-plate-text {
+  display: grid;
+  line-height: 1.2;
+}
+.duel-ready {
+  padding: 2px 6px;
+  background: var(--rune);
+  color: var(--ink);
+}
+.duel-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+.duel-pips span {
+  width: 8px;
+  height: 12px;
+  background: var(--ink);
+  border: 1px solid #806f2a;
+}
+.duel-pips span.is-on {
+  background: #ffd23f;
+  border-color: #ffd23f;
+  box-shadow: 0 0 4px rgba(255, 210, 63, 0.6);
+}
+.duel-arena .duel-slot {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.duel-arena .duel-slot.is-empty {
+  place-items: center;
+  border: 2px dashed var(--shadow);
+  background: rgba(0, 0, 0, 0.25);
+  min-height: 0;
+}
+.duel-arena .duel-slot.is-defense .pxcard,
+.duel-arena .duel-slot.is-defense > div:first-child {
+  filter: saturate(0.85) brightness(0.92);
+}
+.duel-hp {
+  position: relative;
+  width: 100%;
+  max-width: 150px;
+  height: 16px;
+  background: #1a0b0e;
+  border: 2px solid #000;
+}
+.duel-hp-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #3fb27f, #6ee09f);
+  transition: width 0.6s steps(8);
+}
+.duel-hp .px-label {
+  position: relative;
+  display: block;
+  font-size: 9px;
+  line-height: 12px;
+  text-align: center;
+}
+.duel-pos-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 10px;
+  border: 2px solid;
+}
+.duel-pos-chip.is-attack {
+  color: #ffb08f;
+  border-color: #e2423f;
+  background: rgba(226, 66, 63, 0.15);
+}
+.duel-pos-chip.is-defense {
+  color: #b8d4ff;
+  border-color: #3d8bff;
+  background: rgba(61, 139, 255, 0.15);
+}
+/* Coup reçu : la carte tremble et clignote, les dégâts s'envolent. */
+.duel-slot.is-hit > div:first-child {
+  animation:
+    duel-shake 0.45s steps(6) 1,
+    duel-flash 0.45s steps(2) 2;
+}
+.duel-dmg {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: Silkscreen, monospace;
+  font-size: 22px;
+  color: #ff5a5f;
+  text-shadow: 2px 2px 0 #000;
+  animation: duel-dmg 1.4s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes duel-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+@keyframes duel-flash {
+  50% {
+    filter: brightness(1.6) sepia(1) hue-rotate(-40deg) saturate(4);
+  }
+}
+@keyframes duel-dmg {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -36px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duel-slot.is-hit > div:first-child,
+  .duel-dmg {
+    animation: none;
+  }
+}
+.duel-arena .duel-center {
+  position: relative;
+  justify-items: center;
+  text-align: center;
+}
+.duel-vs {
+  justify-self: center;
+  padding: 2px 10px;
+  font-family: Cinzel, serif;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: #ffd76a;
+  border: 2px solid #c98a2b;
+  background: #1a1208;
+  box-shadow: 3px 3px 0 var(--hard);
+}
+.duel-arena .duel-timer {
+  display: grid;
+  gap: 4px;
+  height: auto;
+  border: 0;
+  background: transparent;
+  justify-items: center;
+}
+.duel-timer-segs {
+  display: inline-flex;
+  gap: 3px;
+}
+.duel-timer-segs span {
+  width: 14px;
+  height: 10px;
+  background: var(--ink);
+  border: 1px solid var(--shadow);
+}
+.duel-timer-segs span.is-on {
+  background: var(--rune);
+  border-color: var(--rune);
+}
+.duel-timer-segs span.is-low {
+  background: #ff5a5f;
+  border-color: #ff5a5f;
+}
+.duel-arena .duel-result {
+  width: 100%;
+  text-align: left;
+  border-color: #c98a2b;
+  background: rgba(10, 7, 16, 0.92);
+}
+.duel-tip {
+  padding: 4px 8px;
+  border: 1px dashed #c98a2b;
+}
+.duel-pos-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.duel-pos-btn.is-attack.is-on {
+  background: #e2423f;
+  border-color: #e2423f;
+  color: #fff3ef;
+}
+.duel-pos-btn.is-defense.is-on {
+  background: #3d8bff;
+  border-color: #3d8bff;
+  color: #f0f6ff;
+}
+.duel-dock {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 10px;
+  background: var(--stone);
+  border: 2px solid var(--shadow);
+  box-shadow: 4px 4px 0 var(--hard);
+}
+.duel-energy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.duel-deckinfo {
+  font-size: 10px;
+}
+/* Main : cartes plus lisibles, jaquette en fond. */
+.duel-tile .dt-cover {
+  opacity: 0.38;
+  background-position: center top;
+}
+.duel-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 7, 16, 0.2) 0%, rgba(10, 7, 16, 0.85) 70%);
+  pointer-events: none;
+}
+.duel-tile > * {
+  z-index: 1;
+}
+.duel-tile::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: var(--rarity);
+  z-index: 2;
+}
+.duel-tile > .dt-cover {
+  z-index: 0;
+}
+
+/* ---------- Combat : bannière du rang et modes (refonte du 16/10) ---------- */
+.combat-hero {
+  --rank: #e2a36a;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 2px solid var(--rank);
+  box-shadow:
+    4px 4px 0 var(--hard),
+    0 0 24px color-mix(in srgb, var(--rank) 25%, transparent);
+  background:
+    radial-gradient(
+      ellipse 60% 120% at 0% 50%,
+      color-mix(in srgb, var(--rank) 22%, transparent),
+      transparent 70%
+    ),
+    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0) 0 14px, rgba(0, 0, 0, 0.18) 14px 16px),
+    linear-gradient(160deg, #2a1418, #120a0d);
+}
+.combat-hero.rank-silver {
+  --rank: #d9e0ec;
+}
+.combat-hero.rank-gold {
+  --rank: #ffd76a;
+}
+.combat-hero.rank-platinum {
+  --rank: #9ef0ec;
+}
+.combat-hero.rank-diamond {
+  --rank: #b8d4ff;
+}
+.combat-hero.rank-legend {
+  --rank: #ff8a5c;
+}
+.combat-emblem {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin: 10px 6px 10px 10px;
+  width: 72px;
+  height: 72px;
+  color: var(--rank);
+  border: 2px solid var(--rank);
+  transform: rotate(45deg);
+  background: rgba(0, 0, 0, 0.35);
+}
+.combat-emblem > svg {
+  transform: rotate(-45deg);
+}
+.combat-hero-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.combat-hero-rank {
+  font-family: Cinzel, serif;
+  font-size: 1.8rem;
+  line-height: 1;
+  color: var(--rank);
+  text-shadow: 2px 2px 0 #000;
+}
+.combat-mode-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.combat-mode-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #e2423f;
+  background: #2a0d10;
+  color: #ffb08f;
+  font-family: Silkscreen, monospace;
+  font-size: 16px;
+}
+.combat-mode-icon.is-tuto {
+  border-color: var(--rune);
+  background: var(--ink);
+  color: var(--rune);
+}
+.combat-mode {
+  border-width: 2px;
+  background: linear-gradient(180deg, rgba(226, 66, 63, 0.06), transparent 60%), var(--stone);
+}
+
+@media (max-width: 639px) {
+  .duel-arena {
+    gap: 6px;
+    padding: 8px;
+  }
+  .duel-vs {
+    font-size: 14px;
+  }
+}

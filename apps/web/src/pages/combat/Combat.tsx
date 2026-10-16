@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '../../api';
-import { CombatPackArt } from '../../card/combat';
+import { CombatPackArt, SwordsIcon } from '../../card/combat';
 import { openPackState } from '../OpenPack';
 import type { DuelHub, DuelLeaderboard } from './types';
 
@@ -87,12 +87,18 @@ export function Combat() {
         <h1>Combat</h1>
       </header>
 
-      <div className="combat-rank panel" data-testid="combat-rank">
-        <span className={`combat-rank-badge rank-${hub.rank.key}`}>{hub.rank.label}</span>
-        <span className="px-label">
-          {hub.placementLeft > 0
-            ? `Placement : ${hub.placementLeft} duel${hub.placementLeft > 1 ? 's' : ''} classé${hub.placementLeft > 1 ? 's' : ''} contre des bots`
-            : `${hub.wins} victoires sur ${hub.games} duels classés`}
+      <div className={`combat-hero rank-${hub.rank.key}`} data-testid="combat-rank">
+        <span className="combat-emblem" aria-hidden="true">
+          <SwordsIcon size={40} color="currentColor" />
+        </span>
+        <span className="combat-hero-text">
+          <span className="px-label muted">Rang de la saison</span>
+          <strong className="combat-hero-rank">{hub.rank.label}</strong>
+          <span className="px-label">
+            {hub.placementLeft > 0
+              ? `Placement : ${hub.placementLeft} duel${hub.placementLeft > 1 ? 's' : ''} classé${hub.placementLeft > 1 ? 's' : ''} contre des bots`
+              : `${hub.wins} victoire${hub.wins > 1 ? 's' : ''} sur ${hub.games} duel${hub.games > 1 ? 's' : ''} classé${hub.games > 1 ? 's' : ''}`}
+          </span>
         </span>
       </div>
 
@@ -127,7 +133,12 @@ export function Combat() {
 
       <div className="combat-modes">
         <div className="panel combat-mode" data-testid="combat-tutorial">
-          <h2>Tutoriel</h2>
+          <h2 className="combat-mode-title">
+            <span className="combat-mode-icon is-tuto" aria-hidden="true">
+              ?
+            </span>
+            Tutoriel
+          </h2>
           <p className="muted">
             Les règles en jouant, contre un bot, en 4 minutes environ.
             {!hub.tutorial.done && ' La première fois, il rapporte un pack de combat.'}
@@ -142,7 +153,12 @@ export function Combat() {
         </div>
 
         <div className="panel combat-mode">
-          <h2>Duel</h2>
+          <h2 className="combat-mode-title">
+            <span className="combat-mode-icon" aria-hidden="true">
+              <SwordsIcon size={18} color="currentColor" />
+            </span>
+            Duel
+          </h2>
           {noDeck ? (
             <p className="muted">Il te faut un deck de 15 cartes de ta collection.</p>
           ) : (

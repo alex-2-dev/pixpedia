@@ -298,25 +298,42 @@ export const duelRoutes: FastifyPluginAsync<{
       const views = await loadCardViews(db, real);
       const cards: Record<string, unknown> = {};
       for (const id of real) cards[id] = { ...views.get(id), discovered: true };
-      for (const t of TUTORIAL_CARDS.filter((c) => ids.has(c.cardId))) {
-        cards[t.cardId] = {
-          cardId: t.cardId,
-          gameId: 0,
-          number: 0,
-          seriesCode: 'TUTO',
-          name: t.name,
-          year: null,
-          platform: null,
-          family: t.family,
-          rarity: t.rarity,
-          cost: t.cost,
-          atk: t.atk,
-          def: t.def,
-          hp: t.hp,
-          spd: t.spd,
-          coverUrl: null,
-          discovered: true,
-        };
+      // Tutoriel : vrais jeux du catalogue (jaquette, année, plateforme), stats du scénario.
+      const tuto = TUTORIAL_CARDS.filter((c) => ids.has(c.cardId));
+      if (tuto.length) {
+        const { rows } = await db.execute<{ id: number; game_id: number }>(sql`
+          select id, game_id from cards
+          where series_id = (select id from series order by id desc limit 1)
+            and game_id = any(${sql.param(tuto.map((t) => t.gameId))}::int[])
+        `);
+        const realViews = await loadCardViews(
+          db,
+          rows.map((r) => r.id),
+        );
+        const byGame = new Map(rows.map((r) => [r.game_id, realViews.get(r.id)]));
+        for (const t of tuto) {
+          const real = byGame.get(t.gameId);
+          cards[t.cardId] = {
+            ...(real ?? {
+              gameId: t.gameId,
+              number: 0,
+              seriesCode: 'TUTO',
+              year: null,
+              platform: null,
+              coverUrl: null,
+            }),
+            cardId: t.cardId,
+            name: t.name,
+            family: t.family,
+            rarity: t.rarity,
+            cost: t.cost,
+            atk: t.atk,
+            def: t.def,
+            hp: t.hp,
+            spd: t.spd,
+            discovered: true,
+          };
+        }
       }
       return { ...view, cards, tutorialSteps: duel.mode === 'tutorial' ? TUTORIAL_STEPS : null };
     } catch (err) {
