@@ -399,16 +399,43 @@ const final: Front = (d, R, slot) => {
           <Px name="flame" color={c} scale={3} />
         </div>
       ))}
+      {/* Couronne remontée et plaque « BOSS FINAL » à cheval sur le bord du haut (maquette
+          pixpedia-rarete-editions.html) : au-dessus de tous les effets d'édition. */}
       <div
+        data-ornament="final-crown"
         style={abs({
           left: '50%',
-          top: -20,
+          top: -38,
           transform: 'translateX(-50%)',
           zIndex: 9,
           filter: 'drop-shadow(0 0 8px rgba(255,177,61,.8))',
         })}
       >
-        <Px name="final" color="#FFC46B" scale={4.25} />
+        <Px name="final" color="#FFC46B" scale={3.75} />
+      </div>
+      <div
+        data-ornament="final-plaque"
+        style={abs({
+          left: '50%',
+          top: -11,
+          transform: 'translateX(-50%)',
+          zIndex: 9,
+          background: 'linear-gradient(180deg,#2A160C,#1A0F0A)',
+          border: '2px solid #FF8A3D',
+          borderRadius: 4,
+          padding: '4px 10px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          whiteSpace: 'nowrap',
+          boxShadow: '0 0 10px rgba(255,138,61,.55)',
+        })}
+      >
+        <Px name="flame" color="#FFB13D" scale={2} />
+        <span className="px-label" style={{ fontSize: 9, color: '#FFE7CF', letterSpacing: 1 }}>
+          BOSS FINAL
+        </span>
+        <Px name="flame" color="#FFB13D" scale={2} />
       </div>
       <Sheen R={R} radius={10} />
     </div>

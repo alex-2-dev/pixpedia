@@ -511,7 +511,7 @@ th {
   gap: 4px 6px;
 }
 .card-grid .card-cell {
-  padding: calc(var(--card-w, 180px) * 0.125 + 4px) 12px 22px;
+  padding: calc(var(--card-w, 180px) * 0.165 + 4px) 12px 22px;
   content-visibility: auto;
   contain-intrinsic-size: auto calc(var(--card-w, 180px) + 16px) auto
     calc(var(--card-w, 180px) * 1.4 + 76px);
@@ -2090,8 +2090,8 @@ button.season-craft:disabled {
 .dev-cards__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 32px 20px;
-  padding: 24px 0;
+  gap: 44px 20px;
+  padding: 44px 0 24px;
 }
 .dev-cards__cell {
   display: flex;

@@ -87,7 +87,8 @@ test('toutes les cartes tournent dans le même sens (−90°, jamais +90°)', as
  */
 async function laurelsUnclipped(page: Page): Promise<number> {
   const result = await page.evaluate(() => {
-    const laurels = [...document.querySelectorAll('[data-ornament="laurel"] svg')];
+    // Lauriers du Hall of Fame, couronne et plaque du Boss final, bannière du Boss.
+    const laurels = [...document.querySelectorAll('[data-ornament]')];
     const clipped: string[] = [];
     for (const svg of laurels) {
       const r = svg.getBoundingClientRect();
@@ -116,7 +117,10 @@ async function laurelsUnclipped(page: Page): Promise<number> {
   return result.count;
 }
 
-test('couronne de lauriers entière : classeur, fiche, révélation', async ({ page, baseURL }) => {
+test('ornements entiers (lauriers, plaque Boss final) : classeur, fiche, révélation', async ({
+  page,
+  baseURL,
+}) => {
   // Le cookie de session de dev est « Secure » : Chromium l'accepte sur http://localhost, pas
   // WebKit. On le pose donc à la main depuis la réponse (en prod, HTTPS : rien à faire).
   const id = randomUUID().slice(0, 8);
@@ -138,9 +142,15 @@ test('couronne de lauriers entière : classeur, fiche, révélation', async ({ p
   await page.context().addCookies([{ name: 'pixpedia_session', value: session, url: baseURL! }]);
   const { rows } = await pool.query(
     `insert into user_cards (user_id, card_id, finish, is_bound)
-     select $1, c.id, f, false from cards c, unnest(array['normal', 'fullart']) f
-     where c.rarity = 'hof' and c.series_id = (select max(id) from series)
-     order by c.id limit 2 returning card_id`,
+     select $1, p.id, f, false
+     from ((select id, 'hof' as r from cards where rarity = 'hof'
+              and series_id = (select max(id) from series) order by id limit 1)
+           union all
+           (select id, 'final' from cards where rarity = 'final'
+              and series_id = (select max(id) from series) order by id limit 1)) p,
+          unnest(array['normal', 'fullart']) f
+     order by p.r desc
+     returning card_id`,
     [userId],
   );
   for (const width of [390, 1440]) {
@@ -148,9 +158,12 @@ test('couronne de lauriers entière : classeur, fiche, révélation', async ({ p
     await page.goto('/codex');
     await expect(page.locator('[data-ornament="laurel"]').first()).toBeVisible();
     expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
-    await page.goto(`/carte/${rows[0].card_id}`);
-    await expect(page.locator('[data-ornament="laurel"]').first()).toBeVisible();
-    expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
+    await expect(page.locator('[data-ornament="final-plaque"]').first()).toBeVisible();
+    for (const row of [rows[0], rows[rows.length - 1]]) {
+      await page.goto(`/carte/${row.card_id}`);
+      await expect(page.locator('[data-ornament]').first()).toBeVisible();
+      expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
+    }
   }
   // Révélation plein écran d'un Hall of Fame (page de contrôle des animations).
   await page.goto('/dev/animations');
@@ -158,6 +171,14 @@ test('couronne de lauriers entière : classeur, fiche, révélation', async ({ p
   await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-state', 'final', {
     timeout: 15_000,
   });
+  expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
+  // Drop Boss final : couronne et plaque entières.
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByTestId('play-final').click();
+  await expect(page.getByTestId('drop-stage')).toHaveAttribute('data-state', 'final', {
+    timeout: 15_000,
+  });
+  await expect(page.locator('[data-ornament="final-plaque"]').first()).toBeVisible();
   expect(await laurelsUnclipped(page)).toBeGreaterThan(0);
   // Hall of Fame Full art : la couronne reste entière à la fin de la finition.
   await page.getByRole('button', { name: 'Fermer' }).click();
