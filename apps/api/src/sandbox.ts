@@ -180,17 +180,31 @@ try {
   }
   const end = new Date(start.getTime() + DAY);
 
-  // 3. Les comptes : assidus (chaque créneau), réguliers (60 %), occasionnels (25 %).
+  // 3. Les comptes, par part des jours où ils jouent : assidus (tous les jours, à chaque
+  //    créneau), réguliers (5 jours sur 7), occasionnels (2 jours sur 7) ; un jour de jeu, un
+  //    régulier ou un occasionnel passe une seule fois, à une heure au hasard.
   const profiles = [
     ['assidu', 1],
-    ['régulier', 0.6],
-    ['occasionnel', 0.25],
+    ['régulier', 5 / 7],
+    ['occasionnel', 2 / 7],
   ] as const;
-  const bots = [];
+  const bots: {
+    cookie: string;
+    id: number;
+    profile: string;
+    rate: number;
+    visitStep: number | null;
+  }[] = [];
   for (let i = 0; i < BOTS; i++) {
     const [profile, rate] = profiles[i % profiles.length]!;
-    bots.push({ ...(await register(`bac_${i}_${tag}`)), profile, rate });
+    bots.push({ ...(await register(`bac_${i}_${tag}`)), profile, rate, visitStep: null });
   }
+  // Éligibles au classement (copie seulement) : email vérifié, compte d'avant le début de S0.
+  await db.execute(sql`
+    update users set email_verified_at = ${clock},
+      created_at = ${new Date(s0.startsAt.getTime() - DAY)}
+    where username like ${`bac\\_%\\_${tag}`}
+  `);
 
   // 4. Horloge accélérée, par pas de 6 h, jusqu'au lendemain de la fin de S2.
   const timeline: string[] = [];
@@ -225,8 +239,15 @@ try {
         }
       }
     }
+    // Début d'un jour de jeu : qui joue aujourd'hui, et à quel créneau (0 à 3).
+    const stepOfDay = Math.floor((clock.getTime() % DAY) / STEP);
+    if (stepOfDay === 0) {
+      for (const bot of bots) {
+        bot.visitStep = rnd() < bot.rate ? Math.floor(rnd() * 4) : null;
+      }
+    }
     for (const bot of bots) {
-      if (rnd() > bot.rate) continue;
+      if (bot.profile !== 'assidu' && bot.visitStep !== stepOfDay) continue;
       const res = await call(bot.cookie, 'GET', '/season');
       if (res.statusCode !== 200) continue;
       const view = res.json();
