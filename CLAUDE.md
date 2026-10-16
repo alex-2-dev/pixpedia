@@ -90,6 +90,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   classement `seasonLeaderboard` ; fin de saison par le job `season-lifecycle`, récompenses de classement versées après
   vérification (`pnpm worker:season awards S0 --grant`). Thème d'interface : `data-ui-theme` sur `<html>` (jamais sur
   les cartes ni l'ouverture), fichiers `apps/web/src/themes/*.css`, `useUiTheme`.
+- **Planificateur de saisons** (lot 3c, `FEATURE_SEASON_PLANNER`) : back-office onglet Saisons
+  (`pages/admin/SeasonsTab.tsx`), routes `/admin/seasons*` (`routes/admin-seasons.ts`,
+  `services/season-planner.ts`), règles pures `shared/season-planner.ts`. Un changement d'une saison prête la remet
+  en brouillon (`markChanged`) ; une saison lancée n'accepte que textes et visuels. Saisons prêtes à importer dans
+  `seasons/*.json`. Factions : `services/factions.ts` (points de carte à la **révélation**, jamais à l'ouverture).
+  Le thème de la saison est `seasons.theme_slug` (pas `ui_themes.season_id`).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

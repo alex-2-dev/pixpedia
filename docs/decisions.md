@@ -2,6 +2,18 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Lot 3c : planificateur de saisons
+
+- Derrière **`FEATURE_SEASON_PLANNER`** (onglet Saisons du back-office, coupé aussi pour les admins tant qu'il est fermé ; `pnpm worker:season` reste disponible). Règles pures dans shared `season-planner.ts`.
+- **Statuts** brouillon → prête → programmée → en cours → transition → terminée. « Prête » exige la liste de contrôle entière (dates sans chevauchement, set conforme à `seasonSet.distribution`, simulation dans la cible `planner.simulationTarget`, passe et missions, carte et thème validés en aperçu, 4 annonces, **2 admins distincts**). Tout changement du contenu d'une saison prête ou programmée la ramène en brouillon et efface les validations.
+- **Verrou** : une saison en cours, en transition ou terminée garde son set, ses taux et ses dates ; nom, description, teaser et carte de saison restent corrigeables, chaque changement au journal.
+- **Bascule** (job `season-lifecycle`) : alerte à J−3 (une fois, journal + `DISCORD_ADMIN_WEBHOOK` facultatif) ; à J0, si la suivante n'est pas programmée (ou attend la remise à zéro de la bêta), la saison en cours est **prolongée de 7 jours** et la suivante décalée d'autant. S1 a `requires_beta_reset` : elle ne démarre qu'une fois `beta_reset_at` renseigné par la commande de remise à zéro (lot 10).
+- **Générateurs du set** : best-of (époques), par faction (familles de plateformes IGDB, le reste en « multiplateforme », rareté au rang dans son camp), copie d'une autre saison (S1 = set de S0). Édition à la main ligne par ligne.
+- **Factions** génériques (`season_factions`, `user_factions`, `faction_points`, `season_fronts`) : camp choisi une fois ; points au pack de saison, à chaque carte de son camp **révélée** (anti-fuite : rien à l'ouverture), au set fini ; ×2 sur le front de la semaine (`factions.points`). Classement en moyenne par joueur actif.
+- **Thèmes** envoyés depuis le planificateur : jetons de couleur seulement (`ui_themes.vars`), contrôle AA 4,5:1, appliqués par variables CSS sur `<html>` (jamais dans les cartes). Les thèmes livrés en CSS (PRESS START) ne se modifient pas ici. Le thème d'une saison suit `seasons.theme_slug` : PRESS START est actif et gardé en S0 comme en S1.
+- **S1 et S2** prêtes à importer : `seasons/S1-press-start.json` (13 semaines, dates proposées 08/01/2027) et `seasons/S2-console-wars.json` (09/04/2027, 60/60/45/45/50 + 68 multiplateforme). En dev : 328 cartes conformes, simulation semaine 8 ; restent l'aperçu et les 2 validations. Les dates sont des propositions à confirmer.
+- **Reste pour plus tard** : bac à sable à horloge accélérée sur une copie de la base (critère du lot 10), thème décliné par faction et dos de carte du camp vainqueur, liste des missions par saison (seuls les réglages `missions.*`), envoi des annonces sur Discord (lot 5), email aux admins à la bascule, images des thèmes (300 Ko).
+
 ## 2026-10-16 — Lot 3b : récompenses de saison
 
 - Derrière **`FEATURE_SEASON_REWARDS`** (le moteur reste sous `FEATURE_SEASONS`). Tous les réglages dans `economy_config` : `seasonSet.tiers`, `collectionPack`, `season.topRewards`, `season.percentRanks`, `season.participation`. Règles pures dans shared `season-rewards.ts`.
