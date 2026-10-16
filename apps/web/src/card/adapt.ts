@@ -10,6 +10,8 @@ export interface CopyInfo {
   obtainedAt?: string | null;
   /** Calculé par le serveur : possédée ou déjà possédée (sinon, dos standard). */
   discovered?: boolean;
+  /** Édition Combat (pack de combat). */
+  combat?: boolean;
 }
 
 /** Convertit la vue carte de l'API vers les données du composant (PV = hp, VIT = spd). */
@@ -44,5 +46,6 @@ export function toCardData(v: CardView & CopyInfo): CardData {
         }
       : null,
     season: v.season ?? null,
+    combat: v.combat ?? false,
   };
 }

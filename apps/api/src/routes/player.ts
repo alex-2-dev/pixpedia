@@ -53,6 +53,7 @@ import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
 import { SEASON_PACK_CODE, openSeasonPack } from '../services/season-pack';
 import { COLLECTION_PACK_CODE, openCollectionPack } from '../services/collection-pack';
+import { COMBAT_PACK_CODE, openCombatPack } from '../services/combat-pack';
 import { revealOpening } from '../services/reveal';
 import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeekUsage } from '../services/economy';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
@@ -123,6 +124,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         finish: c.finish,
         isBound: c.isBound ?? false,
         isNew: c.isNew,
+        combat: c.combat ?? false,
       };
     });
   };
@@ -345,25 +347,31 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           .from(packTypes)
           .where(eq(packTypes.id, parsed.data.packTypeId));
         const result =
-          type?.code === COLLECTION_PACK_CODE
-            ? await openCollectionPack(
+          type?.code === COMBAT_PACK_CODE
+            ? await openCombatPack(
                 { db, settings, randomInt: rng, now },
                 req.user!.id,
                 parsed.data.idempotencyKey,
               )
-            : type?.code === SEASON_PACK_CODE
-              ? await openSeasonPack(
-                  { db, settings, randomInt: rng, now, rules },
+            : type?.code === COLLECTION_PACK_CODE
+              ? await openCollectionPack(
+                  { db, settings, randomInt: rng, now },
                   req.user!.id,
                   parsed.data.idempotencyKey,
                 )
-              : await openPack(
-                  { db, randomInt: rng, now, pack, rules },
-                  req.user!.id,
-                  parsed.data.packTypeId,
-                  parsed.data.idempotencyKey,
-                  parsed.data.useShards,
-                );
+              : type?.code === SEASON_PACK_CODE
+                ? await openSeasonPack(
+                    { db, settings, randomInt: rng, now, rules },
+                    req.user!.id,
+                    parsed.data.idempotencyKey,
+                  )
+                : await openPack(
+                    { db, randomInt: rng, now, pack, rules },
+                    req.user!.id,
+                    parsed.data.packTypeId,
+                    parsed.data.idempotencyKey,
+                    parsed.data.useShards,
+                  );
         // Règle anti-fuite : ni rareté ni finition avant la révélation. Seul le nombre de cartes
         // part, plus celles déjà révélées si la requête est rejouée (rechargement de la page).
         const { cards: all, revealedCount, ...rest } = result;
@@ -542,6 +550,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         eventName: events.name,
         quantity: userCards.quantity,
         seasonId: userCards.seasonId,
+        combat: userCards.combat,
         isFavorite: userCards.isFavorite,
         firstObtainedAt: userCards.firstObtainedAt,
       })
@@ -623,6 +632,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           cardId,
           finish: copy.finish,
           isBound: copy.isBound,
+          combat: copy.combat,
           eventName: copy.eventName,
           isFavorite: list.some((r) => r.isFavorite),
           firstObtainedAt: copy.firstObtainedAt,
@@ -640,6 +650,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
               quantity: g.quantity,
               finish: c.finish,
               isBound: c.isBound,
+              combat: c.combat,
               eventName: c.eventName,
               rarity: sv ? sv.rarity : base.rarity,
               season: sv ? { code: sv.code, number: sv.number, cards: sv.cards } : null,

@@ -14,6 +14,7 @@ import { trackMissionsNow } from '../services/missions';
 import { seasonContext } from '../services/season';
 import { SEASON_PACK_CODE } from '../services/season-pack';
 import { COLLECTION_PACK_CODE } from '../services/collection-pack';
+import { COMBAT_PACK_CODE } from '../services/combat-pack';
 
 const packParams = z.object({ id: z.coerce.number().int().positive() });
 
@@ -115,6 +116,7 @@ export const shopRoutes: FastifyPluginAsync<{
             eq(packTypes.isActive, true),
             eq(packTypes.code, SEASON_PACK_CODE),
             eq(packTypes.code, COLLECTION_PACK_CODE),
+            eq(packTypes.code, COMBAT_PACK_CODE),
           ),
         ),
       );

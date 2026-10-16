@@ -220,6 +220,7 @@ export interface OwnedEdition {
   eventName: string | null;
   rarity: Rarity;
   season: SeasonSeal | null;
+  combat?: boolean;
 }
 
 export interface CollectionPage {

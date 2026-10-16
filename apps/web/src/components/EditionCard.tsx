@@ -33,6 +33,7 @@ export function editionCardData(tile: OwnedCard, e: OwnedEdition) {
     eventName: e.eventName,
     rarity: e.rarity,
     season: e.season,
+    combat: e.combat,
     quantity: e.quantity,
   } as OwnedCard);
 }

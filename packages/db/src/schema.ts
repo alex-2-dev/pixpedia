@@ -630,6 +630,11 @@ export const users = pgTable(
     boundShards: integer('bound_shards').notNull().default(0),
     /** Réglage : recycler automatiquement les doublons Starter à leur révélation. */
     autoRecycleStarter: boolean('auto_recycle_starter').notNull().default(false),
+    /** Packs de combat gagnés (tutoriel, victoires) et pas encore ouverts (§23.0 ter, §23.4). */
+    combatPacks: integer('combat_packs').notNull().default(0),
+    /** Tutoriel du duel : fin (récompensée une seule fois) et étape où le reprendre. */
+    tutorialDuelDoneAt: timestamptz('tutorial_duel_done_at'),
+    tutorialDuelStep: integer('tutorial_duel_step').notNull().default(0),
     /** Option « Animations réduites » du profil (en plus de prefers-reduced-motion). */
     reducedMotion: boolean('reduced_motion').notNull().default(false),
     /**
@@ -703,11 +708,13 @@ export const userCards = pgTable(
      * fabriquer puis recycler transformerait des éclats en autre chose). Ligne à part.
      */
     forged: boolean('forged').notNull().default(false),
+    /** Édition Combat : sortie d'un pack de combat (mêmes stats, autre cadre). */
+    combat: boolean('combat').notNull().default(false),
     /** Date d'obtention du premier exemplaire (« Tirée le … », date de l'Édition Arène). */
     firstObtainedAt: timestamptz('first_obtained_at').notNull().defaultNow(),
   },
   (t) => [
-    // Les doublons se comptent par carte, finition, liaison, événement, forge et saison.
+    // Les doublons se comptent par carte, finition, liaison, événement, forge, saison et combat.
     uniqueIndex('user_cards_copy_unique').on(
       t.userId,
       t.cardId,
@@ -716,6 +723,7 @@ export const userCards = pgTable(
       sql`coalesce(${t.eventId}, 0)`,
       t.forged,
       sql`coalesce(${t.seasonId}, 0)`,
+      t.combat,
     ),
     // Une Édition Saison est toujours liée au compte (classement, spec §26.11 n° 1).
     check('user_cards_season_check', sql`${t.seasonId} is null or ${t.isBound}`),
@@ -1484,4 +1492,114 @@ export const factionPoints = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [index('faction_points_season_idx').on(t.seasonId, t.factionSlug)],
+);
+
+/** Decks de duel d'un joueur (§23.0) : 15 cartes de sa collection classique, budget 40. */
+export const decks = pgTable(
+  'decks',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('decks_user_idx').on(t.userId)],
+);
+
+export const deckCards = pgTable(
+  'deck_cards',
+  {
+    deckId: integer('deck_id')
+      .notNull()
+      .references(() => decks.id, { onDelete: 'cascade' }),
+    cardId: integer('card_id')
+      .notNull()
+      .references(() => cards.id),
+    count: smallint('count').notNull().default(1),
+  },
+  (t) => [
+    primaryKey({ columns: [t.deckId, t.cardId] }),
+    check('deck_cards_count_check', sql`${t.count} between 1 and 4`),
+  ],
+);
+
+/**
+ * Un duel (§23.0) : decks figés au départ, état du moteur, choix verrouillés du tour en cours
+ * (jamais renvoyés à l'adversaire avant la révélation) et échéance du tour, côté serveur.
+ */
+export const duels = pgTable(
+  'duels',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    /** `bot` (entraînement ou placement), `ranked` (classé), `tutorial`. */
+    mode: text('mode').notNull(),
+    status: text('status').notNull().default('active'),
+    p0: integer('p0')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Adversaire humain, ou `null` contre un bot. */
+    p1: integer('p1').references(() => users.id, { onDelete: 'cascade' }),
+    bot: text('bot'),
+    decks: jsonb('decks').notNull(),
+    state: jsonb('state').notNull(),
+    pending: jsonb('pending').notNull().default({}),
+    turnDeadline: timestamptz('turn_deadline'),
+    /** Dernière présence de chaque joueur (déconnexion : défaite après 30 s). */
+    seen: jsonb('seen').notNull().default({}),
+    winner: smallint('winner'),
+    reason: text('reason'),
+    /** Saison du jeu (classement aligné sur les saisons, §23.3). */
+    seasonId: integer('season_id').references(() => seasons.id, { onDelete: 'set null' }),
+    ratingDelta: jsonb('rating_delta'),
+    /** Pack de combat versé au vainqueur (plafond quotidien, §23.4). */
+    rewarded: boolean('rewarded').notNull().default(false),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    endedAt: timestamptz('ended_at'),
+  },
+  (t) => [
+    check('duels_mode_check', sql`${t.mode} in ('bot', 'ranked', 'tutorial')`),
+    check('duels_status_check', sql`${t.status} in ('active', 'over')`),
+    index('duels_p0_idx').on(t.p0, t.createdAt.desc()),
+    index('duels_p1_idx').on(t.p1, t.createdAt.desc()),
+  ],
+);
+
+/** Replay d'un duel : choix et événements de chaque tour (anti-triche, partage). */
+export const duelTurns = pgTable(
+  'duel_turns',
+  {
+    duelId: bigint('duel_id', { mode: 'number' })
+      .notNull()
+      .references(() => duels.id, { onDelete: 'cascade' }),
+    turn: integer('turn').notNull(),
+    choices: jsonb('choices').notNull(),
+    events: jsonb('events').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.duelId, t.turn] })],
+);
+
+/** Classement de duel (Elo caché, rang visible) par saison du jeu ; `season_key` 0 hors saison. */
+export const duelRatings = pgTable(
+  'duel_ratings',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seasonKey: integer('season_key').notNull().default(0),
+    rating: integer('rating').notNull().default(1000),
+    games: integer('games').notNull().default(0),
+    wins: integer('wins').notNull().default(0),
+    losses: integer('losses').notNull().default(0),
+    draws: integer('draws').notNull().default(0),
+    peak: integer('peak').notNull().default(1000),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.seasonKey] }),
+    index('duel_ratings_board_idx').on(t.seasonKey, t.rating.desc()),
+  ],
 );

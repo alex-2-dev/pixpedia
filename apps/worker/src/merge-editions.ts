@@ -93,7 +93,7 @@ export async function mergeOwnedEditions(
                                 locked_quantity, is_favorite, first_obtained_at)
         values (${r.user_id}, ${r.root_card_id}, ${r.finish}, ${r.is_bound}, ${r.event_id}, ${r.quantity},
                 ${r.for_trade}, ${r.locked_quantity}, ${r.is_favorite}, ${r.first_obtained_at})
-        on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0))) do update set
+        on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat) do update set
           quantity = user_cards.quantity + excluded.quantity,
           for_trade = user_cards.for_trade + excluded.for_trade,
           locked_quantity = user_cards.locked_quantity + excluded.locked_quantity,

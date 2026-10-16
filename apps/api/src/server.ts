@@ -24,6 +24,8 @@ const app = await buildApp(
     cookiePath: process.env.COOKIE_PATH ?? '/',
     now: createGameClock(timeScale),
     registrationMode: process.env.REGISTRATION_MODE === 'invite' ? 'invite' : 'open',
+    // Duels : tours résolus à leur échéance (choix par défaut), chaque seconde.
+    duelSweepMs: 1000,
     pack: {
       max: Number(process.env.PACK_MAX ?? 10),
       regenMs: Number(process.env.PACK_REGEN_MINUTES ?? 5) * 60_000,

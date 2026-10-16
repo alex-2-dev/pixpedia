@@ -1,0 +1,347 @@
+import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  cards,
+  createDb,
+  createSettings,
+  drawPool,
+  drawPoolCounts,
+  games,
+  packTypes,
+  series,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
+import {
+  DEFAULT_RARITY_PARAMS,
+  FAMILY_KEYS,
+  RARITY_KEYS,
+  perCardSlots,
+  type Rarity,
+} from '@pixpedia/shared';
+import { buildApp } from './app';
+import { resetQueue, tickDuels } from './services/duel';
+
+const url = process.env.TEST_DATABASE_URL;
+
+/**
+ * Duel jouable (lot 4b, `FEATURE_DUEL`) : decks, duel contre un bot, minuteur et choix par
+ * défaut, déconnexion, classé (Elo, pack de combat plafonné), tutoriel, pack de combat.
+ * Cartes : 10 par rareté (`rarityIndex * 100 + n`), toutes connues.
+ */
+describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
+  let db: Db;
+  let end: () => Promise<void>;
+  let settings: Settings;
+  let app: Awaited<ReturnType<typeof buildApp>>;
+  let now = new Date('2026-10-20T08:00:00Z');
+  let combatTypeId = 0;
+  const cardOf = (rarity: Rarity, n: number) => RARITY_KEYS.indexOf(rarity) * 100 + n;
+
+  beforeAll(async () => {
+    const created = createDb(url);
+    db = created.db;
+    end = () => created.pool.end();
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url)),
+    });
+    await db.execute(
+      sql`truncate users, seasons, events, draw_pool, draw_pool_counts, pack_types, cards, series, games, feature_flags, economy_config restart identity cascade`,
+    );
+    const [s] = await db
+      .insert(series)
+      .values({ code: 'T0', name: 'Test', rarityParams: DEFAULT_RARITY_PARAMS })
+      .returning();
+    const [standard] = await db
+      .insert(packTypes)
+      .values({ code: 'standard', name: 'Pack standard', odds: perCardSlots({ starter: 100 }) })
+      .returning();
+    const [combat] = await db
+      .insert(packTypes)
+      .values({
+        code: 'combat',
+        name: 'Pack de combat',
+        filter: { combat: true },
+        odds: perCardSlots({ starter: 100 }),
+        isActive: false,
+      })
+      .returning();
+    combatTypeId = combat!.id;
+    for (const rarity of RARITY_KEYS) {
+      for (let n = 1; n <= 10; n++) {
+        const id = cardOf(rarity, n);
+        await db
+          .insert(games)
+          .values({
+            id,
+            name: `${rarity} ${n}`,
+            slug: `jeu-${id}`,
+            isKnown: true,
+            status: 'eligible',
+          });
+        await db.insert(cards).values({
+          id,
+          seriesId: s!.id,
+          gameId: id,
+          number: id,
+          rarity,
+          scoreAtPrint: 0,
+          atk: 20 + ((n * 7) % 70),
+          def: 15 + ((n * 11) % 70),
+          hp: 30 + ((n * 13) % 60),
+          spd: 10 + ((n * 17) % 85),
+          family: FAMILY_KEYS[n % 6]!,
+        });
+        await db.insert(drawPool).values({ packTypeId: standard!.id, rarity, idx: n, cardId: id });
+      }
+      await db.insert(drawPoolCounts).values({ packTypeId: standard!.id, rarity, n: 10 });
+    }
+    settings = createSettings(db, 0);
+    app = await buildApp({ db, rateLimit: false, cookieSecure: false, settings, now: () => now });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await end?.();
+  });
+
+  beforeEach(async () => {
+    await db.execute(sql`truncate users, feature_flags restart identity cascade`);
+    await db.execute(
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_DUEL', true), ('FEATURE_ECONOMY', true)`,
+    );
+    now = new Date('2026-10-20T08:00:00Z');
+    resetQueue();
+  });
+
+  async function player(name: string, owned = true) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        username: name,
+        email: `${name}@test.fr`,
+        password: 'mot-de-passe-solide',
+        countryCode: 'FR',
+        ageConfirmed: true,
+        termsAccepted: true,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const c = res.cookies.find((x) => x.name === 'pixpedia_session')!;
+    const id = res.json().user.id as number;
+    // Collection : 2 exemplaires de chaque Starter et Bonus (deck de 15 cartes, coût ≤ 40).
+    if (owned) {
+      await db.execute(sql`
+        insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+        select ${id}, c.id, 'normal', false, 2 from cards c where c.rarity in ('starter', 'bonus')
+      `);
+    }
+    return { cookie: `${c.name}=${c.value}`, id };
+  }
+  const call = (
+    cookie: string,
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    payload?: unknown,
+  ) =>
+    app.inject({
+      method,
+      url: path,
+      headers: { cookie },
+      ...(payload !== undefined ? { payload: payload as object } : {}),
+    });
+
+  /** Deck valide : 10 Starter et 5 Bonus (coût 20). */
+  const goodDeck = () => ({
+    name: 'Deck test',
+    cards: [
+      ...Array.from({ length: 5 }, (_, i) => ({ cardId: cardOf('starter', i + 1), count: 2 })),
+      ...Array.from({ length: 5 }, (_, i) => ({ cardId: cardOf('bonus', i + 1), count: 1 })),
+    ],
+  });
+  async function deckOf(cookie: string) {
+    const res = await call(cookie, 'POST', '/duel/decks', goodDeck());
+    expect(res.statusCode).toBe(201);
+    return res.json().id as number;
+  }
+  /** Joue le tour avec la première carte posable, en attaque. */
+  async function play(cookie: string, duelId: number) {
+    const v = (await call(cookie, 'GET', `/duels/${duelId}`)).json();
+    return call(cookie, 'POST', `/duels/${duelId}/choice`, {
+      turn: v.view.turn,
+      play: v.view.me.playable[0] ?? null,
+      position: 'attack',
+    });
+  }
+
+  it('lot coupé : pas de duel', async () => {
+    const a = await player('Alice');
+    await db.execute(sql`update feature_flags set enabled = false where key = 'FEATURE_DUEL'`);
+    expect((await call(a.cookie, 'GET', '/duel')).statusCode).toBe(404);
+  });
+
+  it('deck : refusé s’il n’est pas réglementaire ou pas possédé, enregistré sinon', async () => {
+    const a = await player('Alice');
+    let res = await call(a.cookie, 'POST', '/duel/decks', {
+      ...goodDeck(),
+      cards: goodDeck().cards.slice(1),
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().issues).toContain('15 cartes attendues');
+    res = await call(a.cookie, 'POST', '/duel/decks', {
+      name: 'Trop cher',
+      cards: [
+        ...Array.from({ length: 5 }, (_, i) => ({ cardId: cardOf('hof', i + 1), count: 2 })),
+        ...Array.from({ length: 5 }, (_, i) => ({ cardId: cardOf('starter', i + 1), count: 1 })),
+      ],
+    });
+    expect(res.json().issues.some((x: string) => x.includes('pas assez possédée'))).toBe(true);
+    expect(res.json().issues.some((x: string) => x.startsWith('coût'))).toBe(true);
+    await deckOf(a.cookie);
+    const hub = (await call(a.cookie, 'GET', '/duel')).json();
+    expect(hub.decks).toHaveLength(1);
+    expect(hub).toMatchObject({ rating: 1000, placementLeft: 5, combatPacks: 0 });
+  });
+
+  it('contre un bot : la partie va jusqu’au bout, sans jamais montrer la main adverse', async () => {
+    const a = await player('Alice');
+    const deck = await deckOf(a.cookie);
+    const start = await call(a.cookie, 'POST', '/duels', { mode: 'bot', deckId: deck });
+    expect(start.statusCode).toBe(201);
+    const duelId = start.json().duelId;
+    const first = (await call(a.cookie, 'GET', `/duels/${duelId}`)).json();
+    expect(first.view.me.hand).toHaveLength(4);
+    expect(first.view.opponent.hand).toBe(4);
+    expect(first.deadline).toBeTruthy();
+    for (let i = 0; i < 25; i++) {
+      const r = await play(a.cookie, duelId);
+      if (r.statusCode !== 200) break;
+      now = new Date(now.getTime() + 5000);
+    }
+    const last = (await call(a.cookie, 'GET', `/duels/${duelId}`)).json();
+    expect(last.status).toBe('over');
+    expect(last.ratingDelta).toBeNull();
+    // Entraînement : ni cotation ni pack.
+    expect((await call(a.cookie, 'GET', '/duel')).json()).toMatchObject({
+      games: 0,
+      combatPacks: 0,
+    });
+  });
+
+  it('temps écoulé : le tour se résout avec les choix par défaut', async () => {
+    const a = await player('Alice');
+    const duelId = (
+      await call(a.cookie, 'POST', '/duels', { mode: 'bot', deckId: await deckOf(a.cookie) })
+    ).json().duelId;
+    now = new Date(now.getTime() + 11_000);
+    expect(await tickDuels(db, settings, now)).toEqual([duelId]);
+    const v = (await call(a.cookie, 'GET', `/duels/${duelId}`)).json();
+    expect(v.view.turn).toBe(2);
+    expect(v.view.me.field.position).toBe('defense');
+  });
+
+  it('classé entre deux joueurs : Elo, pack de combat plafonné, déconnexion', async () => {
+    const a = await player('Alpha');
+    const b = await player('Bravo');
+    for (const p of [a, b]) {
+      await db.execute(
+        sql`insert into duel_ratings (user_id, season_key, games) values (${p.id}, 0, 5)`,
+      );
+    }
+    const da = await deckOf(a.cookie);
+    const db_ = await deckOf(b.cookie);
+    const duelBetween = async () => {
+      expect(
+        (await call(a.cookie, 'POST', '/duels', { mode: 'ranked', deckId: da })).statusCode,
+      ).toBe(202);
+      const r = await call(b.cookie, 'POST', '/duels', { mode: 'ranked', deckId: db_ });
+      expect(r.statusCode).toBe(201);
+      // A, qui attendait, retrouve le même duel en relançant la file.
+      const q = (await call(a.cookie, 'GET', `/duels/queue?deckId=${da}`)).json();
+      expect(q.duelId).toBe(r.json().duelId);
+      return r.json().duelId as number;
+    };
+    // A abandonne trois fois : B gagne, son 3e pack contre le même adversaire est refusé.
+    for (let i = 0; i < 3; i++) {
+      const id = await duelBetween();
+      // Le choix verrouillé de B n'est jamais montré à A.
+      await play(b.cookie, id);
+      const seen = (await call(a.cookie, 'GET', `/duels/${id}`)).json();
+      expect(seen.opponentLocked).toBe(true);
+      expect(JSON.stringify(seen)).not.toContain('"pending"');
+      expect((await call(a.cookie, 'POST', `/duels/${id}/forfeit`)).statusCode).toBe(200);
+      now = new Date(now.getTime() + 60_000);
+    }
+    const hubB = (await call(b.cookie, 'GET', '/duel')).json();
+    const hubA = (await call(a.cookie, 'GET', '/duel')).json();
+    expect(hubB.combatPacks).toBe(2);
+    expect(hubB.rating).toBeGreaterThan(1000);
+    expect(hubA.rating).toBeLessThan(1000);
+    expect(hubB.rating - 1000).toBe(1000 - hubA.rating);
+
+    // Déconnexion : B ne donne plus signe de vie, A joue ; 30 s plus tard, B perd.
+    const id = await duelBetween();
+    await play(a.cookie, id);
+    now = new Date(now.getTime() + 40_000);
+    await tickDuels(db, settings, now);
+    const v = (await call(a.cookie, 'GET', `/duels/${id}`)).json();
+    expect(v).toMatchObject({ status: 'over', reason: 'forfeit', winner: v.side });
+  });
+
+  it('tutoriel : scénario imposé, un pack de combat la première fois seulement', async () => {
+    const a = await player('Alice', false);
+    const finish = async () => {
+      const id = (await call(a.cookie, 'POST', '/duels', { mode: 'tutorial' })).json().duelId;
+      const v = (await call(a.cookie, 'GET', `/duels/${id}`)).json();
+      expect(v.tutorialSteps).toHaveLength(10);
+      expect(v.deadline).toBeNull();
+      for (let t = 0; t < 10; t++) {
+        // Même un choix « faux » suit le scénario.
+        await call(a.cookie, 'POST', `/duels/${id}/choice`, { turn: t + 1, position: 'defense' });
+      }
+      return (await call(a.cookie, 'GET', `/duels/${id}`)).json();
+    };
+    const first = await finish();
+    expect(first).toMatchObject({ status: 'over', winner: 0, rewarded: true });
+    expect((await call(a.cookie, 'GET', '/duel')).json()).toMatchObject({
+      combatPacks: 1,
+      tutorial: { done: true },
+    });
+    const again = await finish();
+    expect(again.rewarded).toBe(false);
+    expect((await call(a.cookie, 'GET', '/duel')).json().combatPacks).toBe(1);
+  });
+
+  it('pack de combat : Édition Combat, cartes liées pour un compte récent, Combo ou mieux', async () => {
+    const a = await player('Alice', false);
+    await db.execute(sql`update users set combat_packs = 1 where id = ${a.id}`);
+    const opened = await call(a.cookie, 'POST', '/packs/open', {
+      packTypeId: combatTypeId,
+      idempotencyKey: randomUUID(),
+    });
+    expect(opened.statusCode).toBe(200);
+    expect(opened.json().cards).toBeUndefined();
+    await call(a.cookie, 'POST', `/packs/openings/${opened.json().openingId}/reveal-all`);
+    const { rows } = await db.execute<{ combat: boolean; is_bound: boolean; rarity: string }>(sql`
+      select uc.combat, uc.is_bound, c.rarity from user_cards uc join cards c on c.id = uc.card_id
+      where uc.user_id = ${a.id}
+    `);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.combat && r.is_bound)).toBe(true);
+    expect(rows.some((r) => ['combo', 'boss', 'final', 'hof'].includes(r.rarity))).toBe(true);
+    const codex = (await call(a.cookie, 'GET', '/collection?view=full')).json();
+    expect(codex.cards.every((c: { copyEdition: string }) => c.copyEdition === 'combat')).toBe(
+      true,
+    );
+    // Plus de pack : refusé.
+    const again = await call(a.cookie, 'POST', '/packs/open', {
+      packTypeId: combatTypeId,
+      idempotencyKey: randomUUID(),
+    });
+    expect(again.json().error).toBe('no_combat_packs');
+  });
+});

@@ -219,6 +219,45 @@ export const ECONOMY_SCHEMAS = {
     })
     .strict(),
   /**
+   * §23.0 ter et §23.4 : pack de combat (taux augmentés, une carte Combo ou mieux garantie),
+   * gains plafonnés (3 victoires récompensées par jour, 2 contre le même adversaire), cartes
+   * libres seulement pour un compte de plus de `freeAfterDays` jours.
+   */
+  combatPack: z
+    .object({
+      odds: rarityOdds,
+      size: z.number().int().min(1).max(10),
+      guaranteedRarity: z.enum(RARITY_KEYS),
+      dailyRewards: count,
+      sameOpponentDaily: count,
+      freeAfterDays: count,
+    })
+    .strict(),
+  /**
+   * §23.3 : classement de duel (Elo caché, rangs visibles), placement contre des bots, astuces
+   * des premiers duels.
+   */
+  'duel.ranking': z
+    .object({
+      start: z.number().int().min(0),
+      k: z.number().int().min(1).max(100),
+      placementBotGames: count,
+      tipsGames: count,
+      ranks: z
+        .array(
+          z
+            .object({
+              key: z.string().min(1).max(20),
+              label: z.string().min(1).max(30),
+              min: count,
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(10),
+    })
+    .strict(),
+  /**
    * §23.1 : on équilibre par le coût, jamais par les stats. Coût d'une carte précise (id de
    * carte → coût), corrigé à la saison suivante si elle domine.
    */
@@ -392,6 +431,28 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'missions.pool': DEFAULT_MISSION_POOL,
   'duel.rules': DUEL_RULES_DEFAULTS,
   'duel.costOverrides': {},
+  combatPack: {
+    odds: rarities([40, 30, 18, 8.5, 2.8, 0.7]),
+    size: 5,
+    guaranteedRarity: 'combo',
+    dailyRewards: 3,
+    sameOpponentDaily: 2,
+    freeAfterDays: 30,
+  },
+  'duel.ranking': {
+    start: 1000,
+    k: 32,
+    placementBotGames: 5,
+    tipsGames: 3,
+    ranks: [
+      { key: 'bronze', label: 'Bronze', min: 0 },
+      { key: 'silver', label: 'Argent', min: 1100 },
+      { key: 'gold', label: 'Or', min: 1250 },
+      { key: 'platinum', label: 'Platine', min: 1400 },
+      { key: 'diamond', label: 'Diamant', min: 1600 },
+      { key: 'legend', label: 'Légende', min: 1800 },
+    ],
+  },
   'factions.winnerRewards': {
     title: 'Vainqueur des {name}',
     cosmetics: ['background', 'cardBack'],

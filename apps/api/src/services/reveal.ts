@@ -35,7 +35,7 @@ async function revealSeasonCard(
   const { rows } = await tx.execute<{ id: number }>(sql`
     insert into user_cards (user_id, card_id, finish, is_bound, season_id, first_obtained_at)
     values (${userId}, ${card.cardId}, 'normal', true, ${seasonId}, ${obtainedAt})
-    on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)))
+    on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
     do nothing
     returning id
   `);
@@ -122,9 +122,9 @@ export async function revealOpening(
           for_trade: number;
           locked: number;
         }>(sql`
-          insert into user_cards (user_id, card_id, finish, is_bound, first_obtained_at)
-          values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${opening.openedAt})
-          on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)))
+          insert into user_cards (user_id, card_id, finish, is_bound, combat, first_obtained_at)
+          values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${card.combat ?? false}, ${opening.openedAt})
+          on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
           do update set quantity = user_cards.quantity + 1
           returning id, quantity, for_trade, locked_quantity as locked
         `);
@@ -157,6 +157,7 @@ export async function revealOpening(
             update user_cards set quantity = quantity - 1
             where user_id = ${userId} and card_id = ${card.cardId} and finish = ${card.finish}
               and is_bound = ${isBound} and event_id is null and not forged and season_id is null
+              and combat = ${card.combat ?? false}
           `);
           await tx.insert(currencyLedger).values({
             userId,

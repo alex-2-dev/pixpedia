@@ -58,6 +58,8 @@ export interface DrawnCard {
   editionGameId?: number | null;
   /** Édition Saison (pack de saison) : carte liée, sceau de la saison. */
   seasonId?: number;
+  /** Édition Combat (pack de combat) : mêmes stats, cadre acier. */
+  combat?: boolean;
 }
 
 export interface OpenPackResult {

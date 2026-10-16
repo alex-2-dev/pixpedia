@@ -46,6 +46,7 @@ describe('toCardData', () => {
       addon: null,
       edition: null,
       season: null,
+      combat: false,
     });
   });
 

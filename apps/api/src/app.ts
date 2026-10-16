@@ -20,6 +20,7 @@ import { settingsRoutes } from './routes/settings';
 import { economyRoutes } from './routes/economy';
 import { seasonRoutes } from './routes/season';
 import { adminSeasonRoutes } from './routes/admin-seasons';
+import { duelRoutes } from './routes/duel';
 import type { PackConfig } from './services/open-pack';
 import { createMailer, type Mailer } from './services/mailer';
 
@@ -37,6 +38,8 @@ export interface AppDeps {
   now?: () => Date;
   /** `invite` : inscription sur code d'invitation (bêta fermée). `open` par défaut. */
   registrationMode?: 'open' | 'invite';
+  /** Balayage des tours de duel arrivés à échéance (ms) ; absent dans les tests. */
+  duelSweepMs?: number;
   /** Feature flags et réglages d'économie (lus en base avec un cache court par défaut). */
   settings?: Settings;
   /** Envoi d'emails (SMTP, ou logs en dev). */
@@ -98,6 +101,12 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     db: deps.db,
     settings,
     now: deps.now ?? (() => new Date()),
+  });
+  await app.register(duelRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+    sweepMs: deps.duelSweepMs,
   });
   await app.register(playerRoutes, {
     db: deps.db,
