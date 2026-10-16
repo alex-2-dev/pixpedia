@@ -4,7 +4,23 @@ import type { Db, Settings } from '@pixpedia/db';
 import { profileUpdateSchema } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
-import { missingFrom, myProfile, publicProfile, updateProfile } from '../services/community';
+import {
+  acceptFriend,
+  blockedBy,
+  blockUser,
+  friendsOf,
+  listNotifications,
+  markNotificationsRead,
+  missingFrom,
+  myProfile,
+  publicProfile,
+  removeFriend,
+  requestFriend,
+  searchUsers,
+  unblockUser,
+  unreadCount,
+  updateProfile,
+} from '../services/community';
 import { requireFlag } from './settings';
 
 const usernameParams = z.object({ username: z.string().min(1).max(40) });
@@ -54,5 +70,48 @@ export const communityRoutes: FastifyPluginAsync<{
     } catch (err) {
       return fail(reply, err);
     }
+  });
+
+  /** Une action sur un joueur désigné par son pseudo. */
+  const onPlayer = (
+    method: 'post' | 'delete',
+    path: string,
+    run: (userId: number, username: string) => Promise<unknown>,
+  ) =>
+    app[method](path, { preHandler: guard }, async (req, reply) => {
+      const parsed = usernameParams.safeParse(req.params);
+      if (!parsed.success) return sendInvalid(reply, parsed.error);
+      try {
+        return (await run(req.user!.id, parsed.data.username)) ?? { ok: true };
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+  app.get('/friends', { preHandler: guard }, async (req) => ({
+    ...(await friendsOf(db, req.user!.id)),
+    blocked: await blockedBy(db, req.user!.id),
+  }));
+  onPlayer('post', '/friends/:username', (u, name) => requestFriend(db, u, name, now()));
+  onPlayer('post', '/friends/:username/accept', (u, name) => acceptFriend(db, u, name, now()));
+  onPlayer('delete', '/friends/:username', (u, name) => removeFriend(db, u, name));
+  onPlayer('post', '/blocks/:username', (u, name) => blockUser(db, u, name, now()));
+  onPlayer('delete', '/blocks/:username', (u, name) => unblockUser(db, u, name));
+
+  app.get('/players/search', { preHandler: guard }, async (req, reply) => {
+    const parsed = z.object({ q: z.string().max(40).default('') }).safeParse(req.query);
+    if (!parsed.success) return sendInvalid(reply, parsed.error);
+    return { players: await searchUsers(db, req.user!.id, parsed.data.q) };
+  });
+
+  app.get('/me/notifications', { preHandler: guard }, async (req) =>
+    listNotifications(db, req.user!.id),
+  );
+  app.get('/me/notifications/unread', { preHandler: guard }, async (req) => ({
+    unread: await unreadCount(db, req.user!.id),
+  }));
+  app.post('/me/notifications/read', { preHandler: guard }, async (req) => {
+    await markNotificationsRead(db, req.user!.id, now());
+    return { ok: true };
   });
 };

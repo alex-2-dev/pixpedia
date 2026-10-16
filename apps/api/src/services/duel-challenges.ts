@@ -3,6 +3,7 @@ import { duelChallenges, duels, users, type Db, type Settings } from '@pixpedia/
 import { rankOf } from '@pixpedia/shared';
 import { nameMatches } from '../games';
 import { ApiError } from '../errors';
+import { isBlocked, notify } from './community';
 import { createDuel, deckEntries, ratingOf, validateDeck } from './duel';
 
 /**
@@ -43,7 +44,13 @@ export async function searchPlayers(
   const rows = await db
     .select({ id: users.id, username: users.username })
     .from(users)
-    .where(and(nameMatches(users.username, q), sql`${users.id} <> ${userId}`))
+    .where(
+      and(
+        nameMatches(users.username, q),
+        sql`${users.id} <> ${userId}`,
+        sql`not exists (select 1 from user_blocks b where (b.blocker = ${userId} and b.blocked = ${users.id}) or (b.blocker = ${users.id} and b.blocked = ${userId}))`,
+      ),
+    )
     .orderBy(users.username)
     .limit(10);
   const ranks = (await settings.economy(null))['duel.ranking'].ranks;
@@ -83,7 +90,9 @@ export async function createChallenge(
     .select({ id: users.id, username: users.username })
     .from(users)
     .where(sql`lower(${users.username}) = lower(${username})`);
-  if (!target) throw new ApiError(404, 'player_not_found');
+  if (!target || (await isBlocked(db, userId, target.id))) {
+    throw new ApiError(404, 'player_not_found');
+  }
   if (target.id === userId) throw new ApiError(409, 'challenge_self');
   const eco = await settings.economy(null);
   const { entries } = await deckEntries(db, userId, deckId);
@@ -112,6 +121,12 @@ export async function createChallenge(
       expiresAt: new Date(now.getTime() + CHALLENGE_MINUTES * 60_000),
     })
     .returning();
+  // Centre de notifications : le défi se voit depuis n'importe quel écran.
+  const [me] = await db
+    .select({ username: users.username })
+    .from(users)
+    .where(eq(users.id, userId));
+  await notify(db, target.id, 'duel_challenge', { from: me!.username, challengeId: c!.id }, now);
   return { id: c!.id, to: target.username, expiresAt: c!.expiresAt };
 }
 

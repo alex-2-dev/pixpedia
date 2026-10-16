@@ -103,3 +103,17 @@ export const profileUpdateSchema = z
   })
   .strict();
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
+
+/** Amis (§25.3) : 200 au plus, demandes comprises. */
+export const FRIENDS_MAX = 200;
+
+/** Types de notification (centre de notifications). */
+export const NOTIFICATION_KINDS = [
+  'friend_request',
+  'friend_accepted',
+  'duel_challenge',
+  'clan_invite',
+  'clan_join',
+  'reaction',
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

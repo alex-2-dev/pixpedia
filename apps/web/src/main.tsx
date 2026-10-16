@@ -1,3 +1,4 @@
+import { Friends } from './pages/community/Friends';
 import { Profile } from './pages/community/Profile';
 import { ProfileEdit } from './pages/community/ProfileEdit';
 import { StrictMode } from 'react';
@@ -148,6 +149,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <Profile />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="amis"
+                  element={
+                    <Private>
+                      <Friends />
                     </Private>
                   }
                 />

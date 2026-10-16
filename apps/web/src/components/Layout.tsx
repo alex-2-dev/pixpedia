@@ -1,3 +1,4 @@
+import { NotificationBell } from './community/NotificationBell';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
@@ -22,6 +23,7 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
 const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
+const FRIENDS_LINK: (typeof LINKS)[number] = { to: '/amis', label: 'Amis', icon: 'navFriends' };
 
 /**
  * Barre d'onglets du bas, sur mobile : 4 onglets fixes et « Plus », qui ouvre le menu complet.
@@ -162,11 +164,14 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
   const { me } = useSession();
   const seasons = useFeature('FEATURE_SEASONS');
   const duel = useFeature('FEATURE_DUEL');
+  const community = useFeature('FEATURE_COMMUNITY');
   const base = [
     LINKS[0]!,
     ...(seasons ? [SEASON_LINK] : []),
     ...(duel ? [COMBAT_LINK] : []),
-    ...LINKS.slice(1),
+    ...LINKS.slice(1, -1),
+    ...(community && me ? [FRIENDS_LINK] : []),
+    LINKS[LINKS.length - 1]!,
   ];
   // Back-office : visible des admins seulement.
   const links = me?.role === 'admin' ? [...base, ADMIN_LINK] : base;
@@ -306,6 +311,7 @@ export function Layout() {
       </Link>
       <Nav collapsed={collapsed} onNavigate={() => setDrawer(false)} />
       <div className="sb-bottom">
+        {mode !== 'mobile' && <NotificationBell />}
         <FeedbackButton compact={collapsed} />
         <Account collapsed={collapsed} drawer={mode === 'mobile'} />
         {mode !== 'mobile' && (
@@ -339,6 +345,7 @@ export function Layout() {
               <span className="px-label shards" title="Éclats">
                 ◆ {me.shards}
               </span>
+              <NotificationBell />
             </>
           )}
         </header>

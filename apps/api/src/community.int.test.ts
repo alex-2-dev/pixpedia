@@ -46,15 +46,13 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
       for (let n = 1; n <= 5; n++) {
         const id = ri * 100 + n;
         ids.push(id);
-        await db
-          .insert(games)
-          .values({
-            id,
-            name: `${rarity} ${n}`,
-            slug: `jeu-${id}`,
-            isKnown: true,
-            status: 'eligible',
-          });
+        await db.insert(games).values({
+          id,
+          name: `${rarity} ${n}`,
+          slug: `jeu-${id}`,
+          isKnown: true,
+          status: 'eligible',
+        });
         await db.insert(cards).values({
           id,
           seriesId: s!.id,
@@ -193,5 +191,75 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
     expect(view.stats).toBeUndefined();
     expect((await call(b.cookie, 'GET', '/profiles/Alice/missing')).statusCode).toBe(404);
     expect((await call(a.cookie, 'GET', '/profiles/Alice')).json().visibility).toBe('full');
+  });
+
+  it('amis : demande, notification, acceptation, suppression', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    expect((await call(a.cookie, 'POST', '/friends/bruno')).json()).toEqual({ status: 'pending' });
+    expect((await call(a.cookie, 'POST', '/friends/Alice')).json().error).toBe('friend_self');
+    let notes = (await call(b.cookie, 'GET', '/me/notifications')).json();
+    expect(notes.unread).toBe(1);
+    expect(notes.items[0]).toMatchObject({ kind: 'friend_request', payload: { from: 'Alice' } });
+    let list = (await call(b.cookie, 'GET', '/friends')).json();
+    expect(list.incoming.map((f: { username: string }) => f.username)).toEqual(['Alice']);
+    expect((await call(b.cookie, 'GET', '/profiles/Alice')).json().friend).toBe('incoming');
+    // Accepter ; la demande ne compte plus comme non lue, Alice est prévenue.
+    expect((await call(b.cookie, 'POST', '/friends/Alice/accept')).json()).toEqual({
+      status: 'accepted',
+    });
+    expect((await call(b.cookie, 'GET', '/me/notifications/unread')).json().unread).toBe(0);
+    notes = (await call(a.cookie, 'GET', '/me/notifications')).json();
+    expect(notes.items[0]).toMatchObject({ kind: 'friend_accepted', payload: { from: 'Bruno' } });
+    await call(a.cookie, 'POST', '/me/notifications/read');
+    expect((await call(a.cookie, 'GET', '/me/notifications/unread')).json().unread).toBe(0);
+    list = (await call(a.cookie, 'GET', '/friends')).json();
+    expect(list.friends.map((f: { username: string }) => f.username)).toEqual(['Bruno']);
+    expect((await call(a.cookie, 'POST', '/friends/Bruno')).json().error).toBe('already_friends');
+    // Profil réservé aux amis : visible par Bruno, plus après la suppression.
+    await call(a.cookie, 'PUT', '/me/profile', { ...baseProfile, privacy: 'friends' });
+    expect((await call(b.cookie, 'GET', '/profiles/Alice')).json().visibility).toBe('full');
+    await call(b.cookie, 'DELETE', '/friends/Alice');
+    expect((await call(b.cookie, 'GET', '/profiles/Alice')).json().visibility).toBe('card');
+  });
+
+  it('demandes croisées : la seconde vaut acceptation ; plafond de 200', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    await call(a.cookie, 'POST', '/friends/Bruno');
+    expect((await call(b.cookie, 'POST', '/friends/Alice')).json()).toEqual({
+      status: 'accepted',
+    });
+    const c = await player('Chloe');
+    await db.execute(sql`
+      insert into users (username, email, password_hash, country_code, age_confirmed_at)
+      select 'ami' || n, 'ami' || n || '@test.fr', 'x', 'FR', now() from generate_series(1, 200) n
+    `);
+    await db.execute(sql`
+      insert into friendships (user_low, user_high, status, requested_by)
+      select ${c.id}, u.id, 'accepted', ${c.id} from users u where u.username like 'ami%'
+    `);
+    expect((await call(a.cookie, 'POST', '/friends/Chloe')).json().error).toBe(
+      'friends_full_other',
+    );
+  });
+
+  it('blocage : profil, recherche, demande et défi impossibles', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    await call(a.cookie, 'POST', '/friends/Bruno');
+    await call(b.cookie, 'POST', '/friends/Alice/accept');
+    await call(a.cookie, 'POST', '/blocks/Bruno');
+    expect((await call(a.cookie, 'GET', '/friends')).json()).toMatchObject({
+      friends: [],
+      blocked: ['Bruno'],
+    });
+    expect((await call(b.cookie, 'GET', '/profiles/Alice')).statusCode).toBe(404);
+    expect((await call(b.cookie, 'POST', '/friends/Alice')).statusCode).toBe(404);
+    expect((await call(b.cookie, 'GET', '/players/search?q=ali')).json().players).toEqual([]);
+    await call(a.cookie, 'DELETE', '/blocks/Bruno');
+    expect((await call(b.cookie, 'GET', '/players/search?q=ali')).json().players).toEqual([
+      { username: 'Alice', avatar: 'logo', avatarColor: '#4FE3D1', friend: 'none' },
+    ]);
   });
 });

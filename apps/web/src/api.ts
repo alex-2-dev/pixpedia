@@ -64,6 +64,11 @@ const MESSAGES: Record<string, string> = {
   player_not_found: 'Joueur introuvable.',
   avatar_locked: 'Cet avatar n’est pas encore débloqué.',
   title_locked: 'Ce titre n’est pas encore débloqué.',
+  friend_self: 'C’est toi !',
+  already_friends: 'Vous êtes déjà amis.',
+  friends_full: 'Tu as atteint 200 amis.',
+  friends_full_other: 'Ce joueur a atteint 200 amis.',
+  request_not_found: 'Cette demande n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
 };
 
@@ -486,6 +491,7 @@ export interface PublicProfile {
   avatarColor: string;
   title: string;
   relation: 'self' | 'friend' | 'none';
+  friend: FriendStatus | null;
   visibility: 'full' | 'card';
   privacy?: 'public' | 'friends' | 'private';
   memberSince?: string;
@@ -508,4 +514,31 @@ export interface MyProfile {
     badges: ProfileOption[];
   };
   showcase: ProfileCard[];
+}
+export interface FriendEntry {
+  username: string;
+  avatar: string;
+  avatarColor: string;
+  since?: string;
+}
+export interface FriendsView {
+  max: number;
+  friends: FriendEntry[];
+  incoming: FriendEntry[];
+  outgoing: FriendEntry[];
+  blocked: string[];
+}
+export type FriendStatus = 'none' | 'outgoing' | 'incoming' | 'friend';
+export interface NotificationItem {
+  id: number;
+  kind:
+    | 'friend_request'
+    | 'friend_accepted'
+    | 'duel_challenge'
+    | 'clan_invite'
+    | 'clan_join'
+    | 'reaction';
+  payload: { from?: string; challengeId?: number; clan?: string; reaction?: string; card?: string };
+  read: boolean;
+  createdAt: string;
 }

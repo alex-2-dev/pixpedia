@@ -397,7 +397,7 @@ export function Combat() {
         </div>
       </div>
 
-      <div className="panel combat-mode" data-testid="mode-challenge">
+      <div className="panel combat-mode" id="defis" data-testid="mode-challenge">
         <h2 className="combat-mode-title">
           <span className="combat-mode-icon" aria-hidden="true">
             <SwordsIcon size={18} color="currentColor" />

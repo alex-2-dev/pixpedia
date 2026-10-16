@@ -104,3 +104,51 @@ for (const vp of VIEWPORTS) {
     await ctxB.close();
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`amis (${vp.name}) : recherche, demande, cloche, acceptation, blocage`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000);
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    const alice = await player(a, baseURL!, 2);
+    const ctxB = await browser.newContext({ viewport: vp });
+    const b = await ctxB.newPage();
+    const bruno = await player(b, baseURL!, 2);
+
+    // Alice cherche Bruno et l'ajoute.
+    await a.goto('/amis');
+    await a.getByLabel('Chercher un joueur par son pseudo').fill(bruno);
+    const row = a.getByTestId('friend-search').locator('li', { hasText: bruno });
+    await row.getByRole('button', { name: 'Ajouter en ami' }).click();
+    await expect(row).toContainText('Demande envoyée');
+
+    // Bruno voit la cloche, ouvre le panneau et accepte.
+    await b.goto('/');
+    await expect(b.getByTestId('notif-count')).toHaveText('1');
+    await b.getByTestId('notif-bell').click();
+    await expect(b.getByTestId('notif-friend_request')).toContainText(alice);
+    await b.evaluate(() => document.fonts.ready);
+    await b.screenshot({ path: `captures/notifications-${vp.name}.png` });
+    await b.getByTestId('notif-friend_request').getByRole('button', { name: 'Accepter' }).click();
+    await expect(b.getByTestId('notif-count')).toHaveCount(0);
+
+    await a.reload();
+    await expect(a.getByTestId('friend-list')).toContainText(bruno);
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/friends-${vp.name}.png`, fullPage: true });
+
+    // Bruno bloque Alice depuis son profil : elle ne le voit plus.
+    await b.goto(`/joueur/${alice}`);
+    await expect(b.getByTestId('profile-friend')).toContainText('Ami');
+    await b.getByTestId('profile-block').click();
+    await b.getByTestId('profile-block').click();
+    await expect(b.getByText('Joueur introuvable.')).toBeVisible();
+    await a.goto(`/joueur/${bruno}`);
+    await expect(a.getByText('Joueur introuvable.')).toBeVisible();
+    await ctxA.close();
+    await ctxB.close();
+  });
+}

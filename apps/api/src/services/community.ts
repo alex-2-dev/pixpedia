@@ -1,6 +1,7 @@
 import { and, eq, or, sql } from 'drizzle-orm';
 import {
   friendships,
+  notifications,
   profileShowcase,
   userBlocks,
   userProfiles,
@@ -10,16 +11,19 @@ import {
 } from '@pixpedia/db';
 import {
   BASE_AVATARS,
+  FRIENDS_MAX,
   earnedTitles,
   profileVisibility,
   rankOf,
   seasonCosmeticLabel,
+  type NotificationKind,
   type ProfilePrivacy,
   type ProfileRelation,
   type ProfileUpdate,
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
 import { ApiError } from '../errors';
+import { nameMatches } from '../games';
 import { ratingOf } from './duel';
 
 /** Ordre des raretés, de la plus rare à la plus commune (comparaison, vitrine par défaut). */
@@ -57,6 +61,18 @@ export async function areFriends(db: Db, a: number, b: number) {
     .from(friendships)
     .where(and(eq(friendships.userLow, low), eq(friendships.userHigh, high)));
   return row?.s === 'accepted';
+}
+
+/** État de l'amitié vu par `viewer` : ami, demande envoyée, demande reçue, rien. */
+export async function friendStatus(db: Db, viewer: number, other: number) {
+  const [low, high] = pair(viewer, other);
+  const [row] = await db
+    .select()
+    .from(friendships)
+    .where(and(eq(friendships.userLow, low), eq(friendships.userHigh, high)));
+  if (!row) return 'none' as const;
+  if (row.status === 'accepted') return 'friend' as const;
+  return row.requestedBy === viewer ? ('outgoing' as const) : ('incoming' as const);
 }
 
 export async function relationOf(db: Db, viewer: number | null, owner: number) {
@@ -197,8 +213,10 @@ export async function publicProfile(
   const options = await profileOptions(db, owner.id);
   const title =
     [...options.titles].find((t) => t.ref === p.titleRef)?.label ?? options.titles[0]!.label;
+  const friend = viewer && relation !== 'self' ? await friendStatus(db, viewer, owner.id) : null;
   const card = {
     username: owner.username,
+    friend,
     avatar: p.avatar,
     avatarColor: p.avatarColor,
     title,
@@ -284,4 +302,243 @@ export async function updateProfile(db: Db, userId: number, input: ProfileUpdate
     }
   });
   return myProfile(db, userId);
+}
+
+/* ---------- Amis, blocages, notifications (étape 2) ---------- */
+
+export async function notify(
+  db: Pick<Db, 'insert'>,
+  userId: number,
+  kind: NotificationKind,
+  payload: Record<string, unknown>,
+  now: Date,
+) {
+  await db.insert(notifications).values({ userId, kind, payload, createdAt: now });
+}
+
+async function targetOf(db: Db, userId: number, username: string) {
+  const target = await findUser(db, username);
+  if (!target || (await isBlocked(db, userId, target.id)))
+    throw new ApiError(404, 'player_not_found');
+  if (target.id === userId) throw new ApiError(409, 'friend_self');
+  return target;
+}
+
+async function friendCount(db: Db, userId: number) {
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(friendships)
+    .where(or(eq(friendships.userLow, userId), eq(friendships.userHigh, userId)));
+  return r?.n ?? 0;
+}
+
+/** Demande d'ami ; si l'autre avait déjà demandé, l'amitié est acceptée. */
+export async function requestFriend(db: Db, userId: number, username: string, now: Date) {
+  const target = await targetOf(db, userId, username);
+  const [low, high] = pair(userId, target.id);
+  const [row] = await db
+    .select()
+    .from(friendships)
+    .where(and(eq(friendships.userLow, low), eq(friendships.userHigh, high)));
+  if (row?.status === 'accepted') throw new ApiError(409, 'already_friends');
+  if (row && row.requestedBy === userId) return { status: 'pending' as const };
+  if (row) return acceptFriend(db, userId, username, now);
+  if ((await friendCount(db, userId)) >= FRIENDS_MAX) throw new ApiError(409, 'friends_full');
+  if ((await friendCount(db, target.id)) >= FRIENDS_MAX)
+    throw new ApiError(409, 'friends_full_other');
+  const [me] = await db
+    .select({ username: users.username })
+    .from(users)
+    .where(eq(users.id, userId));
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(friendships)
+      .values({ userLow: low, userHigh: high, requestedBy: userId, createdAt: now })
+      .onConflictDoNothing();
+    await notify(tx, target.id, 'friend_request', { from: me!.username }, now);
+  });
+  return { status: 'pending' as const };
+}
+
+export async function acceptFriend(db: Db, userId: number, username: string, now: Date) {
+  const target = await targetOf(db, userId, username);
+  const [low, high] = pair(userId, target.id);
+  const updated = await db
+    .update(friendships)
+    .set({ status: 'accepted', acceptedAt: now })
+    .where(
+      and(
+        eq(friendships.userLow, low),
+        eq(friendships.userHigh, high),
+        eq(friendships.status, 'pending'),
+        eq(friendships.requestedBy, target.id),
+      ),
+    )
+    .returning();
+  if (!updated.length) throw new ApiError(404, 'request_not_found');
+  const [me] = await db
+    .select({ username: users.username })
+    .from(users)
+    .where(eq(users.id, userId));
+  await notify(db, target.id, 'friend_accepted', { from: me!.username }, now);
+  // La demande lue n'a plus à s'afficher comme non lue.
+  await db
+    .update(notifications)
+    .set({ readAt: now })
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        eq(notifications.kind, 'friend_request'),
+        sql`${notifications.payload}->>'from' = ${target.username}`,
+        sql`${notifications.readAt} is null`,
+      ),
+    );
+  return { status: 'accepted' as const };
+}
+
+/** Refus d'une demande, annulation de la sienne ou suppression d'un ami. */
+export async function removeFriend(db: Db, userId: number, username: string) {
+  const target = await findUser(db, username);
+  if (!target) throw new ApiError(404, 'player_not_found');
+  const [low, high] = pair(userId, target.id);
+  await db
+    .delete(friendships)
+    .where(and(eq(friendships.userLow, low), eq(friendships.userHigh, high)));
+}
+
+export async function friendsOf(db: Db, userId: number) {
+  const { rows } = await db.execute<{
+    username: string;
+    status: string;
+    requested_by: number;
+    avatar: string | null;
+    avatar_color: string | null;
+    since: Date;
+  }>(sql`
+    select u.username, f.status, f.requested_by, p.avatar, p.avatar_color,
+           coalesce(f.accepted_at, f.created_at) as since
+    from friendships f
+    join users u on u.id = case when f.user_low = ${userId} then f.user_high else f.user_low end
+    left join user_profiles p on p.user_id = u.id
+    where f.user_low = ${userId} or f.user_high = ${userId}
+    order by lower(u.username)
+  `);
+  const view = (r: (typeof rows)[number]) => ({
+    username: r.username,
+    avatar: r.avatar ?? 'logo',
+    avatarColor: r.avatar_color ?? '#4FE3D1',
+    since: r.since,
+  });
+  return {
+    max: FRIENDS_MAX,
+    friends: rows.filter((r) => r.status === 'accepted').map(view),
+    incoming: rows.filter((r) => r.status === 'pending' && r.requested_by !== userId).map(view),
+    outgoing: rows.filter((r) => r.status === 'pending' && r.requested_by === userId).map(view),
+  };
+}
+
+/** Blocage : supprime l'amitié, les demandes et les défis en attente entre les deux. */
+export async function blockUser(db: Db, userId: number, username: string, now: Date) {
+  const target = await findUser(db, username);
+  if (!target) throw new ApiError(404, 'player_not_found');
+  if (target.id === userId) throw new ApiError(409, 'friend_self');
+  const [low, high] = pair(userId, target.id);
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(userBlocks)
+      .values({ blocker: userId, blocked: target.id, createdAt: now })
+      .onConflictDoNothing();
+    await tx
+      .delete(friendships)
+      .where(and(eq(friendships.userLow, low), eq(friendships.userHigh, high)));
+    await tx.execute(sql`
+      update duel_challenges set status = 'cancelled'
+      where status = 'pending' and ((from_user = ${userId} and to_user = ${target.id})
+        or (from_user = ${target.id} and to_user = ${userId}))
+    `);
+  });
+}
+
+export async function unblockUser(db: Db, userId: number, username: string) {
+  const target = await findUser(db, username);
+  if (!target) return;
+  await db
+    .delete(userBlocks)
+    .where(and(eq(userBlocks.blocker, userId), eq(userBlocks.blocked, target.id)));
+}
+
+export async function blockedBy(db: Db, userId: number) {
+  const { rows } = await db.execute<{ username: string }>(sql`
+    select u.username from user_blocks b join users u on u.id = b.blocked
+    where b.blocker = ${userId} order by lower(u.username)
+  `);
+  return rows.map((r) => r.username);
+}
+
+/** Recherche de joueurs par pseudo (ajout d'ami), sans ceux bloqués dans un sens ou l'autre. */
+export async function searchUsers(db: Db, userId: number, query: string) {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const { rows } = await db.execute<{
+    username: string;
+    avatar: string | null;
+    avatar_color: string | null;
+    status: string | null;
+    requested_by: number | null;
+  }>(sql`
+    select u.username, p.avatar, p.avatar_color, f.status, f.requested_by from users u
+    left join user_profiles p on p.user_id = u.id
+    left join friendships f on f.user_low = least(u.id, ${userId}) and f.user_high = greatest(u.id, ${userId})
+    where ${nameMatches(sql.raw('u.username'), q)} and u.id <> ${userId}
+      and not exists (select 1 from user_blocks b where (b.blocker = ${userId} and b.blocked = u.id)
+                                                   or (b.blocker = u.id and b.blocked = ${userId}))
+    order by lower(u.username) limit 10
+  `);
+  return rows.map((r) => ({
+    username: r.username,
+    avatar: r.avatar ?? 'logo',
+    avatarColor: r.avatar_color ?? '#4FE3D1',
+    friend:
+      r.status === 'accepted'
+        ? 'friend'
+        : r.status === 'pending'
+          ? r.requested_by === userId
+            ? 'outgoing'
+            : 'incoming'
+          : 'none',
+  }));
+}
+
+export async function listNotifications(db: Db, userId: number) {
+  const rows = await db
+    .select()
+    .from(notifications)
+    .where(eq(notifications.userId, userId))
+    .orderBy(sql`${notifications.createdAt} desc`)
+    .limit(30);
+  return {
+    unread: rows.filter((r) => !r.readAt).length,
+    items: rows.map((r) => ({
+      id: Number(r.id),
+      kind: r.kind,
+      payload: r.payload,
+      read: !!r.readAt,
+      createdAt: r.createdAt,
+    })),
+  };
+}
+
+export async function unreadCount(db: Db, userId: number) {
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(notifications)
+    .where(and(eq(notifications.userId, userId), sql`${notifications.readAt} is null`));
+  return r?.n ?? 0;
+}
+
+export async function markNotificationsRead(db: Db, userId: number, now: Date) {
+  await db
+    .update(notifications)
+    .set({ readAt: now })
+    .where(and(eq(notifications.userId, userId), sql`${notifications.readAt} is null`));
 }

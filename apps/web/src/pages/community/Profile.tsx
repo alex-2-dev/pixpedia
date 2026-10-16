@@ -4,6 +4,7 @@ import type { CardView } from '@pixpedia/shared';
 import { api, errorMessage, type PublicProfile } from '../../api';
 import { CardLink } from '../../components/CardLink';
 import { Avatar } from '../../components/community/Avatar';
+import { FRIEND_LABEL, useFriendActions } from '../../components/community/useFriendActions';
 import { useCardWidth } from '../../useCardWidth';
 
 const date = (s: string) =>
@@ -29,6 +30,9 @@ export function Profile() {
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<CardView[] | null>(null);
   const width = useCardWidth(150, 3);
+  const [reload, setReload] = useState(0);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const actions = useFriendActions(() => setReload((n) => n + 1));
 
   useEffect(() => {
     let alive = true;
@@ -44,7 +48,7 @@ export function Profile() {
     return () => {
       alive = false;
     };
-  }, [username]);
+  }, [username, reload]);
 
   const showMissing = () =>
     api<{ cards: CardView[] }>(`/profiles/${encodeURIComponent(username)}/missing`).then(
@@ -66,6 +70,48 @@ export function Profile() {
             <p className="muted small">Joueur depuis {date(profile.memberSince)}</p>
           )}
         </div>
+        {profile.friend && (
+          <div className="profile-self" data-testid="profile-friend">
+            {profile.friend === 'none' || profile.friend === 'incoming' ? (
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={actions.pending}
+                onClick={() =>
+                  profile.friend === 'none'
+                    ? actions.add(profile.username)
+                    : actions.accept(profile.username)
+                }
+              >
+                {FRIEND_LABEL[profile.friend]}
+              </button>
+            ) : (
+              <span className="px-label profile-title">{FRIEND_LABEL[profile.friend]}</span>
+            )}
+            {profile.friend !== 'none' && profile.friend !== 'incoming' && (
+              <button
+                type="button"
+                className="btn-link small"
+                disabled={actions.pending}
+                onClick={() => actions.remove(profile.username)}
+              >
+                {profile.friend === 'friend' ? 'Retirer de mes amis' : 'Annuler la demande'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-link small"
+              disabled={actions.pending}
+              onClick={() =>
+                confirmBlock ? actions.block(profile.username) : setConfirmBlock(true)
+              }
+              data-testid="profile-block"
+            >
+              {confirmBlock ? 'Confirmer : bloquer ce joueur' : 'Bloquer'}
+            </button>
+            {actions.error && <span className="error small">{actions.error}</span>}
+          </div>
+        )}
         {profile.relation === 'self' && (
           <div className="profile-self">
             {profile.privacy && (

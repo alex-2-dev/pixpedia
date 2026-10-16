@@ -4248,3 +4248,128 @@ button.duel-tile:disabled {
 .player-link:hover {
   text-decoration-color: var(--rune);
 }
+/* Centre de notifications */
+.notif-root {
+  position: relative;
+}
+.mobilebar .notif-root {
+  margin-left: auto;
+}
+.notif-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border: 2px solid var(--shadow);
+  color: var(--parch);
+  cursor: pointer;
+}
+.notif-bell[aria-expanded='true'] {
+  border-color: var(--rune);
+  color: var(--rune);
+}
+.notif-count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 18px;
+  padding: 0 3px;
+  background: #ff5c7a;
+  color: var(--ink);
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  line-height: 18px;
+  text-align: center;
+}
+.notif-panel {
+  position: fixed;
+  z-index: 60;
+  top: 64px;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  border-color: var(--rune);
+  padding: 16px;
+}
+.sb-bottom .notif-panel {
+  top: auto;
+  right: auto;
+  bottom: 16px;
+  left: calc(100% + 12px);
+  position: absolute;
+}
+.notif-panel header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notif-panel h2 {
+  font-size: 1.1rem;
+}
+.notif-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notif {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 2px solid var(--shadow);
+}
+.notif.is-unread {
+  border-color: var(--rune);
+}
+.notif p {
+  margin: 0;
+}
+.notif-actions,
+.friend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Page Amis */
+.friends {
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+}
+.friends-block {
+  display: grid;
+  gap: 10px;
+}
+.friend-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.friend-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 2px solid var(--shadow);
+}
+.friend-list li:last-child {
+  border-bottom: 0;
+}
+.friend-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--parch);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
