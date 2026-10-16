@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contrastRatio,
+  factionAccent,
   factionOf,
   factionPackPoints,
   factionStandings,
@@ -160,5 +161,16 @@ describe('export d’une saison', () => {
     expect(parsed.factions).toEqual([]);
     expect(parsed.requiresBetaReset).toBe(false);
     expect(seasonExportSchema.safeParse({ ...base, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('factionAccent', () => {
+  it('garde une couleur assez claire et éclaircit une couleur sombre jusqu’à 4,5:1', () => {
+    const ink = '#120e1a';
+    expect(factionAccent('#4fe3d1', ink)).toBe('#4fe3d1');
+    const sega = factionAccent('#1b3f8b', ink);
+    expect(sega).not.toBe('#1b3f8b');
+    expect(contrastRatio(sega, ink)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(factionAccent('#e60012', ink), ink)).toBeGreaterThanOrEqual(4.5);
   });
 });

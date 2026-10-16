@@ -9,6 +9,7 @@ import {
 } from '@pixpedia/db';
 import {
   EXTENSION_DAYS,
+  factionStandings,
   NOT_READY_CRITICAL_DAYS,
   addParisDays,
   leaderboardEligible,
@@ -143,6 +144,12 @@ export async function runSeasonLifecycle(
       opts.log(`[saisons] ${s.code} : terminée, thèmes gardés par les participants.`);
       if (!opts.dryRun) {
         await unlockSeasonThemes(db, s.id, now);
+        const winner = await grantFactionWinner(db, settings, s, now);
+        if (winner) {
+          await notify(
+            `${s.code} : le camp ${winner.name} gagne (${winner.members} membres actifs récompensés).`,
+          );
+        }
         await db.update(seasons).set({ status: 'ended' }).where(eq(seasons.id, s.id));
       }
       report[s.code] = 'ended';
@@ -233,6 +240,71 @@ export async function sendDueAnnouncements(
     sent++;
   }
   return sent;
+}
+
+/**
+ * Camp vainqueur d'une saison à factions (§26.3 quater) : meilleure moyenne de points par
+ * joueur actif. Ses membres actifs (au moins un point) reçoivent le titre et les cosmétiques
+ * de `factions.winnerRewards`, une seule fois (références uniques). `null` sans faction.
+ */
+export async function grantFactionWinner(
+  db: Db,
+  settings: Settings,
+  season: typeof seasons.$inferSelect,
+  now: Date,
+): Promise<{ slug: string; name: string; members: number } | null> {
+  const { rows } = await db.execute<{
+    slug: string;
+    name: string;
+    points: number;
+    active: number;
+  }>(sql`
+    select f.slug, f.name, coalesce(sum(p.points), 0)::int as points,
+           count(distinct p.user_id)::int as active
+    from season_factions f
+    left join faction_points p on p.season_id = f.season_id and p.faction_slug = f.slug
+    where f.season_id = ${season.id}
+    group by f.slug, f.name
+  `);
+  const [winner] = factionStandings(
+    rows.map((r) => ({ slug: r.slug, points: r.points, activePlayers: r.active })),
+  );
+  if (!winner || winner.points <= 0) return null;
+  const name = rows.find((r) => r.slug === winner.slug)!.name;
+  const rewards = (await settings.economy(season.id))['factions.winnerRewards'];
+  const title = rewards.title.replaceAll('{name}', season.name).replaceAll('{season}', season.code);
+  const members = await db.transaction(async (tx) => {
+    const { rows: users } = await tx.execute<{ user_id: number }>(sql`
+      select distinct user_id from faction_points
+      where season_id = ${season.id} and faction_slug = ${winner.slug}
+    `);
+    const refs: [string, string][] = [
+      [`${season.code}:title:${title}`, 'title'],
+      ...rewards.cosmetics.map(
+        (kind) => [`${season.code}:faction:${winner.slug}:${kind}`, kind] as [string, string],
+      ),
+    ];
+    for (const u of users) {
+      for (const [ref, kind] of refs) {
+        await tx.execute(sql`
+          insert into user_cosmetics (user_id, cosmetic_ref, kind, season_id, obtained_at)
+          values (${u.user_id}, ${ref}, ${kind}, ${season.id}, ${now}) on conflict do nothing
+        `);
+      }
+    }
+    await tx.insert(moderationLog).values({
+      adminId: null,
+      action: 'season',
+      details: {
+        code: season.code,
+        what: 'faction_winner',
+        faction: winner.slug,
+        members: users.length,
+      },
+    });
+    return users.length;
+  });
+  return { slug: winner.slug, name, members };
 }
 
 /** Thème de la saison gardé pour toujours par ses participants (§26.3 ter). */

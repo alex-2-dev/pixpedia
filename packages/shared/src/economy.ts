@@ -191,6 +191,13 @@ export const ECONOMY_SCHEMAS = {
     .refine((list) => new Set(list.map((m) => m.code)).size === list.length, {
       message: 'mission en double',
     }),
+  /**
+   * §26.3 quater : récompenses du camp vainqueur, pour ses membres actifs (au moins un point).
+   * `{name}` = nom de la saison. Seulement des cosmétiques.
+   */
+  'factions.winnerRewards': z
+    .object({ title: z.string().min(1).max(60), cosmetics: z.array(cosmeticKind).max(5) })
+    .strict(),
   /** §26.3 quinquies : cible de la simulation (jour médian de fin du set / jours de jeu). */
   'planner.simulationTarget': z
     .object({
@@ -358,6 +365,10 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   ],
   'factions.points': { seasonPack: 1, factionCard: 2, setComplete: 50, frontMultiplier: 2 },
   'missions.pool': DEFAULT_MISSION_POOL,
+  'factions.winnerRewards': {
+    title: 'Vainqueur des {name}',
+    cosmetics: ['background', 'cardBack'],
+  },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
 };
 

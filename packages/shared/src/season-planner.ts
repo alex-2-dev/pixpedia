@@ -249,6 +249,28 @@ export function contrastRatio(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
+/**
+ * Accent du thème décliné par faction (§26.3 quater) : la couleur du camp, éclaircie par pas
+ * de 10 % vers le blanc tant qu'elle ne passe pas 4,5:1 sur le fond (ex. le bleu nuit Sega).
+ */
+export function factionAccent(color: string, ink: string): string {
+  const mix = (t: number) =>
+    '#' +
+    [1, 3, 5]
+      .map((i) => {
+        const c = parseInt(color.slice(i, i + 2), 16);
+        return Math.round(c + (255 - c) * t)
+          .toString(16)
+          .padStart(2, '0');
+      })
+      .join('');
+  for (let t = 0; t <= 1; t += 0.1) {
+    const c = mix(Math.min(1, t));
+    if (contrastRatio(c, ink) >= AA_RATIO) return c;
+  }
+  return '#ffffff';
+}
+
 /** Paires texte / fond de l'interface, contrôlées à 4,5:1 (AA). */
 const TEXT_PAIRS: [ThemeToken, ThemeToken][] = [
   ['parch', 'ink'],

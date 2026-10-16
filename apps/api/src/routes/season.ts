@@ -9,7 +9,14 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import { parisDayKey, seasonDailyStock, startOfParisWeek, type Rarity } from '@pixpedia/shared';
+import {
+  PIXPEDIA_TOKENS,
+  factionAccent,
+  parisDayKey,
+  seasonDailyStock,
+  startOfParisWeek,
+  type Rarity,
+} from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { applyLooks, loadCardViews, withSeasonRarity } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
@@ -192,9 +199,16 @@ export const seasonRoutes: FastifyPluginAsync<{
       season_id: number | null;
       unlocked: boolean;
       vars: Record<string, string>;
+      faction_color: string | null;
     }>(sql`
       select t.slug, t.name, s.code, t.season_id, t.vars,
-             exists (select 1 from user_ui_themes u where u.user_id = ${userId} and u.theme_slug = t.slug) as unlocked
+             exists (select 1 from user_ui_themes u where u.user_id = ${userId} and u.theme_slug = t.slug) as unlocked,
+             -- Camp du joueur dans la dernière saison de ce thème : thème décliné par faction.
+             (select f.color from user_factions uf
+                join season_factions f on f.season_id = uf.season_id and f.slug = uf.faction_slug
+                join seasons s2 on s2.id = uf.season_id
+               where uf.user_id = ${userId} and s2.theme_slug = t.slug
+               order by s2.number desc limit 1) as faction_color
       from ui_themes t left join seasons s on s.id = t.season_id
       order by s.number nulls last
     `);
@@ -218,7 +232,12 @@ export const seasonRoutes: FastifyPluginAsync<{
         seasonCode: r.code,
         unlocked: r.unlocked,
         current: r.slug === current,
-        vars: r.vars,
+        vars: r.faction_color
+          ? {
+              ...r.vars,
+              rune: factionAccent(r.faction_color, r.vars.ink ?? PIXPEDIA_TOKENS.ink),
+            }
+          : r.vars,
       })),
     };
   });

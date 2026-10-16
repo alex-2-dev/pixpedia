@@ -205,4 +205,63 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
     });
     expect(r3).toMatchObject({ S0: 'ended', S1: 'active' });
   });
+
+  it('fin d’une saison à factions : le camp vainqueur (moyenne par joueur actif) est récompensé', async () => {
+    await db.execute(sql`truncate seasons restart identity cascade`);
+    const settings = createSettings(db, 0);
+    const [s] = await db
+      .insert(seasons)
+      .values({
+        code: 'S2',
+        number: 2,
+        name: 'CONSOLE WARS',
+        themeSlug: 'console-wars',
+        startsAt: new Date('2027-04-09T00:00:00Z'),
+        playEndsAt: new Date('2027-07-02T00:00:00Z'),
+        endsAt: new Date('2027-07-09T00:00:00Z'),
+        status: 'transition',
+      })
+      .returning();
+    const made = await db
+      .insert(users)
+      .values(
+        [1, 2, 3].map((i) => ({
+          username: `soldat${i}`,
+          email: `soldat${i}@test.fr`,
+          passwordHash: 'x',
+          countryCode: 'FR',
+          ageConfirmedAt: new Date('2026-09-01'),
+          createdAt: new Date('2026-09-01'),
+          emailVerifiedAt: new Date('2026-09-01'),
+        })) as never,
+      )
+      .returning({ id: users.id });
+    const [a, b, c] = made.map((u) => u.id);
+    await db.execute(sql`
+      insert into season_factions (season_id, slug, name, color) values
+        (${s!.id}, 'sega', 'Sega', '#1b3f8b'), (${s!.id}, 'nintendo', 'Nintendo', '#e60012')
+    `);
+    // Nintendo : 2 joueurs, 30 points (15 de moyenne) ; Sega : 1 joueur, 20 points (20) : Sega gagne.
+    await db.execute(sql`
+      insert into faction_points (season_id, faction_slug, user_id, points, reason) values
+        (${s!.id}, 'nintendo', ${a}, 20, 'season_pack'), (${s!.id}, 'nintendo', ${b}, 10, 'season_pack'),
+        (${s!.id}, 'sega', ${c}, 20, 'season_pack')
+    `);
+    sent.length = 0;
+    await runSeasonLifecycle(db, settings, new Date('2027-07-10T00:00:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    const { rows } = await db.execute<{ user_id: number; cosmetic_ref: string }>(
+      sql`select user_id, cosmetic_ref from user_cosmetics where season_id = ${s!.id} order by cosmetic_ref`,
+    );
+    expect(rows.every((r) => r.user_id === c)).toBe(true);
+    expect(rows.map((r) => r.cosmetic_ref)).toEqual([
+      'S2:faction:sega:background',
+      'S2:faction:sega:cardBack',
+      'S2:title:Vainqueur des CONSOLE WARS',
+    ]);
+    expect(sent.some((m) => m.includes('le camp Sega gagne'))).toBe(true);
+  });
 });

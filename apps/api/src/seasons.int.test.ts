@@ -17,7 +17,13 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import { DEFAULT_RARITY_PARAMS, RARITY_KEYS, perCardSlots, type Rarity } from '@pixpedia/shared';
+import {
+  DEFAULT_RARITY_PARAMS,
+  RARITY_KEYS,
+  contrastRatio,
+  perCardSlots,
+  type Rarity,
+} from '@pixpedia/shared';
 import { buildApp } from './app';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -799,6 +805,14 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
         payload: { slug: 'sega' },
       });
       expect(res.json().error).toBe('faction_locked');
+      // Thème de la saison décliné par faction : l'accent prend la couleur du camp (lisible).
+      await db.execute(
+        sql`insert into ui_themes (slug, name) values ('press-start', 'PRESS START') on conflict do nothing`,
+      );
+      const themes = (await app.inject({ url: '/themes', headers: { cookie } })).json();
+      const rune = themes.themes.find((t: { slug: string }) => t.slug === 'press-start').vars.rune;
+      expect(rune).toMatch(/^#[0-9a-f]{6}$/);
+      expect(contrastRatio(rune, '#120e1a')).toBeGreaterThanOrEqual(4.5);
 
       // Ouverture : 1 point de pack, rien sur les cartes tant qu'elles ne sont pas révélées.
       const opened = (await openSeason(cookie)).json();

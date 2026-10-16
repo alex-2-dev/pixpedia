@@ -1244,8 +1244,10 @@ function FactionsTab({ detail, run }: { detail: Detail; run: Run }) {
         <h3>Factions</h3>
         <p className="muted">
           Facultatif. Chaque joueur choisit son camp une fois, verrouillé jusqu’à la fin. Mêmes
-          taux, packs et passe pour tous ; le camp gagnant reçoit des cosmétiques. Points : réglage
-          <code> factions.points</code> (onglet Récompenses).
+          taux, packs et passe pour tous. Points : réglage <code>factions.points</code> ; camp
+          gagnant (meilleure moyenne par joueur actif) : <code>factions.winnerRewards</code>, versé
+          à la fin de la saison (onglet Récompenses). Le thème prend la couleur du camp de chaque
+          joueur, éclaircie si besoin pour rester lisible.
         </p>
         <ul className="planner-factions">
           {rows.map((f, i) => (
