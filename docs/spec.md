@@ -447,6 +447,12 @@ Aucun achat en argent réel en V1. Les éclats sont la monnaie **gagnée en joua
 ### 5.7 Collection et sets
 
 - **Classeur** : grille de cartes, tri par rareté, date d'obtention, année, nom. Filtres par plateforme, genre, décennie, rareté.
+- **Éditions dans le classeur (16/10/2026)** : un même jeu peut être possédé en plusieurs éditions (Normale, Holo, Full art, Saison, Combat, Arène, VIP). Interrupteur **Complet / Compact** (dans l'URL et le profil, aussi pour les cartes possédées d'un set) :
+  - **Compact** (par défaut) : une vignette par jeu. Elle montre l'édition choisie par le joueur, sinon la meilleure (Full art > Holo > Arène > VIP > Saison > Combat > Normale). Flèches ‹ ›, points de couleur, ← → au clavier ou balayage sur mobile la font changer sur place ; le choix est gardé par jeu côté serveur (`user_card_display`), « Revenir à la meilleure édition » l'efface. Pastille « ×N éditions ».
+  - **Complet** : une vignette par édition, les éditions d'un jeu collées dans l'ordre Normale → Holo → Full art → Saison → Combat → Arène → VIP, avec leur badge.
+  - Le filtre « Finition / Édition » ne garde que ces vignettes (complet) ou les jeux qui l'ont, en forçant cette édition (compact). Les exemplaires d'une même édition (libres, liés, forgés) sont additionnés ; le compteur de collection reste par jeu.
+  - Une **version Saison** a la rareté du set de sa saison (figée, même après la saison) ; un clic l'ouvre sur sa fiche (`?version=S0`), qui propose aussi la version classique.
+- **Recherche** : chaque mot doit figurer dans le nom, sans accents ni casse ; la saisie ne recharge jamais la page.
 - **Sets** : progression chiffrée, par exemple « Nintendo 64 : 42 / 388 ».
 - **Emplacements vides** : les cartes non obtenues apparaissent en silhouette dans un set, pour donner envie de le compléter.
 - **Favoris** : épingler des cartes en vitrine sur le profil.

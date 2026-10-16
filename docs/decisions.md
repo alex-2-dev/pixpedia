@@ -2,6 +2,15 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Classeur : éditions compact / complet, version Saison, plaque Boss final, recherche
+
+- **Classeur et cartes possédées d'un set** : modes Compact (par défaut, une vignette par jeu, édition choisie ou meilleure, flèches ‹ › / points / ← → / balayage) et Complet (une vignette par édition, ordre fixe). Règles pures dans shared `editions-view.ts` ; choix par jeu dans `user_card_display` (migration 0034, `PUT /collection/display/:gameId`) ; mode dans l'URL et le profil (`view`). Les exemplaires d'une même édition sont regroupés : deux Arène d'événements différents font une vignette Arène. Le compteur de collection compte des jeux.
+- Le classeur n'est **pas virtualisé** (il ne l'était pas avant) : pagination « Afficher plus » + rendu à la demande ; une vignette = un élément de la grille.
+- **Version Saison** : rareté effective (`effectiveRarity`, shared `card-version.ts`) = rareté du set de la saison de l'exemplaire, pour toujours. Fiche `?version=S0` avec sélecteur Classique / Saison (rareté, cadre, dos, taux du pack, exemplaires) ; classeur, récap et page Saison ouvrent la version Saison ; catalogue « Aussi dans le set … en rareté … ».
+- **Plaque « BOSS FINAL »** sous la couronne (remontée à −38 px), sur toutes les éditions, au-dessus des effets (maquette du 16/10).
+- **Recherche** : le champ ne perd plus de lettres (il ne reprend plus la valeur de l'URL qu'il vient d'envoyer), une réécriture de l'URL ne remonte plus en haut, requête précédente annulée, anciens résultats gardés pendant le chargement ; recherche **mot par mot** (« zelda breath » trouve Breath of the Wild).
+- Pas de vitrine de profil pour l'instant : le choix d'édition y sera repris quand elle existera.
+
 ## 2026-10-15 — Cartes : la rareté passe devant (Boss+), sens de rotation unique, Full art
 
 - **Boss, Boss final, Hall of Fame** : cadre, ornements et dos de rareté toujours conservés ; l'édition s'ajoute en calques (maquette `pixpedia-rarete-editions.html`). Arène : 2ᵉ cadre néon et LED, projecteurs, foule, bandeau, bas violet. VIP : 2ᵉ cadre or ciselé et couronne, reflet et points d'or, liseré, bas doré. Combat : 2ᵉ cadre acier riveté et liseré rouge, rayures, épées, bas rouge, bandeau « Gagnée en duel » (visuel prêt pour le lot 4, `CardData.combat`). Saison : sceau et bandeau seulement. Full art : illustration dans le cadre de rareté, zoom lent. Dos : dos de rareté, même 2ᵉ cadre, emblème dans un coin, reflet pour le Holo.
