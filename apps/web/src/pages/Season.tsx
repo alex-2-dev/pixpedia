@@ -1,3 +1,4 @@
+import { PlayerLink } from '../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
@@ -542,7 +543,7 @@ function SeasonRewardsPanel({
           {board.top.map((e) => (
             <li key={e.rank}>
               <span className="season-board__rank">{e.rank}</span>
-              <span className="season-board__name">{e.username}</span>
+              <PlayerLink username={e.username} className="season-board__name" />
               <span className="season-dim season-xs">
                 {new Date(e.completedAt).toLocaleString('fr-FR', {
                   day: '2-digit',

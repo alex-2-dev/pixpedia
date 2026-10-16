@@ -1,0 +1,180 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import type { CardView } from '@pixpedia/shared';
+import { api, errorMessage, type PublicProfile } from '../../api';
+import { CardLink } from '../../components/CardLink';
+import { Avatar } from '../../components/community/Avatar';
+import { useCardWidth } from '../../useCardWidth';
+
+const date = (s: string) =>
+  new Date(s).toLocaleDateString('fr-FR', {
+    timeZone: 'Europe/Paris',
+    month: 'long',
+    year: 'numeric',
+  });
+
+const PRIVACY_TEXT = {
+  public: 'Profil public',
+  friends: 'Visible par tes amis',
+  private: 'Profil privé',
+} as const;
+
+/**
+ * Profil public d'un joueur (lot 5, spec §25.4) : avatar, titre, statistiques, vitrine de six
+ * cartes et comparaison des collections. Rien de saisi librement : tout vient du jeu.
+ */
+export function Profile() {
+  const { username = '' } = useParams();
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState<CardView[] | null>(null);
+  const width = useCardWidth(150, 3);
+
+  useEffect(() => {
+    let alive = true;
+    api<PublicProfile>(`/profiles/${encodeURIComponent(username)}`).then(
+      (p) => {
+        if (!alive) return;
+        setProfile(p);
+        setError(null);
+        setMissing(null);
+      },
+      (err) => alive && setError(errorMessage(err)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [username]);
+
+  const showMissing = () =>
+    api<{ cards: CardView[] }>(`/profiles/${encodeURIComponent(username)}/missing`).then(
+      (r) => setMissing(r.cards),
+      (err) => setError(errorMessage(err)),
+    );
+
+  if (error) return <p className="error">{error}</p>;
+  if (!profile) return <p className="muted">Chargement…</p>;
+  const s = profile.stats;
+  return (
+    <section className="profile" data-testid="profile">
+      <header className="profile-head panel">
+        <Avatar avatar={profile.avatar} color={profile.avatarColor} size={72} />
+        <div className="profile-id">
+          <h1>{profile.username}</h1>
+          <p className="px-label profile-title">{profile.title}</p>
+          {profile.memberSince && (
+            <p className="muted small">Joueur depuis {date(profile.memberSince)}</p>
+          )}
+        </div>
+        {profile.relation === 'self' && (
+          <div className="profile-self">
+            {profile.privacy && (
+              <span className="px-label muted">{PRIVACY_TEXT[profile.privacy]}</span>
+            )}
+            <Link to="/profil" className="btn btn-small" data-testid="profile-edit">
+              Modifier
+            </Link>
+          </div>
+        )}
+      </header>
+
+      {profile.visibility === 'card' ? (
+        <p className="panel muted" data-testid="profile-private">
+          {profile.relation === 'friend'
+            ? 'Ce profil est privé.'
+            : 'Ce profil est réservé aux amis de ce joueur.'}
+        </p>
+      ) : (
+        <>
+          {s && (
+            <dl className="profile-stats" data-testid="profile-stats">
+              <div>
+                <dt>Cartes</dt>
+                <dd>{s.cards}</dd>
+              </div>
+              <div>
+                <dt>Hall of Fame</dt>
+                <dd>{s.hof}</dd>
+              </div>
+              <div>
+                <dt>Sets complets</dt>
+                <dd>{s.setsDone}</dd>
+              </div>
+              <div>
+                <dt>Victoires en duel</dt>
+                <dd>{s.duelWins}</dd>
+              </div>
+              {profile.duel && (
+                <div>
+                  <dt>Meilleur rang</dt>
+                  <dd className="profile-rank">{profile.duel.rank.label}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+
+          {!!profile.badges?.length && (
+            <ul className="profile-badges" aria-label="Badges">
+              {profile.badges.map((b) => (
+                <li key={b.ref} className="px-label">
+                  {b.label}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h2 className="px-label profile-section">Vitrine</h2>
+          {profile.showcase?.length ? (
+            <ul
+              className="card-grid profile-showcase"
+              data-testid="profile-showcase"
+              style={{ ['--card-w' as string]: `${width}px` }}
+            >
+              {profile.showcase.map((c) => (
+                <li key={c.slot} className="card-cell">
+                  <CardLink view={c} width={width} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">
+              {profile.relation === 'self'
+                ? 'Ta vitrine est vide : choisis jusqu’à six cartes à montrer.'
+                : 'Pas encore de carte en vitrine.'}
+            </p>
+          )}
+
+          {profile.comparison && (
+            <div className="panel profile-compare" data-testid="profile-compare">
+              <p>
+                <strong>{profile.comparison.theyHaveYouMiss}</strong> carte
+                {profile.comparison.theyHaveYouMiss > 1 ? 's' : ''} de {profile.username} te manque
+                {profile.comparison.theyHaveYouMiss > 1 ? 'nt' : ''} ·{' '}
+                <strong>{profile.comparison.youHaveTheyMiss}</strong> des tiennes lui manque
+                {profile.comparison.youHaveTheyMiss > 1 ? 'nt' : ''}.
+              </p>
+              {profile.comparison.theyHaveYouMiss > 0 && !missing && (
+                <button type="button" className="btn btn-small" onClick={() => void showMissing()}>
+                  Voir les cartes qui me manquent
+                </button>
+              )}
+            </div>
+          )}
+          {missing && (
+            <ul
+              className="card-grid"
+              data-testid="profile-missing"
+              style={{ ['--card-w' as string]: `${width}px` }}
+            >
+              {missing.map((c) => (
+                <li key={c.cardId} className="card-cell">
+                  <CardLink view={c} width={width} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

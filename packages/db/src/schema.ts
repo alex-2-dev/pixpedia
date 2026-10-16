@@ -1638,3 +1638,151 @@ export const duelChallenges = pgTable(
     index('duel_challenges_from_idx').on(t.fromUser, t.status),
   ],
 );
+
+/**
+ * Profil public (spec §25.4, lot 5) : avatar pixel (icône + couleur), titre choisi parmi ses
+ * cosmétiques, confidentialité, activité masquée du fil global.
+ */
+export const userProfiles = pgTable(
+  'user_profiles',
+  {
+    userId: integer('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    avatar: text('avatar').notNull().default('logo'),
+    avatarColor: text('avatar_color').notNull().default('#4FE3D1'),
+    /** Référence d'un cosmétique `title` du joueur (`S0:title:…`), affiché sous le pseudo. */
+    titleRef: text('title_ref'),
+    /** `public`, `friends` (amis seulement) ou `private`. */
+    privacy: text('privacy').notNull().default('public'),
+    hideActivity: boolean('hide_activity').notNull().default(false),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('user_profiles_privacy_check', sql`${t.privacy} in ('public', 'friends', 'private')`),
+  ],
+);
+
+/** Vitrine : 6 exemplaires choisis (avec leur finition et leur édition). */
+export const profileShowcase = pgTable(
+  'profile_showcase',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    slot: smallint('slot').notNull(),
+    copyId: bigint('copy_id', { mode: 'number' })
+      .notNull()
+      .references(() => userCards.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.slot] }),
+    check('profile_showcase_slot_check', sql`${t.slot} between 1 and 6`),
+  ],
+);
+
+/** Amitié entre deux comptes (`user_low` < `user_high`), demandée puis acceptée. */
+export const friendships = pgTable(
+  'friendships',
+  {
+    userLow: integer('user_low')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    userHigh: integer('user_high')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('pending'),
+    requestedBy: integer('requested_by').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    acceptedAt: timestamptz('accepted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userLow, t.userHigh] }),
+    check('friendships_order_check', sql`${t.userLow} < ${t.userHigh}`),
+    check('friendships_status_check', sql`${t.status} in ('pending', 'accepted')`),
+    index('friendships_high_idx').on(t.userHigh),
+  ],
+);
+
+/** Blocage : masque tout entre les deux comptes (profil, fil, défis, demandes). */
+export const userBlocks = pgTable(
+  'user_blocks',
+  {
+    blocker: integer('blocker')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blocked: integer('blocked')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blocker, t.blocked] }),
+    index('user_blocks_blocked_idx').on(t.blocked),
+  ],
+);
+
+/**
+ * Fil d'activité généré par le jeu (§25.5), sans texte libre : tirage Boss final ou Hall of
+ * Fame, set terminé, rang de duel atteint, clan rejoint…
+ */
+export const activity = pgTable(
+  'activity',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    cardId: integer('card_id').references(() => cards.id),
+    /** Détails affichés (nom du set, rang, finition…), jamais de texte saisi par un joueur. */
+    payload: jsonb('payload').notNull().default({}),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'activity_kind_check',
+      sql`${t.kind} in ('drop_hof', 'drop_final', 'set_complete', 'duel_rank', 'clan_join', 'clan_chest')`,
+    ),
+    index('activity_user_idx').on(t.userId, t.createdAt.desc()),
+    index('activity_created_idx').on(t.createdAt.desc()),
+  ],
+);
+
+/** Réaction prédéfinie (🔥 GG 👑 😱 🫡), une par joueur et par entrée du fil. */
+export const activityReactions = pgTable(
+  'activity_reactions',
+  {
+    activityId: bigint('activity_id', { mode: 'number' })
+      .notNull()
+      .references(() => activity.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reaction: text('reaction').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.activityId, t.userId] }),
+    check(
+      'activity_reactions_check',
+      sql`${t.reaction} in ('fire', 'gg', 'crown', 'wow', 'salute')`,
+    ),
+  ],
+);
+
+/** Notifications du joueur (demande d'ami, défi de duel…), lues ou non. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    payload: jsonb('payload').notNull().default({}),
+    readAt: timestamptz('read_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('notifications_user_idx').on(t.userId, t.createdAt.desc())],
+);

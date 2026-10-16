@@ -1,0 +1,197 @@
+import { fileURLToPath } from 'node:url';
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  cards,
+  createDb,
+  createSettings,
+  games,
+  series,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
+import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/shared';
+import { buildApp } from './app';
+
+const url = process.env.TEST_DATABASE_URL;
+
+/**
+ * Communauté (lot 5, `FEATURE_COMMUNITY`) : profils publics, confidentialité, vitrine,
+ * comparaison, amis, blocage, notifications, fil, clans. Cartes : 5 par rareté.
+ */
+describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
+  let db: Db;
+  let end: () => Promise<void>;
+  let settings: Settings;
+  let app: Awaited<ReturnType<typeof buildApp>>;
+  let now = new Date('2026-10-20T08:00:00Z');
+  const ids: number[] = [];
+
+  beforeAll(async () => {
+    const created = createDb(url);
+    db = created.db;
+    end = () => created.pool.end();
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url)),
+    });
+    await db.execute(
+      sql`truncate users, seasons, events, draw_pool, draw_pool_counts, pack_types, cards, series, games, feature_flags, economy_config restart identity cascade`,
+    );
+    const [s] = await db
+      .insert(series)
+      .values({ code: 'T0', name: 'Test', rarityParams: DEFAULT_RARITY_PARAMS })
+      .returning();
+    for (const [ri, rarity] of RARITY_KEYS.entries()) {
+      for (let n = 1; n <= 5; n++) {
+        const id = ri * 100 + n;
+        ids.push(id);
+        await db
+          .insert(games)
+          .values({
+            id,
+            name: `${rarity} ${n}`,
+            slug: `jeu-${id}`,
+            isKnown: true,
+            status: 'eligible',
+          });
+        await db.insert(cards).values({
+          id,
+          seriesId: s!.id,
+          gameId: id,
+          number: id,
+          rarity,
+          scoreAtPrint: 0,
+          atk: 50,
+          def: 50,
+          hp: 50,
+          spd: 50,
+          family: FAMILY_KEYS[n % 6]!,
+        });
+      }
+    }
+    settings = createSettings(db, 0);
+    app = await buildApp({ db, rateLimit: false, cookieSecure: false, settings, now: () => now });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await end?.();
+  });
+
+  beforeEach(async () => {
+    await db.execute(sql`truncate users, feature_flags restart identity cascade`);
+    await db.execute(
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true)`,
+    );
+    now = new Date('2026-10-20T08:00:00Z');
+  });
+
+  async function player(name: string, cardIds: number[] = []) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        username: name,
+        email: `${name}@test.fr`,
+        password: 'mot-de-passe-solide',
+        countryCode: 'FR',
+        ageConfirmed: true,
+        termsAccepted: true,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const c = res.cookies.find((x) => x.name === 'pixpedia_session')!;
+    const id = res.json().user.id as number;
+    for (const cardId of cardIds) {
+      await db.execute(sql`
+        insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+        values (${id}, ${cardId}, 'normal', false, 1)
+      `);
+    }
+    return { cookie: `${c.name}=${c.value}`, id, name };
+  }
+  const call = (
+    cookie: string,
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    payload?: unknown,
+  ) =>
+    app.inject({
+      method,
+      url: path,
+      headers: { cookie },
+      ...(payload !== undefined ? { payload: payload as object } : {}),
+    });
+  const copiesOf = async (userId: number) =>
+    (
+      await db.execute<{ id: number }>(
+        sql`select id from user_cards where user_id = ${userId} order by card_id`,
+      )
+    ).rows.map((r) => Number(r.id));
+  const baseProfile = {
+    avatar: 'ghost',
+    avatarColor: '#A05CFF',
+    titleRef: null,
+    privacy: 'public',
+    hideActivity: false,
+    showcase: [] as number[],
+  };
+
+  it('lot coupé : pas de profil', async () => {
+    const a = await player('Alice');
+    await db.execute(sql`update feature_flags set enabled = false where key = 'FEATURE_COMMUNITY'`);
+    expect((await call(a.cookie, 'GET', '/profiles/Alice')).statusCode).toBe(404);
+  });
+
+  it('profil public : avatar, titre, vitrine de 6 au plus, stats et comparaison', async () => {
+    const a = await player('Alice', [1, 2, 3, 501, 502]);
+    const b = await player('Bruno', [1, 4]);
+    const copies = await copiesOf(a.id);
+    let res = await call(a.cookie, 'PUT', '/me/profile', {
+      ...baseProfile,
+      titleRef: 'earned:legend-hunter',
+      showcase: [copies[4], copies[3]],
+    });
+    expect(res.statusCode).toBe(200);
+    // Un titre pas encore gagné, un avatar inconnu, l'exemplaire d'un autre : refusés.
+    res = await call(a.cookie, 'PUT', '/me/profile', {
+      ...baseProfile,
+      titleRef: 'earned:pantheon',
+    });
+    expect(res.json().error).toBe('title_locked');
+    res = await call(a.cookie, 'PUT', '/me/profile', { ...baseProfile, avatar: 'S9:avatar:1' });
+    expect(res.json().error).toBe('avatar_locked');
+    const bCopies = await copiesOf(b.id);
+    res = await call(a.cookie, 'PUT', '/me/profile', { ...baseProfile, showcase: bCopies });
+    expect(res.json().error).toBe('showcase_not_owned');
+    res = await call(a.cookie, 'PUT', '/me/profile', {
+      ...baseProfile,
+      showcase: [...copies, ...copies.slice(0, 2)],
+    });
+    expect(res.statusCode).toBe(400);
+
+    const view = (await call(b.cookie, 'GET', '/profiles/alice')).json();
+    expect(view.visibility).toBe('full');
+    expect(view.avatar).toBe('ghost');
+    expect(view.title).toBe('Chasseur de légendes');
+    expect(view.stats).toMatchObject({ cards: 5, hof: 2 });
+    expect(view.showcase.map((c: { cardId: number }) => c.cardId)).toEqual([502, 501]);
+    expect(view.comparison).toEqual({ theyHaveYouMiss: 4, youHaveTheyMiss: 1 });
+    const missing = (await call(b.cookie, 'GET', '/profiles/Alice/missing')).json();
+    expect(missing.cards.map((c: { cardId: number }) => c.cardId)).toEqual([501, 502, 2, 3]);
+    expect((await call(b.cookie, 'GET', '/profiles/Personne')).statusCode).toBe(404);
+  });
+
+  it('confidentialité : privé = carte de visite seulement', async () => {
+    const a = await player('Alice', [1]);
+    const b = await player('Bruno');
+    await call(a.cookie, 'PUT', '/me/profile', { ...baseProfile, privacy: 'private' });
+    const view = (await call(b.cookie, 'GET', '/profiles/Alice')).json();
+    expect(view.visibility).toBe('card');
+    expect(view.showcase).toBeUndefined();
+    expect(view.stats).toBeUndefined();
+    expect((await call(b.cookie, 'GET', '/profiles/Alice/missing')).statusCode).toBe(404);
+    expect((await call(a.cookie, 'GET', '/profiles/Alice')).json().visibility).toBe('full');
+  });
+});

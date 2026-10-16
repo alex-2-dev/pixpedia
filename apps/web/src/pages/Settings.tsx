@@ -1,6 +1,7 @@
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useFeature } from '../flags';
 import { api, errorMessage } from '../api';
 import { useSession } from '../session';
 import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
@@ -86,6 +87,7 @@ export function Settings() {
   const { me, setMe } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const community = useFeature('FEATURE_COMMUNITY');
   if (!me) return null;
 
   const toggle = async (patch: { reducedMotion?: boolean; autoRecycleStarter?: boolean }) => {
@@ -104,6 +106,22 @@ export function Settings() {
   return (
     <>
       <EmailVerificationBanner />
+      {community && (
+        <section className="panel form" data-testid="settings-profile">
+          <h2>Profil public</h2>
+          <p className="muted small">
+            Avatar, titre, vitrine de six cartes et qui peut voir ta collection.
+          </p>
+          <div className="profile-save">
+            <Link to="/profil" className="btn btn-small">
+              Modifier mon profil
+            </Link>
+            <Link to={`/joueur/${me.username}`} className="btn btn-ghost btn-small">
+              Voir mon profil
+            </Link>
+          </div>
+        </section>
+      )}
       <section className="panel form">
         <h1>Réglages</h1>
         <label className="check">

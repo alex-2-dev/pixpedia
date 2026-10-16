@@ -4016,3 +4016,235 @@ button.duel-tile:disabled {
 .combat-incoming h2 {
   margin: 0 0 8px;
 }
+
+/* ---------- Lot 5 : profil public ---------- */
+.px-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--ink);
+  border: 3px solid var(--avatar-color, var(--rune));
+  box-shadow: 3px 3px 0 0 var(--hard);
+}
+.px-avatar svg {
+  width: 78%;
+  height: 78%;
+}
+.px-avatar-season {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 0 3px;
+  background: var(--avatar-color, var(--rune));
+  color: var(--ink);
+  font-family: Silkscreen, monospace;
+  font-size: 9px;
+  line-height: 14px;
+}
+.profile,
+.profile-edit {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+}
+.profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.profile-id {
+  flex: 1;
+  min-width: 0;
+}
+.profile-id h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-title {
+  margin: 4px 0;
+  color: var(--rune);
+}
+.profile-self {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.profile-stats > div {
+  padding: 10px 12px;
+  background: var(--stone);
+  border: 2px solid var(--shadow);
+}
+.profile-stats dt {
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--ash);
+}
+.profile-stats dd {
+  margin: 4px 0 0;
+  font-family: Silkscreen, monospace;
+  font-size: 20px;
+  color: var(--parch);
+}
+.profile-stats .profile-rank {
+  font-size: 14px;
+  color: var(--rune);
+}
+.profile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-badges li {
+  padding: 4px 8px;
+  border: 2px solid var(--shadow);
+  color: var(--parch);
+}
+.profile-section {
+  margin: 0 0 8px;
+  color: var(--ash);
+  font-size: 12px;
+}
+.profile-compare p {
+  margin: 0 0 8px;
+}
+.profile-edit-block {
+  display: grid;
+  gap: 10px;
+}
+.profile-edit-block label.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profile-edit-block label.check input {
+  width: 22px;
+  min-height: 22px;
+  accent-color: var(--rune);
+}
+.profile-edit-block p {
+  margin: 0;
+}
+.profile-edit-block label.field {
+  display: grid;
+  gap: 6px;
+}
+.profile-edit-block select {
+  width: 100%;
+  min-height: 44px;
+}
+.profile-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.avatar-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.avatar-color {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--ink);
+  cursor: pointer;
+}
+.avatar-color[aria-checked='true'] {
+  outline: 3px solid var(--parch);
+}
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+}
+.avatar-choice {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  background: transparent;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.avatar-choice[aria-checked='true'] {
+  border-color: var(--rune);
+  background: var(--shadow);
+}
+.showcase-picks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.showcase-picks li {
+  display: grid;
+  place-items: center;
+  min-height: 108px;
+  border: 2px dashed var(--shadow);
+}
+.showcase-picks li:not(.is-empty) {
+  border-style: solid;
+  border-color: var(--rune);
+}
+.showcase-picks button,
+.showcase-results button {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.showcase-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  justify-items: center;
+}
+.showcase-result[aria-pressed='true'] {
+  outline: 3px solid var(--rune);
+  outline-offset: 2px;
+}
+.showcase-result[data-full] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.profile-save {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 24px;
+}
+.profile-save .success {
+  color: #3fb27f;
+}
+@media (max-width: 520px) {
+  .showcase-picks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.player-link {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--shadow);
+  text-underline-offset: 3px;
+}
+.player-link:hover {
+  text-decoration-color: var(--rune);
+}

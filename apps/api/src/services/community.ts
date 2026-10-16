@@ -1,0 +1,287 @@
+import { and, eq, or, sql } from 'drizzle-orm';
+import {
+  friendships,
+  profileShowcase,
+  userBlocks,
+  userProfiles,
+  users,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
+import {
+  BASE_AVATARS,
+  earnedTitles,
+  profileVisibility,
+  rankOf,
+  seasonCosmeticLabel,
+  type ProfilePrivacy,
+  type ProfileRelation,
+  type ProfileUpdate,
+} from '@pixpedia/shared';
+import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
+import { ApiError } from '../errors';
+import { ratingOf } from './duel';
+
+/** Ordre des raretés, de la plus rare à la plus commune (comparaison, vitrine par défaut). */
+const RARITY_ORDER = sql`array['hof','final','boss','combo','bonus','starter']`;
+
+export async function findUser(db: Db, username: string) {
+  const [u] = await db
+    .select({ id: users.id, username: users.username, createdAt: users.createdAt })
+    .from(users)
+    .where(sql`lower(${users.username}) = lower(${username})`);
+  return u ?? null;
+}
+
+/** Un des deux a bloqué l'autre ? */
+export async function isBlocked(db: Db, a: number, b: number) {
+  const [row] = await db
+    .select({ x: userBlocks.blocker })
+    .from(userBlocks)
+    .where(
+      or(
+        and(eq(userBlocks.blocker, a), eq(userBlocks.blocked, b)),
+        and(eq(userBlocks.blocker, b), eq(userBlocks.blocked, a)),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
+
+export const pair = (a: number, b: number) => (a < b ? [a, b] : [b, a]) as [number, number];
+
+export async function areFriends(db: Db, a: number, b: number) {
+  const [low, high] = pair(a, b);
+  const [row] = await db
+    .select({ s: friendships.status })
+    .from(friendships)
+    .where(and(eq(friendships.userLow, low), eq(friendships.userHigh, high)));
+  return row?.s === 'accepted';
+}
+
+export async function relationOf(db: Db, viewer: number | null, owner: number) {
+  if (viewer === owner) return 'self' as ProfileRelation;
+  if (!viewer) return 'none' as ProfileRelation;
+  if (await isBlocked(db, viewer, owner)) return 'blocked' as ProfileRelation;
+  return ((await areFriends(db, viewer, owner)) ? 'friend' : 'none') as ProfileRelation;
+}
+
+export async function profileSettings(db: Db, userId: number) {
+  const [p] = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId));
+  return {
+    avatar: p?.avatar ?? 'logo',
+    avatarColor: p?.avatarColor ?? '#4FE3D1',
+    titleRef: p?.titleRef ?? null,
+    privacy: (p?.privacy ?? 'public') as ProfilePrivacy,
+    hideActivity: p?.hideActivity ?? false,
+  };
+}
+
+async function stats(db: Db, userId: number) {
+  const { rows } = await db.execute<{
+    cards: number;
+    hof: number;
+    copies: number;
+    sets_done: number;
+    duel_wins: number;
+  }>(sql`
+    with mine as (
+      select distinct uc.card_id from user_cards uc where uc.user_id = ${userId} and uc.season_id is null
+    ), oc as (
+      select sc.set_id, count(distinct sc.card_id)::int as n
+      from mine join set_cards sc on sc.card_id = mine.card_id group by sc.set_id
+    )
+    select
+      (select count(*)::int from mine) as cards,
+      (select count(*)::int from mine join cards c on c.id = mine.card_id where c.rarity = 'hof') as hof,
+      (select coalesce(sum(quantity), 0)::int from user_cards where user_id = ${userId}) as copies,
+      (select count(*)::int from oc join sets s on s.id = oc.set_id
+         where oc.n = s.total and s.series_id = (select max(id) from series)) as sets_done,
+      (select count(*)::int from duels d where d.status = 'ended' and d.mode <> 'tutorial'
+         and ((d.p0 = ${userId} and d.winner = 0) or (d.p1 = ${userId} and d.winner = 1))) as duel_wins
+  `);
+  const r = rows[0]!;
+  return {
+    cards: r.cards,
+    hof: r.hof,
+    copies: r.copies,
+    setsDone: r.sets_done,
+    duelWins: r.duel_wins,
+  };
+}
+
+/** Titres et avatars que le joueur peut choisir (gagnés en jouant ou cosmétiques de saison). */
+export async function profileOptions(db: Db, userId: number) {
+  const s = await stats(db, userId);
+  const { rows } = await db.execute<{ cosmetic_ref: string; kind: string }>(sql`
+    select cosmetic_ref, kind from user_cosmetics
+    where user_id = ${userId} and kind in ('title', 'avatar', 'badge', 'frame')
+    order by obtained_at
+  `);
+  const cosmetic = (kind: string) =>
+    rows
+      .filter((r) => r.kind === kind)
+      .map((r) => ({
+        ref: r.cosmetic_ref,
+        label: seasonCosmeticLabel(r.cosmetic_ref) ?? r.cosmetic_ref,
+      }));
+  return {
+    stats: s,
+    titles: [...earnedTitles({ ...s }), ...cosmetic('title')],
+    avatars: [...BASE_AVATARS.map((a) => ({ ref: a, label: a })), ...cosmetic('avatar')],
+    badges: [...cosmetic('badge'), ...cosmetic('frame')],
+  };
+}
+
+/** Exemplaires de la vitrine, habillés comme dans le classeur de leur propriétaire. */
+async function showcase(db: Db, userId: number) {
+  const { rows } = await db.execute<{
+    slot: number;
+    copy_id: number;
+    card_id: number;
+    finish: string;
+    combat: boolean;
+    season_id: number | null;
+  }>(sql`
+    select ps.slot, uc.id as copy_id, uc.card_id, uc.finish, uc.combat, uc.season_id
+    from profile_showcase ps join user_cards uc on uc.id = ps.copy_id
+    where ps.user_id = ${userId} and uc.quantity > 0
+    order by ps.slot
+  `);
+  const ids = [...new Set(rows.map((r) => r.card_id))];
+  const views = await applyLooks(db, userId, await loadCardViews(db, ids));
+  const versions = await loadSeasonVersions(db, ids);
+  return rows.flatMap((r) => {
+    const base = views.get(r.card_id);
+    if (!base) return [];
+    const v = r.season_id
+      ? versions.get(r.card_id)?.find((x) => x.seasonId === r.season_id)
+      : undefined;
+    return [
+      {
+        ...(v ? withSeasonVersion(base, v) : base),
+        slot: r.slot,
+        copyId: Number(r.copy_id),
+        finish: r.finish,
+        combat: r.combat,
+        discovered: true,
+      },
+    ];
+  });
+}
+
+/** Cartes classiques que `owner` a et que `viewer` n'a pas (et l'inverse en nombre). */
+async function comparison(db: Db, viewer: number, owner: number) {
+  const { rows } = await db.execute<{ they_have: number; you_have: number }>(sql`
+    with a as (select distinct card_id from user_cards where user_id = ${owner} and season_id is null),
+         b as (select distinct card_id from user_cards where user_id = ${viewer} and season_id is null)
+    select (select count(*)::int from a where card_id not in (select card_id from b)) as they_have,
+           (select count(*)::int from b where card_id not in (select card_id from a)) as you_have
+  `);
+  return { theyHaveYouMiss: rows[0]!.they_have, youHaveTheyMiss: rows[0]!.you_have };
+}
+
+export async function publicProfile(
+  db: Db,
+  settings: Settings,
+  viewer: number | null,
+  username: string,
+  now: Date,
+) {
+  const owner = await findUser(db, username);
+  if (!owner) throw new ApiError(404, 'player_not_found');
+  const relation = await relationOf(db, viewer, owner.id);
+  const p = await profileSettings(db, owner.id);
+  const visibility = profileVisibility(p.privacy, relation);
+  if (visibility === 'hidden') throw new ApiError(404, 'player_not_found');
+  const options = await profileOptions(db, owner.id);
+  const title =
+    [...options.titles].find((t) => t.ref === p.titleRef)?.label ?? options.titles[0]!.label;
+  const card = {
+    username: owner.username,
+    avatar: p.avatar,
+    avatarColor: p.avatarColor,
+    title,
+    relation,
+    visibility,
+    privacy: relation === 'self' ? p.privacy : undefined,
+  };
+  if (visibility === 'card') return card;
+  const rating = await ratingOf(db, settings, owner.id, now);
+  const ranks = (await settings.economy(null))['duel.ranking'].ranks;
+  return {
+    ...card,
+    memberSince: owner.createdAt,
+    stats: options.stats,
+    duel: rating.career > 0 ? { rank: rankOf(rating.peak, ranks), rating: rating.rating } : null,
+    badges: options.badges,
+    showcase: await showcase(db, owner.id),
+    comparison: viewer && relation !== 'self' ? await comparison(db, viewer, owner.id) : null,
+  };
+}
+
+/** Liste des cartes qu'il a et qui te manquent (les plus rares d'abord). */
+export async function missingFrom(db: Db, viewer: number, username: string) {
+  const owner = await findUser(db, username);
+  if (!owner) throw new ApiError(404, 'player_not_found');
+  const relation = await relationOf(db, viewer, owner.id);
+  const p = await profileSettings(db, owner.id);
+  if (profileVisibility(p.privacy, relation) !== 'full')
+    throw new ApiError(404, 'player_not_found');
+  const { rows } = await db.execute<{ card_id: number }>(sql`
+    select c.id as card_id from cards c
+    where c.id in (select card_id from user_cards where user_id = ${owner.id} and season_id is null)
+      and c.id not in (select card_id from user_cards where user_id = ${viewer} and season_id is null)
+    order by array_position(${RARITY_ORDER}, c.rarity), c.id limit 60
+  `);
+  const views = await loadCardViews(
+    db,
+    rows.map((r) => r.card_id),
+  );
+  return { cards: rows.flatMap((r) => views.get(r.card_id) ?? []) };
+}
+
+/** Réglages du profil (éditeur) : choix actuels, options et vitrine. */
+export async function myProfile(db: Db, userId: number) {
+  const p = await profileSettings(db, userId);
+  const options = await profileOptions(db, userId);
+  return { ...p, options, showcase: await showcase(db, userId) };
+}
+
+export async function updateProfile(db: Db, userId: number, input: ProfileUpdate, now: Date) {
+  const options = await profileOptions(db, userId);
+  if (!options.avatars.some((a) => a.ref === input.avatar))
+    throw new ApiError(409, 'avatar_locked');
+  if (input.titleRef && !options.titles.some((t) => t.ref === input.titleRef)) {
+    throw new ApiError(409, 'title_locked');
+  }
+  const copies = [...new Set(input.showcase)];
+  if (copies.length) {
+    const { rows } = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n from user_cards
+      where user_id = ${userId} and quantity > 0 and id = any(${sql.param(copies)}::bigint[])
+    `);
+    if (rows[0]!.n !== copies.length) throw new ApiError(409, 'showcase_not_owned');
+  }
+  await db.transaction(async (tx) => {
+    const values = {
+      avatar: input.avatar,
+      avatarColor: input.avatarColor,
+      titleRef: input.titleRef,
+      privacy: input.privacy,
+      hideActivity: input.hideActivity,
+      updatedAt: now,
+    };
+    await tx
+      .insert(userProfiles)
+      .values({ userId, ...values })
+      .onConflictDoUpdate({ target: userProfiles.userId, set: values });
+    await tx.delete(profileShowcase).where(eq(profileShowcase.userId, userId));
+    if (copies.length) {
+      await tx
+        .insert(profileShowcase)
+        .values(copies.map((copyId, i) => ({ userId, slot: i + 1, copyId })));
+    }
+  });
+  return myProfile(db, userId);
+}

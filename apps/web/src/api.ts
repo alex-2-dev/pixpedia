@@ -61,6 +61,10 @@ const MESSAGES: Record<string, string> = {
   card_not_in_season: 'Cette carte n’est pas dans le set de la saison.',
   not_enough_pixels: 'Pas assez de Pixels.',
   pixel_weekly_limit: 'Tu as pris tes packs Pixels de la semaine. Nouveaux achats lundi.',
+  player_not_found: 'Joueur introuvable.',
+  avatar_locked: 'Cet avatar n’est pas encore débloqué.',
+  title_locked: 'Ce titre n’est pas encore débloqué.',
+  showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
 };
 
 export function errorMessage(err: unknown): string {
@@ -456,4 +460,52 @@ export interface SeasonLeaderboard {
   participants: number;
   top: { rank: number; username: string; completedAt: string; passTier: number }[];
   me: { rank: number; completedAt: string } | null;
+}
+
+/** Profil public (lot 5, `FEATURE_COMMUNITY`). */
+export type ProfileCard = CardView & {
+  slot: number;
+  copyId: number;
+  finish: Finish;
+  combat: boolean;
+};
+export interface ProfileOption {
+  ref: string;
+  label: string;
+}
+export interface ProfileStats {
+  cards: number;
+  hof: number;
+  copies: number;
+  setsDone: number;
+  duelWins: number;
+}
+export interface PublicProfile {
+  username: string;
+  avatar: string;
+  avatarColor: string;
+  title: string;
+  relation: 'self' | 'friend' | 'none';
+  visibility: 'full' | 'card';
+  privacy?: 'public' | 'friends' | 'private';
+  memberSince?: string;
+  stats?: ProfileStats;
+  duel?: { rank: { key: string; label: string }; rating: number } | null;
+  badges?: ProfileOption[];
+  showcase?: ProfileCard[];
+  comparison?: { theyHaveYouMiss: number; youHaveTheyMiss: number } | null;
+}
+export interface MyProfile {
+  avatar: string;
+  avatarColor: string;
+  titleRef: string | null;
+  privacy: 'public' | 'friends' | 'private';
+  hideActivity: boolean;
+  options: {
+    stats: ProfileStats;
+    titles: ProfileOption[];
+    avatars: ProfileOption[];
+    badges: ProfileOption[];
+  };
+  showcase: ProfileCard[];
 }

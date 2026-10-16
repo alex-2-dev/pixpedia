@@ -1,3 +1,5 @@
+import { Profile } from './pages/community/Profile';
+import { ProfileEdit } from './pages/community/ProfileEdit';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
@@ -141,6 +143,22 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   }
                 />
                 <Route path="carte/:id" element={<CardDetail />} />
+                <Route
+                  path="joueur/:username"
+                  element={
+                    <Private>
+                      <Profile />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="profil"
+                  element={
+                    <Private>
+                      <ProfileEdit />
+                    </Private>
+                  }
+                />
                 <Route path="sets" element={<Sets />} />
                 <Route
                   path="saison"

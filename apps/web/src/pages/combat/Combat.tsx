@@ -1,3 +1,4 @@
+import { PlayerLink } from '../../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '../../api';
@@ -226,7 +227,7 @@ export function Combat() {
             {challenges.incoming.map((c) => (
               <li key={c.id}>
                 <span>
-                  <strong>{c.from}</strong> te défie
+                  <PlayerLink username={c.from} /> te défie
                   <span className="muted small">
                     {' '}
                     · expire dans {minutes(c.expiresAt, now)} min
@@ -436,7 +437,7 @@ export function Combat() {
             {results.players.length === 0 && <li className="muted">Aucun joueur trouvé.</li>}
             {results.players.map((p) => (
               <li key={p.username}>
-                <strong>{p.username}</strong>
+                <PlayerLink username={p.username} />
                 <span className={`combat-rank-badge rank-${p.rank.key}`}>{p.rank.label}</span>
                 {p.inDuel && <span className="px-label muted">en duel</span>}
                 <button
@@ -459,7 +460,7 @@ export function Combat() {
               .map((c) => (
                 <li key={c.id}>
                   <span>
-                    Défi envoyé à <strong>{c.to}</strong>
+                    Défi envoyé à <PlayerLink username={c.to} />
                     <span className="muted small">
                       {' '}
                       · expire dans {minutes(c.expiresAt, now)} min
@@ -501,7 +502,7 @@ export function Combat() {
             {board.entries.map((e) => (
               <li key={e.rank} data-me={e.me}>
                 <span className="px-label">#{e.rank}</span>
-                <strong>{e.username}</strong>
+                <PlayerLink username={e.username} />
                 <span className={`combat-rank-badge rank-${e.tier.key}`}>{e.tier.label}</span>
                 <span className="muted">
                   {e.wins} / {e.games}

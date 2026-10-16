@@ -1,0 +1,106 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import { createDb } from '../packages/db/src/index';
+
+/**
+ * Communauté (lot 5, FEATURE_COMMUNITY ouvert en dev) : profil public, éditeur (avatar, titre,
+ * vitrine), comparaison des collections. Captures mobile et desktop. Comptes supprimés à la fin.
+ */
+process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
+const { pool } = createDb(process.env.DATABASE_URL);
+const created: number[] = [];
+test.afterAll(async () => {
+  if (created.length) await pool.query(`delete from users where id = any($1::int[])`, [created]);
+  await pool.end();
+});
+
+const VIEWPORTS = [
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'desktop', width: 1440, height: 900 },
+] as const;
+
+/** Joueur connecté sur `page`, avec `count` cartes connues (décalées de `offset`). */
+async function player(page: Page, baseURL: string, count: number, offset = 0) {
+  const id = randomUUID().slice(0, 8);
+  const ip = `10.${Math.floor(Math.random() * 250)}.62.${Math.floor(Math.random() * 250)}`;
+  const username = `prof_${id}`;
+  const res = await page.request.post('/api/auth/register', {
+    headers: { 'cf-connecting-ip': ip },
+    data: {
+      username,
+      email: `${username}@example.fr`,
+      password: 'motdepasse-solide-42',
+      countryCode: 'FR',
+      ageConfirmed: true,
+      termsAccepted: true,
+    },
+  });
+  expect(res.ok()).toBe(true);
+  const userId = (await res.json()).user.id as number;
+  created.push(userId);
+  const session = /pixpedia_session=([^;]+)/.exec(res.headers()['set-cookie'] ?? '')![1]!;
+  await page.context().addCookies([{ name: 'pixpedia_session', value: session, url: baseURL }]);
+  await page.setExtraHTTPHeaders({ 'cf-connecting-ip': ip });
+  await pool.query(
+    `insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+     select $1, id, 'normal', false, 1 from (
+       select c.id from cards c join games g on g.id = c.game_id
+       where c.series_id = (select max(id) from series) and g.is_known and g.status = 'eligible'
+         and g.cover_image_id is not null
+       order by array_position(array['hof','final','boss','combo','bonus','starter'], c.rarity), c.id
+       offset $2 limit $3) x`,
+    [userId, offset, count],
+  );
+  return username;
+}
+
+for (const vp of VIEWPORTS) {
+  test(`profil public (${vp.name}) : éditeur, vitrine, comparaison`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000);
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    const alice = await player(a, baseURL!, 12);
+
+    // Éditeur : avatar, couleur, titre gagné (Hall of Fame), 3 cartes en vitrine.
+    await a.goto('/profil');
+    await expect(a.getByTestId('profile-edit-page')).toBeVisible();
+    await a.getByTestId('avatar-ghost').click();
+    await a.getByRole('radio', { name: 'Couleur #FF8A3D' }).click();
+    await a.getByTestId('profile-title').selectOption('earned:legend-hunter');
+    const results = a.getByTestId('showcase-results').locator('.showcase-result .pxcard');
+    await expect(results.first()).toBeVisible();
+    for (let i = 0; i < 3; i++) await results.nth(i).click();
+    await expect(a.getByTestId('showcase-picks').locator('li:not(.is-empty)')).toHaveCount(3);
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/profile-edit-${vp.name}.png`, fullPage: true });
+    await a.getByTestId('profile-save').click();
+    await expect(a.getByText('Profil enregistré')).toBeVisible();
+
+    // Un autre joueur voit le profil, la vitrine et la comparaison.
+    const ctxB = await browser.newContext({ viewport: vp });
+    const b = await ctxB.newPage();
+    await player(b, baseURL!, 4, 10);
+    await b.goto(`/joueur/${alice}`);
+    await expect(b.getByTestId('profile')).toContainText('Chasseur de légendes');
+    await expect(b.getByTestId('profile-showcase').locator('.card-cell')).toHaveCount(3);
+    await expect(b.getByTestId('profile-compare')).toContainText('10 cartes');
+    await b.getByRole('button', { name: 'Voir les cartes qui me manquent' }).click();
+    await expect(b.getByTestId('profile-missing').locator('.card-cell')).toHaveCount(10);
+    await b.evaluate(() => document.fonts.ready);
+    await b.screenshot({ path: `captures/profile-${vp.name}.png`, fullPage: true });
+
+    // Profil privé : carte de visite seulement.
+    await a.goto('/profil');
+    await a.getByTestId('privacy-private').click();
+    await a.getByTestId('profile-save').click();
+    await expect(a.getByText('Profil enregistré')).toBeVisible();
+    await b.reload();
+    await expect(b.getByTestId('profile-private')).toBeVisible();
+    await expect(b.getByTestId('profile-showcase')).toHaveCount(0);
+    await ctxA.close();
+    await ctxB.close();
+  });
+}
