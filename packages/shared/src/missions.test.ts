@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MISSIONS, discoveryMission, pickMissions } from './missions';
+import { DEFAULT_MISSION_POOL, MISSIONS, discoveryMission, pickMissions } from './missions';
+import { parseEconomyValue } from './economy';
 
 describe('missions', () => {
   it('tire 3 missions différentes, les mêmes pour le même joueur et le même jour', () => {
@@ -43,5 +44,43 @@ describe('missions', () => {
     expect(combo.progress({ type: 'card_revealed', rarity: 'bonus', isNew: true })).toBe(0);
     const open = MISSIONS.find((m) => m.code === 'week_open_100')!;
     expect(open.progress({ type: 'pack_opened', count: 7 })).toBe(7);
+  });
+});
+
+describe('missions.pool (poids par saison)', () => {
+  const flags = { FEATURE_SEASONS: true };
+  it('ne tire jamais une mission de poids 0 ou absente', () => {
+    const pool = [
+      { code: 'day_open_10', weight: 1 },
+      { code: 'day_combo', weight: 0 },
+      { code: 'day_new_3', weight: 1 },
+    ];
+    for (let i = 0; i < 200; i++) {
+      const codes = pickMissions('day', 3, `j${i}`, flags, [], pool).map((m) => m.code);
+      expect(codes.sort()).toEqual(['day_new_3', 'day_open_10']);
+    }
+  });
+  it('une mission de poids 4 sort bien plus souvent qu’une de poids 1', () => {
+    const pool = DEFAULT_MISSION_POOL.map((m) =>
+      m.code === 'day_recycle_10' ? { ...m, weight: 4 } : m,
+    );
+    let heavy = 0;
+    let light = 0;
+    for (let i = 0; i < 2000; i++) {
+      const codes = pickMissions('day', 1, `j${i}`, flags, [], pool).map((m) => m.code);
+      if (codes[0] === 'day_recycle_10') heavy++;
+      if (codes[0] === 'day_open_10') light++;
+    }
+    expect(heavy).toBeGreaterThan(light * 2.5);
+  });
+  it('reste stable pour un même joueur et un même jour', () => {
+    const a = pickMissions('week', 3, 'u1:2026-W42', flags).map((m) => m.code);
+    const b = pickMissions('week', 3, 'u1:2026-W42', flags).map((m) => m.code);
+    expect(a).toEqual(b);
+  });
+  it('le réglage refuse une mission inconnue ou une mission découverte', () => {
+    expect(parseEconomyValue('missions.pool', [{ code: 'inconnue', weight: 1 }]).ok).toBe(false);
+    expect(parseEconomyValue('missions.pool', [{ code: 'disc_set', weight: 1 }]).ok).toBe(false);
+    expect(parseEconomyValue('missions.pool', DEFAULT_MISSION_POOL).ok).toBe(true);
   });
 });

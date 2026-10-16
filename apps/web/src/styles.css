@@ -2895,3 +2895,6 @@ button.season-craft:disabled {
   font-size: 9px;
   text-align: center;
 }
+.planner-missions input {
+  width: 80px;
+}

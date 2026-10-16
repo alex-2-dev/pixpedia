@@ -35,6 +35,11 @@ function periods(now: Date): Period[] {
   ];
 }
 
+/** Missions proposées : celles de la saison en cours (planificateur), sinon le réglage global. */
+function missionPool(rules: EconomyRules) {
+  return rules.season?.playing ? rules.season.eco['missions.pool'] : rules.config['missions.pool'];
+}
+
 function reward(rules: EconomyRules, period: MissionPeriod): number {
   return period === 'day'
     ? rules.config['missions.daily'].shards
@@ -76,7 +81,14 @@ export async function ensureMissions(
   if (!has.get('day')) {
     add(
       p,
-      pickMissions('day', rules.config['missions.daily'].count, `${userId}:${p.key}`, rules.flags),
+      pickMissions(
+        'day',
+        rules.config['missions.daily'].count,
+        `${userId}:${p.key}`,
+        rules.flags,
+        [],
+        missionPool(rules),
+      ),
     );
   }
   if (!has.get('week')) {
@@ -87,6 +99,8 @@ export async function ensureMissions(
         rules.config['missions.weekly'].count,
         `${userId}:${w.key}`,
         rules.flags,
+        [],
+        missionPool(rules),
       ),
     );
   }
@@ -264,6 +278,7 @@ export async function rerollMission(
       `${userId}:${dayKey}:reroll`,
       rules.flags,
       today.map((m) => m.code),
+      missionPool(rules),
     );
     if (!next) throw new ApiError(409, 'reroll_used');
     await tx

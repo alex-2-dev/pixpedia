@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { RARITY_KEYS, type Rarity } from './constants';
+import { DEFAULT_MISSION_POOL, MISSIONS_BY_CODE } from './missions';
 
 /**
  * Réglages d'équilibrage (spec §26.12) : jamais en dur dans le code. Table `economy_config`,
@@ -168,6 +169,28 @@ export const ECONOMY_SCHEMAS = {
   'factions.points': z
     .object({ seasonPack: count, factionCard: count, setComplete: count, frontMultiplier: count })
     .strict(),
+  /**
+   * §26.3 quinquies : missions proposées (jour et semaine) et leur poids, par saison. Une
+   * mission absente ou de poids 0 n'est jamais tirée.
+   */
+  'missions.pool': z
+    .array(
+      z.object({ code: z.string().min(1).max(40), weight: z.number().min(0).max(100) }).strict(),
+    )
+    .max(60)
+    .refine(
+      (list) =>
+        list.every(
+          (m) =>
+            MISSIONS_BY_CODE.get(m.code)?.period !== 'discovery' && MISSIONS_BY_CODE.has(m.code),
+        ),
+      {
+        message: 'mission inconnue (ou mission découverte)',
+      },
+    )
+    .refine((list) => new Set(list.map((m) => m.code)).size === list.length, {
+      message: 'mission en double',
+    }),
   /** §26.3 quinquies : cible de la simulation (jour médian de fin du set / jours de jeu). */
   'planner.simulationTarget': z
     .object({
@@ -334,6 +357,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     { topPercent: 10, title: null, cosmetics: ['badge'] },
   ],
   'factions.points': { seasonPack: 1, factionCard: 2, setComplete: 50, frontMultiplier: 2 },
+  'missions.pool': DEFAULT_MISSION_POOL,
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
 };
 

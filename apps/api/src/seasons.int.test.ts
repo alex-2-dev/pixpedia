@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import {
   cards,
   createDb,
@@ -209,6 +209,25 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
   });
 
   it('stock du jour : les packs des créneaux passés, cartes liées de l’Édition Saison', async () => {
+    // Missions qu'aucun de ces packs ne termine : l'XP mesurée est celle des packs seuls.
+    await db.execute(sql`
+      insert into economy_config (season_id, key, value)
+      values (${seasonId}, 'missions.pool', ${JSON.stringify([
+        { code: 'day_open_20', weight: 1 },
+        { code: 'day_recycle_10', weight: 1 },
+        { code: 'day_season_all', weight: 1 },
+        { code: 'week_open_100', weight: 1 },
+        { code: 'week_recycle_50', weight: 1 },
+        { code: 'week_season_20', weight: 1 },
+      ])}::jsonb)
+    `);
+    onTestFinished(() =>
+      db
+        .execute(
+          sql`delete from economy_config where season_id = ${seasonId} and key = 'missions.pool'`,
+        )
+        .then(() => undefined),
+    );
     const { cookie, id } = await register();
     const first = await openSeason(cookie);
     expect(first.statusCode).toBe(200);
@@ -490,6 +509,42 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     } finally {
       await db.execute(
         sql`update season_cards set rarity = 'boss' where season_id = ${seasonId} and card_id = ${card}`,
+      );
+    }
+  });
+
+  it('missions de la saison : seules celles de missions.pool (poids > 0) sont tirées', async () => {
+    const pool = [
+      { code: 'day_season_all', weight: 5 },
+      { code: 'day_combo', weight: 1 },
+      { code: 'day_new_3', weight: 1 },
+      { code: 'day_open_10', weight: 0 },
+      { code: 'week_season_20', weight: 1 },
+      { code: 'week_boss_3', weight: 1 },
+      { code: 'week_new_30', weight: 1 },
+    ];
+    await db.execute(sql`
+      insert into economy_config (season_id, key, value)
+      values (${seasonId}, 'missions.pool', ${JSON.stringify(pool)}::jsonb)
+    `);
+    try {
+      const { cookie } = await register();
+      const res = await app.inject({ url: '/missions', headers: { cookie } });
+      expect(res.statusCode).toBe(200);
+      const missions = res.json().missions as { code: string; period: string }[];
+      const day = missions
+        .filter((m) => m.period === 'day')
+        .map((m) => m.code)
+        .sort();
+      const week = missions
+        .filter((m) => m.period === 'week')
+        .map((m) => m.code)
+        .sort();
+      expect(day).toEqual(['day_combo', 'day_new_3', 'day_season_all']);
+      expect(week).toEqual(['week_boss_3', 'week_new_30', 'week_season_20']);
+    } finally {
+      await db.execute(
+        sql`delete from economy_config where season_id = ${seasonId} and key = 'missions.pool'`,
       );
     }
   });

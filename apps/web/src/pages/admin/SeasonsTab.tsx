@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   ANNOUNCEMENT_LABELS,
   CHECK_LABELS,
+  MISSIONS,
   PIXPEDIA_TOKENS,
   RARITIES,
   RARITY_KEYS,
@@ -20,6 +21,7 @@ import {
   type CardDesign,
   type CheckResult,
   type EconomySource,
+  type MissionWeight,
   type Rarity,
   type SeasonExport,
   type SeasonStatus,
@@ -885,10 +887,18 @@ function EconomyTab({
   rewards: boolean;
 }) {
   const entries = detail.economy.filter((e) => filter(e.key));
+  const listed = entries.filter((e) => e.key !== 'missions.pool');
   const locked = detail.season.locked;
   return (
     <>
       {rewards && <CardDesignPanel detail={detail} run={run} />}
+      {entries.some((e) => e.key === 'missions.pool') && (
+        <MissionPoolPanel
+          entry={entries.find((e) => e.key === 'missions.pool')!}
+          run={run}
+          locked={locked}
+        />
+      )}
       <section className="panel">
         <h3>Réglages de la saison</h3>
         <p className="muted">
@@ -897,12 +907,108 @@ function EconomyTab({
           refaire.
         </p>
         <ul className="planner-economy">
-          {entries.map((e) => (
+          {listed.map((e) => (
             <EconomyRow key={e.key + JSON.stringify(e.value)} entry={e} run={run} locked={locked} />
           ))}
         </ul>
       </section>
     </>
+  );
+}
+
+/**
+ * Missions de la saison : une ligne par mission (jour et semaine), avec son poids. 0 la retire ;
+ * 3 la fait sortir environ trois fois plus souvent qu'une mission de poids 1.
+ */
+function MissionPoolPanel({
+  entry,
+  run,
+  locked,
+}: {
+  entry: EconomyEntry;
+  run: Run;
+  locked: boolean;
+}) {
+  const initial = new Map((entry.value as MissionWeight[]).map((m) => [m.code, m.weight]));
+  const [weights, setWeights] = useState(initial);
+  const changed = MISSIONS.some((m) => (weights.get(m.code) ?? 0) !== (initial.get(m.code) ?? 0));
+  const rows = MISSIONS.filter((m) => m.period !== 'discovery');
+  return (
+    <section className="panel" data-testid="mission-pool">
+      <h3>Missions proposées</h3>
+      <p className="muted">
+        Poids de chaque mission dans le tirage du jour et de la semaine. 0 = jamais proposée. Les
+        missions d’un lot pas encore ouvert ne sont pas tirées.
+      </p>
+      <div className="table-scroll">
+        <table className="admin-log planner-missions">
+          <thead>
+            <tr>
+              <th>Mission</th>
+              <th>Période</th>
+              <th>Poids</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.code}>
+                <td>
+                  {m.label}
+                  {m.requires && <span className="px-label muted"> · {m.requires}</span>}
+                </td>
+                <td>{m.period === 'day' ? 'Jour' : 'Semaine'}</td>
+                <td>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    aria-label={`Poids de « ${m.label} »`}
+                    value={weights.get(m.code) ?? 0}
+                    disabled={locked}
+                    onChange={(e) =>
+                      setWeights(new Map(weights).set(m.code, Number(e.target.value) || 0))
+                    }
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!locked && (
+        <div className="planner-row-actions">
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={!changed}
+            onClick={() =>
+              void run(
+                '/economy/missions.pool',
+                'PUT',
+                {
+                  value: rows
+                    .filter((m) => (weights.get(m.code) ?? 0) > 0)
+                    .map((m) => ({ code: m.code, weight: weights.get(m.code)! })),
+                },
+                'Missions enregistrées.',
+              )
+            }
+          >
+            Enregistrer les missions
+          </button>
+          {entry.source === 'season' && (
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => void run('/economy/missions.pool', 'PUT', { value: null })}
+            >
+              Revenir à la liste globale
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

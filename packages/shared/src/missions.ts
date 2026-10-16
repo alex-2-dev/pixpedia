@@ -179,9 +179,22 @@ function hash(text: string): number {
   return h;
 }
 
+/** Mission proposée et son poids (réglage `missions.pool`, par saison) ; poids 0 = retirée. */
+export interface MissionWeight {
+  code: string;
+  weight: number;
+}
+
+/** Liste de départ : toutes les missions du jour et de la semaine, même poids. */
+export const DEFAULT_MISSION_POOL: MissionWeight[] = MISSIONS.filter(
+  (m) => m.period !== 'discovery',
+).map((m) => ({ code: m.code, weight: 1 }));
+
 /**
  * Missions tirées pour un joueur et une période : `count` codes différents, stables (même
  * joueur, même jour, même résultat), parmi celles dont le lot est ouvert, sauf `exclude`.
+ * Tirage pondéré sans remise (clé `u^(1/poids)`, u tiré du hachage) : une mission de poids 3
+ * sort environ trois fois plus souvent qu'une mission de poids 1 ; poids 0 ou absente = jamais.
  */
 export function pickMissions(
   period: Exclude<MissionPeriod, 'discovery'>,
@@ -189,14 +202,24 @@ export function pickMissions(
   seed: string,
   flags: Partial<Record<FeatureFlag, boolean>>,
   exclude: readonly string[] = [],
+  pool: readonly MissionWeight[] = DEFAULT_MISSION_POOL,
 ): MissionDef[] {
-  const pool = MISSIONS.filter(
+  const weight = new Map(pool.map((p) => [p.code, p.weight]));
+  const key = (m: MissionDef) => {
+    const u = (hash(`${seed}:${m.code}`) + 1) / 4_294_967_297;
+    return Math.pow(u, 1 / weight.get(m.code)!);
+  };
+  return MISSIONS.filter(
     (m) =>
       m.period === period &&
+      (weight.get(m.code) ?? 0) > 0 &&
       !exclude.includes(m.code) &&
       (!m.requires || flags[m.requires] === true),
-  ).sort((a, b) => hash(`${seed}:${a.code}`) - hash(`${seed}:${b.code}`));
-  return pool.slice(0, count);
+  )
+    .map((m) => ({ m, k: key(m) }))
+    .sort((a, b) => b.k - a.k || a.m.code.localeCompare(b.m.code))
+    .slice(0, count)
+    .map((x) => x.m);
 }
 
 /** Mission découverte du jour `accountDay` (0 = jour de l'inscription), `null` après 7 jours. */

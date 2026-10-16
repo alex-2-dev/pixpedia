@@ -21,6 +21,7 @@ import {
   ANNOUNCEMENT_OFFSETS,
   CHECK_LABELS,
   ECONOMY_KEYS,
+  MISSIONS_BY_CODE,
   RARITY_KEYS,
   SIM_PROFILES,
   addParisDays,
@@ -660,15 +661,22 @@ export async function seasonChecklist(
   );
   push('simulation', sim.ok, sim.detail);
 
+  // Assez de missions actives pour en tirer `count` différentes par jour et par semaine.
+  const active = (period: 'day' | 'week') =>
+    eco['missions.pool'].filter(
+      (m) => m.weight > 0 && MISSIONS_BY_CODE.get(m.code)?.period === period,
+    ).length;
   const passOk =
     eco['pass.rewards'].length > 0 &&
     eco['pass.tiers'] > 0 &&
     eco['missions.daily'].count > 0 &&
-    eco['missions.weekly'].count > 0;
+    eco['missions.weekly'].count > 0 &&
+    active('day') >= eco['missions.daily'].count &&
+    active('week') >= eco['missions.weekly'].count;
   push(
     'pass',
     passOk,
-    `${eco['pass.tiers']} paliers, ${eco['pass.rewards'].length} récompenses, missions ${eco['missions.daily'].count}/jour et ${eco['missions.weekly'].count}/semaine.`,
+    `${eco['pass.tiers']} paliers, ${eco['pass.rewards'].length} récompenses, missions ${eco['missions.daily'].count}/jour parmi ${active('day')} et ${eco['missions.weekly'].count}/semaine parmi ${active('week')}.`,
   );
 
   const [theme] = await db.select().from(uiThemes).where(eq(uiThemes.slug, s.themeSlug));
