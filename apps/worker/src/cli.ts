@@ -2,9 +2,10 @@ import { parseArgs } from 'node:util';
 import { desc, sql } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createDb, featureFlags, moderationLog, series, users } from '@pixpedia/db';
+import { createDb, createSettings, featureFlags, moderationLog, series, users } from '@pixpedia/db';
 import { FEATURE_FLAG_KEYS, PRESS_START_RULES, isFeatureFlag } from '@pixpedia/shared';
 import { createSeason, deleteDraftSeason, endSeason, listSeasons } from './seasons';
+import { computeSeasonAwards, grantSeasonAwards } from './season-lifecycle';
 import { loadIgdbEnv } from './config';
 import { IgdbClient } from './igdb/client';
 import { reclassifyFromDb, runImport } from './import';
@@ -36,6 +37,7 @@ const USAGE = `Usage : cli <commande> [options]
                 [--number 0] [--theme press-start] [--economy fichier.json] [--dry-run]
                                 Crée une saison programmée, avec son set (best-of) et ses réglages
                 [--open-ended]  Sans date de fin (fixée plus tard avec « season end »)
+  season awards S0 [--grant]     Calcule le classement de fin de saison, puis le verse (--grant)
   season end S0 --play-ends <ISO> [--transition-days 7]
                                 Fixe la fin des packs de saison, puis la transition
   season delete S0              Supprime une saison sans joueur (essais)
@@ -81,6 +83,7 @@ async function main(): Promise<void> {
       'transition-days': { type: 'string' },
       'play-ends': { type: 'string' },
       'open-ended': { type: 'boolean', default: false },
+      grant: { type: 'boolean', default: false },
       theme: { type: 'string', default: 'press-start' },
       economy: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
@@ -208,6 +211,19 @@ async function main(): Promise<void> {
             for (const e of set.slice(0, 30))
               log(`  #${e.number} ${e.rarity} ${e.era} carte ${e.cardId}`);
             log('  …');
+          }
+        } else if (action === 'awards') {
+          // Récompenses de classement : calcul (à vérifier), puis versement avec --grant.
+          const code = positionals[2];
+          if (!code) throw new Error('season awards <code> [--grant]');
+          if (values.grant) {
+            const n = await grantSeasonAwards(db, code, new Date());
+            log(`Saison ${code} : ${n} récompenses de classement versées.`);
+          } else {
+            const r = await computeSeasonAwards(db, createSettings(db, 0), code);
+            log(
+              `Saison ${code} : ${r.finishers} sets terminés, ${r.top} dans le top 100, ${r.participants} participants. Vérifier le top 100, puis --grant.`,
+            );
           }
         } else if (action === 'end') {
           const code = positionals[2];

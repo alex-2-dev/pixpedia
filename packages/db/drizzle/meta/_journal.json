@@ -246,6 +246,13 @@
       "when": 1792135085580,
       "tag": "0034_card_display",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792138748472,
+      "tag": "0035_season_rewards",
+      "breakpoints": true
     }
   ]
 }

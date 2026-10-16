@@ -614,6 +614,8 @@ export const users = pgTable(
     inviteCode: text('invite_code'),
     /** Vérification d'email prévue, pas encore active (`null` = non vérifié). */
     emailVerifiedAt: timestamptz('email_verified_at'),
+    /** Compte sanctionné par la modération : retiré des classements (§26.3 bis). */
+    sanctionedAt: timestamptz('sanctioned_at'),
     packsAvailable: smallint('packs_available').notNull().default(10),
     packsUpdatedAt: timestamptz('packs_updated_at').notNull().defaultNow(),
     pityCounter: smallint('pity_counter').notNull().default(0),
@@ -1236,6 +1238,11 @@ export const userSeasons = pgTable(
     /** Heure exacte de la dernière carte du set (classement, §26.3 bis). */
     completedAt: timestamptz('completed_at'),
     joinedAt: timestamptz('joined_at').notNull().defaultNow(),
+    /** Packs collection gagnés et pas encore ouverts (paliers du set, classement). */
+    collectionPacks: integer('collection_packs').notNull().default(0),
+    /** Numéro de participant (ordre d'arrivée au seuil de participation) : carte de saison. */
+    participantNumber: integer('participant_number'),
+    participatedAt: timestamptz('participated_at'),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.seasonId] }),
@@ -1289,4 +1296,71 @@ export const userCosmetics = pgTable(
     obtainedAt: timestamptz('obtained_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.cosmeticRef] })],
+);
+
+/** Paliers du set de saison déjà versés (Bronze, Argent, Or, Or rapide) : une fois chacun. */
+export const seasonTierClaims = pgTable(
+  'season_tier_claims',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    tier: text('tier').notNull(),
+    claimedAt: timestamptz('claimed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.seasonId, t.tier] })],
+);
+
+/**
+ * Récompenses de classement d'une saison (§26.3 bis) : calculées à la fin des packs de saison,
+ * vérifiées à la main (top 100), puis versées (`granted_at`).
+ */
+export const seasonAwards = pgTable(
+  'season_awards',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    rank: integer('rank').notNull(),
+    kind: text('kind').notNull(),
+    title: text('title'),
+    topPercent: real('top_percent'),
+    holoNumber: integer('holo_number'),
+    collectionPacks: integer('collection_packs').notNull().default(0),
+    cosmetics: jsonb('cosmetics').$type<string[]>().notNull().default([]),
+    computedAt: timestamptz('computed_at').notNull().defaultNow(),
+    grantedAt: timestamptz('granted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.seasonId] }),
+    check('season_awards_kind_check', sql`${t.kind} in ('top', 'percent', 'finisher')`),
+  ],
+);
+
+/** Thèmes d'interface (§26.3 ter) : un par saison, gardé pour toujours par les participants. */
+export const uiThemes = pgTable('ui_themes', {
+  slug: text('slug').primaryKey(),
+  seasonId: integer('season_id').references(() => seasons.id),
+  name: text('name').notNull(),
+  previewUrl: text('preview_url'),
+});
+
+export const userUiThemes = pgTable(
+  'user_ui_themes',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    themeSlug: text('theme_slug')
+      .notNull()
+      .references(() => uiThemes.slug, { onDelete: 'cascade' }),
+    unlockedAt: timestamptz('unlocked_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.themeSlug] })],
 );

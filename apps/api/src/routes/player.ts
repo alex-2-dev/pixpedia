@@ -52,6 +52,7 @@ import { ApiError, sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { openPack, type DrawnCard, type PackConfig } from '../services/open-pack';
 import { SEASON_PACK_CODE, openSeasonPack } from '../services/season-pack';
+import { COLLECTION_PACK_CODE, openCollectionPack } from '../services/collection-pack';
 import { revealOpening } from '../services/reveal';
 import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeekUsage } from '../services/economy';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
@@ -335,19 +336,25 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           .from(packTypes)
           .where(eq(packTypes.id, parsed.data.packTypeId));
         const result =
-          type?.code === SEASON_PACK_CODE
-            ? await openSeasonPack(
-                { db, settings, randomInt: rng, now, rules },
+          type?.code === COLLECTION_PACK_CODE
+            ? await openCollectionPack(
+                { db, settings, randomInt: rng, now },
                 req.user!.id,
                 parsed.data.idempotencyKey,
               )
-            : await openPack(
-                { db, randomInt: rng, now, pack, rules },
-                req.user!.id,
-                parsed.data.packTypeId,
-                parsed.data.idempotencyKey,
-                parsed.data.useShards,
-              );
+            : type?.code === SEASON_PACK_CODE
+              ? await openSeasonPack(
+                  { db, settings, randomInt: rng, now, rules },
+                  req.user!.id,
+                  parsed.data.idempotencyKey,
+                )
+              : await openPack(
+                  { db, randomInt: rng, now, pack, rules },
+                  req.user!.id,
+                  parsed.data.packTypeId,
+                  parsed.data.idempotencyKey,
+                  parsed.data.useShards,
+                );
         // Règle anti-fuite : ni rareté ni finition avant la révélation. Seul le nombre de cartes
         // part, plus celles déjà révélées si la requête est rejouée (rechargement de la page).
         const { cards: all, revealedCount, ...rest } = result;

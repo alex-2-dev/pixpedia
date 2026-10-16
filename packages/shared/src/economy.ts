@@ -11,6 +11,18 @@ import { RARITY_KEYS, type Rarity } from './constants';
  */
 
 const count = z.number().int().nonnegative();
+/** Cosmétiques de saison (jamais achetés) : profil, cartes, réactions. */
+const cosmeticKind = z.enum([
+  'avatar',
+  'frame',
+  'background',
+  'clanEmblem',
+  'reaction',
+  'cardBack',
+  'title',
+  'badge',
+  'border',
+]);
 const percent = z.number().min(0).max(100);
 const perRarity = <T extends z.ZodType>(value: T) =>
   z.object(Object.fromEntries(RARITY_KEYS.map((r) => [r, value])) as Record<Rarity, T>).strict();
@@ -104,6 +116,54 @@ export const ECONOMY_SCHEMAS = {
   'missions.discovery': z.object({ shards: count }).strict(),
   /** §26.3 bis : seuil de participation (carte de saison et thème). */
   'season.participation': z.object({ seasonPacks: count, passTier: count }).strict(),
+  /**
+   * §26.3 bis : paliers de complétion du set (Bronze 50 %, Argent 80 %, Or 100 %, Or rapide
+   * avant la fin de la semaine N) : packs collection et cosmétiques, tout lié au compte.
+   */
+  'seasonSet.tiers': z
+    .array(
+      z
+        .object({
+          key: z.string().min(1).max(20),
+          label: z.string().min(1).max(40),
+          percent,
+          beforeWeek: count.nullable(),
+          collectionPacks: count,
+          cosmetics: z.array(cosmeticKind).max(5),
+          title: z.string().max(60).nullable(),
+        })
+        .strict(),
+    )
+    .max(8),
+  /** §26.3 bis : pack collection (5 cartes hors du set, au moins une rareté minimale). */
+  collectionPack: z.object({ size: count, guaranteedRarity: z.enum(RARITY_KEYS) }).strict(),
+  /** §26.3 bis : récompenses du top du classement (titre « {season} » remplacé par le code). */
+  'season.topRewards': z
+    .array(
+      z
+        .object({
+          fromRank: count,
+          toRank: count,
+          title: z.string().max(60),
+          cosmetics: z.array(cosmeticKind).max(5),
+          collectionPacks: count,
+          holoCard: z.boolean(),
+        })
+        .strict(),
+    )
+    .max(10),
+  /** §26.3 bis : rangs par pourcentage, sur les participants, hors du top. */
+  'season.percentRanks': z
+    .array(
+      z
+        .object({
+          topPercent: percent,
+          title: z.string().max(60).nullable(),
+          cosmetics: z.array(cosmeticKind).max(5),
+        })
+        .strict(),
+    )
+    .max(10),
 } as const;
 
 export type EconomyKey = keyof typeof ECONOMY_SCHEMAS;
@@ -199,6 +259,68 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'missions.weekly': { count: 3, shards: 50 },
   'missions.discovery': { shards: 20 },
   'season.participation': { seasonPacks: 20, passTier: 5 },
+  'seasonSet.tiers': [
+    {
+      key: 'bronze',
+      label: 'Bronze',
+      percent: 50,
+      beforeWeek: null,
+      collectionPacks: 1,
+      cosmetics: ['badge'],
+      title: null,
+    },
+    {
+      key: 'silver',
+      label: 'Argent',
+      percent: 80,
+      beforeWeek: null,
+      collectionPacks: 2,
+      cosmetics: ['frame'],
+      title: null,
+    },
+    {
+      key: 'gold',
+      label: 'Or',
+      percent: 100,
+      beforeWeek: null,
+      collectionPacks: 3,
+      cosmetics: ['frame'],
+      title: 'Maître de la saison {season}',
+    },
+    {
+      key: 'goldFast',
+      label: 'Or rapide',
+      percent: 100,
+      beforeWeek: 8,
+      collectionPacks: 0,
+      cosmetics: ['background'],
+      title: null,
+    },
+  ],
+  collectionPack: { size: 5, guaranteedRarity: 'combo' },
+  'season.topRewards': [
+    {
+      fromRank: 1,
+      toRank: 10,
+      title: 'Légende {season}',
+      cosmetics: ['frame'],
+      collectionPacks: 5,
+      holoCard: true,
+    },
+    {
+      fromRank: 11,
+      toRank: 100,
+      title: 'Top 100 {season}',
+      cosmetics: ['frame'],
+      collectionPacks: 3,
+      holoCard: true,
+    },
+  ],
+  'season.percentRanks': [
+    { topPercent: 1, title: 'Élite {season}', cosmetics: ['border'] },
+    { topPercent: 5, title: 'Vétéran {season}', cosmetics: ['badge'] },
+    { topPercent: 10, title: null, cosmetics: ['badge'] },
+  ],
 };
 
 export const ECONOMY_KEYS = Object.keys(ECONOMY_SCHEMAS) as EconomyKey[];

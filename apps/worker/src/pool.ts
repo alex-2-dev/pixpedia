@@ -23,6 +23,8 @@ export interface PackFilter {
   set?: { type: SetType; key: string };
   /** Pack de saison : tiré dans `season_cards`, taux de la saison (`economy_config`). */
   season?: true;
+  /** Pack collection : tiré dans le pool du pack standard, hors du set de saison. */
+  collection?: true;
 }
 
 /**
@@ -34,6 +36,15 @@ export async function ensurePackTypes(db: Db | Tx): Promise<void> {
     .insert(packTypes)
     .values([
       { code: 'standard', name: 'Pack standard', odds: CLASSIC_PACK_ODDS },
+      {
+        code: 'collection',
+        name: 'Pack collection',
+        filter: { collection: true },
+        odds: CLASSIC_PACK_ODDS,
+        finishOdds: { holo: 0, fullart: 0 },
+        bindsCards: true,
+        isActive: false,
+      },
       {
         code: 'season',
         name: 'Pack de saison',
@@ -113,7 +124,7 @@ export async function rebuildDrawPool(tx: Tx, seriesId: number): Promise<PoolSum
   // Les packs de set tirent directement dans `set_cards` (index `draw_idx`) : pas de copie.
   const types = (await tx.select().from(packTypes)).filter((t) => {
     const f = t.filter as PackFilter;
-    return !f.set && !f.season;
+    return !f.set && !f.season && !f.collection;
   });
   const summaries: PoolSummary[] = [];
 

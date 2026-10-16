@@ -12,7 +12,8 @@ import {
 } from './economy';
 import { trackMissions } from './missions';
 import type { DrawnCard } from './open-pack';
-import { checkSeasonCompletion, lockUserSeason } from './season';
+import { lockUserSeason } from './season';
+import { afterSeasonCard } from './season-rewards';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -37,7 +38,7 @@ async function revealSeasonCard(
     do nothing
     returning id
   `);
-  const row = await lockUserSeason(tx, userId, seasonId);
+  await lockUserSeason(tx, userId, seasonId);
   if (!rows.length) {
     const eco = rules.season?.season.id === seasonId ? rules.season.eco : ECONOMY_DEFAULTS;
     const tokens = eco['seasonTokens.perDuplicate'][card.rarity];
@@ -47,7 +48,7 @@ async function revealSeasonCard(
     `);
     return;
   }
-  if (!row.completedAt) await checkSeasonCompletion(tx, userId, seasonId, now);
+  await afterSeasonCard(tx, userId, seasonId, rules.season, now);
 }
 
 export interface RevealResult {

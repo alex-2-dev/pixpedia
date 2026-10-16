@@ -488,4 +488,157 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
       );
     }
   });
+
+  describe('récompenses de saison (lot 3b, FEATURE_SEASON_REWARDS)', () => {
+    beforeEach(async () => {
+      await db.execute(
+        sql`insert into feature_flags (key, enabled) values ('FEATURE_SEASON_REWARDS', true)`,
+      );
+    });
+
+    it('palier Bronze à 50 % du set : pack collection et badge, une seule fois', async () => {
+      const { cookie, id } = await register();
+      await app.inject({ url: '/season', headers: { cookie } });
+      // 17 cartes sur 36, puis la 18e fabriquée : 50 %.
+      await db.execute(sql`
+        insert into user_cards (user_id, card_id, finish, is_bound, season_id)
+        select ${id}, card_id, 'normal', true, ${seasonId} from season_cards
+        where season_id = ${seasonId} order by number limit 17
+      `);
+      await db.execute(
+        sql`update user_seasons set tokens = 1000 where user_id = ${id} and season_id = ${seasonId}`,
+      );
+      const { rows: missing } = await db.execute<{ card_id: number }>(sql`
+        select card_id from season_cards sc where season_id = ${seasonId}
+          and not exists (select 1 from user_cards uc where uc.user_id = ${id} and uc.card_id = sc.card_id)
+        order by number limit 2
+      `);
+      const craft = (cardId: number) =>
+        app.inject({
+          method: 'POST',
+          url: '/season/craft',
+          headers: { cookie },
+          payload: { cardId },
+        });
+      expect((await craft(missing[0]!.card_id)).statusCode).toBe(200);
+      const view = (await app.inject({ url: '/season', headers: { cookie } })).json();
+      expect(view.rewards.tiers.find((t: { key: string }) => t.key === 'bronze').claimed).toBe(
+        true,
+      );
+      expect(view.rewards.collectionPacks).toBe(1);
+      const { rows: cosmetics } = await db.execute(
+        sql`select cosmetic_ref from user_cosmetics where user_id = ${id} and cosmetic_ref = 'S0:bronze:badge'`,
+      );
+      expect(cosmetics).toHaveLength(1);
+      // Une carte de plus : pas de deuxième Bronze.
+      expect((await craft(missing[1]!.card_id)).statusCode).toBe(200);
+      expect(
+        (await app.inject({ url: '/season', headers: { cookie } })).json().rewards.collectionPacks,
+      ).toBe(1);
+    });
+
+    it('pack collection : 5 cartes liées hors du set de saison, au moins une Combo', async () => {
+      const { cookie, id } = await register();
+      await app.inject({ url: '/season', headers: { cookie } });
+      const [type] = await db
+        .insert(packTypes)
+        .values({
+          code: 'collection',
+          name: 'Pack collection',
+          filter: { collection: true },
+          odds: perCardSlots({ starter: 100 }),
+          bindsCards: true,
+          isActive: false,
+        })
+        .onConflictDoUpdate({ target: packTypes.code, set: { isActive: false } })
+        .returning();
+      // Starter et Combo hors du set de saison le temps du test.
+      const out = [
+        ...[1, 2, 3, 4, 5, 6].map((n) => cardOf('starter', n)),
+        ...[1, 2, 3].map((n) => cardOf('combo', n)),
+      ];
+      await db.execute(
+        sql`delete from season_cards where season_id = ${seasonId} and card_id = any(${sql.param(out)}::int[])`,
+      );
+      try {
+        await db.execute(
+          sql`update user_seasons set collection_packs = 1 where user_id = ${id} and season_id = ${seasonId}`,
+        );
+        const opened = await app.inject({
+          method: 'POST',
+          url: '/packs/open',
+          headers: { cookie },
+          payload: { packTypeId: type!.id, idempotencyKey: randomUUID() },
+        });
+        expect(opened.statusCode).toBe(200);
+        const drawn = (await revealAll(cookie, opened.json().openingId)) as {
+          cardId: number;
+          rarity: Rarity;
+          isBound: boolean;
+        }[];
+        expect(drawn).toHaveLength(5);
+        expect(drawn.every((c) => out.includes(c.cardId))).toBe(true);
+        expect(drawn.every((c) => c.isBound)).toBe(true);
+        expect(drawn.some((c) => c.rarity === 'combo')).toBe(true);
+        // Plus de pack collection : refusé.
+        const again = await app.inject({
+          method: 'POST',
+          url: '/packs/open',
+          headers: { cookie },
+          payload: { packTypeId: type!.id, idempotencyKey: randomUUID() },
+        });
+        expect(again.json()).toEqual({ error: 'no_collection_packs' });
+      } finally {
+        let n = 100;
+        for (const cardId of out) {
+          const rarity = RARITY_KEYS[Math.floor(cardId / 10)]!;
+          await db
+            .insert(seasonCards)
+            .values({ seasonId, cardId, number: n, rarity, drawIdx: n++ });
+        }
+      }
+    });
+
+    it('participation : 20 packs de saison et palier 5, carte de saison numérotée', async () => {
+      const { cookie, id } = await register();
+      await app.inject({ url: '/season', headers: { cookie } });
+      await db.execute(sql`
+        update user_seasons set packs_opened = 19, xp = 5 * 140, tier = 5
+        where user_id = ${id} and season_id = ${seasonId}
+      `);
+      expect((await openSeason(cookie)).statusCode).toBe(200);
+      const view = (await app.inject({ url: '/season', headers: { cookie } })).json();
+      expect(view.rewards.participation).toMatchObject({ packsOpened: 20, number: 1 });
+      const { rows } = await db.execute(
+        sql`select 1 from user_cosmetics where user_id = ${id} and cosmetic_ref = 'S0:seasonCard'`,
+      );
+      expect(rows).toHaveLength(1);
+    });
+
+    it('classement : les plus rapides, comptes d’avant la saison et vérifiés seulement', async () => {
+      const a = await register('Rapide');
+      const b = await register('Lent');
+      const c = await register('Nouveau');
+      for (const p of [a, b, c])
+        await app.inject({ url: '/season', headers: { cookie: p.cookie } });
+      await db.execute(sql`
+        update users set created_at = '2026-10-01', email_verified_at = '2026-10-01'
+        where id in (${a.id}, ${b.id})
+      `);
+      await db.execute(sql`update users set email_verified_at = '2026-10-01' where id = ${c.id}`);
+      await db.execute(sql`
+        update user_seasons set completed_at = case user_id
+          when ${a.id} then '2026-10-20T10:00:00Z'::timestamptz
+          when ${b.id} then '2026-10-21T10:00:00Z'::timestamptz
+          else '2026-10-19T10:00:00Z'::timestamptz end
+        where season_id = ${seasonId}
+      `);
+      const board = (
+        await app.inject({ url: '/season/leaderboard', headers: { cookie: b.cookie } })
+      ).json();
+      // « Nouveau » a fini le premier, mais son compte date d'après le début : hors classement.
+      expect(board.top.map((e: { username: string }) => e.username)).toEqual(['Rapide', 'Lent']);
+      expect(board.me).toMatchObject({ rank: 2 });
+    });
+  });
 });

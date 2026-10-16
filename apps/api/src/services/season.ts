@@ -17,6 +17,7 @@ import {
   type Rarity,
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
+import { afterSeasonCard, checkParticipation } from './season-rewards';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -30,6 +31,8 @@ export interface SeasonContext {
   season: SeasonRow;
   playing: boolean;
   eco: EconomyConfig;
+  /** Lot 3b ouvert (`FEATURE_SEASON_REWARDS`) : paliers, pack collection, participation. */
+  rewards: boolean;
 }
 
 export async function currentSeason(db: Db | Tx, now: Date): Promise<SeasonRow | null> {
@@ -54,11 +57,17 @@ export async function seasonContext(
   settings: Settings,
   now: Date,
 ): Promise<SeasonContext | null> {
-  if (!(await settings.flags()).FEATURE_SEASONS) return null;
+  const flags = await settings.flags();
+  if (!flags.FEATURE_SEASONS) return null;
   const season = await currentSeason(db, now);
   if (!season) return null;
   const playing = season.playEndsAt === null || now < season.playEndsAt;
-  return { season, playing, eco: await settings.economy(season.id) };
+  return {
+    season,
+    playing,
+    eco: await settings.economy(season.id),
+    rewards: flags.FEATURE_SEASON_REWARDS,
+  };
 }
 
 /** Ligne de progression du joueur dans la saison (créée à la première action). */
@@ -138,6 +147,8 @@ export async function addSeasonXp(
       refId: season.id,
     });
   }
+  // Seuil de participation (packs de saison et palier du passe) : carte de saison numérotée.
+  await checkParticipation(tx, userId, ctx, now);
 }
 
 /** Cadeau de la 1re semaine (§26.10) : 2 packs de saison bonus, versés dès qu'une saison joue. */
@@ -216,7 +227,7 @@ export async function craftSeasonCard(
       .update(userSeasons)
       .set({ tokens: row.tokens - cost })
       .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, season.id)));
-    if (!row.completedAt) await checkSeasonCompletion(tx, userId, season.id, now);
+    await afterSeasonCard(tx, userId, season.id, ctx, now);
     return { cost, tokens: row.tokens - cost };
   });
 }

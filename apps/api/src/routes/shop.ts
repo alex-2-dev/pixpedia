@@ -13,6 +13,7 @@ import { economyRules } from '../services/economy';
 import { trackMissionsNow } from '../services/missions';
 import { seasonContext } from '../services/season';
 import { SEASON_PACK_CODE } from '../services/season-pack';
+import { COLLECTION_PACK_CODE } from '../services/collection-pack';
 
 const packParams = z.object({ id: z.coerce.number().int().positive() });
 
@@ -110,7 +111,11 @@ export const shopRoutes: FastifyPluginAsync<{
       .where(
         and(
           eq(packTypes.id, parsed.data.id),
-          or(eq(packTypes.isActive, true), eq(packTypes.code, SEASON_PACK_CODE)),
+          or(
+            eq(packTypes.isActive, true),
+            eq(packTypes.code, SEASON_PACK_CODE),
+            eq(packTypes.code, COLLECTION_PACK_CODE),
+          ),
         ),
       );
     if (!type) return reply.code(404).send({ error: 'pack_type_not_found' });

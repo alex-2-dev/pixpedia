@@ -6,6 +6,9 @@ export const FEATURE_FLAGS = {
   FEATURE_CATALOGUE: 'Catalogue : éditions des remakes, jeux connus dans le pack classique (lot 1)',
   FEATURE_ECONOMY: 'Économie : barème, plafond, forge, missions, 7 premiers jours (lot 2)',
   FEATURE_SEASONS: 'Saisons : packs et set de saison, passe, classement (lot 3)',
+  FEATURE_SEASON_REWARDS:
+    'Saisons : paliers du set, pack collection, classement, carte et thème de saison (lot 3b)',
+  FEATURE_SEASON_PLANNER: 'Saisons : planificateur du back-office (lot 3c)',
   FEATURE_DUEL: 'Duel : combats, tutoriel, pack de combat (lot 4)',
   FEATURE_COMMUNITY: 'Communauté : profils, amis, fil, clans, Discord (lot 5)',
   FEATURE_TRADES: 'Échanges, succès et partage du tirage (lot 6)',

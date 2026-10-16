@@ -1,0 +1,121 @@
+import { fileURLToPath } from 'node:url';
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDb, createSettings, seasons, users, type Db } from '@pixpedia/db';
+import { computeSeasonAwards, grantSeasonAwards, runSeasonLifecycle } from './season-lifecycle';
+
+const url = process.env.TEST_DATABASE_URL;
+
+/**
+ * Vie d'une saison (lot 3b) : en cours, fin des packs (classement calculé, puis versé après
+ * vérification), fin de saison (thème gardé par les participants).
+ */
+describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
+  let db: Db;
+  let end: () => Promise<void>;
+  const log = () => {};
+
+  beforeAll(async () => {
+    const created = createDb(url);
+    db = created.db;
+    end = () => created.pool.end();
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url)),
+    });
+    await db.execute(sql`truncate users, seasons restart identity cascade`);
+    await db.execute(sql`delete from ui_themes`);
+  });
+
+  afterAll(async () => {
+    await end?.();
+  });
+
+  it('début, fin des packs, classement calculé puis versé, thème gardé', async () => {
+    const [s] = await db
+      .insert(seasons)
+      .values({
+        code: 'S9',
+        number: 9,
+        name: 'Test',
+        themeSlug: 'press-start',
+        startsAt: new Date('2026-10-01T00:00:00Z'),
+        playEndsAt: new Date('2026-11-01T00:00:00Z'),
+        endsAt: new Date('2026-11-08T00:00:00Z'),
+        status: 'scheduled',
+      })
+      .returning();
+    await db.execute(
+      sql`insert into ui_themes (slug, season_id, name) values ('s9-theme', ${s!.id}, 'Test')`,
+    );
+    const made = await db
+      .insert(users)
+      .values(
+        [1, 2, 3].map((i) => ({
+          username: `joueur${i}`,
+          email: `j${i}@test.fr`,
+          passwordHash: 'x',
+          countryCode: 'FR',
+          ageConfirmedAt: new Date('2026-09-01'),
+          createdAt: new Date('2026-09-01'),
+          emailVerifiedAt: new Date('2026-09-01'),
+        })) as never,
+      )
+      .returning({ id: users.id });
+    const [a, b, c] = made.map((u) => u.id);
+    await db.execute(sql`
+      insert into user_seasons (user_id, season_id, tier, packs_opened, completed_at, participant_number) values
+        (${a}, ${s!.id}, 40, 200, '2026-10-20T10:00:00Z', 1),
+        (${b}, ${s!.id}, 20, 100, '2026-10-21T10:00:00Z', 2),
+        (${c}, ${s!.id}, 3, 5, null, null)
+    `);
+    const settings = createSettings(db, 0);
+
+    // En cours.
+    expect(
+      await runSeasonLifecycle(db, settings, new Date('2026-10-05'), { dryRun: false, log }),
+    ).toEqual({
+      S9: 'active',
+    });
+    // Fin des packs : transition, classement calculé mais pas versé.
+    await runSeasonLifecycle(db, settings, new Date('2026-11-02'), { dryRun: false, log });
+    const { rows: awards } = await db.execute<{
+      user_id: number;
+      rank: number;
+      title: string;
+      granted_at: Date | null;
+    }>(
+      sql`select user_id, rank, title, granted_at from season_awards where season_id = ${s!.id} order by rank`,
+    );
+    expect(awards.map((w) => [w.user_id, w.rank, w.title])).toEqual([
+      [a, 1, 'Légende S9'],
+      [b, 2, 'Légende S9'],
+    ]);
+    expect(awards.every((w) => w.granted_at === null)).toBe(true);
+    // Recalcul possible tant que rien n'est versé.
+    expect((await computeSeasonAwards(db, settings, 'S9')).finishers).toBe(2);
+    // Versement après vérification : packs collection, titre, carte Holo numérotée.
+    expect(await grantSeasonAwards(db, 'S9', new Date('2026-11-03'))).toBe(2);
+    const { rows: packs } = await db.execute<{ collection_packs: number }>(
+      sql`select collection_packs from user_seasons where user_id = ${a} and season_id = ${s!.id}`,
+    );
+    expect(packs[0]!.collection_packs).toBe(5);
+    const { rows: cos } = await db.execute<{ cosmetic_ref: string }>(
+      sql`select cosmetic_ref from user_cosmetics where user_id = ${a} order by cosmetic_ref`,
+    );
+    expect(cos.map((x) => x.cosmetic_ref)).toEqual(
+      expect.arrayContaining(['S9:seasonCardHolo:1', 'S9:title:Légende S9', 'S9:rank:frame']),
+    );
+    expect(await grantSeasonAwards(db, 'S9', new Date('2026-11-03'))).toBe(0);
+    // Fin de saison : thème gardé par les participants seulement.
+    await runSeasonLifecycle(db, settings, new Date('2026-11-09'), { dryRun: false, log });
+    const { rows: themes } = await db.execute<{ user_id: number }>(
+      sql`select user_id from user_ui_themes where theme_slug = 's9-theme' order by user_id`,
+    );
+    expect(themes.map((t) => t.user_id)).toEqual([a, b]);
+    const [after] = await db
+      .execute<{ status: string }>(sql`select status from seasons where id = ${s!.id}`)
+      .then((r) => r.rows);
+    expect(after!.status).toBe('ended');
+  });
+});

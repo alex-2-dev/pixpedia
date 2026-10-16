@@ -15,6 +15,8 @@ import {
   type SeasonContext,
 } from '../services/season';
 import { SEASON_PACK_CODE } from '../services/season-pack';
+import { COLLECTION_PACK_CODE } from '../services/collection-pack';
+import { seasonLeaderboard } from '../services/season-leaderboard';
 import { requireFlag } from './settings';
 
 const craftBody = z.object({ cardId: z.number().int().positive() }).strict();
@@ -110,6 +112,79 @@ export const seasonRoutes: FastifyPluginAsync<{
         sinceLast: progress.packsSinceHof,
       },
       odds: eco['seasonPack.odds'],
+      rewards: ctx.rewards ? await rewardsView(userId, ctx, progress) : null,
+    };
+  });
+
+  /**
+   * Récompenses de la saison (lot 3b) : paliers du set et ceux déjà versés, packs collection à
+   * ouvrir, avancement vers la participation (carte de saison numérotée), rang au classement.
+   */
+  const rewardsView = async (
+    userId: number,
+    ctx: SeasonContext,
+    progress: {
+      packsOpened: number;
+      tier: number;
+      collectionPacks: number;
+      participantNumber: number | null;
+    },
+  ) => {
+    const { rows: claims } = await db.execute<{ tier: string }>(sql`
+      select tier from season_tier_claims where user_id = ${userId} and season_id = ${ctx.season.id}
+    `);
+    const claimed = new Set(claims.map((c) => c.tier));
+    const { rows: packs } = await db.execute<{ n: number }>(sql`
+      select coalesce(sum(collection_packs), 0)::int as n from user_seasons where user_id = ${userId}
+    `);
+    const [collection] = await db
+      .select({ id: packTypes.id })
+      .from(packTypes)
+      .where(eq(packTypes.code, COLLECTION_PACK_CODE));
+    const board = await seasonLeaderboard(db, ctx.season.id);
+    const mine = board.entries.find((e) => e.userId === userId);
+    return {
+      tiers: ctx.eco['seasonSet.tiers'].map((t) => ({
+        key: t.key,
+        label: t.label,
+        percent: t.percent,
+        beforeWeek: t.beforeWeek,
+        collectionPacks: t.collectionPacks,
+        claimed: claimed.has(t.key),
+      })),
+      collectionPacks: packs[0]?.n ?? 0,
+      collectionPackTypeId: collection?.id ?? null,
+      participation: {
+        packsOpened: progress.packsOpened,
+        passTier: progress.tier,
+        rule: ctx.eco['season.participation'],
+        number: progress.participantNumber,
+      },
+      leaderboard: {
+        finishers: board.entries.length,
+        participants: board.participants,
+        myRank: mine?.rank ?? null,
+      },
+    };
+  };
+
+  /** Classement en direct : le top 100 et le rang du joueur s'il a fini le set. */
+  app.get('/season/leaderboard', { preHandler: guard }, async (req, reply) => {
+    const ctx = await seasonContext(db, settings, now());
+    if (!ctx || !ctx.rewards) return reply.code(404).send({ error: 'no_season' });
+    const board = await seasonLeaderboard(db, ctx.season.id);
+    const mine = board.entries.find((e) => e.userId === req.user!.id);
+    return {
+      code: ctx.season.code,
+      finishers: board.entries.length,
+      participants: board.participants,
+      top: board.entries.slice(0, 100).map((e) => ({
+        rank: e.rank,
+        username: e.username,
+        completedAt: e.completedAt,
+        passTier: e.passTier,
+      })),
+      me: mine ? { rank: mine.rank, completedAt: mine.completedAt } : null,
     };
   });
 

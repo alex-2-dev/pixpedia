@@ -3,6 +3,7 @@ import type { IgdbClient } from './igdb/client';
 import { runImport } from './import';
 import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
+import { runSeasonLifecycle } from './season-lifecycle';
 
 /**
  * Jobs du planificateur. Chaque lot ajoute les siens ici (changement de saison, packs de
@@ -33,6 +34,16 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
           : null;
         await runImport(db, igdb, { kind: 'incremental', seriesCode: opts.seriesCode, log });
         return popularity ? { popularity } : undefined;
+      },
+    },
+    {
+      name: 'season-lifecycle',
+      description:
+        'Saisons : début, fin des packs (classement calculé), fin de saison (thèmes gardés)',
+      clock: 'game',
+      schedule: { kind: 'every', minutes: 15 },
+      async run({ db, settings, now, dryRun, log }) {
+        return runSeasonLifecycle(db, settings, now, { dryRun, log });
       },
     },
   ];
