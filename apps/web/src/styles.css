@@ -2169,10 +2169,15 @@ button.season-craft:disabled {
 }
 
 /* Fiche carte : version classique ou Saison. */
+/* Classique / Saison : au-dessus de la carte, dans sa colonne (jamais une cellule de la grille). */
 .version-switch {
-  align-self: center;
-  margin: 8px 0 4px;
+  display: flex;
+  justify-content: center;
   flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  /* Place pour les ornements qui dépassent du haut (bannière Boss, lauriers du Hall of Fame). */
+  margin: 0 0 36px;
 }
 
 /* Catalogue : la carte existe aussi en version Saison. */

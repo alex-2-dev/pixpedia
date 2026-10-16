@@ -69,4 +69,11 @@ test('carte de saison : la fiche s’ouvre sur sa version Saison', async ({ page
   await expect(page.locator('.detail-card .pxcard')).toHaveAttribute('data-rarity', classic.rarity);
   await expect(page.locator('.detail-card [data-edition="season"]')).toHaveCount(0);
   await page.screenshot({ path: 'captures/season-version-classic.png' });
+  // Desktop : le choix de version reste au-dessus de la carte, dans sa colonne.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const sw = await page.locator('.version-switch').boundingBox();
+  const cardBox = await page.locator('.detail-card .pxcard').first().boundingBox();
+  expect(sw!.y + sw!.height).toBeLessThanOrEqual(cardBox!.y);
+  expect(Math.abs(sw!.x + sw!.width / 2 - (cardBox!.x + cardBox!.width / 2))).toBeLessThan(40);
+  await page.screenshot({ path: 'captures/season-version-desktop.png' });
 });

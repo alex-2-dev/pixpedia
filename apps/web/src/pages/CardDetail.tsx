@@ -171,39 +171,39 @@ export function CardDetail() {
   return (
     <article className="detail">
       <BackButton />
-      {card.versions.length > 1 && (
-        <div className="segmented version-switch" role="group" aria-label="Version de la carte">
-          {card.versions.map((v) => (
-            <button
-              key={v.key}
-              type="button"
-              aria-pressed={card.version === v.key}
-              data-testid={`version-${v.key}`}
-              onClick={() =>
-                setSearch(
-                  (p) => {
-                    const next = new URLSearchParams(p);
-                    if (v.key === 'classic') next.delete('version');
-                    else next.set('version', v.key);
-                    return next;
-                  },
-                  { replace: true },
-                )
-              }
-            >
-              {v.label} · {RARITIES[v.rarity].label}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="detail-card">
+        {card.versions.length > 1 && (
+          <div className="segmented version-switch" role="group" aria-label="Version de la carte">
+            {card.versions.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                aria-pressed={card.version === v.key}
+                data-testid={`version-${v.key}`}
+                onClick={() =>
+                  setSearch(
+                    (p) => {
+                      const next = new URLSearchParams(p);
+                      if (v.key === 'classic') next.delete('version');
+                      else next.set('version', v.key);
+                      return next;
+                    },
+                    { replace: true },
+                  )
+                }
+              >
+                {v.label} · {RARITIES[v.rarity].label}
+              </button>
+            ))}
+          </div>
+        )}
         <Card data={cardData} width={width} specialBack />
         <p className="muted small center">Touchez la carte pour la retourner</p>
         {card.owned.length > 0 && (
           <label className="small">
-            <span className="px-label muted">Version</span>
+            <span className="px-label muted">Exemplaire</span>
             <select
-              aria-label="Version de la carte"
+              aria-label="Exemplaire affiché"
               value={selected?.copyId ?? ''}
               onChange={(e) => setSelectedCopyId(Number(e.target.value))}
             >
