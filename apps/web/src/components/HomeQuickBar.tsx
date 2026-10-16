@@ -1,0 +1,250 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, type OpenResult, type PacksResponse } from '../api';
+import { CombatPackArt } from '../card/combat';
+import { Logo } from '../card/pixel';
+import { SeasonPackArt } from '../card/season';
+import { openPackState } from '../pages/OpenPack';
+import { useSession } from '../session';
+import { Missions, useMissions } from './economy/Missions';
+
+/** Stocks de packs autres que le pack standard (`GET /me/pack-stock`). */
+interface PackStock {
+  season: {
+    packTypeId: number | null;
+    code: string;
+    name: string;
+    available: number;
+    bonus: number;
+  } | null;
+  collection: { packTypeId: number | null; count: number } | null;
+  combat: { packTypeId: number | null; count: number } | null;
+}
+
+/** Au plus 10 packs par ouverture groupée (comme « Tout ouvrir »). */
+const MAX_BATCH = 10;
+
+/**
+ * Menu flottant ancré sous son bouton (en bas de l'écran sur mobile), fermé par Échap, un clic
+ * à côté ou le bouton lui-même.
+ */
+function QuickMenu({
+  label,
+  badge,
+  testId,
+  children,
+}: {
+  label: ReactNode;
+  badge?: ReactNode;
+  testId: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div className="quick" ref={root}>
+      <button
+        type="button"
+        className={`quick-btn${open ? ' is-open' : ''}`}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        data-testid={testId}
+      >
+        {label}
+        {badge}
+      </button>
+      {open && (
+        <div className="quick-menu panel" id={id} role="dialog" data-testid={`${testId}-menu`}>
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Une ligne de « Tous les packs » : visuel, nom, nombre, bouton. */
+function StockRow({
+  art,
+  name,
+  detail,
+  count,
+  action,
+  onAction,
+  testId,
+}: {
+  art: ReactNode;
+  name: string;
+  detail?: string;
+  count: number;
+  action: string;
+  onAction: () => void;
+  testId: string;
+}) {
+  return (
+    <li className="stock-row" data-testid={testId}>
+      <span className="stock-art" aria-hidden="true">
+        {art}
+      </span>
+      <span className="stock-text">
+        <strong>{name}</strong>
+        {detail && <span className="muted small">{detail}</span>}
+      </span>
+      <span className="stock-count px-label">×{count}</span>
+      <button type="button" className="btn btn-small" disabled={count < 1} onClick={onAction}>
+        {action}
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Accueil, en haut à droite : « Missions 2/7 » et « Packs ×N », chacun avec son menu flottant.
+ * « Packs » réunit tous les packs du compte (standard, saison, collection, combat) et les
+ * tirages pas encore révélés.
+ */
+export function HomeQuickBar({ economy }: { economy: boolean }) {
+  const navigate = useNavigate();
+  const { me } = useSession();
+  const missions = useMissions();
+  const [stock, setStock] = useState<PackStock | null>(null);
+  const [standardId, setStandardId] = useState<number | null>(null);
+  const [pending, setPending] = useState<OpenResult[]>([]);
+  useEffect(() => {
+    api<PackStock>('/me/pack-stock').then(setStock, () => setStock(null));
+    api<PacksResponse>('/packs').then(
+      (r) => setStandardId(r.packs.find((p) => p.code === 'standard')?.id ?? null),
+      () => undefined,
+    );
+    api<{ openings: OpenResult[] }>('/openings/pending').then(
+      (r) => setPending(r.openings),
+      () => setPending([]),
+    );
+  }, []);
+  if (!me) return null;
+
+  const done = missions.missions?.filter((m) => m.completed).length ?? 0;
+  const total = missions.missions?.length ?? 0;
+  const seasonCount = stock?.season ? stock.season.available + stock.season.bonus : 0;
+  const hidden = pending.reduce((n, o) => n + o.total - o.revealedCount, 0);
+  const packTotal =
+    me.packsAvailable + seasonCount + (stock?.collection?.count ?? 0) + (stock?.combat?.count ?? 0);
+  const open = (packTypeId: number | null, count: number) => {
+    if (!packTypeId || count < 1) return;
+    navigate('/ouverture', {
+      state: openPackState(packTypeId, { count: Math.min(MAX_BATCH, count) }),
+    });
+  };
+
+  return (
+    <div className="home-quick" data-testid="home-quick">
+      {economy && (
+        <QuickMenu
+          testId="quick-missions"
+          label={<span className="px-label">Missions</span>}
+          badge={
+            <span className={`quick-badge${total && done === total ? ' is-done' : ''}`}>
+              {missions.missions ? `${done}/${total}` : '…'}
+            </span>
+          }
+        >
+          {() => <Missions {...missions} />}
+        </QuickMenu>
+      )}
+      <QuickMenu
+        testId="quick-packs"
+        label={<span className="px-label">Packs</span>}
+        badge={<span className={`quick-badge${packTotal ? ' is-ready' : ''}`}>{packTotal}</span>}
+      >
+        {(close) => (
+          <div className="stock-menu">
+            <h2>Tous les packs</h2>
+            <ul className="stock-list">
+              <StockRow
+                testId="stock-standard"
+                art={<Logo size={28} />}
+                name="Pack standard"
+                detail={`${me.packsAvailable} / ${me.packsMax}`}
+                count={me.packsAvailable}
+                action={me.packsAvailable > 1 ? 'Tout ouvrir' : 'Ouvrir'}
+                onAction={() => (close(), open(standardId, me.packsAvailable))}
+              />
+              {stock?.season && (
+                <StockRow
+                  testId="stock-season"
+                  art={
+                    <SeasonPackArt
+                      season={{
+                        code: stock.season.code,
+                        number: 0,
+                        cards: 0,
+                        name: stock.season.name,
+                      }}
+                      width={30}
+                    />
+                  }
+                  name={`Pack de saison ${stock.season.code}`}
+                  detail={`${stock.season.available} du jour${stock.season.bonus ? ` · ${stock.season.bonus} bonus` : ''}`}
+                  count={seasonCount}
+                  action="Ouvrir"
+                  onAction={() => (close(), open(stock.season!.packTypeId, seasonCount))}
+                />
+              )}
+              {stock?.collection && (
+                <StockRow
+                  testId="stock-collection"
+                  art={<Logo size={28} />}
+                  name="Pack collection"
+                  detail="Une Combo ou mieux garantie"
+                  count={stock.collection.count}
+                  action="Ouvrir"
+                  onAction={() => (
+                    close(),
+                    open(stock.collection!.packTypeId, stock.collection!.count)
+                  )}
+                />
+              )}
+              {stock?.combat && (
+                <StockRow
+                  testId="stock-combat"
+                  art={<CombatPackArt width={30} />}
+                  name="Pack de combat"
+                  detail="Édition Combat, une Combo ou mieux"
+                  count={stock.combat.count}
+                  action="Ouvrir"
+                  onAction={() => (close(), open(stock.combat!.packTypeId, stock.combat!.count))}
+                />
+              )}
+            </ul>
+            {hidden > 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost stock-pending"
+                onClick={() => {
+                  close();
+                  navigate(`/ouverture?reprise=${pending.map((o) => o.openingId).join(',')}`);
+                }}
+              >
+                Reprendre le tirage en cours ({hidden} carte{hidden > 1 ? 's' : ''})
+              </button>
+            )}
+          </div>
+        )}
+      </QuickMenu>
+    </div>
+  );
+}

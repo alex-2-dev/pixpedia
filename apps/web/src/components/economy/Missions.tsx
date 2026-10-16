@@ -8,12 +8,9 @@ const PERIOD_LABEL: Record<MissionView['period'], string> = {
   week: 'De la semaine',
 };
 
-/** Missions du jour, de la semaine et de découverte (spec §26.9), à l'accueil. */
-export function Missions() {
-  const { refresh } = useSession();
+/** Missions du joueur (§26.9) : liste, rechargement, remplacement d'une mission du jour. */
+export function useMissions() {
   const [missions, setMissions] = useState<MissionView[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const load = useCallback(
     () =>
       api<{ missions: MissionView[] }>('/missions').then(
@@ -23,7 +20,18 @@ export function Missions() {
     [],
   );
   useEffect(() => void load(), [load]);
-  if (!missions?.length) return null;
+  return { missions, setMissions, load };
+}
+
+/**
+ * Missions du jour, de la semaine et de découverte (spec §26.9), dans le menu flottant de
+ * l'accueil (bouton « Missions »).
+ */
+export function Missions({ missions, setMissions, load }: ReturnType<typeof useMissions>) {
+  const { refresh } = useSession();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!missions?.length) return <p className="muted">Pas de mission pour l’instant.</p>;
 
   const reroll = async (m: MissionView) => {
     if (!window.confirm(`Remplacer « ${m.label} » ? Une seule fois par jour.`)) return;
@@ -46,7 +54,7 @@ export function Missions() {
     .filter((g) => g.list.length);
 
   return (
-    <section className="panel missions" aria-labelledby="missions-title" data-testid="missions">
+    <div className="missions" data-testid="missions">
       <div className="missions__head">
         <h2 id="missions-title">Missions</h2>
         <button
@@ -98,6 +106,6 @@ export function Missions() {
           </ul>
         </div>
       ))}
-    </section>
+    </div>
   );
 }

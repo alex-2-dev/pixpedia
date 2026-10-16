@@ -84,10 +84,12 @@ for (const vp of VIEWPORTS) {
 
     await picker.getByRole('button', { name: 'Mario' }).click();
     await expect(page.getByTestId('first-week')).toContainText('Ta franchise · Mario');
+    // Missions : bouton « Missions 0/7 » en haut à droite, liste dans le menu flottant.
+    await expect(page.getByTestId('quick-missions')).toContainText('0/7');
+    await page.getByTestId('quick-missions').click();
     const missions = page.getByTestId('missions');
     await expect(missions).toContainText('Découverte');
     await expect(missions.getByRole('progressbar')).toHaveCount(7);
-    await missions.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `captures/eco-missions-${vp.name}.png`, fullPage: true });
   });
 

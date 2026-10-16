@@ -5,7 +5,7 @@ import { RARITIES, RARITY_KEYS, sharedSlotOdds } from '@pixpedia/shared';
 import { api, type OpenResult, type PackType, type PacksResponse } from '../api';
 import { HomePack } from '../components/HomePack';
 import { FirstWeek } from '../components/economy/FirstWeek';
-import { Missions } from '../components/economy/Missions';
+import { HomeQuickBar } from '../components/HomeQuickBar';
 import { WishlistGauge } from '../components/economy/Wishlist';
 import { useFeature } from '../flags';
 import { useSession } from '../session';
@@ -173,6 +173,7 @@ function PackHome() {
 
   return (
     <section className="pack-home">
+      <HomeQuickBar economy={economy} />
       <EmailVerificationBanner />
       {economy && <DailyReward amount={me.dailyReward ?? null} />}
       {economy && <FirstWeek />}
@@ -238,7 +239,6 @@ function PackHome() {
         </p>
       </div>
 
-      {economy && <Missions />}
       {economy && <WishlistGauge />}
       <div className="panel shop-teaser">
         <div>

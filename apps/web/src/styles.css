@@ -3407,3 +3407,112 @@ button.duel-tile:disabled {
     display: inline;
   }
 }
+
+/* ---------- Accueil : boutons Missions et Packs, menus flottants ---------- */
+.home-quick {
+  display: flex;
+  justify-content: flex-end;
+  align-self: stretch;
+  justify-self: stretch;
+  width: 100%;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quick {
+  position: relative;
+}
+.quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px;
+  background: var(--stone);
+  color: var(--parch);
+  border: 2px solid var(--shadow);
+  box-shadow: 3px 3px 0 var(--hard);
+  font: inherit;
+  cursor: pointer;
+}
+.quick-btn:hover,
+.quick-btn.is-open {
+  border-color: var(--rune);
+}
+.quick-badge {
+  min-width: 26px;
+  padding: 1px 6px;
+  background: var(--ink);
+  border: 1px solid var(--shadow);
+  font-family: Silkscreen, monospace;
+  font-size: 11px;
+  text-align: center;
+}
+.quick-badge.is-done,
+.quick-badge.is-ready {
+  background: var(--rune);
+  color: var(--ink);
+  border-color: var(--rune);
+}
+.quick-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 50;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  border-color: var(--rune);
+  box-shadow: 4px 4px 0 var(--hard);
+}
+/* Mobile : le menu monte du bas de l'écran, au-dessus de la barre d'onglets. */
+@media (max-width: 639px) {
+  .quick-menu {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    top: auto;
+    bottom: calc(var(--tabbar-h, 0px) + 12px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 65vh;
+  }
+}
+.quick-menu .missions__head h2,
+.stock-menu h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+.stock-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.stock-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.stock-art {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 48px;
+  overflow: hidden;
+}
+.stock-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.stock-count {
+  font-size: 12px;
+}
+.stock-pending {
+  margin-top: 10px;
+  width: 100%;
+}

@@ -21,6 +21,7 @@ import { economyRoutes } from './routes/economy';
 import { seasonRoutes } from './routes/season';
 import { adminSeasonRoutes } from './routes/admin-seasons';
 import { duelRoutes } from './routes/duel';
+import { stockRoutes } from './routes/stock';
 import type { PackConfig } from './services/open-pack';
 import { createMailer, type Mailer } from './services/mailer';
 
@@ -98,6 +99,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
   });
   await app.register(adminSeasonRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+  });
+  await app.register(stockRoutes, {
     db: deps.db,
     settings,
     now: deps.now ?? (() => new Date()),
