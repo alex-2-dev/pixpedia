@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
 import {
   api,
@@ -17,6 +17,7 @@ import { Silhouette } from '../card/Silhouette';
 import { Progress } from '../components/Progress';
 import { useCardWidth } from '../useCardWidth';
 import { openPackState } from './OpenPack';
+import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
 
 const DAY_MS = 86_400_000;
 /** Packs ouverts d'un coup au plus (comme l'accueil). */
@@ -65,7 +66,12 @@ const days = (ms: number) => Math.max(0, Math.ceil(ms / DAY_MS));
  */
 export function Season() {
   const navigate = useNavigate();
-  const now = useNow();
+  // Aperçu « jour J » d'une saison du planificateur (admins) : lecture seule.
+  const [search] = useSearchParams();
+  const apercu = search.get('apercu');
+  const q = apercu ? `?apercu=${encodeURIComponent(apercu)}` : '';
+  usePreviewTheme(q);
+  const realNow = useNow();
   const width = useCardWidth(150, 2);
   const [view, setView] = useState<SeasonView | null>(null);
   const [cards, setCards] = useState<SeasonCard[] | null>(null);
@@ -79,19 +85,22 @@ export function Season() {
   const load = useCallback(async () => {
     try {
       const [v, c] = await Promise.all([
-        api<SeasonView>('/season'),
-        api<{ cards: SeasonCard[] }>('/season/cards'),
+        api<SeasonView>(`/season${q}`),
+        api<{ cards: SeasonCard[] }>(`/season/cards${q}`),
       ]);
       setView(v);
       setCards(c.cards);
     } catch (err) {
       setError(errorMessage(err));
     }
-  }, []);
+  }, [q]);
 
   useEffect(() => {
     let alive = true;
-    Promise.all([api<SeasonView>('/season'), api<{ cards: SeasonCard[] }>('/season/cards')]).then(
+    Promise.all([
+      api<SeasonView>(`/season${q}`),
+      api<{ cards: SeasonCard[] }>(`/season/cards${q}`),
+    ]).then(
       ([v, c]) => {
         if (!alive) return;
         setView(v);
@@ -102,13 +111,16 @@ export function Season() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [q]);
 
   // Le prochain pack arrive : on relit le stock.
-  const nextAt = view?.daily.nextAt ? Date.parse(view.daily.nextAt) : null;
+  // Aperçu : rien ne bouge, pas de relecture. Délai plafonné : au-delà de 2^31 ms (~24 jours),
+  // setTimeout se déclencherait tout de suite et relirait la page en boucle.
+  const nextAt = view?.daily.nextAt && !view.preview ? Date.parse(view.daily.nextAt) : null;
   useEffect(() => {
     if (!nextAt) return;
-    const t = setTimeout(() => void load(), Math.max(1000, nextAt - Date.now() + 1000));
+    const delay = Math.min(2_147_483_647, Math.max(1000, nextAt - Date.now() + 1000));
+    const t = setTimeout(() => void load(), delay);
     return () => clearTimeout(t);
   }, [nextAt, load]);
 
@@ -130,6 +142,8 @@ export function Season() {
   if (!view || !cards) return <p className="muted center">Chargement…</p>;
 
   const { season, daily, pass } = view;
+  // Aperçu : les décomptes partent du jour J (une minute après l'ouverture), pas d'aujourd'hui.
+  const now = view.preview ? Date.parse(season.startsAt) + 60_000 : realNow;
   const seal = { code: season.code, number: season.number, cards: view.set.total };
   const toOpen = Math.min(MAX_BATCH, daily.available + view.bonusPacks);
   const playEnd = season.playEndsAt ? Date.parse(season.playEndsAt) : null;
@@ -174,15 +188,23 @@ export function Season() {
     }
   };
 
+  const readOnly = view.preview;
   return (
     <section className="season" data-testid="season-page">
+      {readOnly && (
+        <p className="panel season-preview" role="status" data-testid="season-preview">
+          Aperçu de {season.code} « {season.name} » tel qu’il sera le jour J. Rien n’est enregistré,
+          les boutons sont désactivés.{' '}
+          <Link to={`/admin?onglet=seasons&saison=${season.code}`}>Retour au planificateur</Link>
+        </p>
+      )}
       <header className="season-head">
         <Crt style={{ padding: '14px 16px' }}>
           <div className="season-head__inner">
             <div>
               <p className="season-kicker">{seasonMention(seal)}</p>
               <h1 className="season-title">
-                <PressStart size={18} />
+                <PressStart size={18} text={season.name.toUpperCase()} />
               </h1>
             </div>
             <div className="season-countdown">
@@ -222,7 +244,7 @@ export function Season() {
       <div className="season-grid">
         <div className="season-packs">
           <div className="season-packs__art">
-            <SeasonPackArt season={seal} width={150} />
+            <SeasonPackArt season={{ ...seal, name: season.name }} width={150} />
           </div>
           <div className="season-packs__info">
             <p className="season-big" data-testid="season-stock">
@@ -233,8 +255,10 @@ export function Season() {
               {daily.arrived} / {daily.perDay} arrivés aujourd’hui
               {view.bonusPacks > 0 ? ` · ${view.bonusPacks} bonus` : ''}
             </p>
-            {season.playing && nextAt && (
-              <p className="px-label muted">Prochain pack dans {formatRemaining(nextAt - now)}</p>
+            {season.playing && view.daily.nextAt && (
+              <p className="px-label muted">
+                Prochain pack dans {formatRemaining(Date.parse(view.daily.nextAt) - now)}
+              </p>
             )}
             <p className="px-label muted">
               Hall of Fame garanti dans{' '}
@@ -243,7 +267,7 @@ export function Season() {
             <button
               type="button"
               className="btn season-btn"
-              disabled={!season.playing || toOpen < 1}
+              disabled={readOnly || !season.playing || toOpen < 1}
               onClick={open}
               data-testid="season-open"
             >
@@ -311,7 +335,7 @@ export function Season() {
               <button
                 type="button"
                 className="season-shop"
-                disabled={!canBuyPixels || busy}
+                disabled={readOnly || !canBuyPixels || busy}
                 onClick={buyPixelPack}
                 title={`Un pack classique pour ${view.pixels.packCost} Pixels`}
               >
@@ -322,8 +346,8 @@ export function Season() {
         </Crt>
       </div>
 
-      {view.rewards && <SeasonRewardsPanel view={view} rewards={view.rewards} seal={seal} />}
-      <FactionPanel />
+      {view.rewards && <SeasonRewardsPanel view={view} rewards={view.rewards} seal={seal} q={q} />}
+      <FactionPanel q={q} />
 
       <h2 className="season-h2">Set {season.name}</h2>
       <Progress
@@ -367,7 +391,7 @@ export function Season() {
                   <button
                     type="button"
                     className="season-craft"
-                    disabled={view.tokens < c.craftCost}
+                    disabled={readOnly || view.tokens < c.craftCost}
                     onClick={() => setCrafting(c.card.cardId)}
                   >
                     Fabriquer · {c.craftCost} jetons
@@ -390,7 +414,9 @@ function SeasonRewardsPanel({
   view,
   rewards,
   seal,
+  q,
 }: {
+  q: string;
   view: SeasonView;
   rewards: SeasonRewards;
   seal: { code: string; number: number; cards: number };
@@ -398,8 +424,8 @@ function SeasonRewardsPanel({
   const navigate = useNavigate();
   const [board, setBoard] = useState<SeasonLeaderboard | null>(null);
   useEffect(() => {
-    api<SeasonLeaderboard>('/season/leaderboard').then(setBoard, () => setBoard(null));
-  }, []);
+    api<SeasonLeaderboard>(`/season/leaderboard${q}`).then(setBoard, () => setBoard(null));
+  }, [q]);
   const pct = view.set.total ? (view.set.owned / view.set.total) * 100 : 0;
   const p = rewards.participation;
   const openCollection = () => {
@@ -457,7 +483,7 @@ function SeasonRewardsPanel({
           <button
             type="button"
             className="btn season-btn"
-            disabled={rewards.collectionPacks < 1 || !rewards.collectionPackTypeId}
+            disabled={view.preview || rewards.collectionPacks < 1 || !rewards.collectionPackTypeId}
             onClick={openCollection}
           >
             Ouvrir
@@ -558,13 +584,13 @@ interface FactionsView {
  * la fin, puis classement en moyenne par joueur actif et front de la semaine. Rien pour une
  * saison sans faction.
  */
-function FactionPanel() {
+function FactionPanel({ q }: { q: string }) {
   const [view, setView] = useState<FactionsView | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    api<FactionsView>('/season/factions').then(setView, () => undefined);
-  }, []);
+    api<FactionsView>(`/season/factions${q}`).then(setView, () => undefined);
+  }, [q]);
   useEffect(load, [load]);
   if (!view || !view.factions.length) return null;
   const front = view.factions.find((f) => f.slug === view.front);
@@ -635,4 +661,24 @@ function FactionPanel() {
       </ol>
     </section>
   );
+}
+
+/**
+ * Aperçu : le thème de la saison prévisualisée s'applique le temps de la page, puis le thème
+ * habituel du joueur revient en la quittant.
+ */
+function usePreviewTheme(q: string) {
+  useEffect(() => {
+    if (!q) return;
+    const apply = (path: string) =>
+      api<ThemesView>(path).then(
+        (v) => {
+          const slug = effectiveTheme(v);
+          applyUiTheme(slug, v.themes.find((t) => t.slug === slug)?.vars ?? {});
+        },
+        () => undefined,
+      );
+    void apply(`/themes${q}`);
+    return () => void apply('/themes');
+  }, [q]);
 }

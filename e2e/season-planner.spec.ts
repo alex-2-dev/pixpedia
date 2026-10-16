@@ -108,6 +108,22 @@ for (const vp of VIEWPORTS) {
       await expect(editor.locator('.planner-factions li')).toHaveCount(5);
       await expect(editor.getByLabel('Front de la semaine 2')).toHaveValue('sega');
       await page.screenshot({ path: `captures/planner-factions-${vp.name}.png`, fullPage: true });
+
+      // Missions de la saison : une ligne par mission, avec son poids.
+      await editor.getByRole('button', { name: 'Missions' }).click();
+      await expect(page.getByTestId('mission-pool').locator('tbody tr')).toHaveCount(11);
+
+      // Aperçu jour J : page Saison de S2 en lecture seule, avec son thème.
+      await page.getByTestId('season-preview-link').click();
+      await expect(page).toHaveURL(/\/saison\?apercu=S2/);
+      await expect(page.getByTestId('season-preview')).toContainText('CONSOLE WARS');
+      await expect(page.getByTestId('season-factions')).toContainText('Nintendo');
+      await expect(page.getByRole('button', { name: /^Rejoindre/ })).toHaveCount(0);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--ink')))
+        .toBe('#0d0f1a');
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `captures/season-preview-${vp.name}.png` });
     } finally {
       await pool.query(`delete from season_approvals where admin_id = $1`, [userId]);
       await pool.query(`delete from users where id = $1`, [userId]);

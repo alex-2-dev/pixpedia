@@ -49,14 +49,14 @@ export function Crt({ children, style }: { children: ReactNode; style?: CSSPrope
   );
 }
 
-/** « PRESS START » avec le curseur qui clignote. */
-export function PressStart({ size }: { size: number }) {
+/** Nom de la saison (« PRESS START » par défaut) avec le curseur qui clignote. */
+export function PressStart({ size, text = 'PRESS START' }: { size: number; text?: string }) {
   return (
     <span className="ps-cursor">
       <span
         style={{ ...SILK, fontSize: size, color: AMBER, letterSpacing: 2, textShadow: glow(AMBER) }}
       >
-        PRESS START
+        {text}
       </span>
       <span
         className="ps-blink"
@@ -242,7 +242,15 @@ export function SeasonBiosBack({ season }: { season: SeasonSeal }) {
   );
 }
 
-/** Pack de saison fermé (210 × 330 dans la maquette) : écran CRT, manette, « PRESS START ». */
+/** Nom de la saison sur deux lignes pour l'écran du pack (« PRESS / START », « CONSOLE / WARS »). */
+function packLines(name = 'PRESS START'): [string, string] {
+  const words = name.toUpperCase().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [words[0] ?? '', ''];
+  const half = Math.ceil(words.length / 2);
+  return [words.slice(0, half).join(' '), words.slice(half).join(' ')];
+}
+
+/** Pack de saison fermé (210 × 330 dans la maquette) : écran CRT, manette, nom de la saison. */
 export function SeasonPackArt({ season, width = 210 }: { season: SeasonSeal; width?: number }) {
   const big: CSSProperties = {
     ...SILK,
@@ -307,10 +315,10 @@ export function SeasonPackArt({ season, width = 210 }: { season: SeasonSeal; wid
             >
               <Pad scale={6} />
               <div>
-                <span style={big}>PRESS</span>
+                <span style={big}>{packLines(season.name)[0]}</span>
               </div>
               <div style={{ marginTop: -8 }}>
-                <span style={big}>START</span>
+                <span style={big}>{packLines(season.name)[1]}</span>
                 <span
                   className="ps-blink"
                   style={{

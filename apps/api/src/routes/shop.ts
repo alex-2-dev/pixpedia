@@ -130,6 +130,7 @@ export const shopRoutes: FastifyPluginAsync<{
         season: {
           code: ctx.season.code,
           number: ctx.season.number,
+          name: ctx.season.name,
           cards: (
             await db.execute<{ n: number }>(
               sql`select count(*)::int as n from season_cards where season_id = ${ctx.season.id}`,

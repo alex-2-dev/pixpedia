@@ -358,6 +358,8 @@ export type PassReward =
 
 /** Page Saison (`GET /season`). */
 export interface SeasonView {
+  /** Aperçu « jour J » d'un admin (`?apercu=S1`) : lecture seule. */
+  preview: boolean;
   season: {
     code: string;
     number: number;

@@ -270,6 +270,36 @@ describe.skipIf(!url)('Planificateur de saisons (intégration)', () => {
     expect(failing).toEqual(['set', 'simulation', 'approvals']);
   });
 
+  it('aperçu jour J : un admin voit S1 en lecture seule, un joueur est refusé', async () => {
+    const a = await admin('Alexis');
+    expect((await newS1(a)).statusCode).toBe(201);
+    const gen = await call(a, 'POST', '/admin/seasons/S1/set/generate', {
+      generator: 'best-of',
+      eras: [{ label: 'tout', from: null, to: null, count: 20 }],
+      franchiseCap: 2,
+    });
+    expect(gen.json()).toEqual({ cards: 20 });
+    const view = await call(a, 'GET', '/season?apercu=S1');
+    expect(view.statusCode).toBe(200);
+    expect(view.json()).toMatchObject({
+      preview: true,
+      season: { code: 'S1', playing: true },
+      set: { owned: 0 },
+      pass: { xp: 0, tier: 0 },
+    });
+    expect(view.json().set.total).toBeGreaterThan(0);
+    const cards = (await call(a, 'GET', '/season/cards?apercu=S1')).json().cards;
+    expect(cards.length).toBe(view.json().set.total);
+    expect(cards.every((c: { owned: boolean }) => !c.owned)).toBe(true);
+    // Rien n'est écrit pour l'admin dans S1.
+    const { rows } = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n from user_seasons us join seasons s on s.id = us.season_id where s.code = 'S1'
+    `);
+    expect(rows[0]!.n).toBe(0);
+    await db.execute(sql`update users set role = 'player'`);
+    expect((await call(a, 'GET', '/season?apercu=S1')).statusCode).toBe(403);
+  });
+
   it('une saison lancée garde son set et ses taux ; ses textes restent corrigeables', async () => {
     const a = await admin('Alexis');
     expect(

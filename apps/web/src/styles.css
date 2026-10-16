@@ -2898,3 +2898,9 @@ button.season-craft:disabled {
 .planner-missions input {
   width: 80px;
 }
+
+/* Aperçu « jour J » d'une saison (planificateur) : bandeau en tête de la page Saison. */
+.season-preview {
+  margin: 0 0 12px;
+  border-color: #c98a2b;
+}

@@ -156,6 +156,8 @@ export interface SeasonSeal {
   code: string;
   number: number;
   cards: number;
+  /** Nom de la saison (« PRESS START », « CONSOLE WARS ») : visuels du pack et de la page. */
+  name?: string;
 }
 
 export interface CardView {

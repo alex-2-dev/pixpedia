@@ -1,10 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   packTypes,
   pixelWeekly,
   seasonFactions,
+  seasons,
   userFactions,
   type Db,
   type Settings,
@@ -44,6 +45,46 @@ export const seasonRoutes: FastifyPluginAsync<{
 }> = async (app, { db, settings, now }) => {
   const guard = [requireUser, requireFlag(settings, 'FEATURE_SEASONS')];
 
+  /**
+   * Aperçu « jour J » d'une saison du planificateur (`?apercu=S1`, §26.3 quinquies) : admins
+   * seulement, en lecture seule (aucune écriture, aucune action), comme à son ouverture.
+   * `null` sans aperçu ; `false` si la réponse d'erreur est déjà partie.
+   */
+  const previewOf = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<{ ctx: SeasonContext; t: Date } | null | false> => {
+    const code = (req.query as { apercu?: string } | undefined)?.apercu;
+    if (!code) return null;
+    if (req.user?.role !== 'admin') {
+      void reply.code(403).send({ error: 'forbidden' });
+      return false;
+    }
+    const [season] = await db.select().from(seasons).where(eq(seasons.code, code));
+    if (!season) {
+      void reply.code(404).send({ error: 'season_not_found' });
+      return false;
+    }
+    return {
+      ctx: { season, playing: true, eco: await settings.economy(season.id), rewards: true },
+      // Une minute après l'ouverture : le premier pack du jour est arrivé.
+      t: new Date(season.startsAt.getTime() + 60_000),
+    };
+  };
+  const EMPTY_PROGRESS = {
+    xp: 0,
+    tier: 0,
+    tokens: 0,
+    pixels: 0,
+    bonusPacks: 0,
+    overflowPacks: 0,
+    packsOpened: 0,
+    packsSinceHof: 0,
+    completedAt: null,
+    collectionPacks: 0,
+    participantNumber: null,
+  };
+
   const context = async (): Promise<SeasonContext> => {
     const ctx = await seasonContext(db, settings, now());
     if (!ctx) throw new ApiError(404, 'no_season');
@@ -55,23 +96,30 @@ export const seasonRoutes: FastifyPluginAsync<{
    * de la 1re semaine (packs de saison) est versé ici, dès qu'une saison joue.
    */
   app.get('/season', { preHandler: guard }, async (req, reply) => {
-    const t = now();
-    const ctx = await seasonContext(db, settings, t);
+    const pv = await previewOf(req, reply);
+    if (pv === false) return reply;
+    const t = pv ? pv.t : now();
+    const ctx = pv ? pv.ctx : await seasonContext(db, settings, t);
     if (!ctx) return reply.code(404).send({ error: 'no_season' });
     const { season, eco, playing } = ctx;
     const userId = req.user!.id;
-    const progress = await db.transaction(async (tx) => {
-      await grantPendingSeasonRewards(tx, userId, ctx, t);
-      return lockUserSeason(tx, userId, season.id);
-    });
-    const { rows: daily } = await db.execute<{ opened: number }>(sql`
-      select opened from season_packs_daily
-      where user_id = ${userId} and season_id = ${season.id} and day = ${parisDayKey(t)}
-    `);
+    const progress = pv
+      ? EMPTY_PROGRESS
+      : await db.transaction(async (tx) => {
+          await grantPendingSeasonRewards(tx, userId, ctx, t);
+          return lockUserSeason(tx, userId, season.id);
+        });
+    const { rows: daily } = pv
+      ? { rows: [] }
+      : await db.execute<{ opened: number }>(sql`
+          select opened from season_packs_daily
+          where user_id = ${userId} and season_id = ${season.id} and day = ${parisDayKey(t)}
+        `);
     const stock = seasonDailyStock(eco['seasonPack.hours'], season, daily[0]?.opened ?? 0, t);
     const { rows: counts } = await db.execute<{ total: number; owned: number }>(sql`
       select (select count(*)::int from season_cards where season_id = ${season.id}) as total,
-             (select count(*)::int from user_cards where user_id = ${userId} and season_id = ${season.id}) as owned
+             (select count(*)::int from user_cards where user_id = ${pv ? 0 : userId}
+               and season_id = ${season.id}) as owned
     `);
     const [type] = await db
       .select({ id: packTypes.id })
@@ -81,9 +129,13 @@ export const seasonRoutes: FastifyPluginAsync<{
       .select({ packs: pixelWeekly.packs })
       .from(pixelWeekly)
       .where(
-        and(eq(pixelWeekly.userId, userId), eq(pixelWeekly.week, parisDayKey(startOfParisWeek(t)))),
+        and(
+          eq(pixelWeekly.userId, pv ? 0 : userId),
+          eq(pixelWeekly.week, parisDayKey(startOfParisWeek(t))),
+        ),
       );
     return {
+      preview: !!pv,
       season: {
         code: season.code,
         number: season.number,
@@ -128,7 +180,11 @@ export const seasonRoutes: FastifyPluginAsync<{
         sinceLast: progress.packsSinceHof,
       },
       odds: eco['seasonPack.odds'],
-      rewards: ctx.rewards ? await rewardsView(userId, ctx, progress) : null,
+      rewards: ctx.rewards
+        ? pv
+          ? { ...(await rewardsView(0, ctx, progress)), collectionPacks: 0 }
+          : await rewardsView(userId, ctx, progress)
+        : null,
     };
   });
 
@@ -189,8 +245,10 @@ export const seasonRoutes: FastifyPluginAsync<{
    * ouvert), ceux que le joueur a gardés après ses saisons, et son choix (`auto` par défaut).
    * Public : un visiteur voit aussi le thème de la saison.
    */
-  app.get('/themes', async (req) => {
-    const ctx = await seasonContext(db, settings, now());
+  app.get('/themes', async (req, reply) => {
+    const pv = await previewOf(req, reply);
+    if (pv === false) return reply;
+    const ctx = pv ? pv.ctx : await seasonContext(db, settings, now());
     const userId = req.user?.id ?? 0;
     const { rows } = await db.execute<{
       slug: string;
@@ -225,7 +283,8 @@ export const seasonRoutes: FastifyPluginAsync<{
     const preference = pref[0]?.theme ?? null;
     return {
       current,
-      preference: preference ?? 'auto',
+      // Aperçu : le thème de la saison, quel que soit le choix de l'admin.
+      preference: pv ? 'auto' : (preference ?? 'auto'),
       themes: rows.map((r) => ({
         slug: r.slug,
         name: r.name,
@@ -244,7 +303,9 @@ export const seasonRoutes: FastifyPluginAsync<{
 
   /** Classement en direct : le top 100 et le rang du joueur s'il a fini le set. */
   app.get('/season/leaderboard', { preHandler: guard }, async (req, reply) => {
-    const ctx = await seasonContext(db, settings, now());
+    const pv = await previewOf(req, reply);
+    if (pv === false) return reply;
+    const ctx = pv ? pv.ctx : await seasonContext(db, settings, now());
     if (!ctx || !ctx.rewards) return reply.code(404).send({ error: 'no_season' });
     const board = await seasonLeaderboard(db, ctx.season.id);
     const mine = board.entries.find((e) => e.userId === req.user!.id);
@@ -264,7 +325,9 @@ export const seasonRoutes: FastifyPluginAsync<{
 
   /** Cartes du set de saison, dans l'ordre du set, avec celles déjà obtenues. */
   app.get('/season/cards', { preHandler: guard }, async (req, reply) => {
-    const ctx = await seasonContext(db, settings, now());
+    const pv = await previewOf(req, reply);
+    if (pv === false) return reply;
+    const ctx = pv ? pv.ctx : await seasonContext(db, settings, now());
     if (!ctx) return reply.code(404).send({ error: 'no_season' });
     const { rows } = await db.execute<{
       card_id: number;
@@ -274,7 +337,7 @@ export const seasonRoutes: FastifyPluginAsync<{
     }>(
       sql`
         select sc.card_id, sc.number, sc.rarity,
-               exists (select 1 from user_cards uc where uc.user_id = ${req.user!.id}
+               exists (select 1 from user_cards uc where uc.user_id = ${pv ? 0 : req.user!.id}
                         and uc.card_id = sc.card_id and uc.season_id = sc.season_id) as owned
         from season_cards sc where sc.season_id = ${ctx.season.id}
         order by sc.number
@@ -440,15 +503,19 @@ export const seasonRoutes: FastifyPluginAsync<{
    * classement en moyenne par joueur actif. Vide pour une saison sans faction.
    */
   app.get('/season/factions', { preHandler: guard }, async (req, reply) => {
-    const ctx = await seasonContext(db, settings, now());
+    const pv = await previewOf(req, reply);
+    if (pv === false) return reply;
+    const t = pv ? pv.t : now();
+    const ctx = pv ? pv.ctx : await seasonContext(db, settings, t);
     if (!ctx) return reply.code(404).send({ error: 'no_season' });
     const board = await factionBoard(db, ctx.season.id);
     return {
       factions: board,
-      mine: await userFaction(db, req.user!.id, ctx.season.id),
-      front: board.length ? await currentFront(db, ctx.season, now()) : null,
-      week: seasonWeek(ctx.season, now()),
-      canChoose: ctx.playing,
+      mine: pv ? null : await userFaction(db, req.user!.id, ctx.season.id),
+      front: board.length ? await currentFront(db, ctx.season, t) : null,
+      week: seasonWeek(ctx.season, t),
+      // Aperçu : les camps se voient, mais rien ne se choisit.
+      canChoose: !pv && ctx.playing,
     };
   });
 

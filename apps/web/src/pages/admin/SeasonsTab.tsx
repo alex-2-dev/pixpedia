@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type FormEvent,
 } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ANNOUNCEMENT_LABELS,
   CHECK_LABELS,
@@ -511,6 +511,13 @@ function SeasonEditor({
             {SEASON_STATUS_LABELS[s.status]}
           </span>
         </h2>
+        <Link
+          className="btn btn-small"
+          to={`/saison?apercu=${s.code}`}
+          data-testid="season-preview-link"
+        >
+          Aperçu jour J
+        </Link>
         <p className="muted">
           {day(s.startsAt)} → {day(s.endsAt)} · contrôle {ok}/{detail.checklist.length}
           {s.locked && ' · lancée : set, taux et dates verrouillés, textes et visuels corrigeables'}
