@@ -513,10 +513,13 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     if (f.family) filters.push(inArray(cards.family, f.family));
     if (f.finish) {
       // Filtre « Finition / Édition » : seulement les exemplaires de ces éditions.
+      // Même règle que `copyEdition` : l'Édition Combat passe devant la finition.
       const parts = f.finish.map((e) =>
-        e === 'normal' || e === 'holo' || e === 'fullart' || e === 'arena'
-          ? sql`(${userCards.finish} = ${e} and ${userCards.seasonId} is null)`
-          : sql`false`,
+        e === 'combat'
+          ? sql`${userCards.combat}`
+          : e === 'normal' || e === 'holo' || e === 'fullart' || e === 'arena'
+            ? sql`(${userCards.finish} = ${e} and not ${userCards.combat})`
+            : sql`false`,
       );
       filters.push(sql`(${sql.join(parts, sql` or `)})`);
     }

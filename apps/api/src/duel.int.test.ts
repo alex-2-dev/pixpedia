@@ -349,6 +349,17 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     const first = codex.cards[0] as { cardId: number };
     const detail = (await call(a.cookie, 'GET', `/cards/${first.cardId}`)).json();
     expect(detail.owned.every((o: { combat: boolean }) => o.combat)).toBe(true);
+    // Classeur, filtre « Combat » : ces cartes-là ; « Normale » : aucune.
+    await db.execute(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+      values (${a.id}, ${cardOf('starter', 9)}, 'normal', false, 1)
+    `);
+    const onlyCombat = (await call(a.cookie, 'GET', '/collection?finish=combat')).json();
+    expect(onlyCombat.total).toBe(rows.length);
+    const onlyNormal = (await call(a.cookie, 'GET', '/collection?finish=normal')).json();
+    expect(onlyNormal.cards.map((c: { cardId: number }) => c.cardId)).toEqual([
+      cardOf('starter', 9),
+    ]);
     // Plus de pack : refusé.
     const again = await call(a.cookie, 'POST', '/packs/open', {
       packTypeId: combatTypeId,
