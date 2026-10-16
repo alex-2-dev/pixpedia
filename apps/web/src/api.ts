@@ -1,4 +1,5 @@
 import type {
+  CardDesign,
   CardView,
   EditionView,
   Preferences,
@@ -14,6 +15,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Corps complet de l'erreur (contrôles manquants, contraste du thème…). */
+    readonly body: Record<string, unknown> = {},
   ) {
     super(code);
     this.name = 'ApiError';
@@ -87,7 +90,11 @@ export async function api<T>(
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, res.status === 429 ? 'rate_limited' : (json.error ?? 'unknown'));
+    throw new ApiError(
+      res.status,
+      res.status === 429 ? 'rate_limited' : (json.error ?? 'unknown'),
+      json,
+    );
   }
   return json as T;
 }
@@ -359,6 +366,8 @@ export interface SeasonView {
     playEndsAt: string | null;
     endsAt: string | null;
     playing: boolean;
+    /** Carte de saison dessinée dans le planificateur. */
+    cardDesign: CardDesign | null;
   };
   packTypeId: number | null;
   daily: {

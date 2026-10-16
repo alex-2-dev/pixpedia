@@ -92,9 +92,9 @@ export function timelineAlertText(a: TimelineAlert): string {
     case 'open_ended':
       return `${a.a} n'a pas de date de fin alors que ${a.b} est prévue après.`;
     case 'gap':
-      return `Trou de ${a.days} jour(s) entre ${a.a} et ${a.b}.`;
+      return `Trou de ${a.days.toLocaleString('fr-FR')} jour${a.days >= 2 ? 's' : ''} entre ${a.a} et ${a.b}.`;
     case 'not_ready':
-      return `${a.code} commence dans ${a.days} jour(s) et n'est pas programmée.`;
+      return `${a.code} commence dans ${a.days} jour${a.days >= 2 ? 's' : ''} et n'est pas programmée.`;
   }
 }
 

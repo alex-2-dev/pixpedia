@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "code": "S1",
+  "number": 1,
+  "name": "PRESS START",
+  "description": "Saison de lancement public. Même set de 328 cartes que la bêta (S0), progression propre à la saison : tout le monde repart à égalité après la remise à zéro de la bêta.",
+  "teaser": "Le jeu sort de la bêta. 328 jeux mythiques, toutes époques confondues. Appuie sur START.",
+  "startsAt": "2027-01-08T19:00:00+01:00",
+  "playDays": 84,
+  "transitionDays": 7,
+  "requiresBetaReset": true,
+  "rules": { "generator": "copy", "from": "S0" },
+  "economy": {},
+  "set": [],
+  "cardDesign": {
+    "line1": "PIONNIER",
+    "line2": "PRESS START",
+    "terminal": "PLAYER_1 ............ READY",
+    "accent": "#39ff6a"
+  },
+  "theme": null,
+  "factions": [],
+  "fronts": [],
+  "announcements": [
+    {
+      "kind": "teaser",
+      "title": "PRESS START arrive dans 7 jours",
+      "body": "Le 8 janvier, Pixpedia sort de la bêta. Trois Hall of Fame du set dévoilés aujourd'hui, les 325 autres cartes le jour J."
+    },
+    {
+      "kind": "launch",
+      "title": "La saison 1 PRESS START est lancée",
+      "body": "Packs de saison toutes les 6 heures, passe de 40 paliers, carte Pionnier numérotée pour les participants. Bonne chasse !"
+    },
+    {
+      "kind": "end_reminder",
+      "title": "Plus que 7 jours de packs de saison",
+      "body": "Dernière semaine pour finir le set PRESS START et décrocher la carte Pionnier. Les jetons servent encore pendant la transition."
+    },
+    {
+      "kind": "recap",
+      "title": "Fin de PRESS START : merci à tous",
+      "body": "Le classement final est en vérification, les récompenses arrivent sous 48 h. Les participants gardent le thème PRESS START pour toujours."
+    }
+  ]
+}

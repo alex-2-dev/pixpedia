@@ -18,16 +18,27 @@ import { Card } from '../card/Card';
 import { SortField } from '../components/ListControls';
 import { useSession } from '../session';
 import { SettingsTab } from './admin/SettingsTab';
+import { SeasonsTab } from './admin/SeasonsTab';
+import { useFlagOn } from '../flags';
 
 type Tab =
-  'reports' | 'quarantine' | 'review' | 'feedback' | 'invites' | 'stats' | 'settings' | 'log';
-const TABS: [Tab, string][] = [
+  | 'reports'
+  | 'quarantine'
+  | 'review'
+  | 'feedback'
+  | 'invites'
+  | 'stats'
+  | 'seasons'
+  | 'settings'
+  | 'log';
+const ALL_TABS: [Tab, string][] = [
   ['reports', 'Signalements'],
   ['quarantine', 'Quarantaine'],
   ['review', 'Revue Boss et plus'],
   ['feedback', 'Retours'],
   ['invites', 'Invitations'],
   ['stats', 'Équilibrage'],
+  ['seasons', 'Saisons'],
   ['settings', 'Lots et réglages'],
   ['log', 'Journal'],
 ];
@@ -759,6 +770,9 @@ function Pager({
 export function Admin() {
   const { me } = useSession();
   const [params, setParams] = useSearchParams();
+  // Planificateur de saisons : onglet visible une fois le lot 3c ouvert (l'API le coupe sinon).
+  const planner = useFlagOn('FEATURE_SEASON_PLANNER');
+  const TABS = ALL_TABS.filter(([t]) => t !== 'seasons' || planner);
   const tab = (TABS.find(([t]) => t === params.get('onglet'))?.[0] ?? 'reports') as Tab;
   const [summary, setSummary] = useState<Summary | null>(null);
   const refresh = useCallback(() => {
@@ -778,6 +792,7 @@ export function Admin() {
     feedback: null,
     invites: null,
     stats: null,
+    seasons: null,
     settings: null,
     log: null,
   };
@@ -804,6 +819,7 @@ export function Admin() {
       {tab === 'feedback' && <Feedback />}
       {tab === 'invites' && <Invites />}
       {tab === 'stats' && <Stats />}
+      {tab === 'seasons' && <SeasonsTab />}
       {tab === 'settings' && <SettingsTab />}
       {tab === 'log' && <Log />}
     </section>

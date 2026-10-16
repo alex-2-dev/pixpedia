@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Px } from './pixel';
 import type { SeasonSeal } from './types';
+import type { CardDesign } from '@pixpedia/shared';
 
 /*
  * Saison PRESS START (maquette pixpedia-cartes-animations.html, section 3) : Édition Saison
@@ -382,7 +383,7 @@ function seasonCardText(n: number) {
         back: 'BÊTA',
       }
     : {
-        header: `SAISON ${n} · LANCEMENT`,
+        header: n === 1 ? `SAISON ${n} · LANCEMENT` : `SAISON ${n}`,
         lines: [
           '> PLAYER_1 ............ READY',
           `> SAISON ............. ${String(n).padStart(2, '0')}`,
@@ -391,7 +392,7 @@ function seasonCardText(n: number) {
         title: ['PIONNIER', 'PRESS START'],
         tag: 'PARTICIPANT',
         note: ['DONNÉE AUX JOUEURS', `QUI ONT PARTICIPÉ À LA SAISON ${n}`],
-        back: 'LANCEMENT',
+        back: n === 1 ? 'LANCEMENT' : `SAISON ${n}`,
       };
 }
 
@@ -405,14 +406,25 @@ export function SeasonEventCard({
   participant,
   holo,
   width = 240,
+  design,
 }: {
   season: Pick<SeasonSeal, 'code' | 'number'>;
   participant: number;
   holo?: number | null;
   width?: number;
+  /** Carte dessinée dans le planificateur (titre, terminal, accent) ; sinon le texte d'origine. */
+  design?: CardDesign | null;
 }) {
   const [back, setBack] = useState(false);
-  const t = seasonCardText(season.number);
+  const base = seasonCardText(season.number);
+  const t = design
+    ? {
+        ...base,
+        title: [design.line1, design.line2],
+        lines: [`> ${design.terminal}`, ...base.lines.slice(1)],
+      }
+    : base;
+  const accent = design?.accent ?? GREEN;
   const line: CSSProperties = {
     ...SILK,
     fontSize: 6.5,
@@ -550,8 +562,8 @@ export function SeasonEventCard({
                     fontWeight: 700,
                     fontSize: 15,
                     letterSpacing: 2,
-                    color: GREEN,
-                    textShadow: `0 0 8px ${GREEN}88`,
+                    color: accent,
+                    textShadow: `0 0 8px ${accent}88`,
                   }}
                 >
                   {t.title[1]}

@@ -2439,3 +2439,392 @@ button.season-craft:disabled {
 .theme-picker .is-locked {
   opacity: 0.55;
 }
+
+/* ---------- Back-office : planificateur de saisons (lot 3c) ---------- */
+.planner h3 {
+  margin: 0 0 6px;
+}
+.planner h2.inline {
+  display: inline;
+  margin: 0;
+}
+.planner details > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.planner .notice {
+  color: var(--rune);
+  margin: 0;
+}
+.planner .btn-link.danger {
+  color: #ff7a7a;
+}
+.planner-top h2 {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.planner-tabs {
+  margin-top: 0;
+}
+.planner-alerts {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.planner-alerts li {
+  padding: 8px 10px;
+  border: 2px solid #c98a2b;
+  background: var(--ink);
+  color: var(--parch);
+}
+.planner-alerts li.is-critical {
+  border-color: #ff5a5f;
+}
+/* Frise : une ligne par saison, barre placée sur une échelle commune. */
+.frise {
+  position: relative;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.frise-card {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+  color: var(--parch);
+  cursor: pointer;
+  font: inherit;
+}
+.frise-card:hover,
+.frise-card:focus-visible {
+  border-color: var(--rune);
+}
+.frise-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.frise-track {
+  position: relative;
+  height: 10px;
+  background: var(--stone);
+  border: 1px solid var(--shadow);
+}
+.frise-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from);
+  width: var(--width);
+  background: var(--ash);
+}
+.frise-row[data-status='active'] .frise-bar,
+.frise-row[data-status='transition'] .frise-bar {
+  background: var(--rune);
+}
+.frise-row[data-status='scheduled'] .frise-bar,
+.frise-row[data-status='ready'] .frise-bar {
+  background: #3d8bff;
+}
+.frise-row[data-status='draft'] .frise-bar {
+  background: repeating-linear-gradient(90deg, var(--ash) 0 6px, transparent 6px 10px);
+}
+.season-status {
+  padding: 2px 6px;
+  border: 1px solid var(--shadow);
+  font-size: 0.7rem;
+}
+.status-active,
+.status-transition {
+  border-color: var(--rune);
+  color: var(--rune);
+}
+.status-ready,
+.status-scheduled {
+  border-color: #3d8bff;
+  color: #8cb8ff;
+}
+.status-draft,
+.status-ended {
+  color: var(--ash);
+}
+/* Formulaires : une colonne sur mobile, deux à partir de 640 px. */
+.planner-form {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+.planner-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.planner-form label.check,
+.planner-generators label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.planner input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.planner select,
+.planner textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 6px 8px;
+  background: var(--ink);
+  color: var(--parch);
+  border: 2px solid var(--shadow);
+  font: inherit;
+}
+.planner input[type='color'] {
+  width: 100%;
+  min-height: 40px;
+  padding: 2px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.planner textarea[aria-invalid='true'] {
+  border-color: #ff5a5f;
+}
+.planner-json,
+.planner-economy textarea {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+@media (min-width: 640px) {
+  .planner-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .planner-form .wide {
+    grid-column: 1 / -1;
+  }
+}
+.planner-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.planner-generators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.planner-rarity {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (min-width: 640px) {
+  .planner-rarity {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.planner-rarity li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.planner-set-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.planner-set-tools label {
+  display: grid;
+  gap: 4px;
+}
+.planner-add {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.planner-set td {
+  vertical-align: middle;
+}
+.planner-set select {
+  min-width: 120px;
+}
+.planner-economy,
+.planner-factions,
+.planner-fronts,
+.planner-comms,
+.planner-checks {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.planner-economy-row {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.planner-economy-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.planner-economy-head code {
+  overflow-wrap: anywhere;
+}
+.planner-factions li {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+}
+@media (min-width: 640px) {
+  .planner-factions li {
+    grid-template-columns: 1fr 1.4fr 72px 1fr auto;
+  }
+}
+.planner-fronts {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.planner-fronts li {
+  display: grid;
+  gap: 4px;
+}
+.planner-comms > li {
+  padding: 10px 12px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.planner-comms h4 {
+  margin: 0;
+}
+.planner-checks li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.planner-checks li[data-ok='true'] > span:first-child {
+  color: var(--rune);
+}
+.planner-checks li[data-ok='false'] > span:first-child {
+  color: #ff7a7a;
+}
+.planner-card-grid {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+@media (min-width: 640px) {
+  .planner-card-grid {
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    justify-items: stretch;
+  }
+}
+/* Aperçu du thème : les jetons du thème sur un faux bout d'interface. */
+.theme-preview {
+  border: 2px solid var(--shadow);
+  background: var(--ink);
+  color: var(--parch);
+  margin-bottom: 12px;
+}
+.theme-preview-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  background: var(--stone);
+  border-bottom: 2px solid var(--shadow);
+  color: var(--rune);
+}
+.theme-preview-body {
+  padding: 12px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.theme-preview-body h4,
+.theme-preview-body p {
+  margin: 0;
+}
+.theme-preview .muted {
+  color: var(--ash);
+}
+
+/* ---------- Page Saison : guerre des factions ---------- */
+.season-factions {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+.faction-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.faction-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--parch);
+  border: 2px solid var(--shadow);
+  cursor: pointer;
+  font: inherit;
+}
+.faction-option[aria-checked='true'] {
+  border-color: var(--faction);
+  box-shadow: 0 0 0 2px var(--faction);
+}
+.faction-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--faction);
+  border: 2px solid var(--hard);
+}
+.faction-board {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.faction-board li {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+  border-left: 6px solid var(--faction);
+}
+.faction-board li > .muted {
+  grid-column: 3;
+}
+.faction-board li[data-mine='true'] {
+  border-color: var(--faction);
+}

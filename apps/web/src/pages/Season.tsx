@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
 import {
@@ -323,6 +323,7 @@ export function Season() {
       </div>
 
       {view.rewards && <SeasonRewardsPanel view={view} rewards={view.rewards} seal={seal} />}
+      <FactionPanel />
 
       <h2 className="season-h2">Set {season.name}</h2>
       <Progress
@@ -467,7 +468,12 @@ function SeasonRewardsPanel({
           <h3 className="season-glow">CARTE DE SAISON</h3>
           {p.number !== null ? (
             <>
-              <SeasonEventCard season={seal} participant={p.number} width={180} />
+              <SeasonEventCard
+                season={seal}
+                participant={p.number}
+                width={180}
+                design={view.season.cardDesign}
+              />
               <p className="muted small">
                 Participant n° {p.number}. Touche la carte pour la retourner.
               </p>
@@ -526,6 +532,107 @@ function SeasonRewardsPanel({
       ) : (
         <p className="muted small">Personne n’a encore fini le set.</p>
       )}
+    </section>
+  );
+}
+
+interface FactionsView {
+  factions: {
+    slug: string;
+    name: string;
+    color: string;
+    emblem: string;
+    points: number;
+    activePlayers: number;
+    average: number;
+    rank: number;
+  }[];
+  mine: string | null;
+  front: string | null;
+  week: number;
+  canChoose: boolean;
+}
+
+/**
+ * Guerre des factions (CONSOLE WARS, §26.3 quater) : choix du camp une fois, verrouillé jusqu'à
+ * la fin, puis classement en moyenne par joueur actif et front de la semaine. Rien pour une
+ * saison sans faction.
+ */
+function FactionPanel() {
+  const [view, setView] = useState<FactionsView | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    api<FactionsView>('/season/factions').then(setView, () => undefined);
+  }, []);
+  useEffect(load, [load]);
+  if (!view || !view.factions.length) return null;
+  const front = view.factions.find((f) => f.slug === view.front);
+  const choose = async () => {
+    if (!picked) return;
+    try {
+      await api('/season/faction', { method: 'POST', body: { slug: picked } });
+      setError(null);
+      load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <section className="season-factions" data-testid="season-factions">
+      <h2 className="season-h2">Guerre des factions</h2>
+      {front && (
+        <p className="px-label season-amber">
+          Semaine {view.week} : front {front.name}, ses points comptent double.
+        </p>
+      )}
+      {!view.mine && view.canChoose ? (
+        <>
+          <p className="muted">
+            Choisis ton camp : il est verrouillé jusqu’à la fin de la saison. Taux, packs et passe
+            sont les mêmes pour tous.
+          </p>
+          <div className="faction-pick" role="radiogroup" aria-label="Camp">
+            {view.factions.map((f) => (
+              <button
+                key={f.slug}
+                type="button"
+                role="radio"
+                aria-checked={picked === f.slug}
+                className="faction-option"
+                style={{ '--faction': f.color } as CSSProperties}
+                onClick={() => setPicked(f.slug)}
+              >
+                <span className="faction-swatch" aria-hidden="true" />
+                {f.name}
+              </button>
+            ))}
+          </div>
+          {error && <p className="error">{error}</p>}
+          <button type="button" className="btn" disabled={!picked} onClick={() => void choose()}>
+            Rejoindre {view.factions.find((f) => f.slug === picked)?.name ?? 'ce camp'}
+          </button>
+        </>
+      ) : null}
+      <ol className="faction-board" aria-label="Classement des factions">
+        {view.factions.map((f) => (
+          <li
+            key={f.slug}
+            data-mine={f.slug === view.mine}
+            style={{ '--faction': f.color } as CSSProperties}
+          >
+            <span className="px-label">#{f.rank}</span>
+            <span className="faction-swatch" aria-hidden="true" />
+            <strong>
+              {f.name}
+              {f.slug === view.mine && ' · ton camp'}
+            </strong>
+            <span className="muted">
+              {f.average.toLocaleString('fr-FR')} pts / joueur · {f.activePlayers} actifs
+            </span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

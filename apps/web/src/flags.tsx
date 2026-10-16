@@ -44,3 +44,8 @@ export function useFeature(flag: FeatureFlag): boolean {
   const { me } = useSession();
   return flags[flag] || me?.role === 'admin';
 }
+
+/** Le lot est-il ouvert, sans le passe-droit des admins (outils que l'API coupe pour tous). */
+export function useFlagOn(flag: FeatureFlag): boolean {
+  return useContext(FlagsContext)[flag];
+}

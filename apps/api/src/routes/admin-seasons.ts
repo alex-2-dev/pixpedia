@@ -586,6 +586,17 @@ export const adminSeasonRoutes: FastifyPluginAsync<{
       try {
         const { season, missing } = await importSeason(db, body.data, req.user!.id);
         settings.invalidate();
+        // Set vide : le générateur décrit dans `rules` (copie de S0, best-of, factions) le remplit.
+        const rules = generatorBody.safeParse(body.data.rules);
+        if (!body.data.set.length && rules.success) {
+          await generateSeasonSet(
+            db,
+            settings,
+            season.code,
+            rules.data as SetGenerator,
+            req.user!.id,
+          );
+        }
         return reply.code(201).send({ code: season.code, missing });
       } catch (err) {
         return fail(reply, err);
