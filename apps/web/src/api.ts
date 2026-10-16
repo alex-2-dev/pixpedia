@@ -67,17 +67,20 @@ export function errorMessage(err: unknown): string {
 /** Appelle l'API sur `<base>/api` (même origine : le cookie de session suit). */
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${import.meta.env.BASE_URL}api${path}`, {
+      signal: init.signal,
       method: init.method ?? 'GET',
       credentials: 'same-origin',
       headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
-  } catch {
+  } catch (err) {
+    // Requête annulée (nouvelle recherche) : on la laisse remonter telle quelle.
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError(0, 'network');
   }
   if (res.status === 204) return undefined as T;

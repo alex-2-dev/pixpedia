@@ -35,6 +35,9 @@ export function Catalogue() {
   const pageTarget = pages.target;
   const [error, setError] = useState<string | null>(null);
   const filterQuery = encodeList('catalogue', state).toString();
+  const currentQuery = `${filterQuery}&page=${page}`;
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const loading = loadedQuery !== currentQuery;
   const [lastFilters, setLastFilters] = useState(filterQuery);
   if (lastFilters !== filterQuery) {
     setLastFilters(filterQuery);
@@ -43,22 +46,27 @@ export function Catalogue() {
 
   useEffect(() => {
     if (!ready) return;
-    let cancelled = false;
-    api<CataloguePage>(`/catalogue?${filterQuery}&page=${page}&pageSize=${PAGE_SIZE}`).then(
+    const ctrl = new AbortController();
+    api<CataloguePage>(`/catalogue?${filterQuery}&page=${page}&pageSize=${PAGE_SIZE}`, {
+      signal: ctrl.signal,
+    }).then(
       (r) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
         setCards((prev) => (r.page === 1 ? r.cards : [...prev, ...r.cards]));
         // Retour arrière : on recharge les pages qui étaient affichées.
         if (r.page < pageTarget && r.page * PAGE_SIZE < r.total) setPage(r.page + 1);
         setTotal(r.total);
         setError(null);
+        setLoadedQuery(currentQuery);
       },
-      (err) => !cancelled && setError(errorMessage(err)),
+      (err) => {
+        if (ctrl.signal.aborted) return;
+        setError(errorMessage(err));
+        setLoadedQuery(currentQuery);
+      },
     );
-    return () => {
-      cancelled = true;
-    };
-  }, [filterQuery, page, ready, pageTarget]);
+    return () => ctrl.abort();
+  }, [filterQuery, page, ready, pageTarget, currentQuery]);
 
   return (
     <section className="collection">
@@ -92,8 +100,17 @@ export function Catalogue() {
           {error}
         </p>
       )}
-      {total === 0 && <p className="muted">Aucune carte ne correspond.</p>}
-      <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
+      {total === 0 && !loading && (
+        <p className="muted">
+          {state.q ? `Aucun résultat pour « ${state.q} ».` : 'Aucune carte ne correspond.'}
+        </p>
+      )}
+      <div className={`load-bar${loading ? ' is-on' : ''}`} aria-hidden="true" />
+      <ul
+        className={`card-grid${loading ? ' is-loading' : ''}`}
+        aria-busy={loading}
+        style={{ ['--card-w' as string]: `${width}px` }}
+      >
         {cards.map((c) => (
           <li key={c.cardId} className="card-cell">
             <CardLink view={c} width={width} />

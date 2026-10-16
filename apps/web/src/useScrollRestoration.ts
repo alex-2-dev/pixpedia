@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
 const KEY = 'pixpedia:scroll';
@@ -42,7 +42,20 @@ export function useScrollRestoration() {
     };
   }, [location.key]);
 
+  // Réécriture de l'URL sur place (filtres, tri, recherche) : même page, nouvelle entrée
+  // d'historique. On garde la position notée, sans rien faire défiler (le nombre de pages
+  // chargées repart de 1 : la liste a changé).
+  const previous = useRef(location.key);
   useEffect(() => {
+    const from = previous.current;
+    previous.current = location.key;
+    if (type !== 'REPLACE' || from === location.key) return;
+    const y = read()[from];
+    if (y !== undefined) save(location.key, y);
+  }, [location.key, type]);
+
+  useEffect(() => {
+    if (type === 'REPLACE') return;
     if (type !== 'POP') {
       window.scrollTo(0, 0);
       return;

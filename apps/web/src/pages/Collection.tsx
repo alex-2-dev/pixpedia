@@ -94,21 +94,19 @@ export function Collection() {
 
   useEffect(() => {
     if (!ready) return;
-    let cancelled = false;
-    api<CollectionPage>(`/collection?${currentQuery}`)
+    const ctrl = new AbortController();
+    api<CollectionPage>(`/collection?${currentQuery}`, { signal: ctrl.signal })
       .then((r) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
         setCards((prev) => (r.page === 1 ? r.cards : [...prev, ...r.cards]));
         // Retour arrière : on recharge les pages qui étaient affichées.
         if (r.page < pageTarget && r.page * PAGE_SIZE < r.total) setPage(r.page + 1);
         setTotal(r.total);
         setError(null);
       })
-      .catch((err) => !cancelled && setError(errorMessage(err)))
-      .finally(() => !cancelled && setLoadedQuery(currentQuery));
-    return () => {
-      cancelled = true;
-    };
+      .catch((err) => !ctrl.signal.aborted && setError(errorMessage(err)))
+      .finally(() => !ctrl.signal.aborted && setLoadedQuery(currentQuery));
+    return () => ctrl.abort();
   }, [currentQuery, ready, pageTarget]);
 
   const filtered = Boolean(
@@ -196,9 +194,11 @@ export function Collection() {
       {total === 0 && !loading && (
         <div className="panel center">
           <p className="muted">
-            {filtered
-              ? 'Aucune carte ne correspond à ces filtres.'
-              : 'Ton codex est vide pour l’instant.'}
+            {state.search
+              ? `Aucun résultat pour « ${state.search} ».`
+              : filtered
+                ? 'Aucune carte ne correspond à ces filtres.'
+                : 'Ton codex est vide pour l’instant.'}
           </p>
           <Link to="/" className="btn">
             Ouvrir un pack
@@ -206,7 +206,13 @@ export function Collection() {
         </div>
       )}
 
-      <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
+      <div className={`load-bar${loading ? ' is-on' : ''}`} aria-hidden="true" />
+      <ul
+        className={`card-grid${loading ? ' is-loading' : ''}`}
+        aria-busy={loading}
+        data-testid="codex-grid"
+        style={{ ['--card-w' as string]: `${width}px` }}
+      >
         {cards.map((c) => (
           <li key={c.copyId} className="card-cell">
             <CardLink view={c} width={width} />

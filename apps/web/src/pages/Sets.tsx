@@ -26,14 +26,14 @@ function GameSearch({ query }: { query: string }) {
   const [results, setResults] = useState<GameInSets[] | null>(null);
   useEffect(() => {
     if (query.length < 2) return;
-    let cancelled = false;
-    api<{ results: GameInSets[] }>(`/sets/search?q=${encodeURIComponent(query)}`).then(
-      (r) => !cancelled && setResults(r.results),
-      () => !cancelled && setResults([]),
+    const ctrl = new AbortController();
+    api<{ results: GameInSets[] }>(`/sets/search?q=${encodeURIComponent(query)}`, {
+      signal: ctrl.signal,
+    }).then(
+      (r) => !ctrl.signal.aborted && setResults(r.results),
+      () => !ctrl.signal.aborted && setResults([]),
     );
-    return () => {
-      cancelled = true;
-    };
+    return () => ctrl.abort();
   }, [query]);
   if (query.length < 2 || !results) return null;
   const typeLabel = (t: SetType) => SET_TYPES.find((x) => x.type === t)?.label ?? t;
@@ -102,20 +102,21 @@ export function Sets() {
     setPage(1);
   }
 
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const loading = loadedQuery !== queryString;
   useEffect(() => {
-    let cancelled = false;
-    api<SetsPage>(`/sets?${queryString}`).then(
+    const ctrl = new AbortController();
+    api<SetsPage>(`/sets?${queryString}`, { signal: ctrl.signal }).then(
       (r) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
         setSets((prev) => (r.page === 1 ? r.sets : [...prev, ...r.sets]));
         setTotal(r.total);
         setError(null);
+        setLoadedQuery(queryString);
       },
-      (err) => !cancelled && setError(errorMessage(err)),
+      (err) => !ctrl.signal.aborted && setError(errorMessage(err)),
     );
-    return () => {
-      cancelled = true;
-    };
+    return () => ctrl.abort();
   }, [queryString]);
 
   return (
@@ -172,7 +173,11 @@ export function Sets() {
       )}
       {total === 0 && <p className="muted">Aucun set ne correspond.</p>}
 
-      <ul className="set-list">
+      <div className={`load-bar${loading ? ' is-on' : ''}`} aria-hidden="true" />
+      {total === 0 && !loading && state.search && (
+        <p className="muted">Aucun résultat pour « {state.search} ».</p>
+      )}
+      <ul className={`set-list${loading ? ' is-loading' : ''}`} aria-busy={loading}>
         {sets.map((s) => (
           <li key={s.key}>
             <Link to={`/sets/${s.type}/${encodeURIComponent(s.key)}`} className="set-row">

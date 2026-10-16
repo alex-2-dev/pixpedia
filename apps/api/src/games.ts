@@ -75,5 +75,18 @@ export function toGameDto(row: GameSearchRow): GameDto {
  * Nom de jeu qui contient la recherche, sans accents ni casse (« pokemon » trouve « Pokémon »).
  * Utilise l'index trigramme `games_name_unaccent_trgm_idx` (migration 0015).
  */
-export const nameMatches = (column: SQLWrapper, search: string) =>
-  sql`px_unaccent(lower(${column})) like '%' || px_unaccent(lower(${escapeLike(search)})) || '%'`;
+export const nameMatches = (column: SQLWrapper, search: string) => {
+  // Chaque mot doit figurer dans le nom, dans n'importe quel ordre : « zelda breath » trouve
+  // « The Legend of Zelda: Breath of the Wild ». Sans accents ni casse.
+  const words = search.trim().split(/\s+/).filter(Boolean).slice(0, 8);
+  if (words.length <= 1) {
+    return sql`px_unaccent(lower(${column})) like '%' || px_unaccent(lower(${escapeLike(search.trim())})) || '%'`;
+  }
+  return sql`(${sql.join(
+    words.map(
+      (w) =>
+        sql`px_unaccent(lower(${column})) like '%' || px_unaccent(lower(${escapeLike(w)})) || '%'`,
+    ),
+    sql` and `,
+  )})`;
+};

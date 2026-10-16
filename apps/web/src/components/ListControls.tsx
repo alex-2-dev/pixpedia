@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sortDir } from '@pixpedia/shared';
 
 /**
@@ -6,7 +6,13 @@ import { sortDir } from '@pixpedia/shared';
  * interface partout. L'état vit dans useListState (URL + profil).
  */
 
-/** Recherche envoyée 250 ms après la dernière frappe. */
+/**
+ * Recherche : le texte tapé s'affiche tout de suite (état local) et part au serveur 250 ms après
+ * la dernière frappe, jamais pendant une composition (accents, clavier japonais). Une valeur
+ * venue de l'extérieur (Réinitialiser, bouton retour) n'est reprise que si ce n'est pas celle
+ * que le champ vient d'envoyer : sinon les lettres tapées entre-temps seraient effacées.
+ * Entrée ne recharge jamais la page ; ✕ efface en gardant le focus.
+ */
 export function SearchField({
   value,
   onChange,
@@ -17,25 +23,57 @@ export function SearchField({
   label: string;
 }) {
   const [draft, setDraft] = useState(value);
-  const [last, setLast] = useState(value);
-  // Valeur changée de l'extérieur (Réinitialiser, bouton retour) : on la reprend.
-  if (value !== last) {
-    setLast(value);
-    setDraft(value);
+  const [sent, setSent] = useState(value);
+  const [seen, setSeen] = useState(value);
+  const [composing, setComposing] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== sent) {
+      setSent(value);
+      setDraft(value);
+    }
   }
   useEffect(() => {
-    if (draft.trim() === value) return;
-    const t = setTimeout(() => onChange(draft.trim()), 250);
+    const next = draft.trim();
+    if (composing || next === sent) return;
+    const t = setTimeout(() => {
+      setSent(next);
+      onChange(next);
+    }, 250);
     return () => clearTimeout(t);
-  }, [draft, value, onChange]);
+  }, [draft, sent, composing, onChange]);
   return (
-    <input
-      type="search"
-      placeholder={label}
-      aria-label={label}
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-    />
+    <form className="search-field" onSubmit={(e) => e.preventDefault()}>
+      <input
+        ref={input}
+        type="search"
+        placeholder={label}
+        aria-label={label}
+        value={draft}
+        enterKeyHint="search"
+        autoComplete="off"
+        onChange={(e) => setDraft(e.target.value)}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={(e) => {
+          setComposing(false);
+          setDraft(e.currentTarget.value);
+        }}
+      />
+      {draft && (
+        <button
+          type="button"
+          className="search-field__clear"
+          aria-label="Effacer la recherche"
+          onClick={() => {
+            setDraft('');
+            input.current?.focus();
+          }}
+        >
+          ✕
+        </button>
+      )}
+    </form>
   );
 }
 

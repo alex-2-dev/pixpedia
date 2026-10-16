@@ -2100,3 +2100,70 @@ button.season-craft:disabled {
   gap: 16px;
   margin: 0;
 }
+
+/* Recherche des listes : bouton ✕ dans le champ, jamais de rechargement. */
+.search-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  margin: 0;
+}
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 36px;
+}
+.search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.search-field__clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--ash);
+  cursor: pointer;
+  font-size: 14px;
+}
+.search-field__clear:focus-visible {
+  outline: 2px solid var(--rune);
+}
+/* Nouveaux résultats en route : les anciens restent, atténués, sous une fine barre. */
+.card-grid,
+.list-results {
+  transition: opacity 0.15s;
+}
+.is-loading {
+  opacity: 0.6;
+}
+.load-bar {
+  height: 2px;
+  margin-top: 8px;
+  background: linear-gradient(90deg, transparent, var(--rune), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: load-bar 1s linear infinite;
+  visibility: hidden;
+}
+.load-bar.is-on {
+  visibility: visible;
+}
+@keyframes load-bar {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-bar {
+    animation: none;
+    background: var(--rune);
+    opacity: 0.4;
+  }
+}

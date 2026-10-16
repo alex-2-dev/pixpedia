@@ -49,21 +49,22 @@ export function SetDetail() {
   }
 
   const query = `/sets/${type}/${encodeURIComponent(key ?? '')}?${filterQuery}&page=${page}&pageSize=${PAGE_SIZE}`;
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const loading = loadedQuery !== query;
   useEffect(() => {
     if (!ready) return;
-    let cancelled = false;
-    api<Detail>(query).then(
+    const ctrl = new AbortController();
+    api<Detail>(query, { signal: ctrl.signal }).then(
       (r) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
         setDetail(r);
         setCards((prev) => (r.page === 1 ? r.cards : [...prev, ...r.cards]));
         if (r.page < pageTarget && r.page * PAGE_SIZE < r.matching) setPage(r.page + 1);
+        setLoadedQuery(query);
       },
-      (err) => !cancelled && setError(errorMessage(err)),
+      (err) => !ctrl.signal.aborted && setError(errorMessage(err)),
     );
-    return () => {
-      cancelled = true;
-    };
+    return () => ctrl.abort();
   }, [query, ready, pageTarget]);
 
   if (error) {
@@ -126,20 +127,27 @@ export function SetDetail() {
         {detail.matching} résultat{detail.matching > 1 ? 's' : ''}
       </p>
 
-      <ul className="card-grid" style={{ ['--card-w' as string]: `${width}px` }}>
+      <div className={`load-bar${loading ? ' is-on' : ''}`} aria-hidden="true" />
+      <ul
+        className={`card-grid${loading ? ' is-loading' : ''}`}
+        aria-busy={loading}
+        style={{ ['--card-w' as string]: `${width}px` }}
+      >
         {cards.map((c) => (
           <li key={c.cardId} className="card-cell">
             {c.owned ? <CardLink view={c} width={width} /> : <Silhouette card={c} width={width} />}
           </li>
         ))}
       </ul>
-      {cards.length === 0 && (
+      {cards.length === 0 && !loading && (
         <p className="muted center">
-          {state.q || state.rarity
-            ? 'Aucune carte ne correspond.'
-            : show === 'missing'
-              ? 'Set complet, bravo !'
-              : 'Aucune carte de ce set pour l’instant.'}
+          {state.q
+            ? `Aucun résultat pour « ${state.q} ».`
+            : state.rarity
+              ? 'Aucune carte ne correspond.'
+              : show === 'missing'
+                ? 'Set complet, bravo !'
+                : 'Aucune carte de ce set pour l’instant.'}
         </p>
       )}
 
