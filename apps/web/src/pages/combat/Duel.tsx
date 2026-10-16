@@ -56,7 +56,7 @@ function tipFor(game: DuelGame): string | null {
 
 const REASON: Record<string, string> = {
   out_of_cards: 'plus de cartes',
-  turn_limit: 'limite de 20 tours',
+  turn_limit: 'limite de tours atteinte',
   forfeit: 'abandon ou déconnexion',
 };
 
@@ -449,8 +449,8 @@ export function Duel() {
               Aventure → Action, +20 % de dégâts à la suivante.
             </li>
             <li>
-              À partir du tour 10, chacun défausse une carte par tour. Après 20 tours, le plus de
-              cartes restantes gagne.
+              À partir du tour {hub?.rules.fatigueFromTurn ?? 6}, chacun défausse une carte par
+              tour. Après {hub?.rules.maxTurns ?? 24} tours, le plus de cartes restantes gagne.
             </li>
           </ul>
           <button type="button" className="btn btn-small" onClick={() => setRulesOpen(false)}>

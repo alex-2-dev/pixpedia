@@ -24,7 +24,7 @@ export interface SimProfile {
   forge: 'hof' | 'boss' | 'none';
 }
 
-/** Profils de la spec §26.1 et §26.3 (l'occasionnel rate environ un jour sur deux). */
+/** Profils de la spec §26.1 et §26.3 (l'occasionnel joue un jour sur deux, le régulier 5 sur 7). */
 export const SIM_PROFILES: SimProfile[] = [
   {
     name: 'occasionnel',
@@ -37,7 +37,8 @@ export const SIM_PROFILES: SimProfile[] = [
   },
   {
     name: 'régulier',
-    activeRate: 0.95,
+    // 16/10 : 5 jours sur 7, comme dans le bac à sable (avant : 95 % des jours).
+    activeRate: 5 / 7,
     classicPacks: 20,
     dailyMissions: 3,
     weeklyMissions: 2,

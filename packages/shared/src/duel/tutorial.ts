@@ -1,4 +1,4 @@
-import type { DuelCard, DuelChoice } from './engine';
+import { DUEL_RULES_DEFAULTS, type DuelCard, type DuelChoice, type DuelRules } from './engine';
 
 /**
  * Tutoriel du duel (spec §23.0 bis) : deck imposé, scénario toujours le même (decks non mélangés,
@@ -6,8 +6,18 @@ import type { DuelCard, DuelChoice } from './engine';
  *
  * Tours : 1 la plus rapide gagne · 2 attaque contre défense · 3 défense contre défense ·
  * 4 la carte survit, abîmée · 5 elle repasse en attaque · 6 +20 % de famille · 7 énergie gardée,
- * grosse carte · 8 et 9 elle enchaîne · 10 fatigue, puis le bot n'a plus de cartes.
+ * grosse carte · 8 et 9 elle enchaîne · 10 le bot n'a plus de cartes (fatigue depuis le tour 6).
  */
+
+/**
+ * Règles du tutoriel, figées : le scénario ne bouge pas si on retouche `duel.rules` pendant la
+ * bêta (fatigue au tour 6, comme en duel au 16/10).
+ */
+export const TUTORIAL_RULES: DuelRules = {
+  ...DUEL_RULES_DEFAULTS,
+  fatigueFromTurn: 6,
+  maxTurns: 24,
+};
 export interface TutorialCard extends DuelCard {
   name: string;
 }
@@ -267,6 +277,6 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     turn: 10,
     title: 'Fatigue et fin',
     highlight: 'deck',
-    text: 'À partir du tour 10, chacun défausse une carte par tour : un duel ne s’éternise jamais. Le bot pose sa dernière carte : achève-la !',
+    text: 'Depuis le tour 6, chacun défausse une carte de son deck par tour : un duel ne s’éternise jamais. Le bot pose sa dernière carte : achève-la !',
   },
 ];

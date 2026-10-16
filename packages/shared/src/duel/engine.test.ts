@@ -205,7 +205,7 @@ describe('duel : choix par défaut et triche', () => {
 });
 
 describe('duel : fin', () => {
-  it('fatigue à partir du tour 10 : chacun défausse le dessus de son deck', () => {
+  it('fatigue (à partir du tour fatigueFromTurn) : chacun défausse le dessus de son deck', () => {
     const s = state(
       { field: { unit: unit(card()), position: 'defense' } },
       { field: { unit: unit(card()), position: 'defense' } },
@@ -227,15 +227,19 @@ describe('duel : fin', () => {
     expect(next.over).toEqual({ winner: 0, reason: 'out_of_cards' });
     expect(events.at(-1)).toEqual({ type: 'end', winner: 0, reason: 'out_of_cards' });
   });
-  it('après le tour 20 : le plus de cartes, puis le plus de PV, sinon match nul', () => {
+  it('après le dernier tour : le plus de cartes, puis le plus de PV, sinon match nul', () => {
     const def = (hp: number) => ({
       field: { unit: unit(card({ hp: 99 }), hp), position: 'defense' as const },
     });
-    let r = resolveTurn(state({ ...def(50) }, { ...def(50), deck: [] }, 20), [null, null], R);
+    let r = resolveTurn(
+      state({ ...def(50) }, { ...def(50), deck: [] }, R.maxTurns),
+      [null, null],
+      R,
+    );
     expect(r.state.over).toEqual({ winner: 0, reason: 'turn_limit' });
-    r = resolveTurn(state(def(40), def(50), 20), [null, null], R);
+    r = resolveTurn(state(def(40), def(50), R.maxTurns), [null, null], R);
     expect(r.state.over).toEqual({ winner: 1, reason: 'turn_limit' });
-    const twin = state({}, {}, 20);
+    const twin = state({}, {}, R.maxTurns);
     twin.sides[1] = structuredClone(twin.sides[0]);
     r = resolveTurn(twin, [{ position: 'defense' }, { position: 'defense' }], R);
     expect(r.state.over).toEqual({ winner: null, reason: 'turn_limit' });

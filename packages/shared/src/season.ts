@@ -35,6 +35,18 @@ export function seasonDailyStock(
   const inSeason = (t: Date) =>
     t >= window.startsAt && (window.playEndsAt === null || t < window.playEndsAt);
   const slots = [...hours].sort((a, b) => a - b).map((h) => fromParis(p.year, p.month, p.day, h));
+  // Jour d'ouverture (décision du 16/10) : un pack de saison dès l'ouverture, même entre deux
+  // créneaux (une saison lancée à 19 h n'attend pas minuit).
+  const start = parisParts(window.startsAt);
+  if (
+    start.year === p.year &&
+    start.month === p.month &&
+    start.day === p.day &&
+    !slots.some((t) => t.getTime() === window.startsAt.getTime())
+  ) {
+    slots.push(window.startsAt);
+    slots.sort((a, b) => a.getTime() - b.getTime());
+  }
   const arrived = slots.filter((t) => t <= now && inSeason(t)).length;
   const tomorrow = parisParts(midnight);
   const upcoming = [

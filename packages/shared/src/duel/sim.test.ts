@@ -3,7 +3,7 @@ import { FAMILY_KEYS, RARITY_KEYS } from '../constants';
 import { seededRandom } from '../sim-economy';
 import { randomBot, smartBot } from './bots';
 import { DUEL_RULES_DEFAULTS as R, deckIssues, type DuelCard } from './engine';
-import { buildDeck, playDuel, simulateDuels } from './sim';
+import { buildDeck, playDuel, simulateDuels, suggestCostOverrides } from './sim';
 
 // Pool synthétique : stats 10 à 99, familles et raretés réparties.
 const rng0 = seededRandom(7);
@@ -62,5 +62,17 @@ describe('duel : decks, bots et simulation', () => {
     expect(s.side0WinRate).toBeLessThan(0.55);
     expect(s.turns.p50).toBeGreaterThan(3);
     expect(Object.values(s.families).every((f) => f.games > 0)).toBe(true);
+  });
+});
+
+describe('corrections de coût', () => {
+  it('+1 aux cartes les plus fortes de chaque rareté, rien aux autres', () => {
+    const o = suggestCostOverrides(POOL, 0.9);
+    const n = Object.keys(o).length;
+    expect(n).toBeGreaterThan(POOL.length * 0.08);
+    expect(n).toBeLessThan(POOL.length * 0.15);
+    for (const [id, cost] of Object.entries(o)) {
+      expect(cost).toBe(POOL.find((c) => c.cardId === Number(id))!.cost + 1);
+    }
   });
 });

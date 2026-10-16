@@ -12,6 +12,7 @@ import {
 import {
   TUTORIAL_BOT_CHOICES,
   TUTORIAL_PLAYER_CHOICES,
+  TUTORIAL_RULES,
   TUTORIAL_DECKS,
   buildDeck,
   deckIssues,
@@ -200,7 +201,7 @@ export async function createDuel(
   // Tutoriel : decks dans l'ordre du scénario, sans mélange ni minuteur.
   const state =
     opts.mode === 'tutorial'
-      ? newDuel(deckList, rules, () => 0.999_999)
+      ? newDuel(deckList, TUTORIAL_RULES, () => 0.999_999)
       : newDuel(deckList, rules, rng);
   const [row] = await db
     .insert(duels)
@@ -410,7 +411,7 @@ async function resolve(tx: Tx, settings: Settings, duel: DuelRow, now: Date): Pr
   const result =
     gone.length === 1 && duel.mode !== 'tutorial'
       ? forfeit(state, gone[0]!)
-      : resolveTurn(state, choices, rules);
+      : resolveTurn(state, choices, duel.mode === 'tutorial' ? TUTORIAL_RULES : rules);
   await tx
     .insert(duelTurns)
     .values({ duelId: duel.id, turn: state.turn, choices, events: result.events, createdAt: now })

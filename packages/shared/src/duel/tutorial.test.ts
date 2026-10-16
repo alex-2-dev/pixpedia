@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DUEL_RULES_DEFAULTS as R, newDuel, resolveTurn, type DuelEvent } from './engine';
+import { newDuel, resolveTurn, type DuelEvent } from './engine';
 import { eloDelta, rankOf } from './ranking';
 import {
   TUTORIAL_BOT_CHOICES,
   TUTORIAL_DECKS,
   TUTORIAL_PLAYER_CHOICES,
+  TUTORIAL_RULES as R,
   TUTORIAL_STEPS,
 } from './tutorial';
 
@@ -37,8 +38,8 @@ describe('tutoriel du duel', () => {
     expect(turns[5]).toContainEqual({ type: 'destroyed', side: 0, uid: 1 });
     // 7 : le Géant est posé avec l'énergie gardée.
     expect(turns[6]).toContainEqual({ type: 'pose', side: 0, uid: 4, cardId: -4 });
-    // 10 : la fatigue tombe à l'ouverture du tour 10 (événements de fin du tour 9), puis victoire.
-    expect(turns[8]!.some((e) => e.type === 'discard' && e.reason === 'fatigue')).toBe(true);
+    // Fatigue à l'ouverture du tour 6 (événements de fin du tour 5), puis victoire au tour 10.
+    expect(turns[4]!.some((e) => e.type === 'discard' && e.reason === 'fatigue')).toBe(true);
     expect(state.over).toEqual({ winner: 0, reason: 'out_of_cards' });
     expect(state.turn).toBe(10);
   });

@@ -159,3 +159,28 @@ export function simulateDuels(opts: {
       .sort((a, b) => b.winRate - a.winRate),
   };
 }
+
+/** Force d'une carte en duel (même pondération que le bot « joueur moyen »). */
+export const cardPower = (c: DuelCard) => c.atk + c.hp + c.def / 2 + c.spd / 3;
+
+/**
+ * Corrections de coût (§23.1 : on équilibre par le coût, jamais par les stats) : dans chaque
+ * rareté, les cartes au-dessus du centile `percentile` de force coûtent 1 de plus (`duel.costOverrides`).
+ */
+export function suggestCostOverrides(
+  cards: readonly DuelCard[],
+  percentile: number,
+  maxCost = 10,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  const byRarity = new Map<string, DuelCard[]>();
+  for (const c of cards) byRarity.set(c.rarity, [...(byRarity.get(c.rarity) ?? []), c]);
+  for (const list of byRarity.values()) {
+    const sorted = list.map(cardPower).sort((a, b) => a - b);
+    const cut = sorted[Math.min(sorted.length - 1, Math.floor(percentile * sorted.length))]!;
+    for (const c of list) {
+      if (cardPower(c) >= cut) out[String(c.cardId)] = Math.min(maxCost, c.cost + 1);
+    }
+  }
+  return out;
+}

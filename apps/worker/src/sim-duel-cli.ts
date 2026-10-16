@@ -6,6 +6,7 @@ import {
   FAMILY_LABELS,
   parseEconomyValue,
   seededRandom,
+  suggestCostOverrides,
   simulateDuels,
   type DuelCard,
   type Family,
@@ -19,6 +20,8 @@ import {
  *
  *   --games 100000 --seed 1 --season <id>
  *   --rules '{"fatigueFromTurn":6}'   (réglages de duel.rules à essayer, sans rien enregistrer)
+ *   --suggest-costs                 (+1 de coût aux cartes les plus fortes : plusieurs seuils comparés)
+ *   --apply-costs 0.9               (enregistre duel.costOverrides pour ce centile, global)
  */
 const { values } = parseArgs({
   options: {
@@ -26,6 +29,8 @@ const { values } = parseArgs({
     seed: { type: 'string', default: '1' },
     season: { type: 'string' },
     rules: { type: 'string' },
+    'suggest-costs': { type: 'boolean', default: false },
+    'apply-costs': { type: 'string' },
   },
 });
 
@@ -62,6 +67,47 @@ try {
     spd: r.spd,
     cost: overrides[String(r.id)] ?? rules.costs[r.rarity],
   }));
+  // Corrections de coût : comparaison de plusieurs seuils (familles, durée), puis enregistrement.
+  if (values['suggest-costs'] || values['apply-costs']) {
+    const base = rows.map((r) => ({
+      ...cards.find((c) => c.cardId === r.id)!,
+      cost: rules.costs[r.rarity],
+    }));
+    const pct = (x: number) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
+    if (values['apply-costs']) {
+      const p = Number(values['apply-costs']);
+      if (!(p > 0 && p < 1)) throw new Error('--apply-costs : un centile entre 0 et 1 (ex. 0.9)');
+      const o = suggestCostOverrides(base, p);
+      await db.execute(sql`
+        insert into economy_config (season_id, key, value, updated_at)
+        values (null, 'duel.costOverrides', ${JSON.stringify(o)}::jsonb, now())
+        on conflict (coalesce(season_id, 0), key) do update set value = excluded.value, updated_at = now()
+      `);
+      await db.execute(sql`
+        insert into moderation_log (admin_id, action, details)
+        values (null, 'economy', ${JSON.stringify({ key: 'duel.costOverrides', cards: Object.keys(o).length, percentile: p, by: 'sim:duel' })}::jsonb)
+      `);
+      console.log(
+        `duel.costOverrides enregistré : ${Object.keys(o).length} cartes à +1 (centile ${p}).`,
+      );
+    } else {
+      for (const p of [1, 0.95, 0.9, 0.85, 0.8]) {
+        const o = p === 1 ? {} : suggestCostOverrides(base, p);
+        const pool = base.map((c) => ({ ...c, cost: o[String(c.cardId)] ?? c.cost }));
+        const s = simulateDuels({
+          pool,
+          rules,
+          games: Number(values.games),
+          rng: seededRandom(Number(values.seed)),
+        });
+        const fams = FAMILY_KEYS.map((f) => s.families[f].winRate);
+        console.log(
+          `${p === 1 ? 'sans correction' : `centile ${p}`} : ${Object.keys(o).length} cartes à +1 · familles ${pct(Math.min(...fams))} à ${pct(Math.max(...fams))} (${FAMILY_KEYS.map((f) => `${FAMILY_LABELS[f].split(' ')[0]} ${pct(s.families[f].winRate)}`).join(', ')}) · VIT ${pct(s.fasterDeckWinRate)}`,
+        );
+      }
+    }
+    process.exit(0);
+  }
   const games = Number(values.games);
   console.log(
     `Simulation : ${games} duels entre bots, ${cards.length} cartes jouables, graine ${values.seed}.`,

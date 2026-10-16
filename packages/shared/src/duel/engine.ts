@@ -95,8 +95,10 @@ export const DUEL_RULES_DEFAULTS: DuelRules = {
   costs: { starter: 1, bonus: 2, combo: 3, boss: 4, final: 5, hof: 6 },
   familyBonus: 0.2,
   minDamage: 5,
-  fatigueFromTurn: 10,
-  maxTurns: 20,
+  // 16/10 : fatigue au tour 6 et limite à 24 tours (au lieu de 10 et 20) : la moitié des duels
+  // se gagnent en vidant le deck adverse, plutôt qu'aux points (pnpm sim:duel).
+  fatigueFromTurn: 6,
+  maxTurns: 24,
   poseSeconds: 10,
   resultSeconds: 3.5,
   disconnectSeconds: 30,
