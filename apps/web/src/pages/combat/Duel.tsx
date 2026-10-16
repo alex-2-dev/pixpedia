@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { DuelEvent, DuelUnit, Position } from '@pixpedia/shared';
+import { api, errorMessage } from '../../api';
+import { openPackState } from '../OpenPack';
+import { DuelTile } from './DuelTile';
+import type { DuelCardView, DuelGame, DuelHub } from './types';
+
+/** Phrases du résultat d'un tour, du point de vue du joueur (`me`). */
+export function describeEvents(events: DuelEvent[], me: 0 | 1): string[] {
+  const who = (s: 0 | 1) => (s === me ? 'Toi' : 'L’adversaire');
+  const whose = (s: 0 | 1) => (s === me ? 'Ta carte' : 'Sa carte');
+  const lines: string[] = [];
+  for (const e of events) {
+    if (e.type === 'pass') lines.push(`${who(e.side)} : pas assez d’énergie, pas de carte posée.`);
+    if (e.type === 'hit') {
+      lines.push(
+        `${whose(e.from)} ${e.riposte ? 'riposte' : 'frappe'} : −${e.damage} PV${e.familyBonus ? ' (+20 % de famille)' : ''}.`,
+      );
+    }
+    if (e.type === 'destroyed') lines.push(`${whose(e.side)} est détruite.`);
+    if (e.type === 'discard') {
+      lines.push(
+        e.reason === 'fatigue'
+          ? `${who(e.side)} : fatigue, une carte du deck défaussée.`
+          : `${who(e.side)} : pas de carte pour se défendre, une carte du deck défaussée.`,
+      );
+    }
+  }
+  const positions = events.filter((e) => e.type === 'position');
+  if (
+    positions.length === 2 &&
+    positions.every((p) => p.type === 'position' && p.position === 'defense')
+  ) {
+    lines.push('Deux défenses : rien ne se passe.');
+  }
+  return lines;
+}
+
+/** Astuce des premiers duels contre un bot (§23.0 bis). */
+function tipFor(game: DuelGame): string | null {
+  const mine = game.view.me.field;
+  const theirs = game.view.opponent.field;
+  if (!mine && game.view.me.playable.length) return 'Choisis une carte de ta main à poser.';
+  if (mine && !theirs)
+    return 'L’adversaire n’a pas de carte en jeu : attaque, il défausse une carte.';
+  if (mine && theirs) {
+    if (theirs.position === 'defense')
+      return 'Sa carte se défend : attaque, elle ne ripostera pas.';
+    if (mine.unit.card.spd > theirs.unit.card.spd) return 'Ta carte est plus rapide : attaque !';
+    if (mine.unit.hp < theirs.unit.card.atk)
+      return 'Sa carte peut détruire la tienne : la défense limite les dégâts.';
+  }
+  return null;
+}
+
+const REASON: Record<string, string> = {
+  out_of_cards: 'plus de cartes',
+  turn_limit: 'limite de 20 tours',
+  forfeit: 'abandon ou déconnexion',
+};
+
+/** Partie en cours (§23.0) : pose face cachée, révélation, résolution, tour suivant. */
+export function Duel() {
+  const { id } = useParams();
+  const duelId = Number(id);
+  const navigate = useNavigate();
+  const [game, setGame] = useState<DuelGame | null>(null);
+  const [hub, setHub] = useState<DuelHub | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [play, setPlay] = useState<number | null>(null);
+  const [position, setPosition] = useState<Position>('attack');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ turn: number; lines: string[] } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [rulesOpen, setRulesOpen] = useState(false);
+  // Étape du tutoriel dans le tour en cours (repart à 0 à chaque tour).
+  const [stepAt, setStepAt] = useState({ turn: 0, idx: 0 });
+  const shownTurn = useRef(0);
+
+  const load = useCallback(
+    () =>
+      api<DuelGame>(`/duels/${duelId}`).then(
+        (g) => {
+          setGame(g);
+          // Nouveau tour résolu : on montre son résultat pendant l'animation.
+          if (g.last && g.last.turn > shownTurn.current) {
+            if (shownTurn.current > 0 || g.view.turn > 1) {
+              setResult({ turn: g.last.turn, lines: describeEvents(g.last.events, g.side) });
+            }
+            shownTurn.current = g.last.turn;
+            setPlay(null);
+          }
+        },
+        (err: unknown) => setError(errorMessage(err)),
+      ),
+    [duelId],
+  );
+
+  useEffect(() => {
+    load();
+    api<DuelHub>('/duel').then(setHub, () => undefined);
+  }, [load]);
+
+  // Temps réel : le WebSocket prévient d'un changement ; relecture de secours toutes les 3 s.
+  useEffect(() => {
+    if (game?.status === 'over') return;
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(
+        `${proto}://${location.host}${import.meta.env.BASE_URL}api/duels/${duelId}/ws`,
+      );
+      ws.onmessage = () => void load();
+    } catch {
+      ws = null;
+    }
+    const ping = window.setInterval(() => ws?.readyState === 1 && ws.send('ping'), 10_000);
+    const poll = window.setInterval(() => void load(), 3000);
+    return () => {
+      window.clearInterval(ping);
+      window.clearInterval(poll);
+      ws?.close();
+    };
+  }, [duelId, load, game?.status]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (!result) return;
+    const t = window.setTimeout(() => setResult(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [result]);
+
+  const card = (u: DuelUnit): DuelCardView | undefined => game?.cards[String(u.card.cardId)];
+  const steps = (game?.tutorialSteps ?? []).filter((st) => st.turn === game?.view.turn);
+
+  if (error) {
+    return (
+      <section className="panel center">
+        <p className="error">{error}</p>
+        <Link to="/combat" className="btn">
+          Combat
+        </Link>
+      </section>
+    );
+  }
+  if (!game) return <p className="muted center">Chargement…</p>;
+
+  const { view } = game;
+  const me = view.me;
+  const them = view.opponent;
+  const tutorial = game.mode === 'tutorial';
+  const left = game.deadline
+    ? Math.max(0, Math.ceil((Date.parse(game.deadline) - now) / 1000))
+    : null;
+  const mustPose = !me.field;
+  const canSubmit =
+    !game.myChoiceLocked &&
+    game.status === 'active' &&
+    (!mustPose || play !== null || !me.playable.length);
+  const stepIdx = stepAt.turn === view.turn ? stepAt.idx : 0;
+  const setStepIdx = (idx: number) => setStepAt({ turn: view.turn, idx });
+  const step = steps[stepIdx];
+  const tip = !tutorial && hub?.tips && game.status === 'active' ? tipFor(game) : null;
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await api(`/duels/${duelId}/choice`, {
+        method: 'POST',
+        body: { turn: view.turn, play: mustPose ? play : null, position },
+      });
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const quitTutorial = async () => {
+    const done = (game.tutorialSteps ?? []).filter((s) => s.turn < view.turn).length + stepIdx;
+    await api('/duel/tutorial', { method: 'PUT', body: { step: done } }).catch(() => undefined);
+    navigate('/combat');
+  };
+  const forfeit = async () => {
+    if (!window.confirm('Abandonner le duel ?')) return;
+    await api(`/duels/${duelId}/forfeit`, { method: 'POST' });
+    await load();
+  };
+
+  if (game.status === 'over') {
+    const won = game.winner === game.side;
+    const draw = game.winner === null;
+    return (
+      <section className="duel duel-end" data-testid="duel-end">
+        <h1 className={won ? 'duel-win' : draw ? '' : 'duel-loss'}>
+          {tutorial && won
+            ? 'Tutoriel terminé !'
+            : won
+              ? 'Victoire !'
+              : draw
+                ? 'Match nul'
+                : 'Défaite'}
+        </h1>
+        <p className="muted">
+          Fin : {REASON[game.reason ?? ''] ?? game.reason} · tour {view.turn}
+        </p>
+        {game.ratingDelta !== null && game.ratingDelta !== 0 && (
+          <p className="px-label">
+            Classement : {game.ratingDelta > 0 ? `+${game.ratingDelta}` : game.ratingDelta}
+          </p>
+        )}
+        {game.rewarded && (
+          <div className="panel combat-packs">
+            <span className="combat-pack-art" aria-hidden="true">
+              ⚔
+            </span>
+            <strong>+1 pack de combat</strong>
+            {hub?.combatPackTypeId && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  navigate('/ouverture', { state: openPackState(hub.combatPackTypeId!) })
+                }
+              >
+                Ouvrir
+              </button>
+            )}
+          </div>
+        )}
+        <div className="combat-actions">
+          <Link to="/combat" className="btn">
+            Retour au combat
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const fieldTile = (f: DuelGame['view']['me']['field'], mine: boolean) =>
+    f ? (
+      <div className={`duel-slot is-${f.position}`} data-testid={mine ? 'my-field' : 'their-field'}>
+        <DuelTile
+          card={f.unit.card}
+          name={card(f.unit)?.name ?? '?'}
+          cover={card(f.unit)?.coverUrl}
+          hp={f.unit.hp}
+          size="field"
+        />
+        <span className="duel-pos px-label">
+          {f.position === 'attack' ? '⚔ Attaque' : '🛡 Défense'}
+        </span>
+      </div>
+    ) : (
+      <div className="duel-slot is-empty" data-testid={mine ? 'my-field' : 'their-field'}>
+        <span className="px-label muted">{mine ? 'Pose une carte' : 'Pas de carte'}</span>
+      </div>
+    );
+
+  return (
+    <section className="duel" data-testid="duel">
+      <header className="duel-bar">
+        <span className="px-label">
+          {tutorial ? 'Tutoriel' : game.mode === 'ranked' ? 'Classé' : 'Entraînement'} · tour{' '}
+          {view.turn}
+        </span>
+        <span className="duel-bar-actions">
+          <button
+            type="button"
+            className="btn-icon"
+            aria-label="Règles"
+            onClick={() => setRulesOpen(true)}
+          >
+            ?
+          </button>
+          {tutorial ? (
+            <button type="button" className="btn-link" onClick={() => void quitTutorial()}>
+              Quitter
+            </button>
+          ) : (
+            <button type="button" className="btn-link" onClick={() => void forfeit()}>
+              Abandonner
+            </button>
+          )}
+        </span>
+      </header>
+
+      <div className="duel-side duel-them" data-testid="their-side">
+        <span className="duel-who">
+          <strong>{game.opponent ?? 'Bot'}</strong>
+          <span className="px-label muted">
+            {them.left} cartes · {them.hand} en main · ⚡{them.energy}
+          </span>
+          {game.opponentLocked && <span className="px-label duel-ready">a choisi</span>}
+        </span>
+        {fieldTile(them.field, false)}
+      </div>
+
+      <div className="duel-center" data-tuto={step?.highlight === 'result' ? 'hl' : undefined}>
+        {result ? (
+          <ul className="duel-result" data-testid="duel-result" aria-live="polite">
+            {result.lines.length ? (
+              result.lines.map((l, i) => <li key={i}>{l}</li>)
+            ) : (
+              <li>Les cartes sont posées.</li>
+            )}
+          </ul>
+        ) : left !== null ? (
+          <div className="duel-timer" role="timer" aria-label={`${left} secondes`}>
+            <span
+              className="duel-timer-bar"
+              style={{ width: `${Math.min(100, (left / (hub?.rules.poseSeconds ?? 10)) * 100)}%` }}
+            />
+            <span className="px-label">
+              {game.myChoiceLocked ? 'En attente de l’adversaire…' : `${left} s`}
+            </span>
+          </div>
+        ) : (
+          <span className="px-label muted">Prends ton temps.</span>
+        )}
+        {tip && <p className="duel-tip px-label">💡 {tip}</p>}
+      </div>
+
+      <div className="duel-side duel-me" data-testid="my-side">
+        <div
+          data-tuto={
+            step?.highlight === 'field' || (step?.highlight === 'stats' && me.field)
+              ? 'hl'
+              : undefined
+          }
+        >
+          {fieldTile(me.field, true)}
+        </div>
+        <div
+          className="duel-position"
+          role="radiogroup"
+          aria-label="Position"
+          data-tuto={step?.highlight === 'position' ? 'hl' : undefined}
+        >
+          {(['attack', 'defense'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={position === p}
+              className={`duel-pos-btn${position === p ? ' is-on' : ''}`}
+              disabled={game.myChoiceLocked}
+              onClick={() => setPosition(p)}
+              data-testid={`pos-${p}`}
+            >
+              {p === 'attack' ? '⚔ Attaque' : '🛡 Défense'}
+            </button>
+          ))}
+        </div>
+        <div className="duel-me-info">
+          <span className="px-label" data-tuto={step?.highlight === 'energy' ? 'hl' : undefined}>
+            ⚡ {me.energy} énergie
+          </span>
+          <span className="px-label" data-tuto={step?.highlight === 'deck' ? 'hl' : undefined}>
+            {me.left} cartes restantes · {me.deck} dans le deck
+          </span>
+        </div>
+        <ul
+          className="duel-hand"
+          data-testid="my-hand"
+          data-tuto={
+            step?.highlight === 'hand' || (step?.highlight === 'stats' && !me.field)
+              ? 'hl'
+              : undefined
+          }
+        >
+          {me.hand.map((u) => {
+            const can = mustPose && me.playable.includes(u.uid) && !game.myChoiceLocked;
+            return (
+              <li key={u.uid}>
+                <DuelTile
+                  card={u.card}
+                  name={card(u)?.name ?? '?'}
+                  cover={card(u)?.coverUrl}
+                  size="hand"
+                  selected={play === u.uid}
+                  disabled={!can}
+                  onSelect={() => setPlay(play === u.uid ? null : u.uid)}
+                  testId={`hand-${u.uid}`}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        {mustPose && !me.playable.length && !game.myChoiceLocked && (
+          <p className="px-label muted">Pas assez d’énergie : tu passes ton tour de pose.</p>
+        )}
+        <button
+          type="button"
+          className="btn duel-submit"
+          disabled={!canSubmit || busy}
+          onClick={() => void submit()}
+          data-testid="duel-submit"
+        >
+          {game.myChoiceLocked ? 'Choix verrouillé' : 'Valider'}
+        </button>
+      </div>
+
+      {tutorial && step && (
+        <div
+          className="tuto-bubble panel"
+          role="dialog"
+          aria-label={step.title}
+          data-testid="tuto-bubble"
+        >
+          <strong>{step.title}</strong>
+          <p>{step.text}</p>
+          <div className="combat-actions">
+            <button type="button" className="btn btn-small" onClick={() => setStepIdx(stepIdx + 1)}>
+              {stepIdx + 1 < steps.length ? 'Suivant' : 'Compris'}
+            </button>
+            <button type="button" className="btn-link" onClick={() => setStepIdx(steps.length)}>
+              Passer l’étape
+            </button>
+          </div>
+        </div>
+      )}
+
+      {rulesOpen && (
+        <div
+          className="duel-rules panel"
+          role="dialog"
+          aria-label="Règles du duel"
+          data-testid="duel-rules"
+        >
+          <h2>Règles du duel</h2>
+          <ul>
+            <li>Ton deck, c’est ta vie : celui qui n’a plus de cartes perd.</li>
+            <li>Chaque tour, les deux joueurs choisissent en même temps, face cachée.</li>
+            <li>+2 d’énergie par tour (10 au plus) ; poser une carte coûte son coût.</li>
+            <li>
+              Attaque contre attaque : la plus rapide (VIT) frappe d’abord, l’autre riposte si elle
+              survit. Dégâts : ATK − DEF ÷ 2, 5 au moins.
+            </li>
+            <li>
+              Attaque contre défense : ATK − DEF, pas de riposte. Défense contre défense : rien.
+            </li>
+            <li>
+              Familles en roue : Action → Stratégie → Réflexion → Tir → Course & Sport → RPG &
+              Aventure → Action, +20 % de dégâts à la suivante.
+            </li>
+            <li>
+              À partir du tour 10, chacun défausse une carte par tour. Après 20 tours, le plus de
+              cartes restantes gagne.
+            </li>
+          </ul>
+          <button type="button" className="btn btn-small" onClick={() => setRulesOpen(false)}>
+            Fermer
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -21,6 +21,7 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 
 const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
+const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
 
 /**
  * Barre d'onglets du bas, sur mobile : 4 onglets fixes et « Plus », qui ouvre le menu complet.
@@ -160,7 +161,13 @@ function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean })
 function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { me } = useSession();
   const seasons = useFeature('FEATURE_SEASONS');
-  const base = seasons ? [LINKS[0]!, SEASON_LINK, ...LINKS.slice(1)] : LINKS;
+  const duel = useFeature('FEATURE_DUEL');
+  const base = [
+    LINKS[0]!,
+    ...(seasons ? [SEASON_LINK] : []),
+    ...(duel ? [COMBAT_LINK] : []),
+    ...LINKS.slice(1),
+  ];
   // Back-office : visible des admins seulement.
   const links = me?.role === 'admin' ? [...base, ADMIN_LINK] : base;
   return (

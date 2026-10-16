@@ -18,6 +18,9 @@ import { Settings } from './pages/Settings';
 import { DevCards } from './pages/DevCards';
 import { Season } from './pages/Season';
 import { Album, Albums } from './pages/Albums';
+import { Combat } from './pages/combat/Combat';
+import { DeckBuilder } from './pages/combat/DeckBuilder';
+import { Duel } from './pages/combat/Duel';
 import { Sets } from './pages/Sets';
 import { Shop } from './pages/Shop';
 import { Home } from './pages/Home';
@@ -84,6 +87,30 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <Duplicates />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="combat"
+                  element={
+                    <Private>
+                      <Combat />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="combat/deck/:id"
+                  element={
+                    <Private>
+                      <DeckBuilder />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="combat/duel/:id"
+                  element={
+                    <Private>
+                      <Duel />
                     </Private>
                   }
                 />

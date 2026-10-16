@@ -36,6 +36,8 @@ export default defineConfig({
       '/api': {
         target: process.env.API_PROXY_TARGET ?? 'http://localhost:3014',
         rewrite: (path) => path.replace(/^\/api/, ''),
+        // Duels : WebSocket /api/duels/:id/ws.
+        ws: true,
       },
     },
   },

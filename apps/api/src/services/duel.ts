@@ -666,7 +666,11 @@ export async function duelHub(db: Db, settings: Settings, userId: number, now: D
     select count(*)::int as n from duels where (p0 = ${userId} or p1 = ${userId}) and status = 'over'
       and mode <> 'tutorial'
   `);
+  const { rows: packType } = await db.execute<{ id: number }>(
+    sql`select id from pack_types where code = 'combat'`,
+  );
   return {
+    combatPackTypeId: packType[0]?.id ?? null,
     rating: rating.rating,
     rank: rankOf(rating.rating, eco['duel.ranking'].ranks),
     games: rating.games,
