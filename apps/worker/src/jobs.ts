@@ -39,7 +39,7 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
     {
       name: 'season-lifecycle',
       description:
-        'Saisons : début, fin des packs (classement calculé), fin de saison (thèmes gardés)',
+        'Saisons : début, fin des packs (classement), fin ou prolongation, alerte J−3, annonces',
       clock: 'game',
       schedule: { kind: 'every', minutes: 15 },
       async run({ db, settings, now, dryRun, log }) {

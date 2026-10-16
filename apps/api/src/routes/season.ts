@@ -1,7 +1,14 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { packTypes, pixelWeekly, type Db, type Settings } from '@pixpedia/db';
+import {
+  packTypes,
+  pixelWeekly,
+  seasonFactions,
+  userFactions,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
 import { parisDayKey, seasonDailyStock, startOfParisWeek, type Rarity } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { applyLooks, loadCardViews, withSeasonRarity } from '../cards';
@@ -17,6 +24,7 @@ import {
 import { SEASON_PACK_CODE } from '../services/season-pack';
 import { COLLECTION_PACK_CODE } from '../services/collection-pack';
 import { seasonLeaderboard } from '../services/season-leaderboard';
+import { currentFront, factionBoard, seasonWeek, userFaction } from '../services/factions';
 import { requireFlag } from './settings';
 
 const craftBody = z.object({ cardId: z.number().int().positive() }).strict();
@@ -182,15 +190,17 @@ export const seasonRoutes: FastifyPluginAsync<{
       code: string | null;
       season_id: number | null;
       unlocked: boolean;
+      vars: Record<string, string>;
     }>(sql`
-      select t.slug, t.name, s.code, t.season_id,
+      select t.slug, t.name, s.code, t.season_id, t.vars,
              exists (select 1 from user_ui_themes u where u.user_id = ${userId} and u.theme_slug = t.slug) as unlocked
       from ui_themes t left join seasons s on s.id = t.season_id
       order by s.number nulls last
     `);
+    // Thème de la saison en cours (`seasons.theme_slug` : PRESS START sert en S0 et en S1).
     const current =
       ctx?.rewards && ctx.playing
-        ? (rows.find((r) => r.season_id === ctx.season.id)?.slug ?? null)
+        ? (rows.find((r) => r.slug === ctx.season.themeSlug)?.slug ?? null)
         : null;
     const { rows: pref } = userId
       ? await db.execute<{ theme: string | null }>(
@@ -207,6 +217,7 @@ export const seasonRoutes: FastifyPluginAsync<{
         seasonCode: r.code,
         unlocked: r.unlocked,
         current: r.slug === current,
+        vars: r.vars,
       })),
     };
   });
@@ -294,5 +305,52 @@ export const seasonRoutes: FastifyPluginAsync<{
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
       throw err;
     }
+  });
+
+  /**
+   * Factions de la saison (CONSOLE WARS) : liste, camp du joueur, front de la semaine et
+   * classement en moyenne par joueur actif. Vide pour une saison sans faction.
+   */
+  app.get('/season/factions', { preHandler: guard }, async (req, reply) => {
+    const ctx = await seasonContext(db, settings, now());
+    if (!ctx) return reply.code(404).send({ error: 'no_season' });
+    const board = await factionBoard(db, ctx.season.id);
+    return {
+      factions: board,
+      mine: await userFaction(db, req.user!.id, ctx.season.id),
+      front: board.length ? await currentFront(db, ctx.season, now()) : null,
+      week: seasonWeek(ctx.season, now()),
+      canChoose: ctx.playing,
+    };
+  });
+
+  /** Choix du camp, une fois, verrouillé jusqu'à la fin de la saison. */
+  app.post('/season/faction', { preHandler: guard }, async (req, reply) => {
+    const body = z
+      .object({ slug: z.string().min(1).max(30) })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    const ctx = await seasonContext(db, settings, now());
+    if (!ctx || !ctx.playing) return reply.code(409).send({ error: 'no_season' });
+    const [faction] = await db
+      .select()
+      .from(seasonFactions)
+      .where(
+        and(eq(seasonFactions.seasonId, ctx.season.id), eq(seasonFactions.slug, body.data.slug)),
+      );
+    if (!faction) return reply.code(404).send({ error: 'unknown_faction' });
+    const inserted = await db
+      .insert(userFactions)
+      .values({
+        userId: req.user!.id,
+        seasonId: ctx.season.id,
+        factionSlug: faction.slug,
+        chosenAt: now(),
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!inserted.length) return reply.code(409).send({ error: 'faction_locked' });
+    return { mine: faction.slug };
   });
 };

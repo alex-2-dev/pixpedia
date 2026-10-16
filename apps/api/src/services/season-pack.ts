@@ -23,6 +23,7 @@ import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
 import { trackMissions } from './missions';
 import type { DrawnCard, OpenPackResult } from './open-pack';
+import { onFactionSeasonPack } from './factions';
 import { addSeasonXp, lockUserSeason, seasonContext } from './season';
 
 /** Code du type de pack des packs de saison (une ligne `pack_types`, cartes liées). */
@@ -223,6 +224,7 @@ export async function openSeasonPack(
       .values({ userId, packTypeId: type.id, idempotencyKey, cards: result, openedAt: now })
       .returning({ id: packOpenings.id });
     await addSeasonXp(tx, userId, ctx, eco['pass.xp'].seasonPack, now);
+    await onFactionSeasonPack(tx, userId, season, eco, now);
     await trackMissions(tx, userId, [{ type: 'season_pack_opened' }], deps.rules, now);
 
     return { ...base, openingId: opening!.id, cards: result, revealedCount: 0, replayed: false };

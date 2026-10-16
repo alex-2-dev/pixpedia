@@ -1,6 +1,6 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { ensurePackTypes } from './pool';
-import { economyConfig, seasonCards, seasons, series, type Db } from '@pixpedia/db';
+import { economyConfig, loadSetCandidates, seasonCards, seasons, type Db } from '@pixpedia/db';
 import {
   ECONOMY_DEFAULTS,
   addParisDays,
@@ -8,7 +8,6 @@ import {
   isEconomyKey,
   parseEconomyValue,
   type BestOfRules,
-  type SetCandidate,
   type SetEntry,
 } from '@pixpedia/shared';
 
@@ -16,30 +15,6 @@ import {
  * Création d'une saison en ligne de commande, en attendant le planificateur du back-office
  * (lot 3c) : dates, set généré (§26.3), réglages propres à la saison (`economy_config`).
  */
-
-/** Candidats d'un set : jeux connus et tirables de la série en cours, hors DLC et éditions. */
-export async function loadSetCandidates(db: Db): Promise<SetCandidate[]> {
-  const [latest] = await db.select().from(series).orderBy(desc(series.id)).limit(1);
-  if (!latest) throw new Error('Aucune série : lancer « series » d’abord.');
-  const { rows } = await db.execute<{
-    card_id: number;
-    year: number;
-    score: number;
-    franchise_id: number | null;
-  }>(sql`
-    select c.id as card_id, extract(year from g.first_release_date)::int as year, c.score_at_print as score,
-      (select min(gf.franchise_id) from game_franchises gf where gf.game_id = g.id) as franchise_id
-    from cards c join games g on g.id = c.game_id
-    where c.series_id = ${latest.id} and g.status = 'eligible' and g.is_known and g.is_drawable
-      and g.edition_parent_id is null and coalesce(g.game_type, 0) not in (1, 2, 4)
-  `);
-  return rows.map((r) => ({
-    cardId: r.card_id,
-    year: r.year,
-    score: r.score,
-    franchiseId: r.franchise_id,
-  }));
-}
 
 export interface CreateSeasonInput {
   code: string;

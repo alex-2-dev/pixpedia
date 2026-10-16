@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { THEME_TOKENS, type ThemeVars } from '@pixpedia/shared';
 import { api } from './api';
 import { useSession } from './session';
 
@@ -12,10 +13,13 @@ export interface ThemesView {
     seasonCode: string | null;
     unlocked: boolean;
     current: boolean;
+    /** Jetons envoyés depuis le planificateur ; vide pour un thème livré en CSS. */
+    vars: ThemeVars;
   }[];
 }
 
 const KEY = 'pixpedia:ui-theme';
+const VARS_KEY = 'pixpedia:ui-theme-vars';
 
 /**
  * Thème réellement affiché : `pixpedia` = thème d'origine ; un slug = ce thème s'il est
@@ -34,13 +38,22 @@ export function effectiveTheme(view: ThemesView): string | null {
  * Applique le thème (`data-ui-theme` sur <html>) et le garde pour le prochain chargement : le
  * script de `index.html` le pose avant le premier affichage, sans flash de l'ancien thème.
  */
-export function applyUiTheme(slug: string | null) {
+export function applyUiTheme(slug: string | null, vars: ThemeVars = {}) {
   const root = document.documentElement;
   if (slug) root.dataset.uiTheme = slug;
   else delete root.dataset.uiTheme;
+  // Thème du planificateur : ses jetons remplacent ceux de la DA (jamais dans les cartes, qui
+  // redéfinissent leurs propres jetons).
+  for (const t of THEME_TOKENS) {
+    const v = slug ? vars[t] : undefined;
+    if (v) root.style.setProperty(`--${t}`, v);
+    else root.style.removeProperty(`--${t}`);
+  }
   try {
     if (slug) localStorage.setItem(KEY, slug);
     else localStorage.removeItem(KEY);
+    if (slug && Object.keys(vars).length) localStorage.setItem(VARS_KEY, JSON.stringify(vars));
+    else localStorage.removeItem(VARS_KEY);
   } catch {
     /* stockage indisponible : le thème s'applique quand même, après le chargement */
   }
@@ -54,7 +67,11 @@ export function useUiTheme() {
     let alive = true;
     const load = () =>
       api<ThemesView>('/themes').then(
-        (v) => alive && applyUiTheme(effectiveTheme(v)),
+        (v) => {
+          if (!alive) return;
+          const slug = effectiveTheme(v);
+          applyUiTheme(slug, v.themes.find((t) => t.slug === slug)?.vars ?? {});
+        },
         () => undefined,
       );
     void load();

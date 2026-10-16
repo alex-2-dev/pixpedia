@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Détails utiles au back-office (clé en défaut, contrôles manquants…). */
+    readonly details?: Record<string, unknown>,
   ) {
     super(code);
     this.name = 'ApiError';

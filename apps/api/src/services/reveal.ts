@@ -13,6 +13,7 @@ import {
 import { trackMissions } from './missions';
 import type { DrawnCard } from './open-pack';
 import { lockUserSeason } from './season';
+import { onFactionCardRevealed } from './factions';
 import { afterSeasonCard } from './season-rewards';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -47,6 +48,16 @@ async function revealSeasonCard(
       where user_id = ${userId} and season_id = ${seasonId}
     `);
     return;
+  }
+  if (rules.season?.season.id === seasonId) {
+    await onFactionCardRevealed(
+      tx,
+      userId,
+      rules.season.season,
+      card.cardId,
+      rules.season.eco,
+      now,
+    );
   }
   await afterSeasonCard(tx, userId, seasonId, rules.season, now);
 }

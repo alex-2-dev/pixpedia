@@ -164,6 +164,18 @@ export const ECONOMY_SCHEMAS = {
         .strict(),
     )
     .max(10),
+  /** §26.3 quater : points de faction (packs de saison, cartes de son camp, set fini, front ×N). */
+  'factions.points': z
+    .object({ seasonPack: count, factionCard: count, setComplete: count, frontMultiplier: count })
+    .strict(),
+  /** §26.3 quinquies : cible de la simulation (jour médian de fin du set / jours de jeu). */
+  'planner.simulationTarget': z
+    .object({
+      profile: z.string().min(1),
+      minShare: z.number().min(0).max(1),
+      maxShare: z.number().min(0).max(1),
+    })
+    .strict(),
 } as const;
 
 export type EconomyKey = keyof typeof ECONOMY_SCHEMAS;
@@ -321,6 +333,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     { topPercent: 5, title: 'Vétéran {season}', cosmetics: ['badge'] },
     { topPercent: 10, title: null, cosmetics: ['badge'] },
   ],
+  'factions.points': { seasonPack: 1, factionCard: 2, setComplete: 50, frontMultiplier: 2 },
+  'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
 };
 
 export const ECONOMY_KEYS = Object.keys(ECONOMY_SCHEMAS) as EconomyKey[];

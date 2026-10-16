@@ -641,4 +641,78 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
       expect(board.me).toMatchObject({ rank: 2 });
     });
   });
+
+  it('factions : camp choisi une fois, points au pack, aux cartes de son camp révélées, ×2 sur le front', async () => {
+    await db.execute(sql`
+      insert into season_factions (season_id, slug, name, color) values
+        (${seasonId}, 'nintendo', 'Nintendo', '#e60012'), (${seasonId}, 'sega', 'Sega', '#1b3f8b')
+    `);
+    // Les cartes paires sont Nintendo, les impaires Sega.
+    await db.execute(sql`
+      update season_cards set faction = case when card_id % 2 = 0 then 'nintendo' else 'sega' end
+      where season_id = ${seasonId}
+    `);
+    try {
+      const { cookie, id } = await register();
+      let res = await app.inject({ method: 'GET', url: '/season/factions', headers: { cookie } });
+      expect(res.json()).toMatchObject({ mine: null, canChoose: true, week: 1, front: null });
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/season/faction',
+            headers: { cookie },
+            payload: { slug: 'xbox' },
+          })
+        ).statusCode,
+      ).toBe(404);
+      res = await app.inject({
+        method: 'POST',
+        url: '/season/faction',
+        headers: { cookie },
+        payload: { slug: 'nintendo' },
+      });
+      expect(res.json()).toEqual({ mine: 'nintendo' });
+      res = await app.inject({
+        method: 'POST',
+        url: '/season/faction',
+        headers: { cookie },
+        payload: { slug: 'sega' },
+      });
+      expect(res.json().error).toBe('faction_locked');
+
+      // Ouverture : 1 point de pack, rien sur les cartes tant qu'elles ne sont pas révélées.
+      const opened = (await openSeason(cookie)).json();
+      const points = async () =>
+        (
+          await db.execute<{ reason: string; n: number }>(sql`
+            select reason, sum(points)::int as n from faction_points where user_id = ${id} group by reason order by reason
+          `)
+        ).rows;
+      expect(await points()).toEqual([{ reason: 'season_pack', n: 1 }]);
+      const revealed = await revealAll(cookie, opened.openingId);
+      const own = new Set(revealed.map((c) => c.cardId).filter((c) => c % 2 === 0)).size;
+      expect(await points()).toEqual([
+        ...(own ? [{ reason: 'faction_card', n: own * 2 }] : []),
+        { reason: 'season_pack', n: 1 },
+      ]);
+
+      // Front de la semaine 1 sur Nintendo : le pack suivant compte double.
+      await db.execute(
+        sql`insert into season_fronts (season_id, week, faction_slug) values (${seasonId}, 1, 'nintendo')`,
+      );
+      await openSeason(cookie);
+      const pack = (await points()).find((p) => p.reason === 'season_pack')!;
+      expect(pack.n).toBe(3);
+      res = await app.inject({ method: 'GET', url: '/season/factions', headers: { cookie } });
+      const board = res.json();
+      expect(board.front).toBe('nintendo');
+      expect(board.factions[0]).toMatchObject({ slug: 'nintendo', rank: 1, activePlayers: 1 });
+      expect(board.factions[1]).toMatchObject({ slug: 'sega', points: 0, average: 0 });
+    } finally {
+      await db.execute(sql`delete from season_fronts where season_id = ${seasonId}`);
+      await db.execute(sql`delete from season_factions where season_id = ${seasonId}`);
+      await db.execute(sql`update season_cards set faction = null where season_id = ${seasonId}`);
+    }
+  });
 });

@@ -1,29 +1,89 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { seasonAwards, seasons, userSeasons, type Db, type Settings } from '@pixpedia/db';
-import { leaderboardEligible, rankFinishers, rankReward, seasonTitle } from '@pixpedia/shared';
+import {
+  moderationLog,
+  seasonAwards,
+  seasons,
+  userSeasons,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
+import {
+  EXTENSION_DAYS,
+  NOT_READY_CRITICAL_DAYS,
+  addParisDays,
+  leaderboardEligible,
+  needsExtension,
+  rankFinishers,
+  rankReward,
+  seasonTitle,
+  type SeasonStatus,
+} from '@pixpedia/shared';
+
+/** Message aux admins (salon Discord admin si `DISCORD_ADMIN_WEBHOOK`, sinon le journal du job). */
+export type Notify = (text: string) => Promise<void>;
+
+export function webhookNotify(url: string | undefined, log: (m: string) => void): Notify {
+  return async (text) => {
+    log(`[saisons] ${text}`);
+    if (!url) return;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ content: text.slice(0, 1900) }),
+    });
+    if (!res.ok) log(`[saisons] webhook admin : HTTP ${res.status}`);
+  };
+}
+
+/** Une alerte du planificateur, une seule fois par saison et par sorte (journal de la modération). */
+async function alertOnce(db: Db, code: string, kind: string, text: string, notify: Notify) {
+  const { rows } = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from moderation_log
+    where action = 'season_alert' and details->>'code' = ${code} and details->>'kind' = ${kind}
+  `);
+  if (rows[0]!.n) return;
+  await db
+    .insert(moderationLog)
+    .values({ adminId: null, action: 'season_alert', details: { code, kind, text } });
+  await notify(text);
+}
 
 /**
- * Vie d'une saison (spec §26.3, §26.3 bis, §26.3 ter), un seul job (`season-lifecycle`) :
- * - programmée → en cours à son début ;
+ * Vie d'une saison (spec §26.3, §26.3 bis, §26.3 ter, §26.3 quinquies), un seul job
+ * (`season-lifecycle`) :
+ * - programmée → en cours à son début, si la remise à zéro de la bêta est faite quand elle est
+ *   demandée (S1) ;
  * - fin des packs de saison → transition : récompenses de classement **calculées** (en attente
  *   de vérification du top 100, `pnpm worker:season awards S0 --grant` pour les verser) ;
- * - fin de la saison → terminée : le thème d'interface est gardé par les participants.
+ * - fin de la saison : si la suivante n'est pas programmée, **prolongée d'une semaine** (jamais
+ *   de trou), sinon terminée et le thème d'interface gardé par les participants ;
+ * - alerte à J−3 si la suivante n'est pas programmée ; annonces programmées envoyées.
  * Une saison sans date de fin reste en cours.
  */
 export async function runSeasonLifecycle(
   db: Db,
   settings: Settings,
   now: Date,
-  opts: { dryRun: boolean; log: (m: string) => void },
+  opts: { dryRun: boolean; log: (m: string) => void; notify?: Notify },
 ): Promise<Record<string, unknown>> {
+  const notify = opts.notify ?? webhookNotify(process.env.DISCORD_ADMIN_WEBHOOK, opts.log);
   const report: Record<string, unknown> = {};
-  const all = await db.select().from(seasons);
+  const all = await db.select().from(seasons).orderBy(seasons.startsAt);
+  const nextOf = (s: (typeof all)[number]) =>
+    all.find((o) => o.startsAt > s.startsAt && o.status !== 'ended') ?? null;
   for (const s of all) {
+    const betaResetPending = s.requiresBetaReset && !s.betaResetAt;
     if (s.status === 'scheduled' && s.startsAt <= now && (!s.endsAt || s.endsAt > now)) {
-      opts.log(`[saisons] ${s.code} : en cours.`);
-      if (!opts.dryRun)
-        await db.update(seasons).set({ status: 'active' }).where(eq(seasons.id, s.id));
-      report[s.code] = 'active';
+      if (betaResetPending) {
+        report[s.code] = 'waiting_beta_reset';
+      } else {
+        opts.log(`[saisons] ${s.code} : en cours.`);
+        if (!opts.dryRun) {
+          await db.update(seasons).set({ status: 'active' }).where(eq(seasons.id, s.id));
+          await notify(`Saison ${s.code} « ${s.name} » lancée.`);
+        }
+        report[s.code] = 'active';
+      }
     }
     if (
       (s.status === 'scheduled' || s.status === 'active') &&
@@ -37,7 +97,49 @@ export async function runSeasonLifecycle(
       }
       report[s.code] = 'transition';
     }
+    const next = nextOf(s);
+    // J−3 : la saison suivante n'est toujours pas programmée.
+    if (
+      !opts.dryRun &&
+      next &&
+      s.endsAt &&
+      (s.status === 'active' || s.status === 'transition') &&
+      s.endsAt.getTime() - now.getTime() <= NOT_READY_CRITICAL_DAYS * 86_400_000 &&
+      (next.status !== 'scheduled' || (next.requiresBetaReset && !next.betaResetAt))
+    ) {
+      await alertOnce(
+        db,
+        next.code,
+        `j-3:${next.startsAt.toISOString()}`,
+        `${next.code} commence dans moins de ${NOT_READY_CRITICAL_DAYS} jours et n'est pas programmée${next.requiresBetaReset && !next.betaResetAt ? ' (remise à zéro de la bêta à faire)' : ''}. Sans ça, ${s.code} sera prolongée d'une semaine.`,
+        notify,
+      );
+    }
     if (s.status !== 'ended' && s.endsAt && s.endsAt <= now) {
+      const status = (s.status === 'transition' ? 'transition' : 'active') as
+        'active' | 'transition';
+      if (
+        next &&
+        needsExtension(
+          { status, endsAt: s.endsAt },
+          {
+            status: next.status as SeasonStatus,
+            startsAt: next.startsAt,
+            betaResetPending: next.requiresBetaReset && !next.betaResetAt,
+          },
+          now,
+        )
+      ) {
+        opts.log(
+          `[saisons] ${s.code} : prolongée de ${EXTENSION_DAYS} jours (${next.code} pas programmée).`,
+        );
+        if (!opts.dryRun) await extendSeason(db, s, next);
+        await notify(
+          `${s.code} prolongée d'une semaine : ${next.code} n'était pas programmée à J0.`,
+        );
+        report[s.code] = 'extended';
+        continue;
+      }
       opts.log(`[saisons] ${s.code} : terminée, thèmes gardés par les participants.`);
       if (!opts.dryRun) {
         await unlockSeasonThemes(db, s.id, now);
@@ -46,7 +148,91 @@ export async function runSeasonLifecycle(
       report[s.code] = 'ended';
     }
   }
+  report.announcements = await sendDueAnnouncements(db, now, opts);
   return report;
+}
+
+/**
+ * Prolongation d'une semaine : la saison en cours finit 7 jours plus tard (sa transition dure
+ * une semaine de plus) et la suivante, qui reste à programmer, est décalée d'autant : ni trou
+ * ni chevauchement.
+ */
+async function extendSeason(
+  db: Db,
+  s: typeof seasons.$inferSelect,
+  next: typeof seasons.$inferSelect,
+): Promise<void> {
+  const plus = (d: Date | null) => (d ? addParisDays(d, EXTENSION_DAYS) : null);
+  await db.transaction(async (tx) => {
+    await tx
+      .update(seasons)
+      .set({
+        endsAt: plus(s.endsAt),
+        extendedDays: s.extendedDays + EXTENSION_DAYS,
+      })
+      .where(eq(seasons.id, s.id));
+    await tx
+      .update(seasons)
+      .set({
+        startsAt: plus(next.startsAt)!,
+        playEndsAt: plus(next.playEndsAt),
+        endsAt: plus(next.endsAt),
+      })
+      .where(eq(seasons.id, next.id));
+    await tx.insert(moderationLog).values({
+      adminId: null,
+      action: 'season',
+      details: { code: s.code, what: 'extended', days: EXTENSION_DAYS, next: next.code },
+    });
+  });
+}
+
+/**
+ * Annonces programmées et dues (saison prête ou plus) : envoyées au salon Discord des annonces
+ * (`DISCORD_ANNOUNCE_WEBHOOK`). Sans webhook, elles attendent (la connexion Discord vient au
+ * lot 5).
+ */
+export async function sendDueAnnouncements(
+  db: Db,
+  now: Date,
+  opts: { dryRun: boolean; log: (m: string) => void },
+): Promise<number> {
+  const { rows } = await db.execute<{
+    season_id: number;
+    kind: string;
+    title: string;
+    body: string;
+    code: string;
+  }>(sql`
+    select a.season_id, a.kind, a.title, a.body, s.code from season_announcements a
+    join seasons s on s.id = a.season_id
+    where a.sent_at is null and a.scheduled_at <= ${now} and s.status <> 'draft'
+  `);
+  const url = process.env.DISCORD_ANNOUNCE_WEBHOOK;
+  if (!rows.length) return 0;
+  if (!url || opts.dryRun) {
+    opts.log(
+      `[saisons] ${rows.length} annonce(s) due(s)${url ? '' : ', en attente du webhook Discord'}.`,
+    );
+    return 0;
+  }
+  let sent = 0;
+  for (const a of rows) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ content: `**${a.title}**\n${a.body}`.slice(0, 1900) }),
+    });
+    if (!res.ok) {
+      opts.log(`[saisons] annonce ${a.code} ${a.kind} : HTTP ${res.status}`);
+      continue;
+    }
+    await db.execute(sql`
+      update season_announcements set sent_at = ${now} where season_id = ${a.season_id} and kind = ${a.kind}
+    `);
+    sent++;
+  }
+  return sent;
 }
 
 /** Thème de la saison gardé pour toujours par ses participants (§26.3 ter). */
@@ -54,7 +240,8 @@ export async function unlockSeasonThemes(db: Db, seasonId: number, now: Date): P
   const { rowCount } = await db.execute(sql`
     insert into user_ui_themes (user_id, theme_slug, unlocked_at)
     select us.user_id, t.slug, ${now} from user_seasons us
-    join ui_themes t on t.season_id = us.season_id
+    join seasons s on s.id = us.season_id
+    join ui_themes t on t.slug = s.theme_slug
     where us.season_id = ${seasonId} and us.participant_number is not null
     on conflict do nothing
   `);

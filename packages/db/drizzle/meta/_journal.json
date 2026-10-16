@@ -253,6 +253,13 @@
       "when": 1792138748472,
       "tag": "0035_season_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792142149740,
+      "tag": "0036_season_planner",
+      "breakpoints": true
     }
   ]
 }

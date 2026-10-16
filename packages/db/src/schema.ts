@@ -1177,6 +1177,22 @@ export const seasons = pgTable(
     endsAt: timestamptz('ends_at'),
     status: text('status').notNull().default('draft'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
+    /** Planificateur (§26.3 quinquies) : textes, carte de saison, simulation, validation. */
+    description: text('description').notNull().default(''),
+    teaser: text('teaser').notNull().default(''),
+    /** Carte de saison : deux lignes de titre, ligne du terminal, accent (`CardDesign`). */
+    cardDesign: jsonb('card_design'),
+    /** Dernière simulation (`SimulationResult`) et dernier changement des réglages ou du set. */
+    simulation: jsonb('simulation'),
+    economyChangedAt: timestamptz('economy_changed_at'),
+    previewValidatedAt: timestamptz('preview_validated_at'),
+    /** Admin qui a validé l'aperçu (sans clé étrangère : vider les comptes ne touche pas aux saisons). */
+    previewValidatedBy: integer('preview_validated_by'),
+    /** S1 : ne démarre pas tant que la remise à zéro de la bêta n'est pas faite (§26.3 quater). */
+    requiresBetaReset: boolean('requires_beta_reset').notNull().default(false),
+    betaResetAt: timestamptz('beta_reset_at'),
+    /** Jours ajoutés par la prolongation automatique (saison suivante pas prête à J0). */
+    extendedDays: integer('extended_days').notNull().default(0),
   },
   (t) => [
     check(
@@ -1205,6 +1221,8 @@ export const seasonCards = pgTable(
     rarity: text('rarity').notNull(),
     /** Index de tirage 1..n par rareté. */
     drawIdx: integer('draw_idx').notNull(),
+    /** Camp de la carte (saison à factions), `multi` pour le multiplateforme. */
+    faction: text('faction'),
   },
   (t) => [
     primaryKey({ columns: [t.seasonId, t.cardId] }),
@@ -1346,9 +1364,12 @@ export const seasonAwards = pgTable(
 /** Thèmes d'interface (§26.3 ter) : un par saison, gardé pour toujours par les participants. */
 export const uiThemes = pgTable('ui_themes', {
   slug: text('slug').primaryKey(),
-  seasonId: integer('season_id').references(() => seasons.id),
+  /** Saison qui l'a introduit (un brouillon supprimé laisse le thème, sans saison). */
+  seasonId: integer('season_id').references(() => seasons.id, { onDelete: 'set null' }),
   name: text('name').notNull(),
   previewUrl: text('preview_url'),
+  /** Jetons de couleur envoyés depuis le planificateur (`ThemeVars`) ; vide : fichier CSS livré. */
+  vars: jsonb('vars').notNull().default({}),
 });
 
 export const userUiThemes = pgTable(
@@ -1363,4 +1384,104 @@ export const userUiThemes = pgTable(
     unlockedAt: timestamptz('unlocked_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.themeSlug] })],
+);
+
+/** Validation d'une saison par les admins (2 distincts pour passer « prête »). */
+export const seasonApprovals = pgTable(
+  'season_approvals',
+  {
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    adminId: integer('admin_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    approvedAt: timestamptz('approved_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.seasonId, t.adminId] })],
+);
+
+/** Annonces programmées d'une saison : teaser, lancement, rappel de fin, récap. */
+export const seasonAnnouncements = pgTable(
+  'season_announcements',
+  {
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    scheduledAt: timestamptz('scheduled_at').notNull(),
+    sentAt: timestamptz('sent_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.seasonId, t.kind] }),
+    check(
+      'season_announcements_kind_check',
+      sql`${t.kind} in ('teaser', 'launch', 'end_reminder', 'recap')`,
+    ),
+  ],
+);
+
+/** Factions d'une saison (CONSOLE WARS) : générique, réutilisable. */
+export const seasonFactions = pgTable(
+  'season_factions',
+  {
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+    emblem: text('emblem').notNull().default(''),
+  },
+  (t) => [primaryKey({ columns: [t.seasonId, t.slug] })],
+);
+
+/** « Fronts » de la semaine : une faction en avant (points ×N), semaine 1 = début de saison. */
+export const seasonFronts = pgTable(
+  'season_fronts',
+  {
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    week: integer('week').notNull(),
+    factionSlug: text('faction_slug').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.seasonId, t.week] })],
+);
+
+/** Camp choisi par un joueur, verrouillé jusqu'à la fin de la saison. */
+export const userFactions = pgTable(
+  'user_factions',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    factionSlug: text('faction_slug').notNull(),
+    chosenAt: timestamptz('chosen_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.seasonId] })],
+);
+
+/** Points de faction, un par action (pack de saison, set fini…), pour le classement en moyenne. */
+export const factionPoints = pgTable(
+  'faction_points',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    factionSlug: text('faction_slug').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    points: integer('points').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('faction_points_season_idx').on(t.seasonId, t.factionSlug)],
 );

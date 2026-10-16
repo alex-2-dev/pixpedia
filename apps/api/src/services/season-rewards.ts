@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { seasonTierClaims, userSeasons, type Db } from '@pixpedia/db';
 import { isParticipant, reachedTiers, seasonTitle, type EconomyConfig } from '@pixpedia/shared';
+import { onFactionSetComplete } from './factions';
 import { checkSeasonCompletion, lockUserSeason, type SeasonContext } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -105,7 +106,10 @@ export async function afterSeasonCard(
   now: Date,
 ): Promise<void> {
   const row = await lockUserSeason(tx, userId, seasonId);
-  if (!row.completedAt) await checkSeasonCompletion(tx, userId, seasonId, now);
+  const completed = !row.completedAt && (await checkSeasonCompletion(tx, userId, seasonId, now));
+  if (completed && ctx?.season.id === seasonId) {
+    await onFactionSetComplete(tx, userId, ctx.season, ctx.eco, now);
+  }
   if (ctx?.rewards && ctx.season.id === seasonId) {
     await grantSetTiers(tx, userId, seasonId, ctx.eco, now);
   }

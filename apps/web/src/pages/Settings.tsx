@@ -160,7 +160,8 @@ function ThemePicker() {
   const choose = async (theme: string) => {
     const next = { ...view, preference: theme };
     setView(next);
-    applyUiTheme(effectiveTheme(next));
+    const slug = effectiveTheme(next);
+    applyUiTheme(slug, next.themes.find((t) => t.slug === slug)?.vars ?? {});
     setSaving(true);
     try {
       await api('/me/preferences', { method: 'PATCH', body: { theme } });

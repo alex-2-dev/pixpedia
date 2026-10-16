@@ -18,6 +18,11 @@
       try {
         var t = localStorage.getItem('pixpedia:ui-theme');
         if (t && /^[a-z0-9-]{1,40}$/.test(t)) document.documentElement.dataset.uiTheme = t;
+        var v = t && JSON.parse(localStorage.getItem('pixpedia:ui-theme-vars') || '{}');
+        for (var k in v || {}) {
+          if (/^[a-z]{3,6}$/.test(k) && /^#[0-9a-f]{6}$/i.test(v[k]))
+            document.documentElement.style.setProperty('--' + k, v[k]);
+        }
       } catch (e) {}
     </script>
   </head>

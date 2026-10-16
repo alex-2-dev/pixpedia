@@ -15,6 +15,8 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
   let db: Db;
   let end: () => Promise<void>;
   const log = () => {};
+  const sent: string[] = [];
+  const notify = async (m: string) => void sent.push(m);
 
   beforeAll(async () => {
     const created = createDb(url);
@@ -38,7 +40,7 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
         code: 'S9',
         number: 9,
         name: 'Test',
-        themeSlug: 'press-start',
+        themeSlug: 's9-theme',
         startsAt: new Date('2026-10-01T00:00:00Z'),
         playEndsAt: new Date('2026-11-01T00:00:00Z'),
         endsAt: new Date('2026-11-08T00:00:00Z'),
@@ -73,12 +75,17 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
 
     // En cours.
     expect(
-      await runSeasonLifecycle(db, settings, new Date('2026-10-05'), { dryRun: false, log }),
+      await runSeasonLifecycle(db, settings, new Date('2026-10-05'), {
+        dryRun: false,
+        log,
+        notify,
+      }),
     ).toEqual({
       S9: 'active',
+      announcements: 0,
     });
     // Fin des packs : transition, classement calculé mais pas versé.
-    await runSeasonLifecycle(db, settings, new Date('2026-11-02'), { dryRun: false, log });
+    await runSeasonLifecycle(db, settings, new Date('2026-11-02'), { dryRun: false, log, notify });
     const { rows: awards } = await db.execute<{
       user_id: number;
       rank: number;
@@ -108,7 +115,7 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
     );
     expect(await grantSeasonAwards(db, 'S9', new Date('2026-11-03'))).toBe(0);
     // Fin de saison : thème gardé par les participants seulement.
-    await runSeasonLifecycle(db, settings, new Date('2026-11-09'), { dryRun: false, log });
+    await runSeasonLifecycle(db, settings, new Date('2026-11-09'), { dryRun: false, log, notify });
     const { rows: themes } = await db.execute<{ user_id: number }>(
       sql`select user_id from user_ui_themes where theme_slug = 's9-theme' order by user_id`,
     );
@@ -117,5 +124,85 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
       .execute<{ status: string }>(sql`select status from seasons where id = ${s!.id}`)
       .then((r) => r.rows);
     expect(after!.status).toBe('ended');
+  });
+
+  it('saison suivante pas programmée à J0 : prolongée d’une semaine, alerte à J−3 une seule fois', async () => {
+    await db.execute(sql`truncate seasons restart identity cascade`);
+    await db.execute(sql`delete from moderation_log`);
+    sent.length = 0;
+    const settings = createSettings(db, 0);
+    await db.insert(seasons).values([
+      {
+        code: 'S0',
+        number: 0,
+        name: 'Bêta',
+        themeSlug: 'press-start',
+        startsAt: new Date('2026-10-01T00:00:00Z'),
+        playEndsAt: new Date('2026-11-01T00:00:00Z'),
+        endsAt: new Date('2026-11-08T00:00:00Z'),
+        status: 'transition',
+      },
+      {
+        code: 'S1',
+        number: 1,
+        name: 'Lancement',
+        themeSlug: 'press-start',
+        startsAt: new Date('2026-11-08T00:00:00Z'),
+        playEndsAt: new Date('2027-01-31T00:00:00Z'),
+        endsAt: new Date('2027-02-07T00:00:00Z'),
+        status: 'ready',
+        requiresBetaReset: true,
+      },
+    ]);
+    // J−2 : alerte (une seule fois, même si le job repasse).
+    await runSeasonLifecycle(db, settings, new Date('2026-11-06T00:00:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    await runSeasonLifecycle(db, settings, new Date('2026-11-06T00:15:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    expect(sent.filter((m) => m.startsWith('S1 commence'))).toHaveLength(1);
+    expect(sent[0]).toMatch(/remise à zéro de la bêta/);
+
+    // J0 : S1 pas programmée, S0 prolongée d'une semaine et S1 décalée d'autant.
+    const r = await runSeasonLifecycle(db, settings, new Date('2026-11-08T00:05:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    expect(r.S0).toBe('extended');
+    const rows = await db.select().from(seasons).orderBy(seasons.number);
+    expect(rows.map((x) => [x.code, x.status, x.endsAt?.toISOString(), x.extendedDays])).toEqual([
+      ['S0', 'transition', '2026-11-15T00:00:00.000Z', 7],
+      ['S1', 'ready', '2027-02-14T00:00:00.000Z', 0],
+    ]);
+    expect(rows[1]!.startsAt.toISOString()).toBe('2026-11-15T00:00:00.000Z');
+
+    // Programmée mais remise à zéro pas faite : S1 attend, S0 prolongée encore.
+    await db
+      .update(seasons)
+      .set({ status: 'scheduled' })
+      .where(sql`code = 'S1'`);
+    const r2 = await runSeasonLifecycle(db, settings, new Date('2026-11-15T00:05:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    expect(r2).toMatchObject({ S0: 'extended' });
+    // Remise à zéro faite : S0 se termine et S1 démarre.
+    await db
+      .update(seasons)
+      .set({ betaResetAt: new Date('2026-11-20') })
+      .where(sql`code = 'S1'`);
+    const r3 = await runSeasonLifecycle(db, settings, new Date('2026-11-22T00:05:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    expect(r3).toMatchObject({ S0: 'ended', S1: 'active' });
   });
 });
