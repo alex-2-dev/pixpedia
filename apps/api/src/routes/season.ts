@@ -86,6 +86,7 @@ export const seasonRoutes: FastifyPluginAsync<{
         playEndsAt: season.playEndsAt,
         endsAt: season.endsAt,
         playing,
+        cardDesign: season.cardDesign,
       },
       packTypeId: type?.id ?? null,
       daily: {
