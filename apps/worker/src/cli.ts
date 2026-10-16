@@ -45,6 +45,7 @@ const USAGE = `Usage : cli <commande> [options]
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   grant combat-pack <pseudo> [--count 1]
                                 Crédite des packs de combat (inscrit au journal)
+  reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
   schedule                      Planificateur unique : lance les jobs dus (sync IGDB à WORKER_SYNC_HOUR…)
   jobs                          Liste les jobs et leur dernière exécution
   job <nom> [--dry-run]         Lance un job tout de suite (à sec : rien n'est modifié)`;
@@ -296,6 +297,31 @@ async function main(): Promise<void> {
           return rows[0]!;
         });
         log(`${granted.username} : +${n} pack(s) de combat (${granted.combatPacks} en stock).`);
+        break;
+      }
+      case 'reset-tutorial': {
+        const username = positionals[1];
+        if (!username) throw new Error('Usage : cli reset-tutorial <pseudo>');
+        const done = await db.transaction(async (tx) => {
+          const rows = await tx
+            .update(users)
+            .set({ tutorialDuelDoneAt: null, tutorialDuelStep: 0 })
+            .where(sql`lower(${users.username}) = lower(${username})`)
+            .returning({ id: users.id, username: users.username });
+          if (!rows.length) throw new Error(`Aucun joueur « ${username} ».`);
+          // Un tutoriel en cours est abandonné : le suivant repart du tour 1.
+          await tx.execute(sql`
+            update duels set status = 'over', reason = 'forfeit', ended_at = now(), turn_deadline = null
+            where p0 = ${rows[0]!.id} and mode = 'tutorial' and status = 'active'
+          `);
+          await tx.insert(moderationLog).values({
+            adminId: null,
+            action: 'reset_tutorial',
+            details: { userId: rows[0]!.id, by: 'cli' },
+          });
+          return rows[0]!;
+        });
+        log(`${done.username} : tutoriel du duel remis à zéro.`);
         break;
       }
       case 'admin': {
