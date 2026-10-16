@@ -2,3 +2,4 @@ export * from './schema';
 export * from './client';
 export * from './settings';
 export * from './season-set';
+export * from './mailer';

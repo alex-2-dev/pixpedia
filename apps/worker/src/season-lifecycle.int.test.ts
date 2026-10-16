@@ -3,7 +3,13 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, createSettings, seasons, users, type Db } from '@pixpedia/db';
-import { computeSeasonAwards, grantSeasonAwards, runSeasonLifecycle } from './season-lifecycle';
+import {
+  adminNotify,
+  computeSeasonAwards,
+  grantSeasonAwards,
+  runSeasonLifecycle,
+} from './season-lifecycle';
+import { createServer } from 'node:http';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -263,5 +269,33 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
       'S2:title:Vainqueur des CONSOLE WARS',
     ]);
     expect(sent.some((m) => m.includes('le camp Sega gagne'))).toBe(true);
+  });
+
+  it('alerte admin : webhook Discord appelé, une erreur réseau ne bloque pas la bascule', async () => {
+    const received: string[] = [];
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        received.push(JSON.parse(body).content);
+        res.end('ok');
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as { port: number }).port;
+    const logs: string[] = [];
+    try {
+      await adminNotify(db, { DISCORD_ADMIN_WEBHOOK: `http://127.0.0.1:${port}/` }, (m) =>
+        logs.push(m),
+      )('S1 lancée.');
+      expect(received).toEqual(['S1 lancée.']);
+      // Webhook injoignable : noté au journal, sans exception.
+      await adminNotify(db, { DISCORD_ADMIN_WEBHOOK: 'http://127.0.0.1:1/' }, (m) => logs.push(m))(
+        'S2 lancée.',
+      );
+      expect(logs.some((l) => l.startsWith('[saisons] webhook admin'))).toBe(true);
+    } finally {
+      server.close();
+    }
   });
 });

@@ -1,6 +1,8 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
+  createMailer,
   moderationLog,
+  users,
   seasonAwards,
   seasons,
   userSeasons,
@@ -20,19 +22,42 @@ import {
   type SeasonStatus,
 } from '@pixpedia/shared';
 
-/** Message aux admins (salon Discord admin si `DISCORD_ADMIN_WEBHOOK`, sinon le journal du job). */
+/**
+ * Message aux admins (§26.3 quinquies) : journal du job, salon Discord admin si
+ * `DISCORD_ADMIN_WEBHOOK`, et email à chaque admin si SMTP est configuré. Un envoi raté ne
+ * bloque jamais la bascule d'une saison.
+ */
 export type Notify = (text: string) => Promise<void>;
 
-export function webhookNotify(url: string | undefined, log: (m: string) => void): Notify {
+export function adminNotify(db: Db, env: NodeJS.ProcessEnv, log: (m: string) => void): Notify {
+  const url = env.DISCORD_ADMIN_WEBHOOK;
+  const mailer = createMailer(env, log);
   return async (text) => {
     log(`[saisons] ${text}`);
-    if (!url) return;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ content: text.slice(0, 1900) }),
-    });
-    if (!res.ok) log(`[saisons] webhook admin : HTTP ${res.status}`);
+    if (url) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ content: text.slice(0, 1900) }),
+        });
+        if (!res.ok) log(`[saisons] webhook admin : HTTP ${res.status}`);
+      } catch (err) {
+        log(`[saisons] webhook admin : ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    if (!mailer.configured) return;
+    const admins = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.role, 'admin'));
+    for (const a of admins) {
+      try {
+        await mailer.send({ to: a.email, subject: `[Pixpedia] ${text.slice(0, 80)}`, text });
+      } catch (err) {
+        log(`[saisons] email admin : ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
   };
 }
 
@@ -67,7 +92,7 @@ export async function runSeasonLifecycle(
   now: Date,
   opts: { dryRun: boolean; log: (m: string) => void; notify?: Notify },
 ): Promise<Record<string, unknown>> {
-  const notify = opts.notify ?? webhookNotify(process.env.DISCORD_ADMIN_WEBHOOK, opts.log);
+  const notify = opts.notify ?? adminNotify(db, process.env, opts.log);
   const report: Record<string, unknown> = {};
   const all = await db.select().from(seasons).orderBy(seasons.startsAt);
   const nextOf = (s: (typeof all)[number]) =>
