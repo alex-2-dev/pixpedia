@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '../../api';
+import { CombatPackArt } from '../../card/combat';
 import { openPackState } from '../OpenPack';
 import type { DuelHub, DuelLeaderboard } from './types';
 
@@ -107,9 +108,7 @@ export function Combat() {
 
       {hub.combatPacks > 0 && hub.combatPackTypeId && (
         <div className="panel combat-packs" data-testid="combat-packs">
-          <span className="combat-pack-art" aria-hidden="true">
-            ⚔
-          </span>
+          <CombatPackArt width={48} />
           <span>
             <strong>
               {hub.combatPacks} pack{hub.combatPacks > 1 ? 's' : ''} de combat

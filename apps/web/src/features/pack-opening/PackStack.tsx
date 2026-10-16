@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Logo, Px } from '../../card/pixel';
+import { CombatPackArt } from '../../card/combat';
+import { Logo } from '../../card/pixel';
 import { SeasonPackArt } from '../../card/season';
 import type { SeasonSeal } from '../../card/types';
 
@@ -25,17 +26,8 @@ export function PackArt({
   }
   if (combat) {
     return (
-      <div className="op-pack-art op-pack-combat" data-pack="combat">
-        <div className="op-pack-stripe" style={{ top: 0 }} />
-        <div className="op-pack-stripe" style={{ bottom: 0 }} />
-        <div className="op-pack-shine" />
-        <Px name="swords" color="#FFD1C9" scale={5} />
-        <span className="wm" style={{ fontSize: 14, letterSpacing: 1 }}>
-          <b>PIX</b>PEDIA
-        </span>
-        <div style={{ fontFamily: 'Silkscreen, monospace', fontSize: 9, color: '#FFB0A3' }}>
-          PACK DE COMBAT
-        </div>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center' }}>
+        <CombatPackArt width={178} />
       </div>
     );
   }

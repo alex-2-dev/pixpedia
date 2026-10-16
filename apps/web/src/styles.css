@@ -3007,18 +3007,6 @@ button.season-craft:disabled {
   flex-wrap: wrap;
   border-color: #b8262a;
 }
-/* Pack de combat : rouge sang, épées croisées (§23.0 ter). */
-.combat-pack-art {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 60px;
-  background: linear-gradient(160deg, #6e0f14, #2a0507);
-  border: 2px solid #b8262a;
-  box-shadow: 3px 3px 0 var(--hard);
-  color: #ffd1c9;
-  font-size: 22px;
-}
 .combat-decks {
   list-style: none;
   padding: 0;

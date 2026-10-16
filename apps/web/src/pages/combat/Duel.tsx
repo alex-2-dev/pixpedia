@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { DuelEvent, DuelUnit, Position } from '@pixpedia/shared';
 import { api, errorMessage } from '../../api';
+import { CombatPackArt } from '../../card/combat';
 import { openPackState } from '../OpenPack';
 import { DuelTile } from './DuelTile';
 import type { DuelCardView, DuelGame, DuelHub } from './types';
@@ -215,9 +216,7 @@ export function Duel() {
         )}
         {game.rewarded && (
           <div className="panel combat-packs">
-            <span className="combat-pack-art" aria-hidden="true">
-              ⚔
-            </span>
+            <CombatPackArt width={48} />
             <strong>+1 pack de combat</strong>
             {hub?.combatPackTypeId && (
               <button
