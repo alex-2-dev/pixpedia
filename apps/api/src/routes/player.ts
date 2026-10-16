@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, asc, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
@@ -498,17 +498,17 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
 
     // Rareté effective : celle du set de la saison pour un exemplaire de saison.
     const rarityExpr = sql`coalesce(${seasonCards.rarity}, ${cards.rarity})`;
-    const filters: SQL[] = [eq(userCards.userId, userId)];
+    // Classeur = collection classique : les exemplaires de saison vont dans l'album de leur
+    // saison (`/albums/:code`), avec sa rareté et sa progression propres.
+    const filters: SQL[] = [eq(userCards.userId, userId), isNull(userCards.seasonId)];
     if (f.rarity) filters.push(sql`${rarityExpr} in ${f.rarity}`);
     if (f.family) filters.push(inArray(cards.family, f.family));
     if (f.finish) {
       // Filtre « Finition / Édition » : seulement les exemplaires de ces éditions.
       const parts = f.finish.map((e) =>
-        e === 'season'
-          ? sql`${userCards.seasonId} is not null`
-          : e === 'normal' || e === 'holo' || e === 'fullart' || e === 'arena'
-            ? sql`(${userCards.finish} = ${e} and ${userCards.seasonId} is null)`
-            : sql`false`,
+        e === 'normal' || e === 'holo' || e === 'fullart' || e === 'arena'
+          ? sql`(${userCards.finish} = ${e} and ${userCards.seasonId} is null)`
+          : sql`false`,
       );
       filters.push(sql`(${sql.join(parts, sql` or `)})`);
     }
@@ -592,6 +592,14 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const pageCardIds = [...new Set(pageTiles.map((t) => t.cardId))];
     const views = await applyLooks(db, userId, await loadCardViews(db, pageCardIds));
     const seasonVersions = await loadSeasonVersions(db, pageCardIds);
+    // Cartes aussi présentes dans un album de saison du joueur : petit lien vers la version Saison.
+    const { rows: albumRows } = pageCardIds.length
+      ? await db.execute<{ card_id: number; code: string }>(sql`
+          select distinct uc.card_id, s.code from user_cards uc join seasons s on s.id = uc.season_id
+          where uc.user_id = ${userId} and uc.card_id = any(${sql.param(pageCardIds)}::int[])
+          order by s.code
+        `)
+      : { rows: [] };
 
     return {
       page: q.page,
@@ -639,6 +647,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           }),
           gameId,
           preferred: view === 'compact' && preferred.get(gameId) !== undefined,
+          alsoInSeasons: albumRows.filter((a) => a.card_id === cardId).map((a) => a.code),
           discovered: true,
         };
       }),
@@ -767,7 +776,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           .where(and(eq(userCards.userId, req.user.id), eq(userCards.cardId, cardId)))
           .orderBy(asc(userCards.firstObtainedAt))
       : [];
-    // Exemplaires de la version affichée (la découverte, elle, compte toute la carte).
+    // Exemplaires de la version affichée : classique ou Saison, deux collections séparées
+    // (la découverte et le dos spécial suivent la version).
     const ownedHere = owned.filter((o) =>
       season ? o.seasonId === season.seasonId : o.seasonId === null,
     );
@@ -812,7 +822,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
        * Découverte = au moins un exemplaire possédé (les lignes user_cards ne sont jamais
        * supprimées). Sans découverte, le front n'affiche que le dos standard (spec §24.4).
        */
-      discovered: owned.length > 0,
+      discovered: ownedHere.length > 0,
     };
   });
 };

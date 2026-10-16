@@ -56,7 +56,8 @@ export async function loadOwnedEditions(
            e.name as event_name, uc.quantity, uc.season_id
     from user_cards uc join cards c on c.id = uc.card_id
     left join events e on e.id = uc.event_id
-    where uc.user_id = ${userId} and uc.card_id = any(${sql.param(cardIds)}::int[])
+    where uc.user_id = ${userId} and uc.season_id is null
+      and uc.card_id = any(${sql.param(cardIds)}::int[])
     order by uc.first_obtained_at, uc.id
   `);
   if (!rows.length) return out;

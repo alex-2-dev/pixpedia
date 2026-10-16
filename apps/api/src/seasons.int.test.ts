@@ -452,16 +452,21 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
         insert into user_cards (user_id, card_id, finish, is_bound, season_id)
         values (${id}, ${card}, 'normal', true, ${seasonId}), (${id}, ${card}, 'normal', false, null)
       `);
+      // Classeur = classique seulement ; la version Saison est dans l'album S0, avec un lien.
       const codex = await app.inject({ url: '/collection?view=full', headers: { cookie } });
       const copies = codex.json().cards.filter((c: { cardId: number }) => c.cardId === card);
       expect(
-        copies
-          .map((c: { rarity: string; season: unknown }) => [c.rarity, Boolean(c.season)])
-          .sort(),
-      ).toEqual([
-        ['boss', false],
-        ['combo', true],
-      ]);
+        copies.map((c: { rarity: string; season: unknown; alsoInSeasons: string[] }) => [
+          c.rarity,
+          Boolean(c.season),
+          c.alsoInSeasons,
+        ]),
+      ).toEqual([['boss', false, ['S0']]]);
+      const album = await app.inject({ url: '/albums/S0', headers: { cookie } });
+      const inAlbum = album
+        .json()
+        .cards.find((c: { card: { cardId: number } }) => c.card.cardId === card);
+      expect(inAlbum).toMatchObject({ owned: true, card: { rarity: 'combo' } });
       const seasonView = await app.inject({
         url: `/cards/${card}?version=S0`,
         headers: { cookie },
@@ -487,6 +492,65 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
         sql`update season_cards set rarity = 'boss' where season_id = ${seasonId} and card_id = ${card}`,
       );
     }
+  });
+
+  it('classeur et album séparés : une version Saison ne débloque rien en classique', async () => {
+    const { cookie, id } = await register();
+    const card = cardOf('hof');
+    // Le joueur n'a que la version Saison de ce Hall of Fame.
+    await db.execute(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, season_id)
+      values (${id}, ${card}, 'normal', true, ${seasonId})
+    `);
+    const codex = await app.inject({ url: '/collection', headers: { cookie } });
+    expect(codex.json().total).toBe(0);
+    // Fiche : la version classique n'est pas découverte (dos standard), la version Saison oui.
+    const classic = (await app.inject({ url: `/cards/${card}`, headers: { cookie } })).json();
+    expect(classic).toMatchObject({ discovered: false, owned: [] });
+    const season = (
+      await app.inject({ url: `/cards/${card}?version=S0`, headers: { cookie } })
+    ).json();
+    expect(season.discovered).toBe(true);
+    // Catalogue, forge et liste de souhaits : pas découverte en classique.
+    const catalogue = (
+      await app.inject({ url: '/catalogue?pageSize=100', headers: { cookie } })
+    ).json();
+    expect(catalogue.cards.find((c: { cardId: number }) => c.cardId === card).discovered).toBe(
+      false,
+    );
+    const forge = (await app.inject({ url: `/forge/${card}`, headers: { cookie } })).json();
+    expect(forge.reason).toBe('not_discovered');
+    const wish = await app.inject({ method: 'PUT', url: `/wishlist/${card}`, headers: { cookie } });
+    expect(wish.json().error).toBe('forge_not_discovered');
+    // Album : la carte y est, avec la progression de la saison.
+    const albums = (await app.inject({ url: '/albums', headers: { cookie } })).json();
+    expect(albums.albums[0]).toMatchObject({
+      code: 'S0',
+      owned: 1,
+      total: SET_SIZE,
+      current: true,
+    });
+  });
+
+  it('pack classique : une carte déjà vue en Saison reste « nouvelle » en classique', async () => {
+    const { cookie, id } = await register();
+    await db.execute(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, season_id)
+      select ${id}, card_id, 'normal', true, ${seasonId} from season_cards where season_id = ${seasonId}
+    `);
+    const { rows: std } = await db.execute<{ id: number }>(
+      sql`select id from pack_types where code = 'standard'`,
+    );
+    const opened = await app.inject({
+      method: 'POST',
+      url: '/packs/open',
+      headers: { cookie },
+      payload: { packTypeId: std[0]!.id, idempotencyKey: randomUUID() },
+    });
+    expect(opened.statusCode).toBe(200);
+    const cards = await revealAll(cookie, opened.json().openingId);
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.every((c) => (c as { isNew?: boolean }).isNew)).toBe(true);
   });
 
   describe('récompenses de saison (lot 3b, FEATURE_SEASON_REWARDS)', () => {

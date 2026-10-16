@@ -59,9 +59,10 @@ async function status(
     select count(*)::int as n from forge_log
     where user_id = ${userId} and season_key = ${forgeSeasonKey(now, rules)} and rarity = ${rarity}
   `);
-  // Découverte = déjà tirée au moins une fois (la ligne reste même après recyclage).
+  // Découverte = déjà tirée au moins une fois en classique (la ligne reste même après
+  // recyclage) ; une version Saison, d'une autre rareté, ne débloque pas la forge.
   const { rows: seen } = await tx.execute<{ ok: boolean }>(sql`
-    select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${cardId} and not forged) as ok
+    select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${cardId} and not forged and season_id is null) as ok
   `);
   const base = { rarity, cost, used: used[0]!.n, limit };
   const reason =

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   cards,
   currencyLedger,
@@ -243,14 +243,21 @@ export async function openPack(
       }
     }
 
-    // 5. Collection : une carte est « nouvelle » si le joueur ne l'avait dans aucune finition.
+    // 5. Collection : une carte est « nouvelle » si le joueur ne l'avait dans aucune finition
+    //    classique (une version Saison est un autre album).
     const ids = drawn.map((d) => d.cardId);
     const owned = new Set(
       (
         await tx
           .select({ cardId: userCards.cardId })
           .from(userCards)
-          .where(and(eq(userCards.userId, userId), inArray(userCards.cardId, ids)))
+          .where(
+            and(
+              eq(userCards.userId, userId),
+              inArray(userCards.cardId, ids),
+              isNull(userCards.seasonId),
+            ),
+          )
       ).map((r) => r.cardId),
     );
     // Règle JONUM : un pack qui lie ses cartes (VIP, événement…) les lie quelle que soit la finition.

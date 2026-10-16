@@ -2833,3 +2833,65 @@ button.season-craft:disabled {
 .faction-board li[data-mine='true'] {
   border-color: var(--faction);
 }
+
+/* ---------- Classeur et albums de saison ---------- */
+.collection-nav {
+  margin: 4px 0 12px;
+  flex-wrap: wrap;
+}
+.collection-nav a {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 2px solid var(--shadow);
+  background: var(--stone);
+  color: var(--ash);
+  font-family: Silkscreen, monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.collection-nav a.is-active {
+  background: var(--rune);
+  color: var(--ink);
+  border-color: var(--rune);
+  box-shadow: 3px 3px 0 0 var(--hard);
+}
+.album-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+@media (min-width: 860px) {
+  .album-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.album-tile {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+  color: var(--parch);
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--hard);
+}
+.album-tile:hover,
+.album-tile:focus-visible {
+  border-color: var(--rune);
+}
+.album-tile-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.album-number {
+  font-size: 9px;
+  text-align: center;
+}

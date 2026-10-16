@@ -24,6 +24,7 @@ import { ViewSwitch } from '../components/ViewSwitch';
 import { shardsLabel } from '../components/CopyActions';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { useListState } from '../useListState';
+import { CollectionNav } from './Albums';
 import { usePagesMemory } from '../useScrollRestoration';
 import { useCardWidth } from '../useCardWidth';
 
@@ -63,6 +64,21 @@ const PLATFORM_GROUPS = PLATFORM_FAMILIES.map((family) => ({
   family,
   slugs: [...PLATFORM_WHITELIST].filter(([, f]) => f === family).map(([slug]) => slug),
 }));
+
+/** La carte est aussi dans un album de saison du joueur : lien vers sa version Saison. */
+function AlsoInAlbum({ card }: { card: OwnedCard }) {
+  const code = card.alsoInSeasons?.[0];
+  if (!code) return null;
+  return (
+    <Link
+      to={`/carte/${card.cardId}?version=${code}`}
+      className="also-season px-label"
+      data-testid="also-in-album"
+    >
+      Aussi dans l’album {card.alsoInSeasons.join(', ')}
+    </Link>
+  );
+}
 
 export function Collection() {
   const list = useListState('codex');
@@ -120,6 +136,7 @@ export function Collection() {
         <h1>Codex</h1>
         {total !== null && <span className="px-label muted">{total} cartes</span>}
       </header>
+      <CollectionNav />
 
       <DuplicatesSummary />
 
@@ -177,7 +194,11 @@ export function Collection() {
         />
         <ChipFilter
           label="Finition / Édition"
-          options={COPY_EDITIONS.map((f) => ({ value: f, label: EDITION_LABELS[f] }))}
+          // Les cartes de saison sont dans leur album, pas dans le classeur.
+          options={COPY_EDITIONS.filter((f) => f !== 'season').map((f) => ({
+            value: f,
+            label: EDITION_LABELS[f],
+          }))}
           selected={state.finish}
           onChange={(finish) => update({ finish })}
         />
@@ -222,6 +243,7 @@ export function Collection() {
           view === 'compact' ? (
             <li key={`c${c.cardId}`} className="card-cell">
               <EditionCard tile={c} width={width} onPick={pick} />
+              <AlsoInAlbum card={c} />
             </li>
           ) : (
             // Mode complet : une vignette par édition, les éditions d'un jeu côte à côte.
@@ -237,6 +259,7 @@ export function Collection() {
                   </span>
                 )}
               </div>
+              <AlsoInAlbum card={c} />
             </li>
           ),
         )}

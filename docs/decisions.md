@@ -2,6 +2,14 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Classeur classique et albums de saison séparés
+
+- **Constat** : un exemplaire de saison comptait comme un exemplaire classique partout où le jeu vérifie la possession. Une carte de saison (ex. Half-Life, Boss final en S0) débloquait la forge du Hall of Fame classique, son dos spécial et sa fiche « découverte », faisait avancer les sets classiques et retirait l'effet « nouvelle » au vrai tirage classique.
+- **Décision (validée par Alexis)** : deux collections. Le **classeur** = collection classique seulement ; un **album par saison** (`/albums`, `/albums/:code`), lecture seule, avec la rareté du set de la saison et la progression ; la saison en cours garde la fabrication sur la page Saison.
+- Forge, liste de souhaits, catalogue, sets, boutique, carte « nouvelle » du pack classique, pack collection et découverte de la fiche classique ne comptent que les exemplaires classiques. Une version Saison ne débloque que sa fiche Saison.
+- Le classeur affiche « Aussi dans l'album S0 » sous une carte possédée dans les deux, avec un lien vers la version Saison. Le filtre « Saison » du classeur est retiré.
+- Pas de migration, pas de rétroactivité à corriger : aucune forge ni récompense n'avait encore été obtenue grâce à une version Saison (lots ouverts depuis le 15/10).
+
 ## 2026-10-16 — Lot 3c : planificateur de saisons
 
 - Derrière **`FEATURE_SEASON_PLANNER`** (onglet Saisons du back-office, coupé aussi pour les admins tant qu'il est fermé ; `pnpm worker:season` reste disponible). Règles pures dans shared `season-planner.ts`.

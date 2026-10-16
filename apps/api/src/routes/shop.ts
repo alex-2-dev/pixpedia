@@ -59,7 +59,7 @@ export const shopRoutes: FastifyPluginAsync<{
         select sc.set_id, count(distinct sc.card_id)::int as n
         from user_cards uc join set_cards sc on sc.card_id = uc.card_id
         join s on s.id = sc.set_id
-        where uc.user_id = ${userId}
+        where uc.user_id = ${userId} and uc.season_id is null
         group by sc.set_id
       )
       select p.id, p.code, p.name, p.category, p.cost, p.size,

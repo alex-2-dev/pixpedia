@@ -96,6 +96,11 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   en brouillon (`markChanged`) ; une saison lancée n'accepte que textes et visuels. Saisons prêtes à importer dans
   `seasons/*.json`. Factions : `services/factions.ts` (points de carte à la **révélation**, jamais à l'ouverture).
   Le thème de la saison est `seasons.theme_slug` (pas `ui_themes.season_id`).
+- **Classeur et albums séparés** (décision du 16/10) : le classeur (`/codex`, `GET /collection`) ne contient que les
+  exemplaires classiques (`season_id is null`) ; chaque saison a son album (`/albums`, `/albums/:code`). Toute
+  vérification « le joueur possède / a découvert la carte » côté classique (forge, liste de souhaits, catalogue, sets,
+  boutique, carte « nouvelle », pack collection, dos spécial de la fiche classique) filtre `season_id is null` ; une
+  version Saison ne débloque que sa propre fiche (`?version=S0`).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

@@ -80,7 +80,7 @@ export async function openCollectionPack(
     `);
     const excluded = new Set(excludedRows.map((r) => r.card_id));
     const { rows: ownedRows } = await tx.execute<{ card_id: number }>(sql`
-      select distinct card_id from user_cards where user_id = ${userId}
+      select distinct card_id from user_cards where user_id = ${userId} and season_id is null
     `);
     const owned = new Set(ownedRows.map((r) => r.card_id));
 

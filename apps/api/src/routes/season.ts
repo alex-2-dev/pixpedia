@@ -286,6 +286,114 @@ export const seasonRoutes: FastifyPluginAsync<{
     };
   });
 
+  /**
+   * Albums de saison : un par saison commencée (la collection classique, elle, est le classeur).
+   * Progression du joueur dans chaque set, saison en cours en premier.
+   */
+  app.get('/albums', { preHandler: guard }, async (req) => {
+    const { rows } = await db.execute<{
+      code: string;
+      number: number;
+      name: string;
+      status: string;
+      starts_at: Date;
+      ends_at: Date | null;
+      total: number;
+      owned: number;
+      completed_at: Date | null;
+    }>(sql`
+      select s.code, s.number, s.name, s.status, s.starts_at, s.ends_at,
+             (select count(*)::int from season_cards sc where sc.season_id = s.id) as total,
+             (select count(*)::int from user_cards uc
+               where uc.user_id = ${req.user!.id} and uc.season_id = s.id) as owned,
+             us.completed_at
+      from seasons s
+      left join user_seasons us on us.season_id = s.id and us.user_id = ${req.user!.id}
+      where (s.status in ('active', 'transition', 'ended')
+             or (s.status = 'scheduled' and s.starts_at <= ${now()}))
+      order by s.status = 'ended', s.number desc
+    `);
+    return {
+      albums: rows.map((r) => ({
+        code: r.code,
+        number: r.number,
+        name: r.name,
+        current: r.status !== 'ended',
+        startsAt: r.starts_at,
+        endsAt: r.ends_at,
+        total: r.total,
+        owned: r.owned,
+        completedAt: r.completed_at,
+      })),
+    };
+  });
+
+  /** Un album : les cartes du set dans l'ordre, celles du joueur avec leur rareté de saison. */
+  app.get('/albums/:code', { preHandler: guard }, async (req, reply) => {
+    const code = z
+      .string()
+      .regex(/^S\d{1,3}$/)
+      .safeParse((req.params as { code: string }).code);
+    if (!code.success) return reply.code(404).send({ error: 'season_not_found' });
+    const { rows: found } = await db.execute<{
+      id: number;
+      code: string;
+      number: number;
+      name: string;
+      status: string;
+      completed_at: Date | null;
+    }>(sql`
+      select s.id, s.code, s.number, s.name, s.status, us.completed_at from seasons s
+      left join user_seasons us on us.season_id = s.id and us.user_id = ${req.user!.id}
+      where s.code = ${code.data}
+        and (s.status in ('active', 'transition', 'ended')
+             or (s.status = 'scheduled' and s.starts_at <= ${now()}))
+    `);
+    const season = found[0];
+    if (!season) return reply.code(404).send({ error: 'season_not_found' });
+    const { rows } = await db.execute<{
+      card_id: number;
+      number: number;
+      rarity: Rarity;
+      owned: boolean;
+    }>(sql`
+      select sc.card_id, sc.number, sc.rarity,
+             exists (select 1 from user_cards uc where uc.user_id = ${req.user!.id}
+                      and uc.card_id = sc.card_id and uc.season_id = sc.season_id) as owned
+      from season_cards sc where sc.season_id = ${season.id}
+      order by sc.number
+    `);
+    const views = await applyLooks(
+      db,
+      req.user!.id,
+      await loadCardViews(
+        db,
+        rows.map((r) => r.card_id),
+      ),
+    );
+    const seal = { code: season.code, number: season.number, cards: rows.length };
+    return {
+      album: {
+        code: season.code,
+        number: season.number,
+        name: season.name,
+        current: season.status !== 'ended',
+        total: rows.length,
+        owned: rows.filter((r) => r.owned).length,
+        completedAt: season.completed_at,
+      },
+      cards: rows.map((r) => ({
+        number: r.number,
+        owned: r.owned,
+        card: {
+          ...withSeasonRarity(views.get(r.card_id)!, r.rarity),
+          season: r.owned ? seal : null,
+          discovered: r.owned,
+        },
+      })),
+    };
+  });
+
   /** Fabrique une carte qui manque avec des jetons de saison. */
   app.post('/season/craft', { preHandler: guard }, async (req, reply) => {
     const body = craftBody.safeParse(req.body);

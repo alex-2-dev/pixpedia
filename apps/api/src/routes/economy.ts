@@ -109,7 +109,8 @@ export const economyRoutes: FastifyPluginAsync<{
     const rules = await economyRules(settings, db, now());
     const userId = req.user!.id;
     const { rows } = await db.execute<{ discovered: boolean; count: number }>(sql`
-      select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${params.data.cardId}) as discovered,
+      select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${params.data.cardId}
+                       and season_id is null) as discovered,
              (select count(*)::int from wishlist where user_id = ${userId}) as count
     `);
     // Seulement une carte découverte : la forge ne fabrique que celles-là.

@@ -206,6 +206,8 @@ export type OwnedCard = CardView & {
   /** Mode compact : édition choisie par le joueur (sinon, la meilleure). */
   preferred: boolean;
   gameId: number;
+  /** Saisons où le joueur a aussi cette carte (son album) : lien vers la version Saison. */
+  alsoInSeasons: string[];
 };
 
 /** Une édition possédée et ce qu'il faut pour l'afficher sur place (flèches ‹ ›). */
@@ -395,6 +397,24 @@ export interface SeasonView {
   hofGuarantee: { every: number; sinceLast: number };
   /** Lot 3b (`FEATURE_SEASON_REWARDS`), `null` sinon. */
   rewards: SeasonRewards | null;
+}
+
+/** Album de saison (une collection par saison, séparée du classeur). */
+export interface AlbumSummary {
+  code: string;
+  number: number;
+  name: string;
+  current: boolean;
+  startsAt: string;
+  endsAt: string | null;
+  total: number;
+  owned: number;
+  completedAt: string | null;
+}
+export interface AlbumCard {
+  number: number;
+  owned: boolean;
+  card: CardView & { discovered: boolean };
 }
 
 export interface SeasonCard {

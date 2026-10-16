@@ -29,7 +29,7 @@ const CURRENT_SERIES = sql`(select id from series order by id desc limit 1)`;
 const ownedCounts = (userId: number) => sql`
   select sc.set_id, count(distinct sc.card_id)::int as n
   from user_cards uc join set_cards sc on sc.card_id = uc.card_id
-  where uc.user_id = ${userId}
+  where uc.user_id = ${userId} and uc.season_id is null
   group by sc.set_id
 `;
 
@@ -187,7 +187,7 @@ export const setsRoutes: FastifyPluginAsync<{
       missing: sql`(o.card_id is null) ${d}, c.number`,
     }[sort];
     const { rows } = await db.execute<{ card_id: number; owned: boolean; matching: number }>(sql`
-      with o as (select distinct card_id from user_cards where user_id = ${userId})
+      with o as (select distinct card_id from user_cards where user_id = ${userId} and season_id is null)
       select sc.card_id, (o.card_id is not null) as owned, count(*) over ()::int as matching
       from set_cards sc
       join cards c on c.id = sc.card_id
@@ -200,6 +200,7 @@ export const setsRoutes: FastifyPluginAsync<{
     const { rows: ownedRows } = await db.execute<{ n: number }>(sql`
       select count(distinct sc.card_id)::int as n
       from set_cards sc join user_cards uc on uc.card_id = sc.card_id and uc.user_id = ${userId}
+        and uc.season_id is null
       where sc.set_id = ${set.id}
     `);
     const views = await applyLooks(

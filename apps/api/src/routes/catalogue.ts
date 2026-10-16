@@ -41,7 +41,8 @@ export const catalogueRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db 
       matching: number;
     }>(sql`
       select c.id as card_id,
-             exists (select 1 from user_cards uc where uc.user_id = ${userId} and uc.card_id = c.id)
+             exists (select 1 from user_cards uc where uc.user_id = ${userId} and uc.card_id = c.id
+                       and uc.season_id is null)
                as discovered,
              count(*) over ()::int as matching
       from cards c

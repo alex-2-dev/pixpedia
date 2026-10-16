@@ -17,6 +17,7 @@ import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
 import { DevCards } from './pages/DevCards';
 import { Season } from './pages/Season';
+import { Album, Albums } from './pages/Albums';
 import { Sets } from './pages/Sets';
 import { Shop } from './pages/Shop';
 import { Home } from './pages/Home';
@@ -83,6 +84,22 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <Duplicates />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="albums"
+                  element={
+                    <Private>
+                      <Albums />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="albums/:code"
+                  element={
+                    <Private>
+                      <Album />
                     </Private>
                   }
                 />
