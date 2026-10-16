@@ -26,3 +26,4 @@ export * from './season-set';
 export * from './season';
 export * from './card-layers';
 export * from './card-version';
+export * from './editions-view';

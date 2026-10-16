@@ -8,6 +8,7 @@ import {
   games,
   packOpenings,
   packTypes,
+  seasonCards,
   seasons,
   userCards,
   users,
@@ -27,6 +28,11 @@ import {
   recycleSchema,
   tradeMarkSchema,
   type ListKey,
+  copyEdition,
+  displayedEdition,
+  groupEditions,
+  type CopyEdition,
+  type EditionGroup,
   parseCardVersion,
   perCardSlots,
   settingsSchema,
@@ -469,24 +475,37 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
     const parsed = pageQuerySchema.safeParse(req.query);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     const q = parsed.data;
-    // Mêmes paramètres que l'URL du Codex : rareté, famille, finition et plateforme multiples.
+    const userId = req.user!.id;
+    // Mêmes paramètres que l'URL du Codex : rareté, famille, édition et plateforme multiples.
     const f = decodeList('codex', new URL(req.url, 'http://local').searchParams);
+    const view = f.view ?? 'compact';
 
-    const filters: SQL[] = [eq(userCards.userId, req.user!.id)];
-    if (f.rarity) filters.push(inArray(cards.rarity, f.rarity));
+    // Rareté effective : celle du set de la saison pour un exemplaire de saison.
+    const rarityExpr = sql`coalesce(${seasonCards.rarity}, ${cards.rarity})`;
+    const filters: SQL[] = [eq(userCards.userId, userId)];
+    if (f.rarity) filters.push(sql`${rarityExpr} in ${f.rarity}`);
     if (f.family) filters.push(inArray(cards.family, f.family));
-    if (f.finish) filters.push(inArray(userCards.finish, f.finish));
+    if (f.finish) {
+      // Filtre « Finition / Édition » : seulement les exemplaires de ces éditions.
+      const parts = f.finish.map((e) =>
+        e === 'season'
+          ? sql`${userCards.seasonId} is not null`
+          : e === 'normal' || e === 'holo' || e === 'fullart' || e === 'arena'
+            ? sql`(${userCards.finish} = ${e} and ${userCards.seasonId} is null)`
+            : sql`false`,
+      );
+      filters.push(sql`(${sql.join(parts, sql` or `)})`);
+    }
     if (f.platform) {
       filters.push(sql`exists (select 1 from game_platforms gp join platforms p on p.id = gp.platform_id
         where gp.game_id = ${cards.gameId} and p.slug in ${f.platform})`);
     }
     if (f.dupes) filters.push(gt(userCards.quantity, 1));
     if (f.search) filters.push(nameMatches(games.name, f.search));
-    const where = and(...filters);
 
     const sort = f.sort ?? 'recent';
     const order = sortDir(sort, f.dir) === 'asc' ? asc : desc;
-    const rarityRankSql = sql`array_position(array['starter','bonus','combo','boss','final','hof'], ${cards.rarity})`;
+    const rarityRankSql = sql`array_position(array['starter','bonus','combo','boss','final','hof'], ${rarityExpr})`;
     const orderBy = {
       recent: [order(userCards.firstObtainedAt)],
       rarity: [order(rarityRankSql), asc(games.name)],
@@ -495,62 +514,140 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       copies: [order(userCards.quantity), asc(games.name)],
     }[sort];
 
-    const [rows, [total]] = await Promise.all([
-      db
-        .select({
-          copyId: userCards.id,
-          cardId: userCards.cardId,
-          finish: userCards.finish,
-          isBound: userCards.isBound,
-          eventName: events.name,
-          quantity: userCards.quantity,
-          seasonId: userCards.seasonId,
-          isFavorite: userCards.isFavorite,
-          firstObtainedAt: userCards.firstObtainedAt,
-        })
-        .from(userCards)
-        .innerJoin(cards, eq(cards.id, userCards.cardId))
-        .innerJoin(games, eq(games.id, cards.gameId))
-        .leftJoin(events, eq(events.id, userCards.eventId))
-        .where(where)
-        .orderBy(...orderBy, asc(userCards.cardId), asc(userCards.finish))
-        .limit(q.pageSize)
-        .offset((q.page - 1) * q.pageSize),
-      db
-        .select({ n: sql<number>`count(*)::int` })
-        .from(userCards)
-        .innerJoin(cards, eq(cards.id, userCards.cardId))
-        .innerJoin(games, eq(games.id, cards.gameId))
-        .where(where),
-    ]);
-    const views = await applyLooks(
-      db,
-      req.user!.id,
-      await loadCardViews(
-        db,
-        rows.map((r) => r.cardId),
-      ),
-    );
+    // Tous les exemplaires qui correspondent, dans l'ordre du tri : les éditions d'un jeu sont
+    // ensuite regroupées, et le jeu garde la place de son premier exemplaire.
+    const rows = await db
+      .select({
+        copyId: userCards.id,
+        cardId: userCards.cardId,
+        gameId: cards.gameId,
+        finish: userCards.finish,
+        isBound: userCards.isBound,
+        eventName: events.name,
+        quantity: userCards.quantity,
+        seasonId: userCards.seasonId,
+        isFavorite: userCards.isFavorite,
+        firstObtainedAt: userCards.firstObtainedAt,
+      })
+      .from(userCards)
+      .innerJoin(cards, eq(cards.id, userCards.cardId))
+      .innerJoin(games, eq(games.id, cards.gameId))
+      .leftJoin(events, eq(events.id, userCards.eventId))
+      .leftJoin(
+        seasonCards,
+        and(eq(seasonCards.seasonId, userCards.seasonId), eq(seasonCards.cardId, userCards.cardId)),
+      )
+      .where(and(...filters))
+      .orderBy(...orderBy, asc(userCards.cardId), asc(userCards.id));
 
-    const seasonVersions = await loadSeasonVersions(
-      db,
-      rows.filter((r) => r.seasonId).map((r) => r.cardId),
-    );
+    type Row = (typeof rows)[number];
+    const byCard = new Map<number, Row[]>();
+    for (const r of rows) {
+      const list = byCard.get(r.cardId);
+      if (list) list.push(r);
+      else byCard.set(r.cardId, [r]);
+    }
+    const cardIds = [...byCard.keys()];
+    const { rows: prefs } = await db.execute<{ game_id: number; preferred_copy_id: number }>(sql`
+      select game_id, preferred_copy_id from user_card_display where user_id = ${userId}
+    `);
+    const preferred = new Map(prefs.map((p) => [p.game_id, Number(p.preferred_copy_id)]));
+
+    // Une vignette par jeu (compact) ou par édition (complet).
+    const editionFilter = f.finish as CopyEdition[] | undefined;
+    type Tile = { cardId: number; group: EditionGroup; groups: EditionGroup[]; rows: Row[] };
+    const tiles: Tile[] = [];
+    for (const [cardId, list] of byCard) {
+      const groups = groupEditions(
+        list.map((r) => ({
+          copyId: r.copyId,
+          edition: copyEdition(r),
+          quantity: r.quantity,
+        })),
+      );
+      if (view === 'full') {
+        for (const group of groups) tiles.push({ cardId, group, groups, rows: list });
+      } else {
+        const group = displayedEdition(groups, preferred.get(list[0]!.gameId), editionFilter);
+        tiles.push({ cardId, group, groups, rows: list });
+      }
+    }
+    const pageTiles = tiles.slice((q.page - 1) * q.pageSize, q.page * q.pageSize);
+    const pageCardIds = [...new Set(pageTiles.map((t) => t.cardId))];
+    const views = await applyLooks(db, userId, await loadCardViews(db, pageCardIds));
+    const seasonVersions = await loadSeasonVersions(db, pageCardIds);
 
     return {
       page: q.page,
       pageSize: q.pageSize,
-      total: total!.n,
-      // Toute carte du classeur est découverte : son dos spécial peut s'afficher. Un exemplaire
-      // de saison a la rareté du set de sa saison (Édition Saison).
-      cards: rows.map(({ seasonId, ...r }) => {
-        const view = views.get(r.cardId)!;
-        const v = seasonId
-          ? seasonVersions.get(r.cardId)?.find((x) => x.seasonId === seasonId)
+      view,
+      // Compteur de collection : toujours par jeu, quel que soit le mode.
+      total: cardIds.length,
+      tiles: tiles.length,
+      // Toute carte du classeur est découverte : son dos spécial peut s'afficher. Une édition
+      // Saison a la rareté du set de sa saison (Édition Saison).
+      cards: pageTiles.map(({ cardId, group, groups, rows: list }) => {
+        const copy = list.find((r) => r.copyId === group.copyId)!;
+        const base = views.get(cardId)!;
+        const v = copy.seasonId
+          ? seasonVersions.get(cardId)?.find((x) => x.seasonId === copy.seasonId)
           : undefined;
-        return { ...(v ? withSeasonVersion(view, v) : view), ...r, discovered: true };
+        const gameId = copy.gameId;
+        return {
+          ...(v ? withSeasonVersion(base, v) : base),
+          copyId: copy.copyId,
+          cardId,
+          finish: copy.finish,
+          isBound: copy.isBound,
+          eventName: copy.eventName,
+          isFavorite: list.some((r) => r.isFavorite),
+          firstObtainedAt: copy.firstObtainedAt,
+          quantity: group.quantity,
+          edition: group.edition,
+          editions: groups.map((g) => ({
+            edition: g.edition,
+            copyId: g.copyId,
+            quantity: g.quantity,
+          })),
+          preferred: view === 'compact' && preferred.get(gameId) !== undefined,
+          discovered: true,
+        };
       }),
     };
+  });
+
+  /**
+   * Édition affichée en mode compact (flèches de la vignette), par jeu, sur tous les appareils.
+   * `copyId: null` revient à la meilleure édition possédée.
+   */
+  app.put('/collection/display/:gameId', { preHandler: requireUser }, async (req, reply) => {
+    const params = z.object({ gameId: z.coerce.number().int().positive() }).safeParse(req.params);
+    const body = z
+      .object({ copyId: z.number().int().positive().nullable() })
+      .strict()
+      .safeParse(req.body);
+    if (!params.success) return sendInvalid(reply, params.error);
+    if (!body.success) return sendInvalid(reply, body.error);
+    const userId = req.user!.id;
+    const { gameId } = params.data;
+    if (body.data.copyId === null) {
+      await db.execute(
+        sql`delete from user_card_display where user_id = ${userId} and game_id = ${gameId}`,
+      );
+      return { gameId, copyId: null };
+    }
+    // Exemplaire du joueur, d'une carte de ce jeu.
+    const { rows } = await db.execute(sql`
+      select 1 from user_cards uc join cards c on c.id = uc.card_id
+      where uc.id = ${body.data.copyId} and uc.user_id = ${userId} and c.game_id = ${gameId}
+    `);
+    if (!rows.length) return reply.code(404).send({ error: 'copy_not_found' });
+    await db.execute(sql`
+      insert into user_card_display (user_id, game_id, preferred_copy_id)
+      values (${userId}, ${gameId}, ${body.data.copyId})
+      on conflict (user_id, game_id) do update set preferred_copy_id = excluded.preferred_copy_id, updated_at = now()
+    `);
+    return { gameId, copyId: body.data.copyId };
   });
 
   /**

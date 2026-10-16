@@ -452,7 +452,7 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
         insert into user_cards (user_id, card_id, finish, is_bound, season_id)
         values (${id}, ${card}, 'normal', true, ${seasonId}), (${id}, ${card}, 'normal', false, null)
       `);
-      const codex = await app.inject({ url: '/collection', headers: { cookie } });
+      const codex = await app.inject({ url: '/collection?view=full', headers: { cookie } });
       const copies = codex.json().cards.filter((c: { cardId: number }) => c.cardId === card);
       expect(
         copies

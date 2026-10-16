@@ -205,4 +205,64 @@ describe.skipIf(!url)('Éditions des exemplaires (intégration)', () => {
     // Un jeu d'une autre carte n'est jamais au choix.
     expect((await look(3)).json()).toEqual({ error: 'edition_locked' });
   });
+
+  it('classeur : compact (une vignette par jeu) ou complet (une par édition), choix gardé', async () => {
+    const cookie = await register();
+    // Carte 3 en Normale (2 lignes : libre et liée), Holo et Full art.
+    const { rows: me } = await db.execute<{ id: number }>(sql`select id from users limit 1`);
+    const uid = me[0]!.id;
+    const { rows: copies } = await db.execute<{
+      id: number;
+      finish: string;
+      is_bound: boolean;
+    }>(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, quantity) values
+        (${uid}, 3, 'normal', false, 2), (${uid}, 3, 'normal', true, 1),
+        (${uid}, 3, 'holo', false, 1), (${uid}, 3, 'fullart', false, 1),
+        (${uid}, 4, 'normal', false, 1)
+      returning id, finish, is_bound
+    `);
+    const holo = Number(copies.find((c) => c.finish === 'holo')!.id);
+    const get = async (q: string) =>
+      (await app.inject({ url: `/collection?${q}`, headers: { cookie } })).json();
+
+    const compact = await get('sort=name&dir=asc');
+    expect(compact).toMatchObject({ view: 'compact', total: 2, tiles: 2 });
+    const c3 = compact.cards.find((c: { cardId: number }) => c.cardId === 3);
+    // Meilleure édition par défaut : Full art ; éditions dans l'ordre Normale → Holo → Full art.
+    expect(c3).toMatchObject({ edition: 'fullart', preferred: false });
+    expect(c3.editions.map((e: { edition: string }) => e.edition)).toEqual([
+      'normal',
+      'holo',
+      'fullart',
+    ]);
+    expect(c3.editions[0].quantity).toBe(3);
+
+    const full = await get('view=full&sort=name&dir=asc');
+    expect(full).toMatchObject({ view: 'full', total: 2, tiles: 4 });
+    expect(
+      full.cards.map((c: { cardId: number; edition: string }) => `${c.cardId}:${c.edition}`),
+    ).toEqual(['3:normal', '3:holo', '3:fullart', '4:normal']);
+
+    // Choix du joueur, gardé côté serveur ; puis retour à la meilleure.
+    const put = (copyId: number | null) =>
+      app.inject({
+        method: 'PUT',
+        url: `/collection/display/${c3.gameId}`,
+        headers: { cookie },
+        payload: { copyId },
+      });
+    expect((await put(holo)).statusCode).toBe(200);
+    const chosen = (await get('')).cards.find((c: { cardId: number }) => c.cardId === 3);
+    expect(chosen).toMatchObject({ edition: 'holo', preferred: true });
+    // Filtre d'édition : il force l'édition affichée.
+    const filtered = await get('finish=normal');
+    expect(filtered.cards.find((c: { cardId: number }) => c.cardId === 3).edition).toBe('normal');
+    expect((await put(null)).statusCode).toBe(200);
+    expect((await get('')).cards.find((c: { cardId: number }) => c.cardId === 3).edition).toBe(
+      'fullart',
+    );
+    // Un exemplaire qui n'est pas à ce joueur ou pas de ce jeu : refusé.
+    expect((await put(999_999)).statusCode).toBe(404);
+  });
 });

@@ -1446,15 +1446,15 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       });
       expect(recycle.statusCode).toBe(409);
 
-      // Filtre « Finition » du classeur, avec le nom de l'événement.
+      // Filtre « Finition / Édition » du classeur : une carte, une vignette Arène (les deux
+      // événements regroupés dans l'édition Arène), avec le nom d'un des événements.
       const arena = (
-        await app.inject({ url: '/collection?finish=arena', headers: { cookie } })
+        await app.inject({ url: '/collection?finish=arena&view=full', headers: { cookie } })
       ).json();
-      expect(arena.total).toBe(2);
-      expect(new Set(arena.cards.map((c: { copyId: number }) => c.copyId)).size).toBe(2);
-      expect(arena.cards.map((c: { eventName: string }) => c.eventName)).toEqual(
-        expect.arrayContaining(['Worlds 2026', 'League 2026']),
-      );
+      expect(arena.total).toBe(1);
+      expect(arena.cards).toHaveLength(1);
+      expect(arena.cards[0]).toMatchObject({ edition: 'arena', quantity: 4 });
+      expect(['Worlds 2026', 'League 2026']).toContain(arena.cards[0].eventName);
       const detail = (
         await app.inject({ url: `/cards/${card.cardId}`, headers: { cookie } })
       ).json();

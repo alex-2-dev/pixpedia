@@ -783,6 +783,25 @@ export const userEditionUnlocks = pgTable(
 );
 
 /**
+ * Édition affichée en mode compact du classeur, par jeu (choisie avec les flèches de la
+ * vignette). Pas de ligne = la meilleure édition possédée. Suivie sur tous les appareils.
+ */
+export const userCardDisplay = pgTable(
+  'user_card_display',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    gameId: integer('game_id').notNull(),
+    preferredCopyId: bigint('preferred_copy_id', { mode: 'number' })
+      .notNull()
+      .references(() => userCards.id, { onDelete: 'cascade' }),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gameId] })],
+);
+
+/**
  * Édition affichée par un joueur pour une carte (« Afficher comme ») : nom et jaquette de
  * l'édition partout chez lui. Apparence seulement : rareté, stats et sets restent ceux de la carte.
  * Pas de ligne = la carte d'origine.

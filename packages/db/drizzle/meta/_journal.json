@@ -239,6 +239,13 @@
       "when": 1792090027862,
       "tag": "0033_original_cover",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792135085580,
+      "tag": "0034_card_display",
+      "breakpoints": true
     }
   ]
 }

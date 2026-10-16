@@ -1,6 +1,6 @@
+import { CODEX_VIEWS, COPY_EDITIONS } from './editions-view';
 import { z } from 'zod';
 import { FAMILY_KEYS, RARITY_KEYS } from './constants';
-import { FINISHES } from './finishes';
 import { PLATFORM_WHITELIST } from './platforms';
 import { SET_TYPE_KEYS } from './progression';
 
@@ -29,12 +29,15 @@ export const LISTS = {
       dir: one(DIRS),
       rarity: many(RARITY_KEYS),
       family: many(FAMILY_KEYS),
-      finish: many(FINISHES),
+      /** Filtre « Finition / Édition » : Normale, Holo, Full art, Saison, Combat, Arène, VIP. */
+      finish: many(COPY_EDITIONS),
       platform: many(PLATFORM_SLUGS),
       dupes: flag,
       search: text,
+      /** Mode complet (une vignette par édition) ou compact (une par jeu, par défaut). */
+      view: one(CODEX_VIEWS),
     },
-    defaults: { sort: 'recent' },
+    defaults: { sort: 'recent', view: 'compact' },
   },
   sets: {
     fields: {
