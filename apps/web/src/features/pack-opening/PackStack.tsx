@@ -1,14 +1,41 @@
 import type { CSSProperties } from 'react';
-import { Logo } from '../../card/pixel';
+import { Logo, Px } from '../../card/pixel';
 import { SeasonPackArt } from '../../card/season';
 import type { SeasonSeal } from '../../card/types';
 
-/** Visuel d'un pack fermé (180 × 280), tel que dans la maquette ; pack de saison PRESS START. */
-export function PackArt({ label, season }: { label: string; season?: SeasonSeal | null }) {
+/**
+ * Visuel d'un pack fermé (180 × 280), tel que dans la maquette ; pack de saison (écran de la
+ * saison) ; pack de combat (rouge sang, épées croisées, §23.0 ter).
+ */
+export function PackArt({
+  label,
+  season,
+  combat,
+}: {
+  label: string;
+  season?: SeasonSeal | null;
+  combat?: boolean;
+}) {
   if (season) {
     return (
       <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center' }}>
         <SeasonPackArt season={season} width={178} />
+      </div>
+    );
+  }
+  if (combat) {
+    return (
+      <div className="op-pack-art op-pack-combat" data-pack="combat">
+        <div className="op-pack-stripe" style={{ top: 0 }} />
+        <div className="op-pack-stripe" style={{ bottom: 0 }} />
+        <div className="op-pack-shine" />
+        <Px name="swords" color="#FFD1C9" scale={5} />
+        <span className="wm" style={{ fontSize: 14, letterSpacing: 1 }}>
+          <b>PIX</b>PEDIA
+        </span>
+        <div style={{ fontFamily: 'Silkscreen, monospace', fontSize: 9, color: '#FFB0A3' }}>
+          PACK DE COMBAT
+        </div>
       </div>
     );
   }
@@ -40,10 +67,12 @@ export function PackStack({
   count,
   label,
   season,
+  combat,
 }: {
   count: number;
   label: string;
   season?: SeasonSeal | null;
+  combat?: boolean;
 }) {
   return (
     <>
@@ -58,7 +87,7 @@ export function PackStack({
               boxShadow: '0 18px 30px rgba(0,0,0,0.55)',
             }}
           >
-            <PackArt label={label} season={season} />
+            <PackArt label={label} season={season} combat={combat} />
           </div>
         </div>
       ))}

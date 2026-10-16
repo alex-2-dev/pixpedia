@@ -68,7 +68,12 @@ export function OpenPack() {
   const [source, setSource] = useState<RevealSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<OpenResult | null>(null);
-  const [pack, setPack] = useState<{ name: string; odds: SlotOdds[]; season?: SeasonSeal }>({
+  const [pack, setPack] = useState<{
+    name: string;
+    odds: SlotOdds[];
+    season?: SeasonSeal;
+    combat?: boolean;
+  }>({
     name: 'Pack',
     odds: CLASSIC_PACK_ODDS,
   });
@@ -76,7 +81,7 @@ export function OpenPack() {
   useEffect(() => {
     if (!packTypeId) return;
     api<PackType>(`/packs/${packTypeId}`).then(
-      (p) => setPack({ name: p.name, odds: p.odds, season: p.season }),
+      (p) => setPack({ name: p.name, odds: p.odds, season: p.season, combat: p.code === 'combat' }),
       () => {},
     );
   }, [packTypeId]);
@@ -167,6 +172,7 @@ export function OpenPack() {
       packCount={source ? source.slots[source.slots.length - 1]! : count}
       packName={pack.name}
       season={pack.season}
+      combat={pack.combat}
       source={source}
       error={error}
       reduced={reduced}

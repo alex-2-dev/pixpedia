@@ -17,6 +17,8 @@ export interface PackOpeningProps {
   packName: string;
   /** Pack de saison : visuel PRESS START. */
   season?: SeasonSeal | null;
+  /** Pack de combat : visuel rouge sang (§23.0 ter). */
+  combat?: boolean;
   /**
    * Cartes tirées par le serveur, cachées : chacune n'est demandée qu'au toucher qui la retourne.
    * `null` tant que l'ouverture n'a pas répondu (la déchirure peut commencer).
@@ -195,7 +197,12 @@ export function PackOpening(props: PackOpeningProps) {
             <button type="button" className="op-close" aria-label="Fermer" onClick={props.onClose}>
               ✕
             </button>
-            <PackStack count={packCount} label={label} season={props.season} />
+            <PackStack
+              count={packCount}
+              label={label}
+              season={props.season}
+              combat={props.combat}
+            />
             <div className="op-bottom op-under-pack">
               {props.error ? (
                 <p
@@ -221,7 +228,12 @@ export function PackOpening(props: PackOpeningProps) {
 
         {currentPhase === 'tearing' && (
           <>
-            <TearAnimation count={packCount} label={label} season={props.season} />
+            <TearAnimation
+              count={packCount}
+              label={label}
+              season={props.season}
+              combat={props.combat}
+            />
             {tearDone && !total && (
               <div className="op-bottom">
                 <p

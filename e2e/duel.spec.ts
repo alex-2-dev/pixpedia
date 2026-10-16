@@ -129,5 +129,11 @@ for (const vp of VIEWPORTS) {
     await expect(page.getByTestId('duel-end')).toContainText('Tutoriel terminé');
     await expect(page.getByTestId('duel-end')).toContainText('+1 pack de combat');
     await page.screenshot({ path: `captures/tutorial-end-${vp.name}.png` });
+    // Le pack gagné s'ouvre avec son visuel de combat (rouge sang, épées croisées).
+    await page.getByTestId('duel-end').getByRole('button', { name: 'Ouvrir' }).click();
+    await expect(page).toHaveURL(/\/ouverture/);
+    await expect(page.locator('[data-pack="combat"]').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `captures/combat-pack-${vp.name}.png` });
   });
 }
