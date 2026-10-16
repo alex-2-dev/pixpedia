@@ -2,6 +2,11 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Saisons de combat = saisons du jeu (décision d'Alexis)
+
+- Les saisons de combat ont **le même rythme et le même thème** que les saisons du jeu : pas de calendrier ni de thème propres au combat. Seules les cartes changent d'habit : elles portent la **bordure de combat** (Édition Combat).
+- Le classement de duel repart à chaque saison du jeu (`duel_ratings.season_key` = la saison en cours, déjà en place).
+
 ## 2026-10-16 — Lot 4 : duel (moteur, bots, simulation, duel jouable)
 
 - **Moteur** (4a) : règles du §23.0 en fonctions pures (`packages/shared/src/duel`), tous les chiffres dans `duel.rules`. La pose est obligatoire quand une carte est payable ; le temps écoulé pose la moins chère en défense. La fatigue tombe à l'ouverture du tour. Fin : plus de cartes, ou après 20 tours le plus de cartes restantes, puis le plus de PV.
