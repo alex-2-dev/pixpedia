@@ -23,6 +23,14 @@ import {
   touchDuel,
   validateDeck,
 } from '../services/duel';
+import {
+  acceptChallenge,
+  closeChallenge,
+  createChallenge,
+  listChallenges,
+  recentOpponents,
+  searchPlayers,
+} from '../services/duel-challenges';
 import { requireFlag } from './settings';
 
 const deckBody = z
@@ -41,7 +49,12 @@ const startBody = z
   .object({
     mode: z.enum(['bot', 'ranked', 'tutorial']),
     deckId: z.number().int().positive().optional(),
+    /** Niveau du bot d'entraînement. */
+    level: z.enum(['easy', 'normal', 'hard']).optional(),
   })
+  .strict();
+const challengeBody = z
+  .object({ username: z.string().min(1).max(40), deckId: z.number().int().positive() })
   .strict();
 const choiceBody = z
   .object({
@@ -237,7 +250,7 @@ export const duelRoutes: FastifyPluginAsync<{
         const d = await createDuel(
           db,
           settings,
-          { mode: 'bot', p0: userId, deckIds: [body.data.deckId, null] },
+          { mode: 'bot', p0: userId, deckIds: [body.data.deckId, null], bot: body.data.level },
           now(),
         );
         return reply.code(201).send({ duelId: d.id });
@@ -245,6 +258,64 @@ export const duelRoutes: FastifyPluginAsync<{
       const r = await joinRanked(db, settings, userId, body.data.deckId, now());
       if (r.duelId) notify(r.duelId);
       return reply.code(r.duelId ? 201 : 202).send(r);
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
+  /** Recherche de joueurs à défier (pseudo), et les derniers adversaires pour une revanche. */
+  app.get('/duel/players', { preHandler: guard }, async (req, reply) => {
+    const q = z.object({ q: z.string().max(40).default('') }).safeParse(req.query);
+    if (!q.success) return sendInvalid(reply, q.error);
+    return {
+      players: await searchPlayers(db, settings, req.user!.id, q.data.q, now()),
+      recent: await recentOpponents(db, req.user!.id),
+    };
+  });
+
+  app.get('/duel/challenges', { preHandler: guard }, async (req) =>
+    listChallenges(db, req.user!.id, now()),
+  );
+
+  app.post('/duel/challenges', { preHandler: guard }, async (req, reply) => {
+    const body = challengeBody.safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    try {
+      const c = await createChallenge(
+        db,
+        settings,
+        req.user!.id,
+        body.data.username,
+        body.data.deckId,
+        now(),
+      );
+      return reply.code(201).send(c);
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
+  app.post('/duel/challenges/:id/accept', { preHandler: guard }, async (req, reply) => {
+    const body = z.object({ deckId: z.number().int().positive() }).strict().safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    try {
+      return await acceptChallenge(
+        db,
+        settings,
+        req.user!.id,
+        Number((req.params as { id: string }).id),
+        body.data.deckId,
+        now(),
+      );
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
+  app.delete('/duel/challenges/:id', { preHandler: guard }, async (req, reply) => {
+    try {
+      await closeChallenge(db, req.user!.id, Number((req.params as { id: string }).id), now());
+      return reply.code(204).send();
     } catch (err) {
       return fail(reply, err);
     }

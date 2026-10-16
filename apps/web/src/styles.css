@@ -3922,3 +3922,97 @@ button.duel-tile:disabled {
 .detail-card > div + p.muted.small {
   padding-top: 10px;
 }
+
+/* ---------- Combat : trois façons de jouer (bot, classé, défi) ---------- */
+.combat-play {
+  display: grid;
+  gap: 8px;
+}
+.combat-play h2 {
+  margin: 0;
+}
+.combat-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.combat-level {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-height: 64px;
+  padding: 8px;
+  text-align: left;
+  background: var(--ink);
+  color: var(--parch);
+  border: 2px solid var(--shadow);
+  box-shadow: 3px 3px 0 var(--hard);
+  font: inherit;
+  cursor: pointer;
+}
+.combat-level:hover:not(:disabled) {
+  border-color: var(--rune);
+}
+.combat-level:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 479px) {
+  .combat-levels {
+    grid-template-columns: 1fr;
+  }
+}
+.combat-search {
+  display: grid;
+  gap: 8px;
+}
+.combat-search-field {
+  display: grid;
+  gap: 4px;
+}
+.combat-search-field input {
+  min-height: 44px;
+  padding: 6px 10px;
+  background: var(--ink);
+  color: var(--parch);
+  border: 2px solid var(--shadow);
+  font: inherit;
+}
+.combat-recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.combat-players,
+.combat-challenges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.combat-players li,
+.combat-challenges li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.combat-players li > strong {
+  flex: 1 1 120px;
+  overflow-wrap: anywhere;
+}
+.combat-incoming {
+  border-color: #ffd76a;
+  box-shadow:
+    4px 4px 0 var(--hard),
+    0 0 18px rgba(255, 215, 106, 0.25);
+}
+.combat-incoming h2 {
+  margin: 0 0 8px;
+}

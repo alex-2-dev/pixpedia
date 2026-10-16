@@ -78,7 +78,7 @@ for (const vp of VIEWPORTS) {
 
     // Entraînement contre un bot : pose, position, validation, résultat.
     const socket = page.waitForEvent('websocket');
-    await page.getByRole('button', { name: 'Entraînement' }).click();
+    await page.getByTestId('bot-normal').click();
     await expect(page).toHaveURL(/\/combat\/duel\/\d+/);
     // Temps réel : l'écran ouvre le WebSocket du duel.
     expect((await socket).url()).toMatch(/\/api\/duels\/\d+\/ws$/);
@@ -166,4 +166,88 @@ test('fiche : un Hall of Fame en Édition Combat se choisit dans « Exemplaire �
   // Repasser sur l'exemplaire normal retire l'effet.
   await select.selectOption({ label: (await select.locator('option').first().textContent())! });
   await expect(page.locator('.detail-card [data-overlay="combat"]')).toHaveCount(0);
+});
+
+test('défi : recherche d’un joueur, défi, acceptation, duel amical', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const aId = await player(page, baseURL!);
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  const page2 = await ctx.newPage();
+  const bId = await player(page2, baseURL!);
+  const bName = (await pool.query('select username from users where id = $1', [bId])).rows[0]
+    .username as string;
+  // Un deck réglementaire pour chacun, par l'API.
+  for (const [p, uid] of [
+    [page, aId],
+    [page2, bId],
+  ] as const) {
+    const { rows } = await pool.query(
+      'select card_id from user_cards where user_id = $1 order by card_id limit 8',
+      [uid],
+    );
+    const cards = rows.map((r, i) => ({ cardId: r.card_id as number, count: i < 7 ? 2 : 1 }));
+    const res = await p.request.post('/api/duel/decks', { data: { name: 'Deck défi', cards } });
+    expect(res.ok()).toBe(true);
+  }
+
+  // A : cherche B par son pseudo (sans casse) et le défie.
+  await page.goto('/combat');
+  const search = page.getByTestId('player-search');
+  await search.fill(bName.slice(0, 8).toUpperCase());
+  await expect(page.getByTestId('player-results')).toContainText(bName);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/combat-challenge-mobile.png', fullPage: true });
+  await page.getByTestId(`challenge-${bName}`).click();
+  await expect(page.getByTestId('challenges-outgoing')).toContainText(bName);
+
+  // B : voit le défi reçu et l'accepte.
+  await page2.goto('/combat');
+  const incoming = page2.getByTestId('challenges-incoming');
+  await expect(incoming).toBeVisible({ timeout: 15_000 });
+  await page2.screenshot({ path: 'captures/combat-incoming-mobile.png' });
+  await incoming.getByRole('button', { name: 'Accepter' }).click();
+  await expect(page2).toHaveURL(/\/combat\/duel\/\d+/);
+
+  // A : emmené dans le même duel dès que B a accepté.
+  await expect(page).toHaveURL(/\/combat\/duel\/\d+/, { timeout: 15_000 });
+  expect(page.url().split('/').pop()).toBe(page2.url().split('/').pop());
+  await expect(page.locator('.duel-mode')).toContainText('amical');
+  await ctx.close();
+});
+
+test('classé : après le placement, on attend un joueur sans bot imposé', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const uid = await player(page, baseURL!);
+  await pool.query(
+    `insert into duel_ratings (user_id, season_key, games) values ($1, 0, 5)
+     on conflict (user_id, season_key) do update set games = 5`,
+    [uid],
+  );
+  const { rows } = await pool.query(
+    'select card_id from user_cards where user_id = $1 order by card_id limit 8',
+    [uid],
+  );
+  const cards = rows.map((r, i) => ({ cardId: r.card_id as number, count: i < 7 ? 2 : 1 }));
+  expect((await page.request.post('/api/duel/decks', { data: { name: 'Deck', cards } })).ok()).toBe(
+    true,
+  );
+  await page.goto('/combat');
+  await expect(page.getByTestId('ranked-start')).toContainText('Chercher un adversaire');
+  await page.getByTestId('ranked-start').click();
+  const queue = page.getByTestId('queue');
+  await expect(queue).toContainText('Recherche d’un adversaire');
+  // Aucun bot ne prend le relais : toujours en recherche après quelques secondes.
+  await page.waitForTimeout(5000);
+  await expect(queue).toBeVisible();
+  await expect(page).toHaveURL(/\/combat$/);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByTestId('ranked-start')).toBeVisible();
 });

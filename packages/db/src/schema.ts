@@ -1534,7 +1534,7 @@ export const duels = pgTable(
   'duels',
   {
     id: bigserial('id', { mode: 'number' }).primaryKey(),
-    /** `bot` (entraînement ou placement), `ranked` (classé), `tutorial`. */
+    /** `bot` (entraînement ou placement), `ranked` (classé), `tutorial`, `friendly` (défi). */
     mode: text('mode').notNull(),
     status: text('status').notNull().default('active'),
     p0: integer('p0')
@@ -1560,7 +1560,7 @@ export const duels = pgTable(
     endedAt: timestamptz('ended_at'),
   },
   (t) => [
-    check('duels_mode_check', sql`${t.mode} in ('bot', 'ranked', 'tutorial')`),
+    check('duels_mode_check', sql`${t.mode} in ('bot', 'ranked', 'tutorial', 'friendly')`),
     check('duels_status_check', sql`${t.status} in ('active', 'over')`),
     index('duels_p0_idx').on(t.p0, t.createdAt.desc()),
     index('duels_p1_idx').on(t.p1, t.createdAt.desc()),
@@ -1601,5 +1601,40 @@ export const duelRatings = pgTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.seasonKey] }),
     index('duel_ratings_board_idx').on(t.seasonKey, t.rating.desc()),
+  ],
+);
+
+/**
+ * Défi entre deux joueurs (duel amical, sans classement ni récompense) : envoyé avec le deck du
+ * joueur qui défie, accepté avec celui du joueur défié. Expire au bout de quelques minutes.
+ */
+export const duelChallenges = pgTable(
+  'duel_challenges',
+  {
+    id: serial('id').primaryKey(),
+    fromUser: integer('from_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUser: integer('to_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    fromDeckId: integer('from_deck_id')
+      .notNull()
+      .references(() => decks.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('pending'),
+    duelId: bigint('duel_id', { mode: 'number' }).references(() => duels.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    expiresAt: timestamptz('expires_at').notNull(),
+  },
+  (t) => [
+    check(
+      'duel_challenges_status_check',
+      sql`${t.status} in ('pending', 'accepted', 'declined', 'cancelled', 'expired')`,
+    ),
+    check('duel_challenges_self_check', sql`${t.fromUser} <> ${t.toUser}`),
+    index('duel_challenges_to_idx').on(t.toUser, t.status),
+    index('duel_challenges_from_idx').on(t.fromUser, t.status),
   ],
 );

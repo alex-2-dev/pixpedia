@@ -40,7 +40,7 @@ export type DuelCardView = CardView & { discovered: boolean };
 /** Une partie vue par le joueur (`GET /duels/:id`). */
 export interface DuelGame {
   id: number;
-  mode: 'bot' | 'ranked' | 'tutorial';
+  mode: 'bot' | 'ranked' | 'tutorial' | 'friendly';
   side: 0 | 1;
   status: 'active' | 'over';
   opponent: string | null;
@@ -87,4 +87,32 @@ export interface DuelCollectionCard {
   cost: number;
   quantity: number;
   view: DuelCardView;
+}
+
+/** Joueur trouvé par la recherche de défi. */
+export interface DuelPlayer {
+  username: string;
+  rank: { key: string; label: string };
+  inDuel: boolean;
+}
+
+export interface DuelChallenge {
+  id: number;
+  from: string;
+  to: string;
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
+  duelId: number | null;
+  expiresAt: string;
+}
+
+export interface DuelChallenges {
+  incoming: DuelChallenge[];
+  outgoing: DuelChallenge[];
+}
+
+/** Réponse de la file du classé : un duel trouvé, ou l'état de la recherche. */
+export interface QueueState {
+  duelId: number | null;
+  searching?: number;
+  waitedSeconds?: number;
 }

@@ -23,6 +23,7 @@ import {
   rankOf,
   resolveTurn,
   seededRandom,
+  randomBot,
   smartBot,
   softResetRating,
   eloDelta,
@@ -40,7 +41,9 @@ import { seasonContext } from './season';
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
 export type DuelRow = typeof duels.$inferSelect;
-export type DuelMode = 'bot' | 'ranked' | 'tutorial';
+export type DuelMode = 'bot' | 'ranked' | 'tutorial' | 'friendly';
+/** Niveau du bot d'entraînement. */
+export type BotLevel = 'easy' | 'normal' | 'hard';
 
 /**
  * Duels (spec §23.0 à §23.4, lot 4b, `FEATURE_DUEL`). Le serveur est seul juge : l'état du moteur,
@@ -174,7 +177,13 @@ function deadline(rules: DuelRules, now: Date, afterResult: boolean): Date {
 export async function createDuel(
   db: Db,
   settings: Settings,
-  opts: { mode: DuelMode; p0: number; p1?: number | null; deckIds: [number | null, number | null] },
+  opts: {
+    mode: DuelMode;
+    p0: number;
+    p1?: number | null;
+    deckIds: [number | null, number | null];
+    bot?: BotLevel;
+  },
   now: Date,
 ): Promise<DuelRow> {
   const eco = await settings.economy(null);
@@ -210,7 +219,7 @@ export async function createDuel(
       mode: opts.mode,
       p0: opts.p0,
       p1: opts.p1 ?? null,
-      bot: opts.p1 ? null : opts.mode === 'tutorial' ? 'tutorial' : 'smart',
+      bot: opts.p1 ? null : opts.mode === 'tutorial' ? 'tutorial' : (opts.bot ?? 'normal'),
       decks: deckList,
       state,
       turnDeadline: opts.mode === 'tutorial' ? null : deadline(rules, now, false),
@@ -230,8 +239,11 @@ interface Waiting {
   deckId: number;
   since: number;
   rating: number;
+  /** Dernière relance de la recherche : au-delà de 10 s, la page est fermée. */
+  lastSeen: number;
 }
 const queue = new Map<number, Waiting>();
+const ALIVE_MS = 10_000;
 /** Duel trouvé pour un joueur qui attendait (lu par `GET /duels/queue`). */
 const matched = new Map<number, number>();
 
@@ -285,8 +297,9 @@ export async function ratingOf(db: Exec, settings: Settings, userId: number, now
 }
 
 /**
- * Entrée dans la file du classé. Pendant le placement (5 premiers classés) et si personne n'est
- * disponible après `waitSeconds`, l'adversaire est un bot (§23.0, §23.3).
+ * Entrée dans la file du classé. Pendant le placement (5 premiers classés de la carrière), un
+ * bot ; ensuite, un vrai joueur de cotation proche, sans bot imposé : si personne n'est là, le
+ * joueur choisit d'attendre ou de s'entraîner contre un bot (§23.0, décision du 16/10).
  */
 export async function joinRanked(
   db: Db,
@@ -294,8 +307,7 @@ export async function joinRanked(
   userId: number,
   deckId: number,
   now: Date,
-  waitSeconds = 20,
-): Promise<{ duelId: number | null }> {
+): Promise<{ duelId: number | null; searching?: number; waitedSeconds?: number }> {
   const eco = await settings.economy(null);
   const existing = matched.get(userId);
   if (existing) {
@@ -315,6 +327,7 @@ export async function joinRanked(
     return { duelId: d.id };
   }
   // Adversaire le plus proche en cotation, déjà dans la file.
+  for (const w of queue.values()) if (now.getTime() - w.lastSeen > ALIVE_MS) queue.delete(w.userId);
   const others = [...queue.values()]
     .filter((w) => w.userId !== userId)
     .sort((a, b) => Math.abs(a.rating - me.rating) - Math.abs(b.rating - me.rating));
@@ -331,19 +344,20 @@ export async function joinRanked(
     matched.set(opponent.userId, d.id);
     return { duelId: d.id };
   }
+  // Pas d'adversaire : on attend (le joueur peut jouer contre un bot en attendant, à part).
   const waiting = queue.get(userId);
-  if (waiting && now.getTime() - waiting.since >= waitSeconds * 1000) {
-    queue.delete(userId);
-    const d = await createDuel(
-      db,
-      settings,
-      { mode: 'ranked', p0: userId, deckIds: [deckId, null] },
-      now,
-    );
-    return { duelId: d.id };
-  }
-  if (!waiting) queue.set(userId, { userId, deckId, since: now.getTime(), rating: me.rating });
-  return { duelId: null };
+  queue.set(userId, {
+    userId,
+    deckId,
+    since: waiting?.since ?? now.getTime(),
+    rating: me.rating,
+    lastSeen: now.getTime(),
+  });
+  return {
+    duelId: null,
+    searching: queue.size,
+    waitedSeconds: Math.floor((now.getTime() - (waiting?.since ?? now.getTime())) / 1000),
+  };
 }
 
 export function leaveQueue(userId: number): void {
@@ -373,7 +387,12 @@ function botChoice(duel: DuelRow, state: DuelState, rules: DuelRules): DuelChoic
   if (duel.bot === 'tutorial') {
     return TUTORIAL_BOT_CHOICES[state.turn - 1] ?? { position: 'defense' };
   }
-  return smartBot(0.15)(state, 1, rules, seededRandom(Number(duel.id) * 1000 + state.turn));
+  const rng = seededRandom(Number(duel.id) * 1000 + state.turn);
+  // Facile : un coup sur deux au hasard ; Difficile : presque jamais de bluff raté.
+  if (duel.bot === 'easy') {
+    return rng() < 0.5 ? randomBot(state, 1, rules, rng) : smartBot(0.3)(state, 1, rules, rng);
+  }
+  return smartBot(duel.bot === 'hard' ? 0.03 : 0.15)(state, 1, rules, rng);
 }
 
 /**

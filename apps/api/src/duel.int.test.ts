@@ -305,6 +305,101 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     expect(hub).toMatchObject({ rating: 1200, placementLeft: 0, games: 0 });
   });
 
+  it('défi entre joueurs : recherche, défi, acceptation, duel amical sans classement', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    const da = await deckOf(a.cookie);
+    const db_ = await deckOf(b.cookie);
+    // Recherche par pseudo (sans casse) ; on ne se trouve pas soi-même.
+    const foundRes = await call(a.cookie, 'GET', '/duel/players?q=bru');
+    const found = foundRes.json();
+    expect(found.players.map((p: { username: string }) => p.username)).toEqual(['Bruno']);
+    expect((await call(a.cookie, 'GET', '/duel/players?q=ali')).json().players).toEqual([]);
+    // Défi ; un second défi entre les mêmes joueurs est refusé tant que le premier attend.
+    const sent = await call(a.cookie, 'POST', '/duel/challenges', {
+      username: 'bruno',
+      deckId: da,
+    });
+    expect(sent.statusCode).toBe(201);
+    expect(
+      (await call(b.cookie, 'POST', '/duel/challenges', { username: 'Alice', deckId: db_ })).json()
+        .error,
+    ).toBe('challenge_pending');
+    const inbox = (await call(b.cookie, 'GET', '/duel/challenges')).json();
+    expect(inbox.incoming).toMatchObject([{ from: 'Alice', status: 'pending' }]);
+    // Bruno accepte avec son deck : duel amical, Alice le retrouve dans ses défis envoyés.
+    const accepted = await call(
+      b.cookie,
+      'POST',
+      `/duel/challenges/${inbox.incoming[0].id}/accept`,
+      { deckId: db_ },
+    );
+    expect(accepted.statusCode).toBe(200);
+    const duelId = accepted.json().duelId;
+    const out = (await call(a.cookie, 'GET', '/duel/challenges')).json();
+    expect(out.outgoing[0]).toMatchObject({ status: 'accepted', duelId });
+    const v = (await call(a.cookie, 'GET', `/duels/${duelId}`)).json();
+    expect(v).toMatchObject({ mode: 'friendly', opponent: 'Bruno' });
+    // Fin par abandon : ni cotation ni pack.
+    await call(b.cookie, 'POST', `/duels/${duelId}/forfeit`);
+    expect((await call(a.cookie, 'GET', '/duel')).json()).toMatchObject({
+      games: 0,
+      combatPacks: 0,
+    });
+    // Revanche : Bruno apparaît dans les derniers adversaires.
+    expect((await call(a.cookie, 'GET', '/duel/players?q=')).json().recent).toEqual(['Bruno']);
+  });
+
+  it('défi : refus, annulation, expiration au bout de 5 minutes', async () => {
+    const a = await player('Alice');
+    await player('Bruno');
+    const b2 = await player('Chloe');
+    const da = await deckOf(a.cookie);
+    const toBruno = (
+      await call(a.cookie, 'POST', '/duel/challenges', { username: 'Bruno', deckId: da })
+    ).json();
+    expect((await call(a.cookie, 'DELETE', `/duel/challenges/${toBruno.id}`)).statusCode).toBe(204);
+    const toChloe = (
+      await call(a.cookie, 'POST', '/duel/challenges', { username: 'Chloe', deckId: da })
+    ).json();
+    expect((await call(b2.cookie, 'DELETE', `/duel/challenges/${toChloe.id}`)).statusCode).toBe(
+      204,
+    );
+    const again = (
+      await call(a.cookie, 'POST', '/duel/challenges', { username: 'Chloe', deckId: da })
+    ).json();
+    now = new Date(now.getTime() + 6 * 60_000);
+    expect((await call(b2.cookie, 'GET', '/duel/challenges')).json().incoming).toEqual([]);
+    const late = await call(b2.cookie, 'POST', `/duel/challenges/${again.id}/accept`, {
+      deckId: da,
+    });
+    expect(late.json().error).toBe('challenge_expired');
+  });
+
+  it('classé après le placement : pas de bot imposé, on attend un vrai joueur', async () => {
+    const a = await player('Alice');
+    await db.execute(
+      sql`insert into duel_ratings (user_id, season_key, games) values (${a.id}, 0, 5)`,
+    );
+    const da = await deckOf(a.cookie);
+    expect(
+      (await call(a.cookie, 'POST', '/duels', { mode: 'ranked', deckId: da })).statusCode,
+    ).toBe(202);
+    // La page relance la recherche régulièrement : une minute d'attente, sans bot imposé.
+    let q = { duelId: 0 as number | null, searching: 0, waitedSeconds: 0 };
+    for (let i = 0; i < 12; i++) {
+      now = new Date(now.getTime() + 5000);
+      q = (await call(a.cookie, 'GET', `/duels/queue?deckId=${da}`)).json();
+    }
+    expect(q).toMatchObject({ duelId: null, searching: 1 });
+    expect(q.waitedSeconds).toBeGreaterThanOrEqual(60);
+    // Entraînement contre un bot difficile, à côté.
+    await call(a.cookie, 'DELETE', '/duels/queue');
+    const t = await call(a.cookie, 'POST', '/duels', { mode: 'bot', deckId: da, level: 'hard' });
+    expect(t.statusCode).toBe(201);
+    expect((await call(a.cookie, 'GET', `/duels/${t.json().duelId}`)).json().bot).toBe('hard');
+  });
+
   it('tutoriel : scénario imposé, un pack de combat la première fois seulement', async () => {
     const a = await player('Alice', false);
     const finish = async () => {

@@ -2,6 +2,13 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-17 — Combat : trois façons de jouer (demande d'Alexis)
+
+- **Contre un bot** : entraînement en 3 niveaux (Facile : un coup sur deux au hasard ; Normal : joueur moyen ; Difficile : presque pas de bluff). Ni classement ni pack.
+- **Duel classé contre un joueur** : file d'attente (adversaire de cote la plus proche, joueur retiré de la file s'il ferme la page, nombre de joueurs en recherche affiché). **Plus de bot imposé après 20 s** : le joueur attend ou choisit de s'entraîner contre un bot. Le placement (5 premiers classés de la carrière) reste contre des bots.
+- **Défier un joueur** : duel amical (mode `friendly`, sans classement ni pack : rien à gagner à s'arranger entre amis). Recherche par pseudo (sans accents ni casse) avec le rang, derniers adversaires pour une revanche, défi reçu à accepter ou refuser avec son propre deck, expiration à 5 minutes, un seul défi en attente entre deux joueurs. Table `duel_challenges` (migration 0038).
+- **Reste** : prévenir en temps réel d'un défi reçu (aujourd'hui relu toutes les 5 s sur l'écran Combat, pas de notification hors de cet écran ; viendra avec les amis du lot 5), matchmaking multi-instances (file en mémoire).
+
 ## 2026-10-16 — Propositions validées d'un bloc (« me va sur tes propositions »)
 
 - **Duel** : fatigue au tour 6 et limite à 24 tours (la moitié des duels se gagnent en vidant le deck adverse). Le tutoriel a ses règles figées (`TUTORIAL_RULES`) et enseigne la fatigue au tour 6.

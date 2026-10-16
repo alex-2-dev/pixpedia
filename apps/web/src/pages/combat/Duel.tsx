@@ -318,7 +318,13 @@ export function Duel() {
     <section className="duel" data-testid="duel">
       <header className="duel-bar">
         <span className="px-label duel-mode">
-          {tutorial ? 'Tutoriel' : game.mode === 'ranked' ? 'Duel classé' : 'Entraînement'}
+          {tutorial
+            ? 'Tutoriel'
+            : game.mode === 'ranked'
+              ? 'Duel classé'
+              : game.mode === 'friendly'
+                ? 'Duel amical'
+                : 'Entraînement'}
           <span className="duel-turn">Tour {view.turn}</span>
         </span>
         <span className="duel-bar-actions">

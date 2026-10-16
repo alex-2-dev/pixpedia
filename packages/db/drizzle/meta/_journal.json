@@ -267,6 +267,13 @@
       "when": 1792169781132,
       "tag": "0037_duel",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792181537733,
+      "tag": "0038_duel_challenges",
+      "breakpoints": true
     }
   ]
 }
