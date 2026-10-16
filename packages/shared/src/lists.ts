@@ -57,8 +57,10 @@ export const LISTS = {
       rarity: many(RARITY_KEYS),
       show: one(['all', 'owned', 'missing']),
       q: text,
+      /** Cartes possédées : compact (une vignette par jeu) ou complet (une par édition). */
+      view: one(CODEX_VIEWS),
     },
-    defaults: { sort: 'number', show: 'all' },
+    defaults: { sort: 'number', show: 'all', view: 'compact' },
   },
   shop: {
     fields: { q: text, missing: flag },

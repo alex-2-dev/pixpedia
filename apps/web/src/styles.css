@@ -2182,3 +2182,122 @@ button.season-craft:disabled {
   font-size: 9px;
   color: #39ff6a;
 }
+
+/* Classeur : interrupteur Complet / Compact et vignettes d'éditions. */
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.edition-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  touch-action: pan-y;
+}
+.edition-fade--0 {
+  animation: edition-fade-a 0.15s ease-out;
+}
+.edition-fade--1 {
+  animation: edition-fade-b 0.15s ease-out;
+}
+@keyframes edition-fade-a {
+  from {
+    opacity: 0.35;
+  }
+}
+@keyframes edition-fade-b {
+  from {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edition-fade {
+    animation: none;
+  }
+}
+.edition-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.edition-arrow {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--shade);
+  border-radius: 6px;
+  background: var(--stone);
+  color: var(--parch);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.edition-arrow:focus-visible,
+.edition-dot:focus-visible {
+  outline: 2px solid var(--rune);
+  outline-offset: 2px;
+}
+.edition-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+.edition-dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--shade);
+}
+.edition-dot[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--parch);
+}
+.edition-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--ash);
+}
+.edition-count {
+  color: var(--rune);
+}
+.edition-meta .qty {
+  position: static;
+}
+.edition-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--shade);
+  border-radius: 3px;
+  color: var(--parch);
+}
+.edition-badge--holo {
+  border-color: #bff8ff;
+  color: #bff8ff;
+}
+.edition-badge--fullart {
+  border-color: var(--parch);
+}
+.edition-badge--season {
+  border-color: #39ff6a;
+  color: #39ff6a;
+}
+.edition-badge--arena {
+  border-color: #ff4fb0;
+  color: #ff4fb0;
+}
+.edition-badge--combat {
+  border-color: #e2423f;
+  color: #e2423f;
+}
+.edition-badge--vip {
+  border-color: #e8c060;
+  color: #e8c060;
+}
+.edition-reset {
+  font-size: 12px;
+}

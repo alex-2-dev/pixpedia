@@ -15,6 +15,7 @@ import { sendInvalid } from '../errors';
 import { nameMatches } from '../games';
 import { economyRules } from '../services/economy';
 import { trackMissionsNow } from '../services/missions';
+import { loadOwnedEditions } from '../services/owned-editions';
 
 const setParams = z.object({ type: z.enum(SET_TYPE_KEYS), key: z.string().min(1).max(200) });
 
@@ -210,6 +211,11 @@ export const setsRoutes: FastifyPluginAsync<{
       ),
     );
 
+    const owned = await loadOwnedEditions(
+      db,
+      userId,
+      rows.filter((r) => r.owned).map((r) => r.card_id),
+    );
     return {
       type,
       key,
@@ -219,7 +225,23 @@ export const setsRoutes: FastifyPluginAsync<{
       page: q.page,
       pageSize: q.pageSize,
       matching: rows[0]?.matching ?? 0,
-      cards: rows.map((r) => ({ ...views.get(r.card_id)!, owned: r.owned, discovered: r.owned })),
+      // Cartes possédées : leurs éditions, pour les modes compact et complet (comme le classeur).
+      cards: rows.map((r) => {
+        const own = owned.get(r.card_id);
+        return {
+          ...views.get(r.card_id)!,
+          owned: r.owned,
+          discovered: r.owned,
+          ...(own
+            ? {
+                gameId: own.gameId,
+                editions: own.editions,
+                copyId: own.displayedCopyId,
+                preferred: own.preferred,
+              }
+            : {}),
+        };
+      }),
     };
   });
 };

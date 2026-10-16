@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { RARITIES, RARITY_KEYS, SET_TYPES, encodeList } from '@pixpedia/shared';
-import { api, errorMessage, type SetDetail as Detail } from '../api';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { EDITION_LABELS, RARITIES, RARITY_KEYS, SET_TYPES, encodeList } from '@pixpedia/shared';
+import { api, errorMessage, type OwnedCard, type SetDetail as Detail } from '../api';
+import { Card } from '../card/Card';
 import { CardLink } from '../components/CardLink';
+import {
+  EditionCard,
+  cardHref,
+  editionCardData,
+  useEditionPicker,
+} from '../components/EditionCard';
+import { ViewSwitch } from '../components/ViewSwitch';
 import { Silhouette } from '../card/Silhouette';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { Progress } from '../components/Progress';
@@ -35,6 +43,9 @@ export function SetDetail() {
   const width = useCardWidth(160, 2);
   const list = useListState('setDetail');
   const { state, value, update, ready } = list;
+  const navigate = useNavigate();
+  const view = value('view');
+  const pick = useEditionPicker();
   const [page, setPage] = useState(1);
   const pages = usePagesMemory();
   const pageTarget = pages.target;
@@ -97,6 +108,10 @@ export function SetDetail() {
           onChange={(q) => update({ q: q || undefined })}
         />
         <SortField options={SORTS} sort={value('sort')} dir={state.dir} onChange={update} />
+        <ViewSwitch
+          view={view}
+          onChange={(v) => update({ view: v === 'compact' ? undefined : v })}
+        />
       </div>
       <div className="filters-chips">
         <div className="segmented" role="group" aria-label="Cartes affichées">
@@ -133,11 +148,44 @@ export function SetDetail() {
         aria-busy={loading}
         style={{ ['--card-w' as string]: `${width}px` }}
       >
-        {cards.map((c) => (
-          <li key={c.cardId} className="card-cell">
-            {c.owned ? <CardLink view={c} width={width} /> : <Silhouette card={c} width={width} />}
-          </li>
-        ))}
+        {cards.flatMap((c) => {
+          if (!c.owned || !c.editions?.length) {
+            return [
+              <li key={c.cardId} className="card-cell">
+                {c.owned ? (
+                  <CardLink view={c} width={width} />
+                ) : (
+                  <Silhouette card={c} width={width} />
+                )}
+              </li>,
+            ];
+          }
+          const tile = c as unknown as OwnedCard;
+          if (view === 'compact') {
+            return [
+              <li key={c.cardId} className="card-cell">
+                <EditionCard tile={tile} width={width} onPick={pick} />
+              </li>,
+            ];
+          }
+          // Mode complet : une vignette par édition possédée, collées dans l'ordre fixe.
+          return c.editions.map((e) => (
+            <li key={`${c.cardId}-${e.edition}`} className="card-cell" data-edition={e.edition}>
+              <Card
+                data={editionCardData(tile, e)}
+                width={width}
+                specialBack
+                onActivate={() => navigate(cardHref(c.cardId, e))}
+              />
+              <div className="edition-meta px-label">
+                <span className={`edition-badge edition-badge--${e.edition}`}>
+                  {EDITION_LABELS[e.edition]}
+                </span>
+                {e.quantity > 1 && <span className="qty">×{e.quantity}</span>}
+              </div>
+            </li>
+          ));
+        })}
       </ul>
       {cards.length === 0 && !loading && (
         <p className="muted center">

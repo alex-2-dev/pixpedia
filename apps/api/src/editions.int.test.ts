@@ -230,7 +230,7 @@ describe.skipIf(!url)('Éditions des exemplaires (intégration)', () => {
     expect(compact).toMatchObject({ view: 'compact', total: 2, tiles: 2 });
     const c3 = compact.cards.find((c: { cardId: number }) => c.cardId === 3);
     // Meilleure édition par défaut : Full art ; éditions dans l'ordre Normale → Holo → Full art.
-    expect(c3).toMatchObject({ edition: 'fullart', preferred: false });
+    expect(c3).toMatchObject({ copyEdition: 'fullart', preferred: false });
     expect(c3.editions.map((e: { edition: string }) => e.edition)).toEqual([
       'normal',
       'holo',
@@ -241,7 +241,9 @@ describe.skipIf(!url)('Éditions des exemplaires (intégration)', () => {
     const full = await get('view=full&sort=name&dir=asc');
     expect(full).toMatchObject({ view: 'full', total: 2, tiles: 4 });
     expect(
-      full.cards.map((c: { cardId: number; edition: string }) => `${c.cardId}:${c.edition}`),
+      full.cards.map(
+        (c: { cardId: number; copyEdition: string }) => `${c.cardId}:${c.copyEdition}`,
+      ),
     ).toEqual(['3:normal', '3:holo', '3:fullart', '4:normal']);
 
     // Choix du joueur, gardé côté serveur ; puis retour à la meilleure.
@@ -254,12 +256,14 @@ describe.skipIf(!url)('Éditions des exemplaires (intégration)', () => {
       });
     expect((await put(holo)).statusCode).toBe(200);
     const chosen = (await get('')).cards.find((c: { cardId: number }) => c.cardId === 3);
-    expect(chosen).toMatchObject({ edition: 'holo', preferred: true });
+    expect(chosen).toMatchObject({ copyEdition: 'holo', preferred: true });
     // Filtre d'édition : il force l'édition affichée.
     const filtered = await get('finish=normal');
-    expect(filtered.cards.find((c: { cardId: number }) => c.cardId === 3).edition).toBe('normal');
+    expect(filtered.cards.find((c: { cardId: number }) => c.cardId === 3).copyEdition).toBe(
+      'normal',
+    );
     expect((await put(null)).statusCode).toBe(200);
-    expect((await get('')).cards.find((c: { cardId: number }) => c.cardId === 3).edition).toBe(
+    expect((await get('')).cards.find((c: { cardId: number }) => c.cardId === 3).copyEdition).toBe(
       'fullart',
     );
     // Un exemplaire qui n'est pas à ce joueur ou pas de ce jeu : refusé.

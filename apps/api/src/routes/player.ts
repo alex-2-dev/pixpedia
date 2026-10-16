@@ -603,12 +603,25 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           isFavorite: list.some((r) => r.isFavorite),
           firstObtainedAt: copy.firstObtainedAt,
           quantity: group.quantity,
-          edition: group.edition,
-          editions: groups.map((g) => ({
-            edition: g.edition,
-            copyId: g.copyId,
-            quantity: g.quantity,
-          })),
+          copyEdition: group.edition,
+          // Présentation de chaque édition possédée : la vignette change d'édition sur place.
+          editions: groups.map((g) => {
+            const c = list.find((r) => r.copyId === g.copyId)!;
+            const sv = c.seasonId
+              ? seasonVersions.get(cardId)?.find((x) => x.seasonId === c.seasonId)
+              : undefined;
+            return {
+              edition: g.edition,
+              copyId: g.copyId,
+              quantity: g.quantity,
+              finish: c.finish,
+              isBound: c.isBound,
+              eventName: c.eventName,
+              rarity: sv ? sv.rarity : base.rarity,
+              season: sv ? { code: sv.code, number: sv.number, cards: sv.cards } : null,
+            };
+          }),
+          gameId,
           preferred: view === 'compact' && preferred.get(gameId) !== undefined,
           discovered: true,
         };

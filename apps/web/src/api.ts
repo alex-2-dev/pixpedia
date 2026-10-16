@@ -3,6 +3,7 @@ import type {
   EditionView,
   Preferences,
   Finish,
+  CopyEdition,
   Rarity,
   SeasonSeal,
   SetType,
@@ -191,12 +192,35 @@ export type OwnedCard = CardView & {
   firstObtainedAt: string;
   /** Toujours vrai dans le classeur. */
   discovered: boolean;
+  /** Édition de la vignette (affichée en compact, la sienne en complet). */
+  copyEdition: CopyEdition;
+  /** Éditions possédées de la carte, dans l'ordre Normale → … → VIP. */
+  editions: OwnedEdition[];
+  /** Mode compact : édition choisie par le joueur (sinon, la meilleure). */
+  preferred: boolean;
+  gameId: number;
 };
+
+/** Une édition possédée et ce qu'il faut pour l'afficher sur place (flèches ‹ ›). */
+export interface OwnedEdition {
+  edition: CopyEdition;
+  copyId: number;
+  quantity: number;
+  finish: string;
+  isBound: boolean;
+  eventName: string | null;
+  rarity: Rarity;
+  season: SeasonSeal | null;
+}
 
 export interface CollectionPage {
   page: number;
   pageSize: number;
+  view: 'compact' | 'full';
+  /** Jeux (le compteur de collection). */
   total: number;
+  /** Vignettes (pagination). */
+  tiles: number;
   cards: OwnedCard[];
 }
 
@@ -271,7 +295,15 @@ export interface SetDetail {
   page: number;
   pageSize: number;
   matching: number;
-  cards: (CardView & { owned: boolean; discovered: boolean })[];
+  /** Cartes possédées : leurs éditions (modes compact et complet). */
+  cards: (CardView & {
+    owned: boolean;
+    discovered: boolean;
+    gameId?: number;
+    copyId?: number;
+    editions?: OwnedEdition[];
+    preferred?: boolean;
+  })[];
 }
 
 export interface RecycleResult {

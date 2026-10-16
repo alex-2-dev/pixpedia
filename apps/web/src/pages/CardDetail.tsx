@@ -126,7 +126,7 @@ export function CardDetail() {
 
   useEffect(() => {
     let cancelled = false;
-    api<Detail>(`/cards/${id}?version=${cardVersion}`).then(
+    api<Detail>(`/cards/${id}${cardVersion === 'classic' ? '' : `?version=${cardVersion}`}`).then(
       (c) => !cancelled && setCard(c),
       (err) => !cancelled && setError(errorMessage(err)),
     );

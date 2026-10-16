@@ -1453,7 +1453,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       ).json();
       expect(arena.total).toBe(1);
       expect(arena.cards).toHaveLength(1);
-      expect(arena.cards[0]).toMatchObject({ edition: 'arena', quantity: 4 });
+      expect(arena.cards[0]).toMatchObject({ copyEdition: 'arena', quantity: 4 });
       expect(['Worlds 2026', 'League 2026']).toContain(arena.cards[0].eventName);
       const detail = (
         await app.inject({ url: `/cards/${card.cardId}`, headers: { cookie } })

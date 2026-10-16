@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  FINISHES,
+  COPY_EDITIONS,
+  EDITION_LABELS,
   FAMILY_KEYS,
   FAMILY_LABELS,
   RARITIES,
@@ -9,7 +10,6 @@ import {
   PLATFORM_WHITELIST,
   RARITY_KEYS,
   encodeList,
-  type Finish,
 } from '@pixpedia/shared';
 import {
   api,
@@ -19,6 +19,8 @@ import {
   type OwnedCard,
 } from '../api';
 import { CardLink } from '../components/CardLink';
+import { EditionCard, editionsTooltip, useEditionPicker } from '../components/EditionCard';
+import { ViewSwitch } from '../components/ViewSwitch';
 import { shardsLabel } from '../components/CopyActions';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { useListState } from '../useListState';
@@ -48,13 +50,6 @@ function DuplicatesSummary() {
   );
 }
 
-const FINISH_LABEL: Record<Finish, string> = {
-  normal: 'Normale',
-  holo: 'Holo',
-  fullart: 'Full art',
-  arena: 'Édition Arène',
-};
-
 const SORTS = [
   ['recent', 'Plus récentes'],
   ['rarity', 'Rareté'],
@@ -75,6 +70,7 @@ export function Collection() {
   const width = useCardWidth(180, 2);
   const [cards, setCards] = useState<OwnedCard[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  const [tiles, setTiles] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const pages = usePagesMemory();
   const pageTarget = pages.target;
@@ -100,14 +96,19 @@ export function Collection() {
         if (ctrl.signal.aborted) return;
         setCards((prev) => (r.page === 1 ? r.cards : [...prev, ...r.cards]));
         // Retour arrière : on recharge les pages qui étaient affichées.
-        if (r.page < pageTarget && r.page * PAGE_SIZE < r.total) setPage(r.page + 1);
+        if (r.page < pageTarget && r.page * PAGE_SIZE < r.tiles) setPage(r.page + 1);
         setTotal(r.total);
+        setTiles(r.tiles);
         setError(null);
       })
       .catch((err) => !ctrl.signal.aborted && setError(errorMessage(err)))
       .finally(() => !ctrl.signal.aborted && setLoadedQuery(currentQuery));
     return () => ctrl.abort();
   }, [currentQuery, ready, pageTarget]);
+
+  const view = value('view');
+  // Choix d'édition (mode compact) : enregistré par jeu, côté serveur.
+  const pick = useEditionPicker();
 
   const filtered = Boolean(
     state.rarity || state.family || state.finish || state.platform || state.dupes || state.search,
@@ -133,6 +134,10 @@ export function Collection() {
           sort={value('sort')}
           dir={state.dir}
           onChange={(patch) => update(patch)}
+        />
+        <ViewSwitch
+          view={view}
+          onChange={(v) => update({ view: v === 'compact' ? undefined : v })}
         />
         <select
           aria-label="Plateforme"
@@ -171,8 +176,8 @@ export function Collection() {
           onChange={(rarity) => update({ rarity })}
         />
         <ChipFilter
-          label="Finition"
-          options={FINISHES.map((f) => ({ value: f, label: FINISH_LABEL[f] }))}
+          label="Finition / Édition"
+          options={COPY_EDITIONS.map((f) => ({ value: f, label: EDITION_LABELS[f] }))}
           selected={state.finish}
           onChange={(finish) => update({ finish })}
         />
@@ -213,15 +218,31 @@ export function Collection() {
         data-testid="codex-grid"
         style={{ ['--card-w' as string]: `${width}px` }}
       >
-        {cards.map((c) => (
-          <li key={c.copyId} className="card-cell">
-            <CardLink view={c} width={width} />
-            {c.quantity > 1 && <span className="qty px-label">×{c.quantity}</span>}
-          </li>
-        ))}
+        {cards.map((c) =>
+          view === 'compact' ? (
+            <li key={`c${c.cardId}`} className="card-cell">
+              <EditionCard tile={c} width={width} onPick={pick} />
+            </li>
+          ) : (
+            // Mode complet : une vignette par édition, les éditions d'un jeu côte à côte.
+            <li key={`f${c.copyId}`} className="card-cell" data-edition={c.copyEdition}>
+              <CardLink view={c} width={width} />
+              <div className="edition-meta px-label">
+                <span className={`edition-badge edition-badge--${c.copyEdition}`}>
+                  {EDITION_LABELS[c.copyEdition]}
+                </span>
+                {c.quantity > 1 && (
+                  <span className="qty" title={editionsTooltip(c.editions)}>
+                    ×{c.quantity}
+                  </span>
+                )}
+              </div>
+            </li>
+          ),
+        )}
       </ul>
 
-      {total !== null && cards.length < total && (
+      {tiles !== null && cards.length < tiles && (
         <div className="load-more">
           <button
             type="button"
