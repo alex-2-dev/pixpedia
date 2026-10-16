@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { RARITY_KEYS, type Rarity } from './constants';
 import { DEFAULT_MISSION_POOL, MISSIONS_BY_CODE } from './missions';
+import { DUEL_RULES_DEFAULTS } from './duel/engine';
 
 /**
  * Réglages d'équilibrage (spec §26.12) : jamais en dur dans le code. Table `economy_config`,
@@ -198,6 +199,30 @@ export const ECONOMY_SCHEMAS = {
   'factions.winnerRewards': z
     .object({ title: z.string().min(1).max(60), cosmetics: z.array(cosmeticKind).max(5) })
     .strict(),
+  /** §23.0 : règles du duel (deck, énergie, coûts, famille, fatigue, durée des phases). */
+  'duel.rules': z
+    .object({
+      deckSize: z.number().int().min(5).max(40),
+      deckBudget: z.number().int().min(5).max(200),
+      maxCopies: z.number().int().min(1).max(4),
+      handSize: z.number().int().min(1).max(10),
+      energyPerTurn: z.number().int().min(1).max(10),
+      energyMax: z.number().int().min(1).max(30),
+      costs: perRarity(z.number().int().min(1).max(10)),
+      familyBonus: z.number().min(0).max(1),
+      minDamage: z.number().int().min(0).max(50),
+      fatigueFromTurn: z.number().int().min(1).max(100),
+      maxTurns: z.number().int().min(1).max(100),
+      poseSeconds: z.number().int().min(3).max(60),
+      resultSeconds: z.number().min(0).max(10),
+      disconnectSeconds: z.number().int().min(5).max(300),
+    })
+    .strict(),
+  /**
+   * §23.1 : on équilibre par le coût, jamais par les stats. Coût d'une carte précise (id de
+   * carte → coût), corrigé à la saison suivante si elle domine.
+   */
+  'duel.costOverrides': z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(10)),
   /** §26.3 quinquies : cible de la simulation (jour médian de fin du set / jours de jeu). */
   'planner.simulationTarget': z
     .object({
@@ -365,6 +390,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   ],
   'factions.points': { seasonPack: 1, factionCard: 2, setComplete: 50, frontMultiplier: 2 },
   'missions.pool': DEFAULT_MISSION_POOL,
+  'duel.rules': DUEL_RULES_DEFAULTS,
+  'duel.costOverrides': {},
   'factions.winnerRewards': {
     title: 'Vainqueur des {name}',
     cosmetics: ['background', 'cardBack'],

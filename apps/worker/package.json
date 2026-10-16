@@ -6,7 +6,8 @@
   "scripts": {
     "cli": "tsx --env-file-if-exists=../../.env src/cli.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "sim:economy": "tsx --env-file-if-exists=../../.env src/sim-economy-cli.ts"
+    "sim:economy": "tsx --env-file-if-exists=../../.env src/sim-economy-cli.ts",
+    "sim:duel": "tsx --env-file-if-exists=../../.env src/sim-duel-cli.ts"
   },
   "dependencies": {
     "@pixpedia/db": "workspace:*",
