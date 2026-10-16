@@ -2,6 +2,16 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-16 — Lot 3c : restes terminés
+
+- **Missions par saison** : réglage `missions.pool` (missions du jour et de la semaine et leur poids), édité dans l'onglet Missions du planificateur. Tirage pondéré stable (même joueur, même jour, même tirage), poids 0 = jamais. La liste de contrôle demande assez de missions actives pour le jour et la semaine.
+- **Factions** : le thème de la saison prend la couleur du camp du joueur (accent éclairci jusqu'à 4,5:1), aussi pour le thème gardé ensuite. À la fin de la saison, le camp à la meilleure moyenne par joueur actif gagne : titre et cosmétiques (`factions.winnerRewards`, par défaut « Vainqueur des {name} », bannière et dos de carte) pour ses membres actifs, une fois.
+- **Alertes** : bascule, J−3, prolongation et camp vainqueur partent au journal, au webhook Discord admin et par email à chaque admin (SMTP). Un envoi raté ne bloque jamais la bascule. L'envoi d'emails est passé dans `@pixpedia/db` (partagé API et worker).
+- **Aperçu jour J** : `/saison?apercu=S1` pour les admins (bouton dans l'éditeur) : page Saison, set, récompenses, factions et thème de la saison comme à son ouverture, sans rien écrire. Le nom de la saison remplace « PRESS START » en dur sur l'en-tête et le pack de saison.
+- **Bac à sable** (`pnpm sandbox`) : copie de la base (dev, ou prod lue seulement) dans `pixpedia_sandbox`, comptes de test (assidus, réguliers, occasionnels), S0 → remise à zéro → S1 → S2 joués par la vraie API et le vrai job, versement des récompenses de classement simulé, rapport (frise, alertes, participation, sets finis, HoF, factions, erreurs), copie supprimée. Avec des saisons raccourcies, seul le contrôle « simulation » est sauté (écrit dans le rapport). La remise à zéro de la bêta y est simulée : la commande arrive au lot 10, comme les événements (lot 7).
+- **À trancher** : une saison qui ouvre à 19 h (S1 proposée le 08/01 à 19 h) n'a aucun pack de saison avant le créneau de minuit, car seuls les créneaux après l'ouverture comptent. Soit on ouvre à minuit, soit le premier pack arrive à l'ouverture.
+- Reste hors 3c : images des thèmes (300 Ko, seuls les jetons de couleur s'envoient), annonces sur Discord (lot 5), événements (lot 7), vraie remise à zéro (lot 10).
+
 ## 2026-10-16 — Classeur classique et albums de saison séparés
 
 - **Constat** : un exemplaire de saison comptait comme un exemplaire classique partout où le jeu vérifie la possession. Une carte de saison (ex. Half-Life, Boss final en S0) débloquait la forge du Hall of Fame classique, son dos spécial et sa fiche « découverte », faisait avancer les sets classiques et retirait l'effet « nouvelle » au vrai tirage classique.

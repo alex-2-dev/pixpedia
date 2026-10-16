@@ -95,7 +95,11 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `services/season-planner.ts`), règles pures `shared/season-planner.ts`. Un changement d'une saison prête la remet
   en brouillon (`markChanged`) ; une saison lancée n'accepte que textes et visuels. Saisons prêtes à importer dans
   `seasons/*.json`. Factions : `services/factions.ts` (points de carte à la **révélation**, jamais à l'ouverture).
-  Le thème de la saison est `seasons.theme_slug` (pas `ui_themes.season_id`).
+  Le thème de la saison est `seasons.theme_slug` (pas `ui_themes.season_id`). Missions d'une saison :
+  `missions.pool` (poids, 0 = jamais). Aperçu jour J : `?apercu=S1` (admins, routes Saison en lecture seule).
+  **Bac à sable** : `pnpm sandbox [--source dev|prod] [--keep] [--bots 20 --play-days 84]` copie la base dans
+  `pixpedia_sandbox` et joue S0 → remise à zéro (simulée) → S1 → S2 avec l'horloge accélérée (`apps/api/src/sandbox.ts`) ;
+  jamais lancé sur une autre base (garde sur le nom), aucun email ni webhook.
 - **Classeur et albums séparés** (décision du 16/10) : le classeur (`/codex`, `GET /collection`) ne contient que les
   exemplaires classiques (`season_id is null`) ; chaque saison a son album (`/albums`, `/albums/:code`). Toute
   vérification « le joueur possède / a découvert la carte » côté classique (forge, liste de souhaits, catalogue, sets,
