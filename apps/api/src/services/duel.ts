@@ -36,6 +36,7 @@ import {
   type Side,
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
+import { recordActivity } from './activity';
 import { seasonContext } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -575,6 +576,7 @@ async function finishDuel(
   const ranking = eco['duel.ranking'];
   const players = [duel.p0, duel.p1].filter((p): p is number => p !== null);
   const ratings = new Map<number, number>();
+  const peaks = new Map<number, number>();
   for (const p of players) {
     const start = await initialRating(tx, p, seasonKey, ranking);
     await tx
@@ -587,6 +589,7 @@ async function finishDuel(
       .where(and(eq(duelRatings.userId, p), eq(duelRatings.seasonKey, seasonKey)))
       .for('update');
     ratings.set(p, r!.rating);
+    peaks.set(p, r!.peak);
   }
   // Contre un bot : la cotation ne bouge que pendant le placement (bot coté au départ).
   const placement = async (p: number) => (await careerGames(tx, p)) < ranking.placementBotGames;
@@ -619,6 +622,14 @@ async function finishDuel(
       .where(and(eq(duelRatings.userId, p), eq(duelRatings.seasonKey, seasonKey)));
   }
   await tx.update(duels).set({ ratingDelta: delta }).where(eq(duels.id, duel.id));
+  // Fil d'activité : nouveau meilleur rang de la saison.
+  for (const p of players) {
+    const before = rankOf(peaks.get(p)!, ranking.ranks);
+    const after = rankOf(Math.max(peaks.get(p)!, ratings.get(p)! + (delta[p] ?? 0)), ranking.ranks);
+    if (after.key !== before.key) {
+      await recordActivity(tx, p, 'duel_rank', { rank: after.key, label: after.label }, now);
+    }
+  }
 
   // Pack de combat pour le vainqueur (humain) : 3 par jour, 2 fois le même adversaire (§23.4).
   if (duel.winner === null) return;

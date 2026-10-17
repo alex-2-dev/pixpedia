@@ -4373,3 +4373,82 @@ button.duel-tile:disabled {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* Fil d'activité */
+.feed {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+}
+.feed-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feed-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+}
+.feed-body {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.feed-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.feed-hof {
+  background: linear-gradient(90deg, #ff5c7a, #f2c94c, #4fe3d1, #a05cff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.feed-final {
+  color: #ff8a3d;
+}
+.feed-card {
+  flex-shrink: 0;
+  padding-top: 14px;
+}
+.feed-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feed-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  min-width: 40px;
+  padding: 2px 8px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+  color: var(--parch);
+  font-family: Silkscreen, monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+.feed-reaction[aria-pressed='true'] {
+  border-color: var(--rune);
+  background: var(--shadow);
+}
+.feed-reaction:disabled {
+  cursor: default;
+}
+.feed-reaction-n {
+  color: var(--ash);
+}
+.feed-scopes {
+  margin-top: 4px;
+}
+.feed-scopes button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 10px;
+}

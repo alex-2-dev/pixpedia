@@ -262,4 +262,79 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
       { username: 'Alice', avatar: 'logo', avatarColor: '#4FE3D1', friend: 'none' },
     ]);
   });
+
+  it('fil : tirages, set terminé, réactions, fil global et activité masquée', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    await call(a.cookie, 'POST', '/friends/Bruno');
+    await call(b.cookie, 'POST', '/friends/Alice/accept');
+    // Un set de 2 cartes que la révélation d'Alice termine (voir `recordReveal`).
+    const [set] = (
+      await db.execute<{ id: number }>(sql`
+        insert into sets (series_id, type, key, name, total)
+        values ((select max(id) from series), 'platform', 'mini', 'Mini', 2) returning id
+      `)
+    ).rows;
+    await db.execute(
+      sql`insert into set_cards (set_id, card_id) values (${set!.id}, 1), (${set!.id}, 501)`,
+    );
+    await db.execute(
+      sql`insert into user_cards (user_id, card_id, finish, is_bound) values (${a.id}, 1, 'normal', false), (${a.id}, 501, 'holo', false)`,
+    );
+    const { recordReveal } = await import('./services/activity');
+    await recordReveal(
+      db,
+      a.id,
+      [
+        { cardId: 501, rarity: 'hof', finish: 'holo', isNew: true },
+        { cardId: 1, rarity: 'starter', finish: 'normal', isNew: true },
+      ],
+      now,
+    );
+    await recordReveal(
+      db,
+      a.id,
+      [{ cardId: 1, rarity: 'starter', finish: 'normal', isNew: true }],
+      now,
+    );
+
+    let f = (await call(b.cookie, 'GET', '/feed?scope=friends')).json();
+    expect(f.items.map((i: { kind: string }) => i.kind)).toEqual(['set_complete', 'drop_hof']);
+    expect(f.items[0].payload.name).toBe('Mini');
+    expect(f.items[1].card.cardId).toBe(501);
+    const hof = f.items[1].id as number;
+
+    // Réactions : une par joueur (la dernière gagne), jamais sur sa propre entrée.
+    await call(b.cookie, 'POST', `/feed/${hof}/react`, { reaction: 'fire' });
+    await call(b.cookie, 'POST', `/feed/${hof}/react`, { reaction: 'crown' });
+    expect(
+      (await call(a.cookie, 'POST', `/feed/${hof}/react`, { reaction: 'gg' })).json().error,
+    ).toBe('react_self');
+    expect(
+      (await call(b.cookie, 'POST', `/feed/${hof}/react`, { reaction: 'lol' })).statusCode,
+    ).toBe(400);
+    f = (await call(a.cookie, 'GET', '/feed?scope=friends')).json();
+    expect(f.items[1].reactions).toEqual({ crown: 1 });
+    // Alice est prévenue une seule fois (le changement de réaction ne renotifie pas).
+    const notes = (await call(a.cookie, 'GET', '/me/notifications')).json();
+    const reacts = notes.items.filter((n: { kind: string }) => n.kind === 'reaction');
+    expect(reacts).toHaveLength(1);
+    expect(reacts[0].payload).toMatchObject({
+      from: 'Bruno',
+      reaction: 'fire',
+      card: 'hof 1',
+    });
+    expect((await call(b.cookie, 'GET', '/feed?scope=friends')).json().items[1].mine).toBe('crown');
+
+    // Global : seulement Boss final et Hall of Fame, sans les joueurs qui masquent leur activité.
+    const c = await player('Chloe');
+    f = (await call(c.cookie, 'GET', '/feed?scope=global')).json();
+    expect(f.items.map((i: { kind: string }) => i.kind)).toEqual(['drop_hof']);
+    await call(a.cookie, 'PUT', '/me/profile', { ...baseProfile, hideActivity: true });
+    expect((await call(c.cookie, 'GET', '/feed?scope=global')).json().items).toEqual([]);
+    // Un joueur bloqué disparaît du fil.
+    await call(a.cookie, 'PUT', '/me/profile', baseProfile);
+    await call(c.cookie, 'POST', '/blocks/Alice');
+    expect((await call(c.cookie, 'GET', '/feed?scope=global')).json().items).toEqual([]);
+  });
 });

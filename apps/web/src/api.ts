@@ -69,6 +69,8 @@ const MESSAGES: Record<string, string> = {
   friends_full: 'Tu as atteint 200 amis.',
   friends_full_other: 'Ce joueur a atteint 200 amis.',
   request_not_found: 'Cette demande n’existe plus.',
+  react_self: 'Tu ne peux pas réagir à ta propre activité.',
+  activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
 };
 
@@ -538,7 +540,32 @@ export interface NotificationItem {
     | 'clan_invite'
     | 'clan_join'
     | 'reaction';
-  payload: { from?: string; challengeId?: number; clan?: string; reaction?: string; card?: string };
+  payload: {
+    from?: string;
+    challengeId?: number;
+    clan?: string;
+    reaction?: string;
+    card?: string | null;
+  };
   read: boolean;
   createdAt: string;
+}
+export interface FeedItem {
+  id: number;
+  kind: 'drop_hof' | 'drop_final' | 'set_complete' | 'duel_rank' | 'clan_join' | 'clan_chest';
+  username: string;
+  avatar: string;
+  avatarColor: string;
+  payload: {
+    finish?: string;
+    name?: string;
+    label?: string;
+    clan?: string;
+    tag?: string;
+    seasonId?: number;
+  };
+  card: CardView | null;
+  createdAt: string;
+  reactions: Record<string, number>;
+  mine: string | null;
 }

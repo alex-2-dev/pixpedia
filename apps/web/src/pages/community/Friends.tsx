@@ -8,6 +8,7 @@ import {
   type FriendsView,
 } from '../../api';
 import { Avatar } from '../../components/community/Avatar';
+import { CommunityNav } from '../../components/community/CommunityNav';
 import { FRIEND_LABEL, useFriendActions } from '../../components/community/useFriendActions';
 import { SearchField } from '../../components/ListControls';
 
@@ -62,11 +63,12 @@ export function Friends() {
   return (
     <section className="friends" data-testid="friends">
       <header className="collection-head">
-        <h1>Amis</h1>
-        <span className="px-label muted">
-          {view.friends.length} / {view.max}
-        </span>
+        <h1>Communauté</h1>
       </header>
+      <CommunityNav />
+      <p className="px-label muted">
+        {view.friends.length} / {view.max} amis
+      </p>
       {actions.error && <p className="error">{actions.error}</p>}
 
       <div className="panel friends-block">

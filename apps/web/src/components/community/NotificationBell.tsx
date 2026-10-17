@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { REACTIONS } from '@pixpedia/shared';
 import { api, type NotificationItem } from '../../api';
 import { Px } from '../../card/pixel';
 import { useFeature } from '../../flags';
@@ -7,6 +8,9 @@ import { useSession } from '../../session';
 import { useFriendActions } from './useFriendActions';
 
 const POLL_MS = 30_000;
+const REACTION_LABEL: Record<string, string> = Object.fromEntries(
+  REACTIONS.map((r) => [r.key, r.label]),
+);
 
 const ago = (s: string) => {
   const min = Math.round((Date.now() - new Date(s).getTime()) / 60_000);
@@ -34,7 +38,8 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
         {n.kind === 'clan_join' && <>{who} a rejoint ton clan.</>}
         {n.kind === 'reaction' && (
           <>
-            {who} a réagi à ton tirage {n.payload.card}.
+            {who} a réagi {REACTION_LABEL[n.payload.reaction ?? ''] ?? ''} à ton activité
+            {n.payload.card ? ` (${n.payload.card})` : ''}.
           </>
         )}
       </p>

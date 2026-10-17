@@ -117,3 +117,19 @@ export const NOTIFICATION_KINDS = [
   'reaction',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+/** Réactions prédéfinies du fil (§25.5) : une par joueur et par entrée. */
+export const REACTIONS = [
+  { key: 'fire', label: '🔥' },
+  { key: 'gg', label: 'GG' },
+  { key: 'crown', label: '👑' },
+  { key: 'wow', label: '😱' },
+  { key: 'salute', label: '🫡' },
+] as const;
+export type ReactionKey = (typeof REACTIONS)[number]['key'];
+export const REACTION_KEYS = REACTIONS.map((r) => r.key) as [ReactionKey, ...ReactionKey[]];
+
+export const FEED_SCOPES = ['friends', 'clan', 'global'] as const;
+export type FeedScope = (typeof FEED_SCOPES)[number];
+/** Le fil global ne montre que les tirages Boss final et Hall of Fame. */
+export const GLOBAL_FEED_KINDS = ['drop_hof', 'drop_final'] as const;

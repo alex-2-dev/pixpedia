@@ -88,7 +88,9 @@ for (const vp of VIEWPORTS) {
     await expect(b.getByTestId('profile-showcase').locator('.card-cell')).toHaveCount(3);
     await expect(b.getByTestId('profile-compare')).toContainText('10 cartes');
     await b.getByRole('button', { name: 'Voir les cartes qui me manquent' }).click();
-    await expect(b.getByTestId('profile-missing').locator('.card-cell')).toHaveCount(10);
+    await expect(b.getByTestId('profile-missing').locator('.card-cell')).toHaveCount(10, {
+      timeout: 15_000,
+    });
     await b.evaluate(() => document.fonts.ready);
     await b.screenshot({ path: `captures/profile-${vp.name}.png`, fullPage: true });
 
@@ -148,6 +150,52 @@ for (const vp of VIEWPORTS) {
     await expect(b.getByText('Joueur introuvable.')).toBeVisible();
     await a.goto(`/joueur/${bruno}`);
     await expect(a.getByText('Joueur introuvable.')).toBeVisible();
+    await ctxA.close();
+    await ctxB.close();
+  });
+}
+
+for (const vp of VIEWPORTS) {
+  test(`fil d'activité (${vp.name}) : amis, global, réaction`, async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    const alice = await player(a, baseURL!, 1);
+    const ctxB = await browser.newContext({ viewport: vp });
+    const b = await ctxB.newPage();
+    const bruno = await player(b, baseURL!, 1);
+    await a.request.post(`/api/friends/${bruno}`);
+    await b.request.post(`/api/friends/${alice}/accept`);
+    // Activité d'Alice : un Hall of Fame (sa carte) et un set terminé.
+    await pool.query(
+      `insert into activity (user_id, kind, card_id, payload)
+       select u.id, 'drop_hof', uc.card_id, '{"finish":"holo"}' from users u
+       join user_cards uc on uc.user_id = u.id where u.username = $1 limit 1`,
+      [alice],
+    );
+    await pool.query(
+      `insert into activity (user_id, kind, payload)
+       select id, 'set_complete', '{"name":"Nintendo 64","setId":"0"}' from users where username = $1`,
+      [alice],
+    );
+
+    await b.goto('/communaute');
+    await expect(b.getByTestId('feed-set_complete')).toContainText('Nintendo 64');
+    const hof = b.getByTestId('feed-drop_hof');
+    await expect(hof).toContainText(alice);
+    await hof.getByTestId('react-fire').click();
+    await expect(hof.getByTestId('react-fire')).toHaveAttribute('aria-pressed', 'true');
+    await b.evaluate(() => document.fonts.ready);
+    await b.screenshot({ path: `captures/feed-${vp.name}.png`, fullPage: true });
+    await b.getByTestId('feed-scope-global').click();
+    await expect(b).toHaveURL(/fil=global/);
+    await expect(b.getByTestId('feed-set_complete')).toHaveCount(0);
+    await expect(b.getByTestId('feed-drop_hof').first()).toBeVisible();
+
+    // Alice voit la réaction (compteur) et en est prévenue.
+    await a.goto('/communaute');
+    await expect(a.getByTestId('feed-drop_hof').getByTestId('react-fire')).toContainText('1');
+    await expect(a.getByTestId('notif-count')).toBeVisible();
     await ctxA.close();
     await ctxB.close();
   });

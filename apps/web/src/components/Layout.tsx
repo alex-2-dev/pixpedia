@@ -23,7 +23,11 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
 const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
-const FRIENDS_LINK: (typeof LINKS)[number] = { to: '/amis', label: 'Amis', icon: 'navFriends' };
+const FRIENDS_LINK: (typeof LINKS)[number] = {
+  to: '/communaute',
+  label: 'Communauté',
+  icon: 'navFriends',
+};
 
 /**
  * Barre d'onglets du bas, sur mobile : 4 onglets fixes et « Plus », qui ouvre le menu complet.

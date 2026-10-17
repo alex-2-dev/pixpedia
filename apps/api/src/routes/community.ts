@@ -1,9 +1,10 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Db, Settings } from '@pixpedia/db';
-import { profileUpdateSchema } from '@pixpedia/shared';
+import { FEED_SCOPES, REACTION_KEYS, profileUpdateSchema } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
+import { feed, react } from '../services/activity';
 import {
   acceptFriend,
   blockedBy,
@@ -113,5 +114,33 @@ export const communityRoutes: FastifyPluginAsync<{
   app.post('/me/notifications/read', { preHandler: guard }, async (req) => {
     await markNotificationsRead(db, req.user!.id, now());
     return { ok: true };
+  });
+
+  /** Fil d'activité (§25.5) : amis, clan ou global ; pagination par identifiant. */
+  app.get('/feed', { preHandler: guard }, async (req, reply) => {
+    const parsed = z
+      .object({
+        scope: z.enum(FEED_SCOPES).default('friends'),
+        before: z.coerce.number().int().positive().optional(),
+      })
+      .safeParse(req.query);
+    if (!parsed.success) return sendInvalid(reply, parsed.error);
+    return feed(db, req.user!.id, parsed.data.scope, parsed.data.before ?? null);
+  });
+
+  app.post('/feed/:id/react', { preHandler: guard }, async (req, reply) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).safeParse(req.params);
+    const body = z
+      .object({ reaction: z.enum(REACTION_KEYS).nullable() })
+      .strict()
+      .safeParse(req.body);
+    if (!params.success) return sendInvalid(reply, params.error);
+    if (!body.success) return sendInvalid(reply, body.error);
+    try {
+      await react(db, req.user!.id, params.data.id, body.data.reaction, now());
+      return { ok: true };
+    } catch (err) {
+      return fail(reply, err);
+    }
   });
 };

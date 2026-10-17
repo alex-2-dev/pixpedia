@@ -10,6 +10,7 @@ import {
   recycleUnit,
   type EconomyRules,
 } from './economy';
+import { recordReveal } from './activity';
 import { trackMissions } from './missions';
 import type { DrawnCard } from './open-pack';
 import { lockUserSeason } from './season';
@@ -191,6 +192,7 @@ export async function revealOpening(
         rules,
         now,
       );
+      await recordReveal(tx, userId, newly, now);
       const hofs = newly.filter((c) => c.rarity === 'hof');
       if (hofs.length) {
         await tx
