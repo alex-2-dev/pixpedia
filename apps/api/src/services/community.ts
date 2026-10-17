@@ -41,7 +41,7 @@ export async function findUser(db: Db, username: string) {
 }
 
 /** Un des deux a bloqué l'autre ? */
-export async function isBlocked(db: Db, a: number, b: number) {
+export async function isBlocked(db: Pick<Db, 'select'>, a: number, b: number) {
   const [row] = await db
     .select({ x: userBlocks.blocker })
     .from(userBlocks)
@@ -592,7 +592,7 @@ export async function listNotifications(db: Db, userId: number) {
     .select()
     .from(notifications)
     .where(eq(notifications.userId, userId))
-    .orderBy(sql`${notifications.createdAt} desc`)
+    .orderBy(sql`${notifications.createdAt} desc, ${notifications.id} desc`)
     .limit(30);
   return {
     unread: rows.filter((r) => !r.readAt).length,

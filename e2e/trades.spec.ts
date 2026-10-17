@@ -1,0 +1,98 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import { createDb } from '../packages/db/src/index';
+
+/**
+ * Échanges (lot 6, FEATURE_TRADES ouvert en dev) : proposition depuis le profil d'un joueur,
+ * acceptation, cartes échangées. Captures mobile et desktop. Comptes supprimés à la fin.
+ */
+process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
+const { pool } = createDb(process.env.DATABASE_URL);
+const created: number[] = [];
+test.afterAll(async () => {
+  if (created.length) await pool.query(`delete from users where id = any($1::int[])`, [created]);
+  await pool.end();
+});
+
+const VIEWPORTS = [
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'desktop', width: 1440, height: 900 },
+] as const;
+
+/** Joueur de 30 jours avec 2 exemplaires de 4 cartes Combo connues (décalées de `offset`). */
+async function player(page: Page, baseURL: string, offset: number) {
+  const id = randomUUID().slice(0, 8);
+  const ip = `10.${Math.floor(Math.random() * 250)}.63.${Math.floor(Math.random() * 250)}`;
+  const username = `troc_${id}`;
+  const res = await page.request.post('/api/auth/register', {
+    headers: { 'cf-connecting-ip': ip },
+    data: {
+      username,
+      email: `${username}@example.fr`,
+      password: 'motdepasse-solide-42',
+      countryCode: 'FR',
+      ageConfirmed: true,
+      termsAccepted: true,
+    },
+  });
+  expect(res.ok()).toBe(true);
+  const userId = (await res.json()).user.id as number;
+  created.push(userId);
+  const session = /pixpedia_session=([^;]+)/.exec(res.headers()['set-cookie'] ?? '')![1]!;
+  await page.context().addCookies([{ name: 'pixpedia_session', value: session, url: baseURL }]);
+  await page.setExtraHTTPHeaders({ 'cf-connecting-ip': ip });
+  await pool.query(`update users set created_at = now() - interval '30 days' where id = $1`, [
+    userId,
+  ]);
+  await pool.query(
+    `insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+     select $1, id, 'normal', false, 2 from (
+       select c.id from cards c join games g on g.id = c.game_id
+       where c.series_id = (select max(id) from series) and g.is_known and g.status = 'eligible'
+         and g.cover_image_id is not null and c.rarity = 'combo'
+       order by c.id offset $2 limit 4) x`,
+    [userId, offset],
+  );
+  return username;
+}
+
+for (const vp of VIEWPORTS) {
+  test(`échange (${vp.name}) : proposition, acceptation`, async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    const alice = await player(a, baseURL!, 0);
+    const ctxB = await browser.newContext({ viewport: vp });
+    const b = await ctxB.newPage();
+    const bruno = await player(b, baseURL!, 10);
+
+    await a.goto(`/joueur/${bruno}`);
+    await a.getByTestId('profile-trade').click();
+    await expect(a.getByTestId('trade-new')).toBeVisible();
+    await a.getByTestId('trade-mine').locator('.pxcard').first().click();
+    await a.getByTestId('trade-theirs').locator('.pxcard').first().click();
+    await expect(a.getByTestId('trade-summary').locator('.pxcard')).toHaveCount(2);
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/trade-new-${vp.name}.png`, fullPage: true });
+    await a.getByTestId('trade-submit').click();
+    await expect(a).toHaveURL(/\/echanges$/);
+    await expect(a.getByTestId('trades-outgoing').locator('li.trade')).toHaveCount(1);
+
+    await b.goto('/echanges');
+    const incoming = b.getByTestId('trades-incoming').locator('li.trade');
+    await expect(incoming).toContainText(alice);
+    await b.evaluate(() => document.fonts.ready);
+    await b.screenshot({ path: `captures/trades-${vp.name}.png`, fullPage: true });
+    await incoming.getByTestId('trade-accept').click();
+    await expect(b.getByTestId('trades-history')).toContainText('Échange fait');
+    const { rows } = await pool.query(
+      `select count(*)::int as n from user_cards uc join users u on u.id = uc.user_id
+       where u.username = $1 and uc.quantity = 1`,
+      [alice],
+    );
+    // Alice : une carte passée à 1 exemplaire, une nouvelle reçue à 1 exemplaire.
+    expect(rows[0].n).toBe(2);
+    await ctxA.close();
+    await ctxB.close();
+  });
+}

@@ -1984,3 +1984,60 @@ export const avatarUploads = pgTable(
     check('avatar_uploads_status_check', sql`${t.status} in ('pending', 'approved', 'rejected')`),
   ],
 );
+
+/**
+ * Échanges carte contre carte (lot 6, §5.8) : proposés par un joueur, acceptés par l'autre,
+ * exécutés dans une transaction. Seulement des doublons libres (jamais le dernier exemplaire,
+ * ni une carte liée, Arène, forgée ou de saison). Statuts : pending, accepted, declined,
+ * cancelled, expired, failed (un exemplaire n'était plus là à l'acceptation).
+ */
+export const trades = pgTable(
+  'trades',
+  {
+    id: serial('id').primaryKey(),
+    fromUser: integer('from_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUser: integer('to_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('pending'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    decidedAt: timestamptz('decided_at'),
+  },
+  (t) => [
+    index('trades_from_idx').on(t.fromUser, t.createdAt.desc()),
+    index('trades_to_idx').on(t.toUser, t.createdAt.desc()),
+    check(
+      'trades_status_check',
+      sql`${t.status} in ('pending', 'accepted', 'declined', 'cancelled', 'expired', 'failed')`,
+    ),
+  ],
+);
+
+/** Cartes d'un échange : `give` (du proposant) ou `take` (de l'autre joueur), un exemplaire chacune. */
+export const tradeItems = pgTable(
+  'trade_items',
+  {
+    tradeId: integer('trade_id')
+      .notNull()
+      .references(() => trades.id, { onDelete: 'cascade' }),
+    side: text('side').notNull(),
+    idx: smallint('idx').notNull(),
+    /** Ligne d'exemplaires d'origine (revérifiée à l'acceptation). */
+    copyId: bigint('copy_id', { mode: 'number' }).references(() => userCards.id, {
+      onDelete: 'set null',
+    }),
+    /** Copie de la carte proposée, pour l'historique. */
+    cardId: integer('card_id')
+      .notNull()
+      .references(() => cards.id),
+    finish: text('finish').notNull(),
+    combat: boolean('combat').notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tradeId, t.side, t.idx] }),
+    check('trade_items_side_check', sql`${t.side} in ('give', 'take')`),
+  ],
+);

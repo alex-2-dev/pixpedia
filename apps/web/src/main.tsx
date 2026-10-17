@@ -1,3 +1,4 @@
+import { TradeNew, Trades } from './pages/community/Trades';
 import { Clan } from './pages/community/Clan';
 import { ClanPublic } from './pages/community/ClanPublic';
 import { Feed } from './pages/community/Feed';
@@ -177,6 +178,22 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <ClanPublic />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="echanges"
+                  element={
+                    <Private>
+                      <Trades />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="echanges/nouveau/:username"
+                  element={
+                    <Private>
+                      <TradeNew />
                     </Private>
                   }
                 />

@@ -302,6 +302,13 @@
       "when": 1792256850379,
       "tag": "0042_avatar_images",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1792260881400,
+      "tag": "0043_trades",
+      "breakpoints": true
     }
   ]
 }

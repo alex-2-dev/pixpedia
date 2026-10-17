@@ -98,6 +98,19 @@ const MESSAGES: Record<string, string> = {
   avatar_card_not_owned: 'Cette carte n’est plus dans ta collection.',
   avatar_card_missing: 'Choisis une carte.',
   avatar_upload_missing: 'Importe d’abord une image.',
+  trade_account_too_new:
+    'Les échanges s’ouvrent aux comptes de plus de 7 jours (les deux joueurs).',
+  trade_pending_full: 'Tu as déjà 10 propositions en attente.',
+  trade_copy_unavailable: 'Une des cartes n’est plus disponible : l’échange n’a pas eu lieu.',
+  trade_invalid: 'Cet échange ne respecte pas les règles.',
+  trade_not_found: 'Cet échange n’existe plus.',
+  trade_accepted: 'Cet échange a déjà été accepté.',
+  trade_declined: 'Cet échange a été refusé.',
+  trade_cancelled: 'Cet échange a été annulé.',
+  trade_expired: 'Cet échange a expiré.',
+  trade_failed: 'Cet échange a échoué.',
+  trade_daily_limit: 'Tu as fait tous tes échanges du jour. Reviens demain !',
+  trade_daily_limit_other: 'Ce joueur a fait tous ses échanges du jour.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
@@ -579,6 +592,9 @@ export interface NotificationItem {
     | 'clan_join'
     | 'clan_request'
     | 'avatar_rejected'
+    | 'trade_offer'
+    | 'trade_accepted'
+    | 'trade_declined'
     | 'reaction';
   payload: {
     from?: string;
@@ -709,4 +725,37 @@ export interface AccountLink {
   available: boolean;
   username: string | null;
   linkedAt: string | null;
+}
+/** Échanges (lot 6, §5.8). */
+export type TradeCard = CardView & {
+  copyId?: number;
+  finish: Finish;
+  combat: boolean;
+  available?: number;
+  marked?: boolean;
+};
+export interface TradeView {
+  id: number;
+  from: string;
+  to: string;
+  outgoing: boolean;
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired' | 'failed';
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+  give: TradeCard[];
+  take: TradeCard[];
+}
+export interface TradesView {
+  rules: {
+    accountAgeDays: number;
+    dailyLimit: number;
+    maxPending: number;
+    maxCardsPerSide: number;
+    expiryHours: number;
+    maxRarityGap: number;
+  };
+  acceptedToday: number;
+  pending: TradeView[];
+  history: TradeView[];
 }

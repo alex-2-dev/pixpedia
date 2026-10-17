@@ -154,6 +154,9 @@ export const NOTIFICATION_KINDS = [
   'clan_join',
   'clan_request',
   'avatar_rejected',
+  'trade_offer',
+  'trade_accepted',
+  'trade_declined',
   'reaction',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

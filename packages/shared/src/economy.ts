@@ -289,6 +289,21 @@ export const ECONOMY_SCHEMAS = {
    * de la semaine (cible par membre), coffre selon le nombre d'objectifs remplis, pack de clan
    * (cartes liées), classement mensuel (cosmétiques seulement).
    */
+  /**
+   * §5.8 : échanges carte contre carte. Ancienneté des deux comptes, échanges acceptés par jour
+   * (jour de Paris), propositions en attente, cartes par côté, durée de validité, écart de
+   * rareté maximal entre les deux côtés (contre les comptes qui en nourrissent un autre).
+   */
+  trades: z
+    .object({
+      accountAgeDays: count,
+      dailyLimit: z.number().int().min(1),
+      maxPending: z.number().int().min(1),
+      maxCardsPerSide: z.number().int().min(1).max(10),
+      expiryHours: z.number().int().min(1),
+      maxRarityGap: z.number().int().min(0).max(5),
+    })
+    .strict(),
   clans: z
     .object({
       maxMembers: z.number().int().min(2).max(100),
@@ -551,6 +566,14 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     cosmetics: ['background', 'cardBack'],
   },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
+  trades: {
+    accountAgeDays: 7,
+    dailyLimit: 5,
+    maxPending: 10,
+    maxCardsPerSide: 3,
+    expiryHours: 48,
+    maxRarityGap: 1,
+  },
   clans: {
     maxMembers: 30,
     rankedMinMembers: 10,

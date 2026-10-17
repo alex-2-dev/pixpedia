@@ -1,3 +1,4 @@
+import { useFeature } from '../../flags';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { CardView } from '@pixpedia/shared';
@@ -33,6 +34,7 @@ export function Profile() {
   const width = useCardWidth(150, 3);
   const [reload, setReload] = useState(0);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  const trades = useFeature('FEATURE_TRADES');
   const actions = useFriendActions(() => setReload((n) => n + 1));
 
   useEffect(() => {
@@ -113,6 +115,15 @@ export function Profile() {
               >
                 {profile.friend === 'friend' ? 'Retirer de mes amis' : 'Annuler la demande'}
               </button>
+            )}
+            {trades && profile.visibility === 'full' && (
+              <Link
+                to={`/echanges/nouveau/${encodeURIComponent(profile.username)}`}
+                className="btn btn-ghost btn-small"
+                data-testid="profile-trade"
+              >
+                Proposer un échange
+              </Link>
             )}
             <button
               type="button"

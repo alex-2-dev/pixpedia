@@ -4599,3 +4599,67 @@ button.duel-tile:disabled {
 .admin-avatar-list img {
   border: 3px solid var(--shadow);
 }
+/* Échanges */
+.trade-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trade {
+  display: grid;
+  gap: 10px;
+}
+.trade-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trade-sides {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.trade-sides > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.trade-arrow {
+  font-size: 24px;
+  color: var(--rune);
+}
+.trade-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 104px;
+  margin: 0;
+  padding: 14px 0 0;
+  list-style: none;
+}
+.trade-summary {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.trade-summary .trade-sides {
+  width: 100%;
+}
+.trade-pick {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+@media (max-width: 520px) {
+  .trade-sides {
+    grid-template-columns: 1fr;
+  }
+  .trade-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}
