@@ -111,6 +111,14 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   vérification « le joueur possède / a découvert la carte » côté classique (forge, liste de souhaits, catalogue, sets,
   boutique, carte « nouvelle », pack collection, dos spécial de la fiche classique) filtre `season_id is null` ; une
   version Saison ne débloque que sa propre fiche (`?version=S0`).
+- **Communauté** (lot 5, `FEATURE_COMMUNITY`) : jamais de texte libre (listes fermées), sauf le nom de clan.
+  Profils et amis : `services/community.ts` (`profileVisibility` shared, blocage dans les deux sens à vérifier
+  dans toute nouvelle route qui montre un joueur), notifications `notify()` (table `notifications`, cloche
+  `NotificationBell`). Fil : `services/activity.ts`, `recordActivity` dans la transaction de l'action, toute
+  lecture ou réaction passe par `scopeWhere`. Clans : `services/clans.ts`, réglages `clans`, progression des
+  objectifs par `trackClan` (appelé par `trackMissions` et la fin de duel), classement et cosmétiques du mois
+  dans `packages/db/src/clan-month.ts` (job `clan-month`). Discord et Twitch : `services/oauth.ts` (liaison,
+  connexion, jamais d'inscription), annonces #drops par le job `discord-drops` (worker).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

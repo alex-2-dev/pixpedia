@@ -2,6 +2,23 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-17 — Lot 5 : communauté (profils, amis, fil, clans, Discord et Twitch)
+
+- **Aucun texte libre** (§25.1) : avatar (12 icônes pixel, plus les avatars de saison), titre (gagné en jouant : collection, Hall of Fame, sets complets, duels ; ou cosmétique de saison ou de clan), emblème et devise de clan se choisissent dans des listes. Seul le nom du clan est saisi, avec la règle de format des pseudos ; un nom inapproprié se renomme avec `cli clan rename`.
+- **Profil public** `/joueur/:pseudo` : statistiques, badges, clan, vitrine de 6 exemplaires (avec leur finition, édition Saison comprise), comparaison « N cartes qui te manquent / M des tiennes lui manquent » et la liste des 60 plus rares. Confidentialité public / amis / privé : un profil fermé montre seulement pseudo, avatar et titre, pour pouvoir demander en ami.
+- **Amis** : 200 au plus, demandes comprises ; deux demandes croisées valent acceptation. **Blocage** : supprime l'amitié et les défis en attente, cache le profil, la recherche, le fil et les défis dans les deux sens.
+- **Notifications** : cloche dans la barre du haut (mobile) et la barre latérale ; demandes d'ami, défis de duel (le « reste » du lot 4 : un défi se voit depuis tout l'écran), invitations et demandes de clan, première réaction sur son activité. Relues toutes les 30 s et à chaque page (pas encore de temps réel).
+- **Fil d'activité** : entrées écrites par le jeu dans la transaction de l'action (Hall of Fame et Boss final à la révélation, set terminé une seule fois, nouveau meilleur rang de duel, arrivée dans un clan, coffre de clan ouvert). Trois fils (amis, clan, global = Boss final et Hall of Fame des joueurs qui ne masquent pas leur activité). Réactions 🔥 GG 👑 😱 🫡, une par joueur et par entrée, jamais sur la sienne, seulement sur une entrée d'un de ses fils (revue de sécurité).
+- **Clans** (réglages `clans` d'`economy_config`) :
+  - 30 membres au plus ; **classés à partir de 10 membres** (lecture de « 10 à 30 » : un clan se crée seul et recrute, le classement mensuel attend 10 membres) ;
+  - chef, 3 officiers, membres ; le chef exclut tout le monde, un officier seulement les membres ; un chef qui part passe la main à l'officier le plus actif, sinon au membre le plus actif ; chef inactif 30 jours (`users.last_active_at`, une écriture par heure) remplacé à la lecture du clan ;
+  - **48 h après un départ et aussi après une exclusion** (sinon une exclusion arrangée contourne le délai) ;
+  - 3 objectifs par semaine tirés selon leur poids (packs ouverts, nouvelles cartes, Boss ou mieux, doublons recyclés, duels classés gagnés), **cible = par membre × taille du clan (5 au moins)** fixée à la création des objectifs ; progression dans la transaction de chaque action, même si le lot Économie est coupé ;
+  - **coffre = celui de la semaine passée**, palier selon le nombre d'objectifs remplis (30 / 60 / 100 éclats, pack de clan à partir de 2, 20 % de chance d'un badge à 3) ; un membre actif (au moins un point la semaine) arrivé 3 jours ou plus avant la fin de la semaine ; **un coffre par joueur et par semaine, même en changeant de clan** ; pack de clan : cartes toujours liées (JONUM) ;
+  - classement mensuel = objectifs remplis × 100 + cartes du codex × 0,1 ; le 1er du mois (job `clan-month`), cosmétiques aux membres des 3 premiers clans (titre « Clan champion d'octobre 2026 » pour le premier).
+- **Discord et Twitch** : liaison facultative depuis les réglages, puis connexion par ce compte ; **pas d'inscription par Discord ou Twitch** (âge, CGU et invitation de la bêta restent obligatoires). Seuls l'identifiant et le pseudo sont gardés. Annonce des Hall of Fame dans #drops par webhook (job `discord-drops`, toutes les 2 min, tirages de la dernière heure seulement, mention du compte lié, jamais @everyone). Lien vers le Discord officiel dans le menu (`DISCORD_INVITE_URL`). Tout est éteint tant que les identifiants ne sont pas dans `.env.prod`.
+- **Reste** : réactions sur les vitrines (seulement sur le fil pour l'instant), rôles de rang et de clan sur le serveur Discord (bot), lien Discord après le premier tirage, notifications en temps réel, outil de renommage de clan dans le back-office (CLI seulement), guerres de pronostics (avec les événements du lot 7).
+
 ## 2026-10-17 — Combat : trois façons de jouer (demande d'Alexis)
 
 - **Contre un bot** : entraînement en 3 niveaux (Facile : un coup sur deux au hasard ; Normal : joueur moyen ; Difficile : presque pas de bluff). Ni classement ni pack.

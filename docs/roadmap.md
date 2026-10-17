@@ -17,7 +17,7 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | 3c    | Planificateur de saisons  | Frise, éditeur, liste de contrôle, bac à sable, factions, S0, S1 et S2 prêtes                                 | XL     | Fait (16/10) |
 | 4a    | Moteur de duel            | `packages/shared/duel`, bots, `sim:duel`                                                                      | M      | Fait (16/10) |
 | 4b    | Duel jouable              | WebSocket, decks, tutoriel, pack et Édition Combat, classement                                                | XL     | Fait (16/10) |
-| 5     | Communauté                | Discord et Twitch, profils, amis, fil d'activité, clans                                                       | L      | À faire      |
+| 5     | Communauté                | Discord et Twitch, profils, amis, fil d'activité, clans                                                       | L      | Fait (17/10) |
 | 6     | Échanges, succès, partage | Échanges, succès, image du tirage, bandeau Hall of Fame en direct, sons                                       | L      | À faire      |
 | 7     | Événements                | §18 et planificateur d'événements                                                                             | XL     | À faire      |
 | 8     | Parrainage                | §22                                                                                                           | S      | À faire      |
