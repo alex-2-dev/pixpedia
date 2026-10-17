@@ -123,6 +123,10 @@ export const AVATAR_LABELS: Record<string, string> = {
   coin: 'Pièce',
 };
 
+/** Adresse d'une photo : relative à l'API (`/avatars/12`) ou externe (jaquette IGDB). */
+export const avatarSrc = (image: string) =>
+  image.startsWith('/') ? `${import.meta.env.BASE_URL}api${image}` : image;
+
 function pathOf(rows: readonly string[]) {
   let d = '';
   rows.forEach((row, y) => {
@@ -136,12 +140,35 @@ export function Avatar({
   color,
   size = 48,
   label,
+  image,
 }: {
   avatar: string;
   color: string;
   size?: number;
   label?: string;
+  /** Photo de profil (jaquette d'une carte ou image importée validée) : remplace l'avatar pixel. */
+  image?: string | null;
 }) {
+  if (image) {
+    return (
+      <span
+        className="px-avatar px-avatar--image"
+        style={{ width: size, height: size, ['--avatar-color' as string]: color }}
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
+      >
+        <img
+          src={avatarSrc(image)}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          draggable={false}
+        />
+      </span>
+    );
+  }
   const season = /^(S\d+):avatar:/.exec(avatar)?.[1];
   const rows = AVATAR_PX[avatar] ?? (season ? SEASON_PX : PX.logo);
   const w = rows[0]!.length;

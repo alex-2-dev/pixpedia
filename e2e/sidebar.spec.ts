@@ -88,7 +88,8 @@ test('mobile : barre d’onglets en bas, sans masquer le contenu', async ({ page
   const box = (await tabbar.boundingBox())!;
   expect(box.y + box.height).toBeCloseTo(844, 0);
   const tabs = page.getByRole('navigation', { name: 'Onglets' });
-  for (const name of ['Accueil', 'Classeur', 'Sets', 'Profil']) {
+  // 3e onglet : « Saison » quand le lot 3 est ouvert, « Sets » sinon.
+  for (const name of ['Accueil', 'Classeur', /^(Sets|Saison)$/, 'Profil']) {
     await expect(tabs.getByRole('link', { name })).toBeVisible();
   }
   await expect(tabs.getByRole('link', { name: 'Accueil' })).toHaveAttribute('aria-current', 'page');

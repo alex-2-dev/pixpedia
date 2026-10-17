@@ -1,3 +1,4 @@
+import { AvatarsTab } from './admin/AvatarsTab';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import {
@@ -27,6 +28,7 @@ type Tab =
   | 'review'
   | 'feedback'
   | 'invites'
+  | 'avatars'
   | 'stats'
   | 'seasons'
   | 'settings'
@@ -37,15 +39,24 @@ const ALL_TABS: [Tab, string][] = [
   ['review', 'Revue Boss et plus'],
   ['feedback', 'Retours'],
   ['invites', 'Invitations'],
+  ['avatars', 'Photos de profil'],
   ['stats', 'Équilibrage'],
   ['seasons', 'Saisons'],
   ['settings', 'Lots et réglages'],
   ['log', 'Journal'],
 ];
 const ACTION_LABEL: Record<
-  ModerationAction | 'odds' | 'review_all' | 'flag' | 'merge_editions',
+  | ModerationAction
+  | 'odds'
+  | 'review_all'
+  | 'flag'
+  | 'merge_editions'
+  | 'avatar_approve'
+  | 'avatar_reject',
   string
 > = {
+  avatar_approve: 'Photo de profil validée',
+  avatar_reject: 'Photo de profil refusée',
   flag: 'Lot ouvert ou coupé',
   merge_editions: 'Remakes fusionnés dans leur carte d’origine',
   odds: 'Taux de drop modifiés',
@@ -62,6 +73,7 @@ interface Summary {
   openReports: number;
   quarantine: number;
   review: { total: number; done: number };
+  pendingAvatars: number;
 }
 interface ReportedGame {
   gameId: number;
@@ -791,6 +803,7 @@ export function Admin() {
     review: summary ? summary.review.total - summary.review.done : null,
     feedback: null,
     invites: null,
+    avatars: summary?.pendingAvatars ?? null,
     stats: null,
     seasons: null,
     settings: null,
@@ -818,6 +831,7 @@ export function Admin() {
       {tab === 'review' && <Review summary={summary} refresh={refresh} />}
       {tab === 'feedback' && <Feedback />}
       {tab === 'invites' && <Invites />}
+      {tab === 'avatars' && <AvatarsTab refresh={refresh} />}
       {tab === 'stats' && <Stats />}
       {tab === 'seasons' && <SeasonsTab />}
       {tab === 'settings' && <SettingsTab />}

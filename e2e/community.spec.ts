@@ -277,3 +277,57 @@ for (const vp of VIEWPORTS) {
     await ctxB.close();
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`photo de profil (${vp.name}) : une carte, une image importée, onglet Profil`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000);
+    const ctx = await browser.newContext({ viewport: vp });
+    const a = await ctx.newPage();
+    const alice = await player(a, baseURL!, 6);
+
+    // L'onglet Profil ouvre son profil ; les paramètres sont à part.
+    await a.goto('/');
+    if (vp.name === 'mobile')
+      await a.getByTestId('tabbar').getByRole('link', { name: 'Profil' }).click();
+    else await a.getByTestId('sidebar').getByRole('link', { name: 'Profil' }).click();
+    await expect(a).toHaveURL(new RegExp(`/joueur/${alice}$`));
+    await a.getByTestId('profile-settings').click();
+    await expect(a.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
+    await a.getByTestId('settings-profile-link').click();
+    await expect(a).toHaveURL(new RegExp(`/joueur/${alice}$`));
+
+    // Une carte comme photo : sa jaquette.
+    await a.getByTestId('profile-edit').click();
+    await a.getByTestId('avatar-source-card').click();
+    await a.getByTestId('avatar-cards').locator('.pxcard').first().click();
+    await expect(a.getByTestId('avatar-block').locator('.px-avatar--image img')).toBeVisible();
+    await a.getByTestId('profile-save').click();
+    await expect(a.getByText('Profil enregistré')).toBeVisible();
+    await a.goto(`/joueur/${alice}`);
+    await expect(a.getByTestId('profile').locator('.px-avatar--image img')).toBeVisible();
+
+    // Image importée : en attente de validation, visible par son auteur.
+    await a.goto('/profil');
+    await a.getByTestId('avatar-source-upload').click();
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await a
+      .getByTestId('avatar-file')
+      .setInputFiles({ name: 'moi.png', mimeType: 'image/png', buffer: png });
+    await expect(a.getByTestId('avatar-pending')).toBeVisible();
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/profile-photo-${vp.name}.png`, fullPage: true });
+    await a.goto(`/joueur/${alice}`);
+    await expect(a.getByTestId('profile').locator('.px-avatar--image img')).toHaveAttribute(
+      'src',
+      /\/api\/avatars\/\d+$/,
+    );
+    await a.screenshot({ path: `captures/profile-self-${vp.name}.png` });
+    await ctx.close();
+  });
+}

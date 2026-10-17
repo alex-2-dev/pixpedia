@@ -71,10 +71,11 @@ async function members(db: Exec, clanId: number, week: string) {
     points: number;
     avatar: string | null;
     avatar_color: string | null;
+    avatar_image: string | null;
     last_active_at: Date | null;
   }>(sql`
     select m.user_id, u.username, m.role, m.joined_at, coalesce(c.points, 0)::int as points,
-           p.avatar, p.avatar_color, u.last_active_at
+           p.avatar, p.avatar_color, p.avatar_image, u.last_active_at
     from clan_members m join users u on u.id = m.user_id
     left join clan_contributions c on c.clan_id = m.clan_id and c.user_id = m.user_id and c.week = ${week}
     left join user_profiles p on p.user_id = m.user_id
@@ -89,6 +90,7 @@ async function members(db: Exec, clanId: number, week: string) {
     points: r.points,
     avatar: r.avatar ?? 'logo',
     avatarColor: r.avatar_color ?? '#4FE3D1',
+    avatarImage: r.avatar_image ?? null,
     lastActiveAt: r.last_active_at ? new Date(r.last_active_at) : null,
   }));
 }
@@ -303,6 +305,7 @@ export async function publicClan(
       role: x.role,
       avatar: x.avatar,
       avatarColor: x.avatarColor,
+      avatarImage: x.avatarImage,
     })),
     codex: await clanCodex(db, c.id),
     mine: m?.clanId === c.id,

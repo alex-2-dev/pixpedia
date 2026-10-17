@@ -1597,6 +1597,7 @@ html[data-tabbar] {
   white-space: nowrap;
 }
 .tab-link[aria-current='page'],
+.tab-link.active,
 .tab-link[aria-expanded='true'] {
   color: var(--rune);
   border-top-color: var(--rune);
@@ -4563,4 +4564,38 @@ button.duel-tile:disabled {
   display: block;
   padding: 6px 0;
   color: #8c96ff;
+}
+.px-avatar--image {
+  overflow: hidden;
+}
+.px-avatar--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto;
+}
+.avatar-upload {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.avatar-upload-btn {
+  cursor: pointer;
+}
+.admin-avatar-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-avatar-list li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 12px;
+}
+.admin-avatar-list img {
+  border: 3px solid var(--shadow);
 }

@@ -121,7 +121,7 @@ export function ClanPublic() {
           {view.members.map((m) => (
             <li key={m.username}>
               <span className="friend-who">
-                <Avatar avatar={m.avatar} color={m.avatarColor} size={32} />
+                <Avatar avatar={m.avatar} color={m.avatarColor} image={m.avatarImage} size={32} />
                 <PlayerLink username={m.username} />
               </span>
               <span className={`px-label clan-role clan-role--${m.role}`}>

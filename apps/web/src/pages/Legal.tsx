@@ -98,6 +98,11 @@ export function Privacy() {
           rangs de duel). Tu peux rendre ton profil privé et masquer ton activité du fil global.
         </li>
         <li>
+          Si tu importes une photo de profil (facultatif) : l’image, réduite à 256 × 256 pixels et
+          enregistrée sans ses métadonnées (lieu, appareil), vue par l’équipe avant d’être montrée
+          aux autres joueurs. Elle est effacée avec ton compte.
+        </li>
+        <li>
           Si tu lies ton compte Discord ou Twitch (facultatif) : leur identifiant et ton pseudo chez
           eux, pour te connecter avec ce compte et, pour Discord, te mentionner quand ton Hall of
           Fame est annoncé sur notre serveur. Le jeton d’accès n’est jamais enregistré ; tu peux

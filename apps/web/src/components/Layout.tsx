@@ -18,12 +18,17 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/sets', label: 'Sets', icon: 'navSets' },
   { to: '/catalogue', label: 'Catalogue', icon: 'navCatalogue' },
   { to: '/boutique', label: 'Boutique', icon: 'navShop' },
-  { to: '/reglages', label: 'Profil', icon: 'navProfile' },
+  { to: '/moi', label: 'Profil', icon: 'navProfile' },
 ];
 
 const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
 const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
+const SETTINGS_LINK: (typeof LINKS)[number] = {
+  to: '/reglages',
+  label: 'Paramètres',
+  icon: 'gear',
+};
 const FRIENDS_LINK: (typeof LINKS)[number] = {
   to: '/communaute',
   label: 'Communauté',
@@ -38,7 +43,7 @@ const TABS: (typeof LINKS)[number][] = [
   { to: '/', label: 'Accueil', icon: 'navHome', end: true },
   { to: '/codex', label: 'Classeur', icon: 'navCodex' },
   { to: '/sets', label: 'Sets', icon: 'navSets' },
-  { to: '/reglages', label: 'Profil', icon: 'navProfile' },
+  { to: '/moi', label: 'Profil', icon: 'navProfile' },
 ];
 
 function TabBar({
@@ -51,6 +56,7 @@ function TabBar({
   onMore: () => void;
 }) {
   const { me } = useSession();
+  const { pathname } = useLocation();
   // Lot 3 ouvert : « Saison » remplace « Sets » (toujours dans le menu « Plus »).
   const seasons = useFeature('FEATURE_SEASONS');
   const tabs = seasons ? TABS.map((t) => (t.to === '/sets' ? SEASON_LINK : t)) : TABS;
@@ -60,9 +66,12 @@ function TabBar({
         <NavLink
           key={t.to}
           // Profil hors connexion : la page de connexion.
-          to={t.to === '/reglages' && me === null ? '/connexion' : t.to}
+          to={t.to === '/moi' && me === null ? '/connexion' : t.to}
           end={t.end}
-          className="tab-link"
+          // Profil : actif aussi sur son profil public, son éditeur et les paramètres.
+          className={({ isActive }) =>
+            `tab-link${isActive || (t.to === '/moi' && isMine(pathname, me?.username)) ? ' active' : ''}`
+          }
           draggable={false}
         >
           <Px name={t.icon} color="currentColor" scale={2} />
@@ -84,6 +93,13 @@ function TabBar({
     </nav>
   );
 }
+
+/** Pages « à soi » : son profil public, son éditeur de profil, ses paramètres. */
+const isMine = (pathname: string, username: string | undefined) =>
+  pathname === '/profil' ||
+  pathname === '/reglages' ||
+  (!!username &&
+    decodeURIComponent(pathname).toLowerCase() === `/joueur/${username.toLowerCase()}`);
 
 type Mode = 'desktop' | 'tablet' | 'mobile';
 
@@ -146,7 +162,7 @@ function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean })
       </span>
       {!collapsed && (
         <span className="sb-user">
-          <Link to="/reglages" className="username">
+          <Link to="/moi" className="username">
             {me.username}
           </Link>
           <button
@@ -177,6 +193,7 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
     ...LINKS.slice(1, -1),
     ...(community && me ? [FRIENDS_LINK] : []),
     LINKS[LINKS.length - 1]!,
+    ...(me ? [SETTINGS_LINK] : []),
   ];
   // Back-office : visible des admins seulement.
   const links = me?.role === 'admin' ? [...base, ADMIN_LINK] : base;

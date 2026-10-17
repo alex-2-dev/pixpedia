@@ -172,25 +172,14 @@ export function Settings() {
   return (
     <>
       <EmailVerificationBanner />
-      {community && (
-        <section className="panel form" data-testid="settings-profile">
-          <h2>Profil public</h2>
-          <p className="muted small">
-            Avatar, titre, vitrine de six cartes et qui peut voir ta collection.
-          </p>
-          <div className="profile-save">
-            <Link to="/profil" className="btn btn-small">
-              Modifier mon profil
-            </Link>
-            <Link to={`/joueur/${me.username}`} className="btn btn-ghost btn-small">
-              Voir mon profil
-            </Link>
-          </div>
-        </section>
-      )}
       {community && <LinkedAccounts />}
       <section className="panel form">
-        <h1>Réglages</h1>
+        <h1>Paramètres</h1>
+        {community && (
+          <Link to="/moi" className="btn-link small" data-testid="settings-profile-link">
+            ← Mon profil
+          </Link>
+        )}
         <label className="check">
           <input
             type="checkbox"

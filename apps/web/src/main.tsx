@@ -2,6 +2,7 @@ import { Clan } from './pages/community/Clan';
 import { ClanPublic } from './pages/community/ClanPublic';
 import { Feed } from './pages/community/Feed';
 import { Friends } from './pages/community/Friends';
+import { MyProfile } from './pages/community/MyProfile';
 import { Profile } from './pages/community/Profile';
 import { ProfileEdit } from './pages/community/ProfileEdit';
 import { StrictMode } from 'react';
@@ -184,6 +185,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <Friends />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="moi"
+                  element={
+                    <Private>
+                      <MyProfile />
                     </Private>
                   }
                 />

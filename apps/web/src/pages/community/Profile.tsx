@@ -63,7 +63,12 @@ export function Profile() {
   return (
     <section className="profile" data-testid="profile">
       <header className="profile-head panel">
-        <Avatar avatar={profile.avatar} color={profile.avatarColor} size={72} />
+        <Avatar
+          avatar={profile.avatar}
+          color={profile.avatarColor}
+          image={profile.avatarImage}
+          size={96}
+        />
         <div className="profile-id">
           <h1>{profile.username}</h1>
           <p className="px-label profile-title">{profile.title}</p>
@@ -129,7 +134,10 @@ export function Profile() {
               <span className="px-label muted">{PRIVACY_TEXT[profile.privacy]}</span>
             )}
             <Link to="/profil" className="btn btn-small" data-testid="profile-edit">
-              Modifier
+              Modifier le profil
+            </Link>
+            <Link to="/reglages" className="btn btn-ghost btn-small" data-testid="profile-settings">
+              Paramètres
             </Link>
           </div>
         )}

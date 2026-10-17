@@ -12,6 +12,7 @@ import {
   type Settings,
 } from '@pixpedia/db';
 import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/shared';
+import sharp from 'sharp';
 import { buildApp } from './app';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -259,7 +260,13 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
     expect((await call(b.cookie, 'GET', '/players/search?q=ali')).json().players).toEqual([]);
     await call(a.cookie, 'DELETE', '/blocks/Bruno');
     expect((await call(b.cookie, 'GET', '/players/search?q=ali')).json().players).toEqual([
-      { username: 'Alice', avatar: 'logo', avatarColor: '#4FE3D1', friend: 'none' },
+      {
+        username: 'Alice',
+        avatar: 'logo',
+        avatarColor: '#4FE3D1',
+        avatarImage: null,
+        friend: 'none',
+      },
     ]);
   });
 
@@ -344,5 +351,83 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
     await call(a.cookie, 'PUT', '/me/profile', baseProfile);
     await call(c.cookie, 'POST', '/blocks/Alice');
     expect((await call(c.cookie, 'GET', '/feed?scope=global')).json().items).toEqual([]);
+  });
+
+  it('photo de profil : une carte possédée, ou une image importée validée par un admin', async () => {
+    const a = await player('Alice', [501]);
+    const b = await player('Bruno');
+    const [copy] = await copiesOf(a.id);
+    // Carte d'un autre joueur ou carte absente : refusées.
+    expect(
+      (
+        await call(a.cookie, 'PUT', '/me/profile', {
+          ...baseProfile,
+          avatarSource: 'card',
+          avatarCopyId: 999999,
+        })
+      ).json().error,
+    ).toBe('avatar_card_not_owned');
+    await call(a.cookie, 'PUT', '/me/profile', {
+      ...baseProfile,
+      avatarSource: 'card',
+      avatarCopyId: copy,
+    });
+    // Pas de jaquette dans ces données de test : la vue reste cohérente (image nulle ou URL).
+    let view = (await call(b.cookie, 'GET', '/profiles/Alice')).json();
+    expect(view.avatar).toBe('ghost');
+
+    // Image importée : ré-encodée en WebP 256 px.
+    const png = await sharp({
+      create: { width: 600, height: 400, channels: 3, background: '#ff8a3d' },
+    })
+      .png()
+      .toBuffer();
+    const up = await call(a.cookie, 'POST', '/me/avatar', {
+      image: `data:image/png;base64,${png.toString('base64')}`,
+    });
+    expect(up.statusCode).toBe(200);
+    const { id, url } = up.json();
+    expect(url).toBe(`/avatars/${id}`);
+    // En attente : visible par Alice, pas par Bruno (qui voit encore l'ancienne photo).
+    expect((await call(a.cookie, 'GET', '/profiles/Alice')).json().avatarImage).toBe(url);
+    view = (await call(b.cookie, 'GET', '/profiles/Alice')).json();
+    expect(view.avatarImage).not.toBe(url);
+    expect((await call(b.cookie, 'GET', url)).statusCode).toBe(404);
+    const own = await call(a.cookie, 'GET', url);
+    expect(own.headers['content-type']).toBe('image/webp');
+    expect((await sharp(own.rawPayload).metadata()).width).toBe(256);
+
+    // Pas une image, ou un faux type : refusé.
+    expect(
+      (await call(a.cookie, 'POST', '/me/avatar', { image: 'data:image/png;base64,AAAA' })).json()
+        .error,
+    ).toBe('avatar_invalid');
+    expect(
+      (await call(a.cookie, 'POST', '/me/avatar', { image: 'data:text/html;base64,PGI+' })).json()
+        .error,
+    ).toBe('avatar_invalid');
+
+    // Validation par un admin : publique.
+    const admin = await player('Admin');
+    await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
+    expect((await call(a.cookie, 'GET', '/admin/avatars')).statusCode).toBe(403);
+    const pending = (await call(admin.cookie, 'GET', '/admin/avatars')).json().avatars;
+    expect(pending).toMatchObject([{ id, username: 'Alice' }]);
+    await call(admin.cookie, 'POST', `/admin/avatars/${id}`, { approve: true });
+    expect((await call(b.cookie, 'GET', '/profiles/Alice')).json().avatarImage).toBe(url);
+    expect((await call(b.cookie, 'GET', url)).statusCode).toBe(200);
+    // Elle apparaît partout (amis, fil, clan) : ici dans la recherche de joueurs.
+    expect(
+      (await call(b.cookie, 'GET', '/players/search?q=ali')).json().players[0].avatarImage,
+    ).toBe(url);
+
+    // Retirée ensuite (refus) : retour à l'avatar pixel, Alice est prévenue.
+    await call(admin.cookie, 'POST', `/admin/avatars/${id}`, { approve: false });
+    view = (await call(b.cookie, 'GET', '/profiles/Alice')).json();
+    expect(view.avatarImage).toBeNull();
+    expect((await call(b.cookie, 'GET', url)).statusCode).toBe(404);
+    const notes = (await call(a.cookie, 'GET', '/me/notifications')).json();
+    expect(notes.items[0].kind).toBe('avatar_rejected');
+    expect((await call(a.cookie, 'GET', '/me/profile')).json().avatarSource).toBe('icon');
   });
 });

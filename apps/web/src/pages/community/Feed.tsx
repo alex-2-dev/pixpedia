@@ -84,7 +84,7 @@ function Entry({ item, self }: { item: FeedItem; self: boolean }) {
   };
   return (
     <li className="feed-entry panel" data-testid={`feed-${item.kind}`}>
-      <Avatar avatar={item.avatar} color={item.avatarColor} size={40} />
+      <Avatar avatar={item.avatar} color={item.avatarColor} image={item.avatarImage} size={40} />
       <div className="feed-body">
         <p>
           <What item={item} />

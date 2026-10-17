@@ -295,6 +295,13 @@
       "when": 1792254717283,
       "tag": "0041_oauth_links",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1792256850379,
+      "tag": "0042_avatar_images",
+      "breakpoints": true
     }
   ]
 }

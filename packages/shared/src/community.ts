@@ -33,6 +33,9 @@ export const AVATAR_COLORS = [
   '#EADFC8',
 ] as const;
 
+export const AVATAR_SOURCES = ['icon', 'card', 'upload'] as const;
+export type AvatarSource = (typeof AVATAR_SOURCES)[number];
+
 export const PROFILE_PRIVACY = ['public', 'friends', 'private'] as const;
 export type ProfilePrivacy = (typeof PROFILE_PRIVACY)[number];
 
@@ -128,6 +131,9 @@ export const profileUpdateSchema = z
   .object({
     avatar: z.string().min(1).max(40),
     avatarColor: z.enum(AVATAR_COLORS),
+    /** Photo de profil : avatar pixel, une de ses cartes (exemplaire), ou l'image importée. */
+    avatarSource: z.enum(AVATAR_SOURCES).default('icon'),
+    avatarCopyId: z.number().int().positive().nullable().default(null),
     titleRef: z.string().max(60).nullable(),
     privacy: z.enum(PROFILE_PRIVACY),
     hideActivity: z.boolean(),
@@ -147,6 +153,7 @@ export const NOTIFICATION_KINDS = [
   'clan_invite',
   'clan_join',
   'clan_request',
+  'avatar_rejected',
   'reaction',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

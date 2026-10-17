@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AVATAR_COLORS, SHOWCASE_SIZE } from '@pixpedia/shared';
-import { api, errorMessage, type CollectionPage, type MyProfile, type OwnedCard } from '../../api';
+import {
+  ApiError,
+  api,
+  errorMessage,
+  type CollectionPage,
+  type MyProfile,
+  type OwnedCard,
+} from '../../api';
 import { toCardData } from '../../card/adapt';
 import { Card } from '../../card/Card';
 import { Avatar, AVATAR_LABELS } from '../../components/community/Avatar';
@@ -16,6 +23,24 @@ const PRIVACY = [
 
 type Pick = { copyId: number; card: OwnedCard };
 
+const SOURCES = [
+  ['icon', 'Avatar pixel'],
+  ['card', 'Une de mes cartes'],
+  ['upload', 'Importer une image'],
+] as const;
+
+/** Lit une image et la réduit à 1024 px au plus (envoi léger, même pour une photo de téléphone). */
+async function toDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
+
 /**
  * Éditeur du profil public (lot 5) : avatar et couleur, titre, confidentialité, activité masquée
  * et vitrine de six cartes prises dans le classeur. Aucun champ de texte libre.
@@ -29,6 +54,8 @@ export function ProfileEdit() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [cardCover, setCardCover] = useState<string | null>(null);
 
   useEffect(() => {
     api<MyProfile>('/me/profile').then(
@@ -54,6 +81,33 @@ export function ProfileEdit() {
   if (error && !profile) return <p className="error">{error}</p>;
   if (!profile) return <p className="muted">Chargement…</p>;
 
+  // Aperçu : avatar pixel, jaquette de la carte choisie, ou image importée.
+  const preview =
+    profile.avatarSource === 'card'
+      ? (cardCover ?? (profile.avatarCopyId ? profile.avatarImage : null))
+      : profile.avatarSource === 'upload'
+        ? (profile.upload?.url ?? null)
+        : null;
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      // Fichier illisible par le navigateur (pas une image) : message clair, rien n'est envoyé.
+      const image = await toDataUrl(file).catch(() => {
+        throw new ApiError(400, 'avatar_invalid');
+      });
+      const up = await api<NonNullable<MyProfile['upload']>>('/me/avatar', {
+        method: 'POST',
+        body: { image },
+      });
+      setProfile({ ...profile, avatarSource: 'upload', upload: up });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
   const set = (patch: Partial<MyProfile>) => {
     setProfile({ ...profile, ...patch });
     setSaved(false);
@@ -77,6 +131,8 @@ export function ProfileEdit() {
         body: {
           avatar: profile.avatar,
           avatarColor: profile.avatarColor,
+          avatarSource: profile.avatarSource,
+          avatarCopyId: profile.avatarSource === 'card' ? profile.avatarCopyId : null,
           titleRef: profile.titleRef,
           privacy: profile.privacy,
           hideActivity: profile.hideActivity,
@@ -103,11 +159,17 @@ export function ProfileEdit() {
         )}
       </header>
 
-      <div className="panel profile-edit-block">
-        <h2 className="px-label profile-section">Avatar</h2>
+      <div className="panel profile-edit-block" data-testid="avatar-block">
+        <h2 className="px-label profile-section">Photo de profil</h2>
         <div className="profile-preview">
-          <Avatar avatar={profile.avatar} color={profile.avatarColor} size={72} />
-          <div className="avatar-colors" role="radiogroup" aria-label="Couleur">
+          <Avatar
+            avatar={profile.avatar}
+            color={profile.avatarColor}
+            image={preview}
+            size={96}
+            label="Aperçu"
+          />
+          <div className="avatar-colors" role="radiogroup" aria-label="Couleur du cadre">
             {AVATAR_COLORS.map((c) => (
               <button
                 key={c}
@@ -122,27 +184,100 @@ export function ProfileEdit() {
             ))}
           </div>
         </div>
-        <div className="avatar-grid" role="radiogroup" aria-label="Avatar">
-          {profile.options.avatars.map((a) => (
+        <div className="segmented" role="radiogroup" aria-label="Type de photo">
+          {SOURCES.map(([v, label]) => (
             <button
-              key={a.ref}
+              key={v}
               type="button"
               role="radio"
-              aria-checked={profile.avatar === a.ref}
-              className="avatar-choice"
-              title={AVATAR_LABELS[a.ref] ?? a.label}
-              onClick={() => set({ avatar: a.ref })}
-              data-testid={`avatar-${a.ref}`}
+              aria-checked={profile.avatarSource === v}
+              aria-pressed={profile.avatarSource === v}
+              onClick={() => set({ avatarSource: v })}
+              data-testid={`avatar-source-${v}`}
             >
-              <Avatar
-                avatar={a.ref}
-                color={profile.avatarColor}
-                size={40}
-                label={AVATAR_LABELS[a.ref] ?? a.label}
-              />
+              {label}
             </button>
           ))}
         </div>
+
+        {profile.avatarSource === 'icon' && (
+          <div className="avatar-grid" role="radiogroup" aria-label="Avatar">
+            {profile.options.avatars.map((a) => (
+              <button
+                key={a.ref}
+                type="button"
+                role="radio"
+                aria-checked={profile.avatar === a.ref}
+                className="avatar-choice"
+                title={AVATAR_LABELS[a.ref] ?? a.label}
+                onClick={() => set({ avatar: a.ref })}
+                data-testid={`avatar-${a.ref}`}
+              >
+                <Avatar
+                  avatar={a.ref}
+                  color={profile.avatarColor}
+                  size={40}
+                  label={AVATAR_LABELS[a.ref] ?? a.label}
+                />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {profile.avatarSource === 'card' && (
+          <>
+            <p className="muted small">
+              La jaquette d’une carte de ton classeur, recadrée dans le cadre.
+            </p>
+            <SearchField value={search} onChange={setSearch} label="Chercher une carte" />
+            <ul className="showcase-results" data-testid="avatar-cards">
+              {results.map((c) => (
+                <li key={c.copyId}>
+                  <div className="showcase-result" aria-pressed={profile.avatarCopyId === c.copyId}>
+                    <Card
+                      data={toCardData(c)}
+                      width={88}
+                      onActivate={() => {
+                        set({ avatarCopyId: c.copyId });
+                        setCardCover(c.coverUrl);
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {profile.avatarSource === 'upload' && (
+          <div className="avatar-upload">
+            <label className="btn btn-small avatar-upload-btn">
+              {uploading ? 'Envoi…' : 'Choisir une image'}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                disabled={uploading}
+                onChange={(e) => void onFile(e.target.files?.[0])}
+                data-testid="avatar-file"
+              />
+            </label>
+            {profile.upload?.status === 'pending' && (
+              <p className="muted small" data-testid="avatar-pending">
+                En attente de validation : tu la vois déjà, les autres joueurs la verront une fois
+                validée par l’équipe (en général sous 24 h).
+              </p>
+            )}
+            {profile.upload?.status === 'approved' && (
+              <p className="success small">Image validée, visible par tous.</p>
+            )}
+            <p className="muted small">
+              PNG, JPEG, WebP ou GIF, 5 Mo au plus, recadrée en carré. Pas de photo de quelqu’un
+              d’autre, rien de choquant ni d’informations personnelles : l’image est vérifiée avant
+              d’être montrée aux autres.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="panel profile-edit-block">

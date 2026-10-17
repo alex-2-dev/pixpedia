@@ -89,6 +89,7 @@ export const moderationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db
       quarantine: number;
       review_total: number;
       review_done: number;
+      avatars: number;
     }>(sql`
       select
         (select count(distinct game_id) from reports where status = 'open')::int as reports,
@@ -99,13 +100,15 @@ export const moderationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db
         (select count(*) from card_reviews r join cards c on c.id = r.card_id
           join games g on g.id = c.game_id
           where c.series_id = ${CURRENT_SERIES} and g.status = 'eligible'
-            and c.rarity in ('boss', 'final', 'hof'))::int as review_done
+            and c.rarity in ('boss', 'final', 'hof'))::int as review_done,
+        (select count(*) from avatar_uploads where status = 'pending')::int as avatars
     `);
     const r = rows[0]!;
     return {
       openReports: r.reports,
       quarantine: r.quarantine,
       review: { total: r.review_total, done: r.review_done },
+      pendingAvatars: r.avatars,
     };
   });
 

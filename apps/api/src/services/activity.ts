@@ -116,10 +116,11 @@ export async function feed(
     username: string;
     avatar: string | null;
     avatar_color: string | null;
+    avatar_image: string | null;
     reactions: Record<string, number> | null;
     mine: string | null;
   }>(sql`
-    select a.id, a.kind, a.card_id, a.payload, a.created_at, u.username, p.avatar, p.avatar_color,
+    select a.id, a.kind, a.card_id, a.payload, a.created_at, u.username, p.avatar, p.avatar_color, p.avatar_image,
       (select jsonb_object_agg(reaction, n) from (
          select reaction, count(*)::int as n from activity_reactions r where r.activity_id = a.id
          group by reaction) x) as reactions,
@@ -145,6 +146,7 @@ export async function feed(
       username: r.username,
       avatar: r.avatar ?? 'logo',
       avatarColor: r.avatar_color ?? '#4FE3D1',
+      avatarImage: r.avatar_image ?? null,
       payload: r.payload,
       card: r.card_id ? (views.get(r.card_id) ?? null) : null,
       createdAt: r.created_at,

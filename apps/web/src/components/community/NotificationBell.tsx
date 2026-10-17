@@ -41,6 +41,9 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
           ) : (
             <>Ta demande est acceptée : bienvenue dans le clan {n.payload.clan} !</>
           ))}
+        {n.kind === 'avatar_rejected' && (
+          <>Ton image de profil n’a pas été acceptée : ton avatar pixel est revenu.</>
+        )}
         {n.kind === 'clan_request' && (
           <>
             {who} demande à entrer dans le clan {n.payload.clan}.

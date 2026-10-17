@@ -5,6 +5,7 @@ import {
   boolean,
   char,
   check,
+  customType,
   date,
   index,
   integer,
@@ -1657,6 +1658,12 @@ export const userProfiles = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     avatar: text('avatar').notNull().default('logo'),
     avatarColor: text('avatar_color').notNull().default('#4FE3D1'),
+    /** Photo de profil : `icon` (avatar pixel ci-dessus), `card` (une de ses cartes), `upload`. */
+    avatarSource: text('avatar_source').notNull().default('icon'),
+    avatarCopyId: bigint('avatar_copy_id', { mode: 'number' }),
+    avatarUploadId: integer('avatar_upload_id'),
+    /** Image vue par les autres (jaquette ou image validée), `null` = avatar pixel. */
+    avatarImage: text('avatar_image'),
     /** Référence d'un cosmétique `title` du joueur (`S0:title:…`), affiché sous le pseudo. */
     titleRef: text('title_ref'),
     /** `public`, `friends` (amis seulement) ou `private`. */
@@ -1950,3 +1957,30 @@ export const oauthStates = pgTable('oauth_states', {
   userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: timestamptz('expires_at').notNull(),
 });
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/**
+ * Images de profil importées (lot 5) : ré-encodées par le serveur (WebP 256 px, sans
+ * métadonnées), **visibles des autres seulement après validation** dans le back-office.
+ */
+export const avatarUploads = pgTable(
+  'avatar_uploads',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    image: bytea('image').notNull(),
+    /** `pending`, `approved` ou `rejected`. */
+    status: text('status').notNull().default('pending'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    reviewedAt: timestamptz('reviewed_at'),
+    reviewedBy: integer('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    index('avatar_uploads_status_idx').on(t.status, t.createdAt),
+    index('avatar_uploads_user_idx').on(t.userId),
+    check('avatar_uploads_status_check', sql`${t.status} in ('pending', 'approved', 'rejected')`),
+  ],
+);

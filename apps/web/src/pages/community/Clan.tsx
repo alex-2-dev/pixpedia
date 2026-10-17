@@ -392,7 +392,7 @@ function InviteSearch({ onDone }: { onDone: () => void }) {
           {found.map((p) => (
             <li key={p.username}>
               <span className="friend-who">
-                <Avatar avatar={p.avatar} color={p.avatarColor} size={32} />
+                <Avatar avatar={p.avatar} color={p.avatarColor} image={p.avatarImage} size={32} />
                 {p.username}
               </span>
               <button
@@ -474,7 +474,7 @@ function InClan({
           {view.members.map((m) => (
             <li key={m.username}>
               <span className="friend-who">
-                <Avatar avatar={m.avatar} color={m.avatarColor} size={32} />
+                <Avatar avatar={m.avatar} color={m.avatarColor} image={m.avatarImage} size={32} />
                 <PlayerLink username={m.username} />
                 <span className={`px-label clan-role clan-role--${m.role}`}>
                   {ROLE_LABEL[m.role]}

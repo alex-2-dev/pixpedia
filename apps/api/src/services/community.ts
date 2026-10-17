@@ -1,5 +1,6 @@
 import { and, eq, or, sql } from 'drizzle-orm';
 import {
+  avatarUploads,
   friendships,
   notifications,
   profileShowcase,
@@ -16,6 +17,7 @@ import {
   profileVisibility,
   rankOf,
   cosmeticLabel,
+  type AvatarSource,
   type NotificationKind,
   type ProfilePrivacy,
   type ProfileRelation,
@@ -23,6 +25,7 @@ import {
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
 import { ApiError } from '../errors';
+import { avatarPath, pendingUpload } from './avatars';
 import { nameMatches } from '../games';
 import { ratingOf } from './duel';
 
@@ -87,6 +90,10 @@ export async function profileSettings(db: Db, userId: number) {
   return {
     avatar: p?.avatar ?? 'logo',
     avatarColor: p?.avatarColor ?? '#4FE3D1',
+    avatarSource: (p?.avatarSource ?? 'icon') as AvatarSource,
+    avatarCopyId: p?.avatarCopyId ?? null,
+    avatarUploadId: p?.avatarUploadId ?? null,
+    avatarImage: p?.avatarImage ?? null,
     titleRef: p?.titleRef ?? null,
     privacy: (p?.privacy ?? 'public') as ProfilePrivacy,
     hideActivity: p?.hideActivity ?? false,
@@ -237,6 +244,12 @@ export async function publicProfile(
     friend,
     avatar: p.avatar,
     avatarColor: p.avatarColor,
+    // Son propre profil : l'image importée se voit avant sa validation (les autres, non).
+    avatarImage:
+      relation === 'self' && p.avatarSource === 'upload' && p.avatarUploadId
+        ? avatarPath(p.avatarUploadId)
+        : p.avatarImage,
+    avatarPending: relation === 'self' ? await pendingUpload(db, owner.id) : undefined,
     title,
     relation,
     visibility,
@@ -281,7 +294,20 @@ export async function missingFrom(db: Db, viewer: number, username: string) {
 export async function myProfile(db: Db, userId: number) {
   const p = await profileSettings(db, userId);
   const options = await profileOptions(db, userId);
-  return { ...p, options, showcase: await showcase(db, userId) };
+  const upload = p.avatarUploadId
+    ? (
+        await db
+          .select({ id: avatarUploads.id, status: avatarUploads.status })
+          .from(avatarUploads)
+          .where(and(eq(avatarUploads.id, p.avatarUploadId), eq(avatarUploads.userId, userId)))
+      )[0]
+    : undefined;
+  return {
+    ...p,
+    upload: upload ? { ...upload, url: avatarPath(upload.id) } : null,
+    options,
+    showcase: await showcase(db, userId),
+  };
 }
 
 export async function updateProfile(db: Db, userId: number, input: ProfileUpdate, now: Date) {
@@ -290,6 +316,33 @@ export async function updateProfile(db: Db, userId: number, input: ProfileUpdate
     throw new ApiError(409, 'avatar_locked');
   if (input.titleRef && !options.titles.some((t) => t.ref === input.titleRef)) {
     throw new ApiError(409, 'title_locked');
+  }
+  // Photo de profil : jaquette d'une carte possédée, ou l'image importée (vue par les autres
+  // seulement une fois validée).
+  let avatarImage: string | null = null;
+  let avatarCopyId: number | null = null;
+  const current = await profileSettings(db, userId);
+  if (input.avatarSource === 'card') {
+    if (!input.avatarCopyId) throw new ApiError(400, 'avatar_card_missing');
+    const { rows } = await db.execute<{ card_id: number }>(sql`
+      select card_id from user_cards
+      where id = ${input.avatarCopyId} and user_id = ${userId} and quantity > 0
+    `);
+    if (!rows[0]) throw new ApiError(409, 'avatar_card_not_owned');
+    const views = await applyLooks(db, userId, await loadCardViews(db, [rows[0].card_id]));
+    avatarImage = views.get(rows[0].card_id)?.coverUrl ?? null;
+    avatarCopyId = input.avatarCopyId;
+  } else if (input.avatarSource === 'upload') {
+    const [up] = current.avatarUploadId
+      ? await db
+          .select({ id: avatarUploads.id, status: avatarUploads.status })
+          .from(avatarUploads)
+          .where(
+            and(eq(avatarUploads.id, current.avatarUploadId), eq(avatarUploads.userId, userId)),
+          )
+      : [];
+    if (!up || up.status === 'rejected') throw new ApiError(409, 'avatar_upload_missing');
+    avatarImage = up.status === 'approved' ? avatarPath(up.id) : null;
   }
   const copies = [...new Set(input.showcase)];
   if (copies.length) {
@@ -303,6 +356,9 @@ export async function updateProfile(db: Db, userId: number, input: ProfileUpdate
     const values = {
       avatar: input.avatar,
       avatarColor: input.avatarColor,
+      avatarSource: input.avatarSource,
+      avatarCopyId,
+      avatarImage,
       titleRef: input.titleRef,
       privacy: input.privacy,
       hideActivity: input.hideActivity,
@@ -431,9 +487,10 @@ export async function friendsOf(db: Db, userId: number) {
     requested_by: number;
     avatar: string | null;
     avatar_color: string | null;
+    avatar_image: string | null;
     since: Date;
   }>(sql`
-    select u.username, f.status, f.requested_by, p.avatar, p.avatar_color,
+    select u.username, f.status, f.requested_by, p.avatar, p.avatar_color, p.avatar_image,
            coalesce(f.accepted_at, f.created_at) as since
     from friendships f
     join users u on u.id = case when f.user_low = ${userId} then f.user_high else f.user_low end
@@ -445,6 +502,7 @@ export async function friendsOf(db: Db, userId: number) {
     username: r.username,
     avatar: r.avatar ?? 'logo',
     avatarColor: r.avatar_color ?? '#4FE3D1',
+    avatarImage: r.avatar_image ?? null,
     since: r.since,
   });
   return {
@@ -501,10 +559,11 @@ export async function searchUsers(db: Db, userId: number, query: string) {
     username: string;
     avatar: string | null;
     avatar_color: string | null;
+    avatar_image: string | null;
     status: string | null;
     requested_by: number | null;
   }>(sql`
-    select u.username, p.avatar, p.avatar_color, f.status, f.requested_by from users u
+    select u.username, p.avatar, p.avatar_color, p.avatar_image, f.status, f.requested_by from users u
     left join user_profiles p on p.user_id = u.id
     left join friendships f on f.user_low = least(u.id, ${userId}) and f.user_high = greatest(u.id, ${userId})
     where ${nameMatches(sql.raw('u.username'), q)} and u.id <> ${userId}
@@ -516,6 +575,7 @@ export async function searchUsers(db: Db, userId: number, query: string) {
     username: r.username,
     avatar: r.avatar ?? 'logo',
     avatarColor: r.avatar_color ?? '#4FE3D1',
+    avatarImage: r.avatar_image ?? null,
     friend:
       r.status === 'accepted'
         ? 'friend'

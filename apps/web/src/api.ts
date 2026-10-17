@@ -92,6 +92,12 @@ const MESSAGES: Record<string, string> = {
   oauth_failed: 'Le service n’a pas répondu correctement : réessaie dans un instant.',
   oauth_cancelled: 'Connexion annulée.',
   oauth_linked_elsewhere: 'Ce compte est déjà lié à un autre joueur Pixpedia.',
+  avatar_invalid: 'Ce fichier n’est pas une image lisible (PNG, JPEG, WebP ou GIF).',
+  avatar_too_big: 'Image trop lourde (5 Mo au plus).',
+  avatar_daily_limit: 'Tu as importé 5 images aujourd’hui : réessaie demain.',
+  avatar_card_not_owned: 'Cette carte n’est plus dans ta collection.',
+  avatar_card_missing: 'Choisis une carte.',
+  avatar_upload_missing: 'Importe d’abord une image.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
@@ -514,6 +520,9 @@ export interface PublicProfile {
   username: string;
   avatar: string;
   avatarColor: string;
+  avatarImage?: string | null;
+  /** Son profil : image importée en attente de validation. */
+  avatarPending?: string | null;
   title: string;
   relation: 'self' | 'friend' | 'none';
   friend: FriendStatus | null;
@@ -530,6 +539,10 @@ export interface PublicProfile {
 export interface MyProfile {
   avatar: string;
   avatarColor: string;
+  avatarSource: 'icon' | 'card' | 'upload';
+  avatarCopyId: number | null;
+  avatarImage: string | null;
+  upload: { id: number; status: 'pending' | 'approved' | 'rejected'; url: string } | null;
   titleRef: string | null;
   privacy: 'public' | 'friends' | 'private';
   hideActivity: boolean;
@@ -545,6 +558,7 @@ export interface FriendEntry {
   username: string;
   avatar: string;
   avatarColor: string;
+  avatarImage?: string | null;
   since?: string;
 }
 export interface FriendsView {
@@ -564,6 +578,7 @@ export interface NotificationItem {
     | 'clan_invite'
     | 'clan_join'
     | 'clan_request'
+    | 'avatar_rejected'
     | 'reaction';
   payload: {
     from?: string;
@@ -581,6 +596,7 @@ export interface FeedItem {
   username: string;
   avatar: string;
   avatarColor: string;
+  avatarImage?: string | null;
   payload: {
     finish?: string;
     name?: string;
@@ -620,6 +636,7 @@ export interface ClanMember {
   points?: number;
   avatar: string;
   avatarColor: string;
+  avatarImage?: string | null;
 }
 export interface ClanChest {
   week: string;

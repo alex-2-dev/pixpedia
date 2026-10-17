@@ -17,7 +17,7 @@ type Found = FriendEntry & { friend: FriendStatus };
 function Who({ f }: { f: FriendEntry }) {
   return (
     <Link to={`/joueur/${encodeURIComponent(f.username)}`} className="friend-who">
-      <Avatar avatar={f.avatar} color={f.avatarColor} size={36} />
+      <Avatar avatar={f.avatar} color={f.avatarColor} image={f.avatarImage} size={36} />
       <span>{f.username}</span>
     </Link>
   );
