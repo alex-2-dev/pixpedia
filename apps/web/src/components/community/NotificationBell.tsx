@@ -47,6 +47,11 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
             {n.payload.shards ? ` (+${n.payload.shards} éclats)` : ''}.
           </>
         )}
+        {n.kind === 'market_sold' && (
+          <>
+            Vendu : <strong>{n.payload.card}</strong> (+{n.payload.coins} coins).
+          </>
+        )}
         {n.kind === 'trade_offer' && <>{who} te propose un échange.</>}
         {n.kind === 'trade_accepted' && <>{who} a accepté ton échange.</>}
         {n.kind === 'trade_declined' && <>{who} a refusé ton échange.</>}

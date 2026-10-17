@@ -34,3 +34,4 @@ export * from './community';
 export * from './clans';
 export * from './trades';
 export * from './achievements';
+export * from './market';

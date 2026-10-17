@@ -215,3 +215,52 @@ test('sons : déchirure neutre, aucune note avant la révélation, option dans P
   await expect(page.getByTestId('pack-opening')).toHaveAttribute('data-phase', 'recap');
   expect(await count()).toEqual({ osc: 0, noise: 0 });
 });
+
+for (const vp of VIEWPORTS) {
+  test(`marché fermé, testé par des admins (${vp.name}) : vente puis achat en coins`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000);
+    await pool.query(`update feature_flags set enabled = false where key = 'FEATURE_MARKET'`);
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    const alice = await player(a, baseURL!, 60);
+    const ctxB = await browser.newContext({ viewport: vp });
+    const b = await ctxB.newPage();
+    const bruno = await player(b, baseURL!, 70);
+    await pool.query(`update users set role = 'admin' where username = any($1)`, [[alice, bruno]]);
+    await pool.query(`update users set coins = 1000 where username = $1`, [bruno]);
+
+    // Alice met un doublon en vente (Combo : 15 coins minimum).
+    await a.goto('/marche?onglet=vendre');
+    await expect(a.getByTestId('market-admin-note')).toBeVisible();
+    await a.getByTestId('market-sellable').locator('.pxcard').first().click();
+    await a.getByTestId('market-price').fill('40');
+    await expect(a.getByTestId('market-sell')).toContainText('Tu toucheras 36 coins');
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/market-sell-${vp.name}.png`, fullPage: true });
+    await a.getByTestId('market-list').click();
+    await expect(a.getByText('est en vente pour 40 coins')).toBeVisible();
+
+    // Bruno l'achète.
+    await b.goto('/marche');
+    const item = b.getByTestId('market-listings').locator('li', { hasText: alice });
+    await expect(item).toContainText('40 coins');
+    await b.evaluate(() => document.fonts.ready);
+    await b.screenshot({ path: `captures/market-buy-${vp.name}.png`, fullPage: true });
+    await item.getByTestId('market-buy').click();
+    await b
+      .getByTestId('market-confirm')
+      .getByRole('button', { name: 'Confirmer l’achat' })
+      .click();
+    await expect(b.getByText('est dans ton classeur')).toBeVisible();
+    await expect(b.getByTestId('market-coins')).toContainText('960');
+
+    await a.goto('/marche?onglet=ventes');
+    await expect(a.getByTestId('market-history')).toContainText('reçu 36 coins');
+    await a.screenshot({ path: `captures/market-mine-${vp.name}.png`, fullPage: true });
+    await ctxA.close();
+    await ctxB.close();
+  });
+}

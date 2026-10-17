@@ -2056,3 +2056,42 @@ export const userAchievements = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.metric, t.tier] })],
 );
+
+/**
+ * Marché (§17.5) : une annonce = un exemplaire mis en vente, **retiré de la collection du
+ * vendeur** (séquestre) jusqu'à la vente, l'annulation ou l'expiration. Statuts : active, sold,
+ * cancelled, expired. Prix et taxe en coins ; aucun retrait en euros.
+ */
+export const marketListings = pgTable(
+  'market_listings',
+  {
+    id: serial('id').primaryKey(),
+    sellerId: integer('seller_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cardId: integer('card_id')
+      .notNull()
+      .references(() => cards.id),
+    finish: text('finish').notNull(),
+    combat: boolean('combat').notNull().default(false),
+    /** Édition tirée (remake…) de l'exemplaire, rendue avec lui. */
+    editionGameId: integer('edition_game_id'),
+    price: integer('price').notNull(),
+    status: text('status').notNull().default('active'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    buyerId: integer('buyer_id').references(() => users.id, { onDelete: 'set null' }),
+    soldAt: timestamptz('sold_at'),
+    fee: integer('fee'),
+  },
+  (t) => [
+    index('market_listings_active_idx').on(t.status, t.cardId, t.price),
+    index('market_listings_seller_idx').on(t.sellerId, t.createdAt.desc()),
+    index('market_listings_sold_idx').on(t.cardId, t.soldAt.desc()),
+    check(
+      'market_listings_status_check',
+      sql`${t.status} in ('active', 'sold', 'cancelled', 'expired')`,
+    ),
+    check('market_listings_price_check', sql`${t.price} > 0`),
+  ],
+);

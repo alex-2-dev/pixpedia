@@ -50,6 +50,8 @@ const USAGE = `Usage : cli <commande> [options]
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   grant combat-pack <pseudo> [--count 1]
                                 Crédite des packs de combat (inscrit au journal)
+  grant coins <pseudo> --count 500
+                                Crédite des coins de test du marché (inscrit au journal)
   reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
   clan list                     Liste les clans (tag, nom, membres)
   clan rename <TAG> "<nom>"     Renomme un clan au nom inapproprié (inscrit au journal)
@@ -287,6 +289,32 @@ async function main(): Promise<void> {
         // Packs de combat offerts (tests, compensation) : jamais vendus, comme les autres.
         const [kind, username] = positionals.slice(1);
         const n = intOption(values.count, 'count') ?? 1;
+        if (kind === 'coins') {
+          // Coins de test du marché (aucun achat de coins n'existe encore) : 100 000 au plus.
+          if (!username || n < 1 || n > 100_000) {
+            throw new Error('Usage : cli grant coins <pseudo> --count 500 (100 000 au plus)');
+          }
+          const done = await db.transaction(async (tx) => {
+            const rows = await tx
+              .update(users)
+              .set({ coins: sql`${users.coins} + ${n}` })
+              .where(sql`lower(${users.username}) = lower(${username})`)
+              .returning({ id: users.id, username: users.username, coins: users.coins });
+            if (!rows.length) throw new Error(`Aucun joueur « ${username} ».`);
+            await tx.execute(sql`
+              insert into currency_ledger (user_id, currency, delta, reason)
+              values (${rows[0]!.id}, 'coins', ${n}, 'admin_grant')
+            `);
+            await tx.insert(moderationLog).values({
+              adminId: null,
+              action: 'grant',
+              details: { kind: 'coins', userId: rows[0]!.id, count: n, by: 'cli' },
+            });
+            return rows[0]!;
+          });
+          log(`${done.username} : +${n} coins (${done.coins} au total).`);
+          break;
+        }
         if (kind !== 'combat-pack' || !username || n < 1 || n > 20) {
           throw new Error('Usage : cli grant combat-pack <pseudo> [--count 1] (20 au plus)');
         }

@@ -158,6 +158,7 @@ export const NOTIFICATION_KINDS = [
   'trade_accepted',
   'trade_declined',
   'achievement',
+  'market_sold',
   'reaction',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

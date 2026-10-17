@@ -2,6 +2,14 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-17 — Marché en coins (`FEATURE_MARKET`, fermé aux joueurs)
+
+- Demande d'Alexis : un marché **en coins** pour que les joueurs vendent leurs cartes (§17.5), construit tout de suite mais **fermé** ; les admins le voient (bandeau « fermé aux joueurs ») pour le tester en prod. L'ouvrir attend toujours la réponse de l'ANJ, Stripe et les règles fiscales (§17, §20).
+- Seulement les **doublons libres** (mêmes règles que les échanges). L'exemplaire **quitte la collection pendant la vente** (séquestre) et revient au vendeur s'il retire l'annonce ou si elle expire (7 jours). Achat en un bloc : coins de l'acheteur, coins du vendeur moins la **taxe de 8 %** (retirée du jeu), exemplaire libre chez l'acheteur, journal `currency_ledger` ; deux achats simultanés : un seul passe.
+- Garde-fous (réglages `market`) : compte de 14 jours pour vendre, 10 mises en vente par jour, 20 annonces en cours, **prix plancher par rareté** (2 à 500 coins, contre les ventes à 1 coin entre comptes liés), plafond 100 000 ; vente refusée dans un pays où l'on ne peut pas gagner de coins (`country_features.can_earn_coins`). Fiche d'une carte : prix le plus bas, dernières ventes, exemplaires en circulation.
+- Aucun achat de coins n'existe encore : pour tester, `cli grant coins <pseudo> --count 500` (inscrit au journal). Aucun retrait en euros.
+- **Reste avant ouverture** : réponse ANJ, achat de coins (Stripe, France seulement), CGU du marché, simulation de l'économie avec le marché, détection des comptes liés (§11).
+
 ## 2026-10-17 — Lot 6 : échanges, succès, partage, bandeau en direct, sons (`FEATURE_TRADES`)
 
 - **Profil (demande d'Alexis)** : l'onglet Profil ouvre son profil public, « Paramètres » est à part (menu et bouton sur le profil). Photo de profil au choix : avatar pixel, jaquette d'une de ses cartes, ou image importée, ré-encodée par le serveur (WebP 256 px, sans métadonnées) et **visible des autres seulement après validation** (back-office, onglet Photos de profil ; refus notifié, retour à l'avatar pixel). Raison : jeu ouvert dès 15 ans.

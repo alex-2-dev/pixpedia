@@ -4715,3 +4715,67 @@ button.duel-tile:disabled {
   object-fit: contain;
   border: 3px solid var(--shadow);
 }
+/* Marché */
+.market-coins {
+  color: #f2c94c;
+  font-size: 14px;
+}
+.market-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.market-filters > :first-child {
+  flex: 1 1 220px;
+}
+.market-filters select {
+  min-height: 44px;
+}
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 16px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.market-item {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-top: 18px;
+  text-align: center;
+}
+.market-price {
+  color: #f2c94c;
+}
+.market-sell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  padding-top: 30px;
+}
+.market-sell input {
+  min-height: 44px;
+  max-width: 180px;
+}
+.market-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.market-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0 6px;
+  border-bottom: 2px solid var(--shadow);
+}
+.market-row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}

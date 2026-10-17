@@ -315,6 +315,22 @@ export const ECONOMY_SCHEMAS = {
       .min(1)
       .max(10),
   ),
+  /**
+   * §17.4-17.5 : marché en coins (jamais en éclats). Taxe retirée du jeu, ancienneté pour vendre, annonces par
+   * jour et en même temps, durée d'une annonce, prix plancher par rareté (contre les ventes à
+   * 1 coin entre comptes liés) et plafond.
+   */
+  market: z
+    .object({
+      feePercent: z.number().min(0).max(50),
+      accountAgeDays: count,
+      dailyListings: z.number().int().min(1),
+      maxActive: z.number().int().min(1),
+      listingDays: z.number().int().min(1),
+      minPrice: perRarity(z.number().int().min(1)),
+      maxPrice: z.number().int().min(1),
+    })
+    .strict(),
   trades: z
     .object({
       accountAgeDays: count,
@@ -632,6 +648,15 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
       { target: 1, shards: 20 },
       { target: 10, shards: 60 },
     ],
+  },
+  market: {
+    feePercent: 8,
+    accountAgeDays: 14,
+    dailyListings: 10,
+    maxActive: 20,
+    listingDays: 7,
+    minPrice: rarities([2, 5, 15, 50, 150, 500]),
+    maxPrice: 100000,
   },
   trades: {
     accountAgeDays: 7,

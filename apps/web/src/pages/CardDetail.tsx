@@ -1,3 +1,4 @@
+import { CardMarketInfo } from '../components/CardMarketInfo';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -275,6 +276,7 @@ export function CardDetail() {
             ▶ Voir l'animation
           </button>
         )}
+        <CardMarketInfo cardId={card.cardId} name={card.name} />
         <ReportButton gameId={card.gameId} name={card.name} />
       </div>
       {dropOpen && (

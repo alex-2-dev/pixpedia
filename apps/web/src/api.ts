@@ -111,6 +111,16 @@ const MESSAGES: Record<string, string> = {
   trade_failed: 'Cet échange a échoué.',
   trade_daily_limit: 'Tu as fait tous tes échanges du jour. Reviens demain !',
   trade_daily_limit_other: 'Ce joueur a fait tous ses échanges du jour.',
+  market_account_too_new: 'La vente s’ouvre aux comptes de plus de 14 jours.',
+  market_country: 'La vente n’est pas disponible dans ton pays.',
+  market_active_full: 'Tu as déjà le maximum d’annonces en cours.',
+  market_daily_limit: 'Tu as mis en vente le maximum de cartes aujourd’hui.',
+  market_copy_unavailable:
+    'Cette carte ne peut pas être vendue (dernier exemplaire, liée ou déjà en vente).',
+  market_price: 'Ce prix n’est pas accepté.',
+  market_own_listing: 'C’est ta propre annonce.',
+  listing_not_found: 'Cette annonce n’est plus disponible.',
+  not_enough_coins: 'Pas assez de coins.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
@@ -596,6 +606,7 @@ export interface NotificationItem {
     | 'trade_accepted'
     | 'trade_declined'
     | 'achievement'
+    | 'market_sold'
     | 'reaction';
   payload: {
     from?: string;
@@ -605,6 +616,7 @@ export interface NotificationItem {
     card?: string | null;
     label?: string;
     shards?: number;
+    coins?: number;
   };
   read: boolean;
   createdAt: string;
@@ -781,4 +793,49 @@ export interface AchievementsView {
     tiers: AchievementTier[];
     next: AchievementTier | null;
   }[];
+}
+/** Marché en coins (§17.5). */
+export interface MarketRules {
+  feePercent: number;
+  accountAgeDays: number;
+  dailyListings: number;
+  maxActive: number;
+  listingDays: number;
+  minPrice: Record<Rarity, number>;
+  maxPrice: number;
+}
+export type MarketListing = CardView & {
+  listingId: number;
+  finish: Finish;
+  combat: boolean;
+  price: number;
+  seller: string | null;
+  status: 'active' | 'sold' | 'cancelled' | 'expired';
+  createdAt: string;
+  expiresAt: string;
+  soldAt: string | null;
+  fee: number | null;
+  mine: boolean;
+};
+export interface MarketPage {
+  rules: MarketRules;
+  coins: number;
+  total: number;
+  page: number;
+  pageSize: number;
+  listings: MarketListing[];
+}
+export interface MyMarket {
+  rules: MarketRules;
+  coins: number;
+  listedToday: number;
+  active: MarketListing[];
+  history: MarketListing[];
+  bought: MarketListing[];
+}
+export interface CardMarket {
+  lowest: number | null;
+  listed: number;
+  circulation: number;
+  sales: { price: number; soldAt: string }[];
 }

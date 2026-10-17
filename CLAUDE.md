@@ -127,6 +127,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Sons : `apps/web/src/sound/sfx.ts` (Web Audio) ; **un son lié à la rareté ne joue jamais avant la révélation
   serveur** (même règle que l'anti-fuite visuelle). Photos de profil importées : `services/avatars.ts`, visibles des
   autres après validation (back-office).
+- **Marché en coins** (`FEATURE_MARKET`, fermé aux joueurs, ouvert aux admins pour tester) : `services/market.ts`
+  (séquestre de l'exemplaire, achat en une transaction avec `for update`, taxe), transfert d'exemplaires commun aux
+  échanges dans `services/copies.ts` (`takeCopy`, `giveCopy`), réglages `market`, règles pures shared `market.ts`.
+  Coins de test : `cli grant coins`. Ne pas l'ouvrir avant l'ANJ et le paiement (§17).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

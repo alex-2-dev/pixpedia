@@ -10,6 +10,7 @@ import {
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews } from '../cards';
 import { ApiError } from '../errors';
+import { giveCopy, takeCopy } from './copies';
 import { findUser, isBlocked, notify, profileSettings, relationOf } from './community';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -202,36 +203,13 @@ export async function createTrade(
 
 /** Un exemplaire passe de `from` à `to` (même carte, finition, édition Combat ; libre). */
 async function moveOne(tx: Tx, src: CopyRow, toUser: number, now: Date) {
-  // Édition tirée (remake…) : l'original part d'abord, sinon l'édition que le déclencheur
-  // `trim_user_card_editions` retire quand la quantité baisse (la plus nombreuse).
-  const { rows: eds } = await tx.execute<{ game_id: number; quantity: number }>(sql`
-    select game_id, quantity from user_card_editions where user_card_id = ${src.id}
-    order by quantity desc, game_id
-  `);
-  const noted = eds.reduce((a, e) => a + e.quantity, 0);
-  const edition = src.quantity - noted > 0 ? null : (eds[0] ?? null);
-  await tx.execute(sql`
-    update user_cards set quantity = quantity - 1,
-      for_trade = least(for_trade, greatest(0, quantity - 2 - locked_quantity))
-    where id = ${src.id}
-  `);
-  const { rows } = await tx.execute<{ id: number }>(sql`
-    insert into user_cards (user_id, card_id, finish, is_bound, combat, first_obtained_at)
-    values (${toUser}, ${src.card_id}, ${src.finish}, false, ${src.combat}, ${now})
-    on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
-    do update set quantity = user_cards.quantity + 1
-    returning id
-  `);
-  if (edition) {
-    await tx.execute(sql`
-      insert into user_card_editions (user_card_id, game_id) values (${rows[0]!.id}, ${edition.game_id})
-      on conflict (user_card_id, game_id) do update set quantity = user_card_editions.quantity + 1
-    `);
-    await tx.execute(sql`
-      insert into user_edition_unlocks (user_id, card_id, game_id, unlocked_at)
-      values (${toUser}, ${src.card_id}, ${edition.game_id}, ${now}) on conflict do nothing
-    `);
-  }
+  const editionGameId = await takeCopy(tx, src);
+  await giveCopy(
+    tx,
+    toUser,
+    { cardId: src.card_id, finish: src.finish, combat: src.combat, editionGameId },
+    now,
+  );
 }
 
 /**
