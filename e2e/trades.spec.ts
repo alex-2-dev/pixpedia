@@ -109,3 +109,32 @@ for (const vp of VIEWPORTS) {
     await page.screenshot({ path: `captures/achievements-${vp.name}.png`, fullPage: true });
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`partage du tirage (${vp.name}) : image 1080 × 1350 depuis le récap`, async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize(vp);
+    await page.goto('/dev/animations');
+    await page.getByTestId('toggle-reduced').check();
+    await page.getByTestId('open-7').click();
+    await page.getByTestId('tear').click();
+    await page.getByTestId('reveal-all').click();
+    await expect(page.getByTestId('pack-opening')).toHaveAttribute('data-phase', 'recap');
+    await page.screenshot({ path: `captures/share-recap-${vp.name}.png` });
+    await page.getByTestId('share-draw').click();
+    const img = page.getByTestId('share-preview').locator('img');
+    await expect(img).toBeVisible();
+    const size = await img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]);
+    expect(size).toEqual([1080, 1350]);
+    await page.screenshot({ path: `captures/share-preview-${vp.name}.png` });
+    // L'image elle-même, telle qu'elle sera partagée (Playwright ne suit pas le téléchargement
+    // d'un lien blob: dans WebKit).
+    if (browserName !== 'chromium') return;
+    const download = page.waitForEvent('download');
+    await page.getByTestId('share-preview').getByRole('link', { name: 'Télécharger' }).click();
+    await (await download).saveAs(`captures/share-image-${vp.name}.png`);
+  });
+}

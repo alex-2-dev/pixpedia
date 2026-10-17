@@ -1,3 +1,5 @@
+import { useFeature } from '../../flags';
+import { ShareDraw } from '../share/ShareDraw';
 import { useEffect, useState } from 'react';
 import { FINISHES, RARITY_KEYS, rarityRank, type Finish, type Rarity } from '@pixpedia/shared';
 import { Card } from '../../card/Card';
@@ -56,6 +58,7 @@ export function RevealRecap({
   onOpenCard,
 }: RevealRecapProps) {
   const viewport = useViewport();
+  const share = useFeature('FEATURE_TRADES');
   const counts = new Map<Rarity, number>();
   const finishCounts = new Map<Finish, number>();
   for (const c of cards) {
@@ -70,7 +73,7 @@ export function RevealRecap({
   // Zone de la grille : écran moins l'en-tête (~170 px) et les boutons (~150 px).
   // Marges de l'écran (2 × 16 px) et de la grille (2 × 12 px, pour le halo des cartes rares).
   const gridWidth = Math.min(viewport.w - 32, 1100) - 24;
-  const gridHeight = Math.max(200, viewport.h - 320);
+  const gridHeight = Math.max(200, viewport.h - (share ? 372 : 320));
   const width = recapCardWidth(sorted.length, gridWidth, gridHeight);
 
   return (
@@ -132,6 +135,18 @@ export function RevealRecap({
         <button type="button" className="op-btn-ghost" onClick={onReplay}>
           {replayLabel}
         </button>
+        {share && (
+          <ShareDraw
+            packCount={packCount}
+            cards={cards.map((c) => ({
+              name: c.card.name,
+              rarity: c.rarity,
+              cover: c.card.cover,
+              isNew: c.isNew,
+              finish: c.card.finish,
+            }))}
+          />
+        )}
       </footer>
     </div>
   );
