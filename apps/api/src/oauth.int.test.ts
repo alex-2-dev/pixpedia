@@ -80,7 +80,10 @@ describe.skipIf(!url)('OAuth Discord / Twitch (intégration)', () => {
     const c = res.cookies.find((x) => x.name === 'pixpedia_session')!;
     return { cookie: `${c.name}=${c.value}`, id: res.json().user.id as number };
   }
-  /** Départ vers le fournisseur : renvoie l'état placé dans l'adresse d'autorisation. */
+  /**
+   * Départ vers le fournisseur : renvoie l'état placé dans l'adresse d'autorisation, avec le
+   * cookie d'état posé dans le navigateur (à renvoyer au retour).
+   */
   async function start(mode: 'link' | 'login', cookie?: string) {
     const res = await app.inject({
       method: 'GET',
@@ -91,13 +94,22 @@ describe.skipIf(!url)('OAuth Discord / Twitch (intégration)', () => {
     const to = new URL(res.headers.location as string);
     expect(to.origin + to.pathname).toBe('https://discord.com/oauth2/authorize');
     expect(to.searchParams.get('client_id')).toBe('cid');
-    return to.searchParams.get('state')!;
+    const state = to.searchParams.get('state')!;
+    const sc = res.cookies.find((c) => c.name === 'pixpedia_oauth_state')!;
+    expect(sc.value).toBe(state);
+    expect(sc.httpOnly).toBe(true);
+    return state;
   }
-  const callback = (state: string, code = 'bon-code', cookie?: string) =>
+  /** Retour du fournisseur dans le navigateur qui a lancé la demande (cookie d'état). */
+  const callback = (state: string, code = 'bon-code', cookie?: string, browserState = state) =>
     app.inject({
       method: 'GET',
       url: `/auth/oauth/discord/callback?code=${code}&state=${state}`,
-      headers: cookie ? { cookie } : {},
+      headers: {
+        cookie: [cookie, browserState ? `pixpedia_oauth_state=${browserState}` : null]
+          .filter(Boolean)
+          .join('; '),
+      },
     });
 
   it('fournisseurs proposés : seulement ceux configurés', async () => {
@@ -145,6 +157,24 @@ describe.skipIf(!url)('OAuth Discord / Twitch (intégration)', () => {
     await app.inject({ method: 'DELETE', url: '/me/links/discord', headers: { cookie: a.cookie } });
     res = await callback(await start('login'));
     expect(res.headers.location).toBe('https://jeu.test/pixpedia/connexion?oauth=oauth_not_linked');
+  });
+
+  it('anti-CSRF : retour dans un autre navigateur ou pour un autre compte refusé', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    // Alice lance une liaison et envoie l'adresse à Bruno : sans le cookie d'état, refusé.
+    const state = await start('link', a.cookie);
+    let res = await callback(state, 'bon-code', b.cookie, '');
+    expect(res.headers.location).toBe('https://jeu.test/pixpedia/reglages?liaison=oauth_state');
+    // Même avec le cookie d'état, la liaison doit revenir au compte qui l'a demandée.
+    const state2 = await start('link', a.cookie);
+    res = await callback(state2, 'bon-code', b.cookie);
+    expect(res.headers.location).toBe('https://jeu.test/pixpedia/reglages?liaison=oauth_state');
+    const links = await app.inject({ url: '/me/links', headers: { cookie: a.cookie } });
+    expect(links.json().links[0].username).toBeNull();
+    // Connexion lancée ailleurs (pas de cookie d'état) : refusée.
+    res = await callback(await start('login'), 'bon-code', undefined, '');
+    expect(res.headers.location).toBe('https://jeu.test/pixpedia/connexion?oauth=oauth_state');
   });
 
   it('un compte Discord ne se lie qu’à un seul compte Pixpedia', async () => {

@@ -15,6 +15,7 @@ import {
 import { requireFlag } from './settings';
 
 const providerParams = z.object({ provider: z.enum(OAUTH_PROVIDERS) });
+const STATE_COOKIE = 'pixpedia_oauth_state';
 
 /**
  * Discord et Twitch (lot 5, `FEATURE_COMMUNITY`, §25.3) : liaison depuis les réglages,
@@ -51,7 +52,7 @@ export const oauthRoutes: FastifyPluginAsync<{
       if (!p.success) return sendInvalid(reply, p.error);
       if (!q.success) return sendInvalid(reply, q.error);
       try {
-        const url = await startOAuth(
+        const { url, state } = await startOAuth(
           db,
           oauth,
           p.data.provider,
@@ -59,6 +60,14 @@ export const oauthRoutes: FastifyPluginAsync<{
           req.user?.id ?? null,
           now(),
         );
+        // État lié au navigateur (vérifié au retour), 10 minutes, jamais lisible par la page.
+        reply.setCookie(STATE_COOKIE, state, {
+          httpOnly: true,
+          secure: cookieSecure,
+          sameSite: 'lax',
+          path: cookiePath,
+          maxAge: 600,
+        });
         return reply.redirect(url);
       } catch (err) {
         if (!(err instanceof ApiError)) throw err;
@@ -86,12 +95,15 @@ export const oauthRoutes: FastifyPluginAsync<{
       // Refus chez le fournisseur (`?error=access_denied`) : retour à la page de départ.
       if (!q.success) return reply.redirect(`${base}/connexion?oauth=oauth_cancelled`);
       try {
+        const browser = { state: req.cookies[STATE_COOKIE], userId: req.user?.id ?? null };
+        reply.clearCookie(STATE_COOKIE, { path: cookiePath });
         const done = await finishOAuth(
           db,
           oauth,
           p.data.provider,
           q.data.code,
           q.data.state,
+          browser,
           now(),
         );
         if (done.mode === 'link')

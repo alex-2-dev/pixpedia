@@ -122,8 +122,7 @@ export async function startOAuth(
     scope: def.scope,
     state,
   });
-  if (provider === 'discord') q.set('prompt', 'none');
-  return `${def.authorize}?${q}`;
+  return { url: `${def.authorize}?${q}`, state };
 }
 
 /**
@@ -136,6 +135,8 @@ export async function finishOAuth(
   provider: OAuthProvider,
   code: string,
   state: string,
+  /** État posé dans le cookie du navigateur qui a lancé la demande, et joueur connecté. */
+  browser: { state: string | undefined; userId: number | null },
   now: Date,
 ): Promise<{ mode: 'link' | 'login'; userId: number }> {
   const { clientId, clientSecret } = credentialsOf(cfg, provider);
@@ -145,6 +146,10 @@ export async function finishOAuth(
     .where(and(eq(oauthStates.state, state), eq(oauthStates.provider, provider)))
     .returning();
   if (!st || st.expiresAt < now) throw new ApiError(400, 'oauth_state');
+  // Anti-CSRF : le retour doit arriver dans le navigateur qui a lancé la demande, et une
+  // liaison au compte qui l'a demandée (sinon on lierait le Discord d'un autre, ou l'inverse).
+  if (browser.state !== state) throw new ApiError(400, 'oauth_state');
+  if (st.mode === 'link' && browser.userId !== st.userId) throw new ApiError(400, 'oauth_state');
   const fetcher = cfg.fetch ?? fetch;
   const res = await fetcher(PROVIDERS[provider].token, {
     method: 'POST',
