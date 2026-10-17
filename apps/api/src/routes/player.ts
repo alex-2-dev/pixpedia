@@ -1,3 +1,4 @@
+import { checkAchievementsLater } from '../services/achievements';
 import { CLAN_PACK_CODE, openClanPack } from '../services/clan-pack';
 import { randomInt } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
@@ -469,6 +470,9 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         );
         const card = revealed[body.data.index];
         if (!card) return reply.code(404).send({ error: 'card_not_found' });
+        // Succès : vérifiés une fois le pack entièrement révélé.
+        if (body.data.index + 1 === total)
+          checkAchievementsLater(db, settings, req.user!.id, now(), (e) => app.log.error(e));
         const [view] = await describeDrawn([card]);
         return { index: body.data.index, total, card: view };
       } catch (err) {
@@ -494,6 +498,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           now(),
           await economyRules(settings, db, now()),
         );
+        checkAchievementsLater(db, settings, req.user!.id, now(), (e) => app.log.error(e));
         return { cards: await describeDrawn(revealed) };
       } catch (err) {
         if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });

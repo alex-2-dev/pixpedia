@@ -18,6 +18,7 @@ import {
   RARITY_KEYS,
 } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { settleAchievements } from './services/achievements';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -78,11 +79,13 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
   });
 
   afterAll(async () => {
+    await settleAchievements();
     await app?.close();
     await end?.();
   });
 
   beforeEach(async () => {
+    await settleAchievements();
     await db.execute(sql`truncate users, feature_flags, economy_config restart identity cascade`);
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true), ('FEATURE_TRADES', true)`,
@@ -345,5 +348,40 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
       { user_id: a.id, quantity: 1 },
       { user_id: b.id, quantity: 1 },
     ]);
+  });
+
+  it('succès : paliers atteints, éclats versés une fois, notification', async () => {
+    await db.execute(sql`
+      insert into economy_config (season_id, key, value) values (null, 'achievements', ${JSON.stringify(
+        {
+          ...ECONOMY_DEFAULTS.achievements,
+          cards: [
+            { target: 2, shards: 10 },
+            { target: 100, shards: 30 },
+          ],
+          hof: [{ target: 1, shards: 50 }],
+        },
+      )}::jsonb)
+    `);
+    const a = await player('Alice', [
+      [1, 1],
+      [501, 1],
+    ]);
+    const view = (await call(a.cookie, 'GET', '/achievements')).json();
+    const cards = view.metrics.find((m: { metric: string }) => m.metric === 'cards');
+    expect(cards.value).toBe(2);
+    expect(cards.tiers.map((t: { done: boolean }) => t.done)).toEqual([true, false]);
+    expect(cards.next.target).toBe(100);
+    expect(
+      view.metrics.find((m: { metric: string }) => m.metric === 'hof').tiers[0].achievedAt,
+    ).not.toBeNull();
+    // 10 + 50 éclats, une seule fois même en rouvrant la page.
+    await call(a.cookie, 'GET', '/achievements');
+    const { rows } = await db.execute<{ shards: number }>(
+      sql`select shards from users where id = ${a.id}`,
+    );
+    expect(rows[0]!.shards).toBe(60);
+    const notes = (await call(a.cookie, 'GET', '/me/notifications')).json();
+    expect(notes.items.filter((n: { kind: string }) => n.kind === 'achievement')).toHaveLength(2);
   });
 });

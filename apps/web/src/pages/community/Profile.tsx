@@ -147,6 +147,15 @@ export function Profile() {
             <Link to="/profil" className="btn btn-small" data-testid="profile-edit">
               Modifier le profil
             </Link>
+            {trades && (
+              <Link
+                to="/succes"
+                className="btn btn-ghost btn-small"
+                data-testid="profile-achievements"
+              >
+                Succès
+              </Link>
+            )}
             <Link to="/reglages" className="btn btn-ghost btn-small" data-testid="profile-settings">
               Paramètres
             </Link>

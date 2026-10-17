@@ -100,13 +100,22 @@ export async function profileSettings(db: Db, userId: number) {
   };
 }
 
-async function stats(db: Db, userId: number) {
+/**
+ * Statistiques du joueur (profil, titres, succès). Collection classique seulement ; duels
+ * gagnés hors tutoriel (statut `over`).
+ */
+export async function playerStats(db: Pick<Db, 'execute'>, userId: number) {
   const { rows } = await db.execute<{
     cards: number;
     hof: number;
+    final: number;
     copies: number;
     sets_done: number;
     duel_wins: number;
+    packs_opened: number;
+    trades: number;
+    friends: number;
+    forged: number;
   }>(sql`
     with mine as (
       select distinct uc.card_id from user_cards uc where uc.user_id = ${userId} and uc.season_id is null
@@ -117,25 +126,37 @@ async function stats(db: Db, userId: number) {
     select
       (select count(*)::int from mine) as cards,
       (select count(*)::int from mine join cards c on c.id = mine.card_id where c.rarity = 'hof') as hof,
+      (select count(*)::int from mine join cards c on c.id = mine.card_id where c.rarity = 'final') as final,
       (select coalesce(sum(quantity), 0)::int from user_cards where user_id = ${userId}) as copies,
       (select count(*)::int from oc join sets s on s.id = oc.set_id
          where oc.n = s.total and s.series_id = (select max(id) from series)) as sets_done,
-      (select count(*)::int from duels d where d.status = 'ended' and d.mode <> 'tutorial'
-         and ((d.p0 = ${userId} and d.winner = 0) or (d.p1 = ${userId} and d.winner = 1))) as duel_wins
+      (select count(*)::int from duels d where d.status = 'over' and d.mode <> 'tutorial'
+         and ((d.p0 = ${userId} and d.winner = 0) or (d.p1 = ${userId} and d.winner = 1))) as duel_wins,
+      (select count(*)::int from pack_openings where user_id = ${userId}) as packs_opened,
+      (select count(*)::int from trades where status = 'accepted'
+         and (from_user = ${userId} or to_user = ${userId})) as trades,
+      (select count(*)::int from friendships where status = 'accepted'
+         and (user_low = ${userId} or user_high = ${userId})) as friends,
+      (select count(*)::int from user_cards where user_id = ${userId} and forged) as forged
   `);
   const r = rows[0]!;
   return {
     cards: r.cards,
     hof: r.hof,
+    final: r.final,
     copies: r.copies,
     setsDone: r.sets_done,
     duelWins: r.duel_wins,
+    packsOpened: r.packs_opened,
+    trades: r.trades,
+    friends: r.friends,
+    forged: r.forged,
   };
 }
 
 /** Titres et avatars que le joueur peut choisir (gagnés en jouant ou cosmétiques de saison). */
 export async function profileOptions(db: Db, userId: number) {
-  const s = await stats(db, userId);
+  const s = await playerStats(db, userId);
   const { rows } = await db.execute<{ cosmetic_ref: string; kind: string }>(sql`
     select cosmetic_ref, kind from user_cosmetics
     where user_id = ${userId} and kind in ('title', 'avatar', 'badge', 'frame', 'background')

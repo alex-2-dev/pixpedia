@@ -22,6 +22,7 @@ import { seasonRoutes } from './routes/season';
 import { adminSeasonRoutes } from './routes/admin-seasons';
 import { clanRoutes } from './routes/clans';
 import { tradeRoutes } from './routes/trades';
+import { achievementRoutes } from './routes/achievements';
 import { oauthRoutes } from './routes/oauth';
 import { oauthCredentialsFromEnv, type OAuthConfig } from './services/oauth';
 import { communityRoutes } from './routes/community';
@@ -132,6 +133,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     now: deps.now ?? (() => new Date()),
     sweepMs: deps.duelSweepMs,
+  });
+  await app.register(achievementRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
   });
   await app.register(tradeRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(clanRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });

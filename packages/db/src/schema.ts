@@ -2041,3 +2041,18 @@ export const tradeItems = pgTable(
     check('trade_items_side_check', sql`${t.side} in ('give', 'take')`),
   ],
 );
+
+/** Succès atteints (lot 6, §5.8) : un palier par mesure, gardé pour toujours. */
+export const userAchievements = pgTable(
+  'user_achievements',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    metric: text('metric').notNull(),
+    tier: smallint('tier').notNull(),
+    shards: integer('shards').notNull().default(0),
+    achievedAt: timestamptz('achieved_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.metric, t.tier] })],
+);

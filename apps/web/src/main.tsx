@@ -1,3 +1,4 @@
+import { Achievements } from './pages/community/Achievements';
 import { TradeNew, Trades } from './pages/community/Trades';
 import { Clan } from './pages/community/Clan';
 import { ClanPublic } from './pages/community/ClanPublic';
@@ -178,6 +179,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <ClanPublic />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="succes"
+                  element={
+                    <Private>
+                      <Achievements />
                     </Private>
                   }
                 />

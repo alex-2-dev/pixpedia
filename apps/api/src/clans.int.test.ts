@@ -23,6 +23,7 @@ import {
   perCardSlots,
 } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { settleAchievements } from './services/achievements';
 import { economyRules } from './services/economy';
 import { trackClan, grantClanMonth } from './services/clans';
 
@@ -102,11 +103,13 @@ describe.skipIf(!url)('Clans (intégration, FEATURE_COMMUNITY)', () => {
   });
 
   afterAll(async () => {
+    await settleAchievements();
     await app?.close();
     await end?.();
   });
 
   beforeEach(async () => {
+    await settleAchievements();
     await db.execute(
       sql`truncate users, feature_flags, clans, economy_config restart identity cascade`,
     );

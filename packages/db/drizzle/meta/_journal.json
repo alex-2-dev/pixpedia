@@ -309,6 +309,13 @@
       "when": 1792260881400,
       "tag": "0043_trades",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1792264729967,
+      "tag": "0044_achievements",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,7 @@ import {
   type Rarity,
 } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { settleAchievements } from './services/achievements';
 import { resetQueue, tickDuels } from './services/duel';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -102,11 +103,13 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
   });
 
   afterAll(async () => {
+    await settleAchievements();
     await app?.close();
     await end?.();
   });
 
   beforeEach(async () => {
+    await settleAchievements();
     await db.execute(sql`truncate users, feature_flags restart identity cascade`);
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_DUEL', true), ('FEATURE_ECONOMY', true)`,

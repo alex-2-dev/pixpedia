@@ -14,6 +14,7 @@ import {
 import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/shared';
 import sharp from 'sharp';
 import { buildApp } from './app';
+import { settleAchievements } from './services/achievements';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -74,11 +75,13 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
   });
 
   afterAll(async () => {
+    await settleAchievements();
     await app?.close();
     await end?.();
   });
 
   beforeEach(async () => {
+    await settleAchievements();
     await db.execute(sql`truncate users, feature_flags restart identity cascade`);
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true)`,

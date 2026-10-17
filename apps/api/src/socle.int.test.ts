@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createSettings, economyConfig, type Db, type Settings } from '@pixpedia/db';
 import { buildApp } from './app';
+import { settleAchievements } from './services/achievements';
 import type { Mail, Mailer } from './services/mailer';
 import { requireFlag } from './routes/settings';
 
@@ -50,11 +51,13 @@ describe.skipIf(!url)('Socle : feature flags et économie (intégration)', () =>
   });
 
   afterAll(async () => {
+    await settleAchievements();
     await app?.close();
     await end?.();
   });
 
   beforeEach(async () => {
+    await settleAchievements();
     await db.execute(
       sql`truncate users, feature_flags, economy_config, moderation_log restart identity cascade`,
     );

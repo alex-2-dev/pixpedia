@@ -15,6 +15,7 @@ import {
 } from '@pixpedia/db';
 import { DEFAULT_PACK_ODDS, DEFAULT_RARITY_PARAMS, type Rarity } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { settleAchievements } from './services/achievements';
 
 const url = process.env.TEST_DATABASE_URL;
 const MIN = 60_000;
@@ -94,11 +95,13 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
   });
 
   afterAll(async () => {
+    await settleAchievements();
     await app?.close();
     await end?.();
   });
 
   beforeEach(async () => {
+    await settleAchievements();
     await db.execute(sql`truncate users restart identity cascade`);
     now = new Date('2026-10-13T12:00:00Z');
     counter = 0;

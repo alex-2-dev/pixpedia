@@ -294,6 +294,27 @@ export const ECONOMY_SCHEMAS = {
    * (jour de Paris), propositions en attente, cartes par côté, durée de validité, écart de
    * rareté maximal entre les deux côtés (contre les comptes qui en nourrissent un autre).
    */
+  /**
+   * §5.8 : succès, paliers permanents par mesure (cartes, Hall of Fame, sets…), éclats à
+   * chaque palier atteint (éclats gagnés en jouant, jamais achetés).
+   */
+  achievements: z.record(
+    z.enum([
+      'cards',
+      'hof',
+      'final',
+      'setsDone',
+      'packsOpened',
+      'duelWins',
+      'trades',
+      'friends',
+      'forged',
+    ]),
+    z
+      .array(z.object({ target: z.number().int().min(1), shards: count }).strict())
+      .min(1)
+      .max(10),
+  ),
   trades: z
     .object({
       accountAgeDays: count,
@@ -566,6 +587,52 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     cosmetics: ['background', 'cardBack'],
   },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
+  achievements: {
+    cards: [
+      { target: 10, shards: 10 },
+      { target: 100, shards: 30 },
+      { target: 500, shards: 60 },
+      { target: 1000, shards: 100 },
+      { target: 2500, shards: 150 },
+      { target: 5000, shards: 250 },
+    ],
+    hof: [
+      { target: 1, shards: 50 },
+      { target: 10, shards: 100 },
+      { target: 50, shards: 250 },
+    ],
+    final: [
+      { target: 1, shards: 30 },
+      { target: 10, shards: 80 },
+    ],
+    setsDone: [
+      { target: 1, shards: 30 },
+      { target: 10, shards: 80 },
+      { target: 50, shards: 200 },
+    ],
+    packsOpened: [
+      { target: 10, shards: 10 },
+      { target: 100, shards: 40 },
+      { target: 1000, shards: 150 },
+    ],
+    duelWins: [
+      { target: 1, shards: 10 },
+      { target: 10, shards: 40 },
+      { target: 100, shards: 150 },
+    ],
+    trades: [
+      { target: 1, shards: 20 },
+      { target: 25, shards: 80 },
+    ],
+    friends: [
+      { target: 1, shards: 10 },
+      { target: 10, shards: 30 },
+    ],
+    forged: [
+      { target: 1, shards: 20 },
+      { target: 10, shards: 60 },
+    ],
+  },
   trades: {
     accountAgeDays: 7,
     dailyLimit: 5,

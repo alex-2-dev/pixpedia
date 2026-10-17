@@ -595,6 +595,7 @@ export interface NotificationItem {
     | 'trade_offer'
     | 'trade_accepted'
     | 'trade_declined'
+    | 'achievement'
     | 'reaction';
   payload: {
     from?: string;
@@ -602,6 +603,8 @@ export interface NotificationItem {
     clan?: string;
     reaction?: string;
     card?: string | null;
+    label?: string;
+    shards?: number;
   };
   read: boolean;
   createdAt: string;
@@ -758,4 +761,24 @@ export interface TradesView {
   acceptedToday: number;
   pending: TradeView[];
   history: TradeView[];
+}
+/** Succès (lot 6, §5.8). */
+export interface AchievementTier {
+  tier: number;
+  target: number;
+  shards: number;
+  label: string;
+  done: boolean;
+  achievedAt: string | null;
+}
+export interface AchievementsView {
+  done: number;
+  total: number;
+  metrics: {
+    metric: string;
+    title: string;
+    value: number;
+    tiers: AchievementTier[];
+    next: AchievementTier | null;
+  }[];
 }

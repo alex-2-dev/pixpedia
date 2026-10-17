@@ -96,3 +96,16 @@ for (const vp of VIEWPORTS) {
     await ctxB.close();
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`succès (${vp.name}) : page depuis le profil`, async ({ page, baseURL }) => {
+    await page.setViewportSize(vp);
+    const me = await player(page, baseURL!, 20);
+    await page.goto(`/joueur/${me}`);
+    await page.getByTestId('profile-achievements').click();
+    await expect(page.getByTestId('achievement-cards')).toContainText('Collection');
+    await expect(page.getByTestId('achievement-cards').locator('.is-done')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `captures/achievements-${vp.name}.png`, fullPage: true });
+  });
+}

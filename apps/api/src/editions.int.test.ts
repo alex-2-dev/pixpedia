@@ -15,6 +15,7 @@ import {
 } from '@pixpedia/db';
 import { DEFAULT_RARITY_PARAMS, perCardSlots } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { settleAchievements } from './services/achievements';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -87,11 +88,13 @@ describe.skipIf(!url)('Éditions des exemplaires (intégration)', () => {
   });
 
   afterAll(async () => {
+    await settleAchievements();
     await app?.close();
     await end?.();
   });
 
   beforeEach(async () => {
+    await settleAchievements();
     await db.execute(sql`truncate users restart identity cascade`);
     counter = 0;
   });

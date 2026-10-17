@@ -1,3 +1,4 @@
+import { checkAchievementsLater } from '../services/achievements';
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import websocket from '@fastify/websocket';
@@ -102,9 +103,11 @@ export const duelRoutes: FastifyPluginAsync<{
     app.addHook('onClose', async () => clearInterval(timer));
   }
 
-  app.get('/duel', { preHandler: guard }, async (req) =>
-    duelHub(db, settings, req.user!.id, now()),
-  );
+  app.get('/duel', { preHandler: guard }, async (req) => {
+    // Succès « victoires en duel » : vérifiés en revenant sur l'écran Combat.
+    checkAchievementsLater(db, settings, req.user!.id, now(), (e) => app.log.error(e));
+    return duelHub(db, settings, req.user!.id, now());
+  });
 
   /** Cartes de la collection classique, avec leur coût de duel et leur vue (constructeur). */
   app.get('/duel/cards', { preHandler: guard }, async (req) => {

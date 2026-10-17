@@ -1,3 +1,4 @@
+import { checkAchievementsLater } from '../services/achievements';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Db, Settings } from '@pixpedia/db';
@@ -8,6 +9,7 @@ import { feed, react } from '../services/activity';
 import { avatarFile, listAvatars, reviewAvatar, uploadAvatar } from '../services/avatars';
 import {
   acceptFriend,
+  findUser,
   blockedBy,
   blockUser,
   friendsOf,
@@ -95,7 +97,14 @@ export const communityRoutes: FastifyPluginAsync<{
     blocked: await blockedBy(db, req.user!.id),
   }));
   onPlayer('post', '/friends/:username', (u, name) => requestFriend(db, u, name, now()));
-  onPlayer('post', '/friends/:username/accept', (u, name) => acceptFriend(db, u, name, now()));
+  onPlayer('post', '/friends/:username/accept', async (u, name) => {
+    const res = await acceptFriend(db, u, name, now());
+    // Succès « amis » des deux côtés.
+    const other = await findUser(db, name);
+    for (const id of [u, other?.id])
+      if (id) checkAchievementsLater(db, settings, id, now(), (e) => app.log.error(e));
+    return res;
+  });
   onPlayer('delete', '/friends/:username', (u, name) => removeFriend(db, u, name));
   onPlayer('post', '/blocks/:username', (u, name) => blockUser(db, u, name, now()));
   onPlayer('delete', '/blocks/:username', (u, name) => unblockUser(db, u, name));

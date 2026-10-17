@@ -1,3 +1,4 @@
+import { checkAchievementsLater } from '../services/achievements';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -58,7 +59,7 @@ export const economyRoutes: FastifyPluginAsync<{
       const body = forgeBody.safeParse(req.body);
       if (!body.success) return sendInvalid(reply, body.error);
       try {
-        return await forgeCard(
+        const forged = await forgeCard(
           db,
           req.user!.id,
           params.data.cardId,
@@ -66,6 +67,8 @@ export const economyRoutes: FastifyPluginAsync<{
           await economyRules(settings, db, now()),
           now(),
         );
+        checkAchievementsLater(db, settings, req.user!.id, now(), (e) => app.log.error(e));
+        return forged;
       } catch (err) {
         if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
         throw err;

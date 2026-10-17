@@ -4663,3 +4663,33 @@ button.duel-tile:disabled {
     transform: rotate(90deg);
   }
 }
+/* Succès */
+.achievement-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.achievement-list > li {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.achievement-list h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.achievement-tiers {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ash);
+  font-size: 0.9rem;
+}
+.achievement-tiers .is-done {
+  color: #f2c94c;
+}

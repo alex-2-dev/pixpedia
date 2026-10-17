@@ -41,6 +41,12 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
           ) : (
             <>Ta demande est acceptée : bienvenue dans le clan {n.payload.clan} !</>
           ))}
+        {n.kind === 'achievement' && (
+          <>
+            Succès débloqué : <strong>{n.payload.label}</strong>
+            {n.payload.shards ? ` (+${n.payload.shards} éclats)` : ''}.
+          </>
+        )}
         {n.kind === 'trade_offer' && <>{who} te propose un échange.</>}
         {n.kind === 'trade_accepted' && <>{who} a accepté ton échange.</>}
         {n.kind === 'trade_declined' && <>{who} a refusé ton échange.</>}

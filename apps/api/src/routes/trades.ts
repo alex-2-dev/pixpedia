@@ -1,6 +1,8 @@
+import { checkAchievementsLater } from '../services/achievements';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { Db, Settings } from '@pixpedia/db';
+import { trades, type Db, type Settings } from '@pixpedia/db';
+import { eq } from 'drizzle-orm';
 import { profileVisibility } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
@@ -74,7 +76,15 @@ export const tradeRoutes: FastifyPluginAsync<{
     const p = idParams.safeParse(req.params);
     if (!p.success) return sendInvalid(reply, p.error);
     try {
-      return await acceptTrade(db, settings, req.user!.id, p.data.id, now());
+      const res = await acceptTrade(db, settings, req.user!.id, p.data.id, now());
+      // Succès « échanges » des deux côtés.
+      const [t] = await db
+        .select({ from: trades.fromUser })
+        .from(trades)
+        .where(eq(trades.id, p.data.id));
+      for (const id of [req.user!.id, t?.from])
+        if (id) checkAchievementsLater(db, settings, id, now(), (e) => app.log.error(e));
+      return res;
     } catch (err) {
       return fail(reply, err);
     }
