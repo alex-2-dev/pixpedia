@@ -1,7 +1,8 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 
 /** Onglets de la Communauté : fil d'activité, amis, clan. */
 export function CommunityNav() {
+  const { pathname } = useLocation();
   const cls = ({ isActive }: { isActive: boolean }) => (isActive ? 'is-active' : '');
   return (
     <nav className="segmented collection-nav" aria-label="Communauté">
@@ -11,7 +12,11 @@ export function CommunityNav() {
       <NavLink to="/amis" className={cls}>
         Amis
       </NavLink>
-      <NavLink to="/clan" className={cls}>
+      {/* La fiche d'un clan (`/clans/:tag`) reste sous l'onglet Clan. */}
+      <NavLink
+        to="/clan"
+        className={({ isActive }) => cls({ isActive: isActive || pathname.startsWith('/clans/') })}
+      >
         Clan
       </NavLink>
     </nav>

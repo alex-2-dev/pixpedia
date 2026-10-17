@@ -35,7 +35,17 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
             {who} t’invite dans le clan {n.payload.clan}.
           </>
         )}
-        {n.kind === 'clan_join' && <>{who} a rejoint ton clan.</>}
+        {n.kind === 'clan_join' &&
+          (from ? (
+            <>{who} a rejoint ton clan.</>
+          ) : (
+            <>Ta demande est acceptée : bienvenue dans le clan {n.payload.clan} !</>
+          ))}
+        {n.kind === 'clan_request' && (
+          <>
+            {who} demande à entrer dans le clan {n.payload.clan}.
+          </>
+        )}
         {n.kind === 'reaction' && (
           <>
             {who} a réagi {REACTION_LABEL[n.payload.reaction ?? ''] ?? ''} à ton activité
@@ -63,6 +73,11 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
             Refuser
           </button>
         </span>
+      )}
+      {(n.kind === 'clan_invite' || n.kind === 'clan_request') && (
+        <Link to="/clan" className="btn btn-small">
+          Voir
+        </Link>
       )}
       {n.kind === 'duel_challenge' && (
         <Link to="/combat#defis" className="btn btn-small">

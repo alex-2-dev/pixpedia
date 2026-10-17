@@ -1,3 +1,4 @@
+import { CLAN_PACK_CODE } from '../services/clan-pack';
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import {
@@ -75,7 +76,7 @@ export const stockRoutes: FastifyPluginAsync<{
       select coalesce(sum(collection_packs), 0)::int as n from user_seasons where user_id = ${userId}
     `);
     const [user] = await db
-      .select({ combat: users.combatPacks })
+      .select({ combat: users.combatPacks, clan: users.clanPacks })
       .from(users)
       .where(eq(users.id, userId));
     return {
@@ -85,6 +86,10 @@ export const stockRoutes: FastifyPluginAsync<{
       combat:
         (user?.combat ?? 0) > 0 && (flags.FEATURE_DUEL || admin)
           ? { packTypeId: typeId(COMBAT_PACK_CODE), count: user!.combat }
+          : null,
+      clan:
+        (user?.clan ?? 0) > 0 && (flags.FEATURE_COMMUNITY || admin)
+          ? { packTypeId: typeId(CLAN_PACK_CODE), count: user!.clan }
           : null,
     };
   });

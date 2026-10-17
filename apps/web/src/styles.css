@@ -4452,3 +4452,99 @@ button.duel-tile:disabled {
   padding: 4px 10px;
   font-size: 10px;
 }
+/* Clans */
+.clan-emblem {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--ink);
+  border: 3px solid var(--clan-color, var(--rune));
+  box-shadow: 3px 3px 0 0 var(--hard);
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%);
+}
+.clan-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.clan-tag {
+  color: var(--ash);
+}
+.clan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.clan-head .profile-id {
+  flex: 1 1 200px;
+}
+.clan-head h2 {
+  margin: 0;
+}
+.clan-head p {
+  margin: 4px 0 0;
+}
+.clan-identity-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.clan-objectives {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-objectives li {
+  display: grid;
+  gap: 4px;
+}
+.clan-objectives li.is-done > span {
+  color: #3fb27f;
+}
+.clan-role {
+  padding: 1px 6px;
+  border: 2px solid var(--shadow);
+  font-size: 10px;
+}
+.clan-role--leader {
+  border-color: #f2c94c;
+  color: #f2c94c;
+}
+.clan-role--officer {
+  border-color: var(--rune);
+  color: var(--rune);
+}
+.clan-rank {
+  min-width: 2ch;
+  color: var(--rune);
+}
+.clan-ranking li {
+  justify-content: flex-start;
+}
+.clan-ranking li > :last-child {
+  margin-left: auto;
+}
+.clan-leave {
+  padding-bottom: 24px;
+}
+.btn-link.danger {
+  color: var(--danger);
+}
+.profile-clan {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--parch);
+  font-weight: 700;
+}
+.success {
+  color: #3fb27f;
+}
+.profile-edit-block .segmented {
+  flex-wrap: wrap;
+}

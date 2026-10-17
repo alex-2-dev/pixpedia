@@ -284,6 +284,69 @@ export const ECONOMY_SCHEMAS = {
       maxShare: z.number().min(0).max(1),
     })
     .strict(),
+  /**
+   * §25.6 : clans. Taille, création, rôles, délai entre deux clans, chef inactif, objectifs
+   * de la semaine (cible par membre), coffre selon le nombre d'objectifs remplis, pack de clan
+   * (cartes liées), classement mensuel (cosmétiques seulement).
+   */
+  clans: z
+    .object({
+      maxMembers: z.number().int().min(2).max(100),
+      rankedMinMembers: count,
+      accountAgeDays: count,
+      officersMax: count,
+      switchCooldownHours: count,
+      leaderInactiveDays: z.number().int().min(1),
+      chestMinMemberDays: count,
+      objectivesPerWeek: z.number().int().min(1).max(5),
+      /** Cible = `perMember` × membres à la création des objectifs (au moins `minMembers`). */
+      objectiveMinMembers: z.number().int().min(1),
+      objectives: z
+        .array(
+          z
+            .object({
+              type: z.enum(['packs_opened', 'new_cards', 'boss_plus', 'recycled', 'duel_wins']),
+              perMember: z.number().min(0.1),
+              weight: count,
+            })
+            .strict(),
+        )
+        .min(1),
+      /** Contenu du coffre selon le nombre d'objectifs remplis (1, 2, 3…). */
+      chest: z
+        .array(
+          z
+            .object({
+              objectives: z.number().int().min(1),
+              shards: count,
+              clanPacks: count,
+              cosmeticPercent: percent,
+            })
+            .strict(),
+        )
+        .min(1),
+      clanPack: z
+        .object({
+          odds: rarityOdds,
+          size: z.number().int().min(1).max(10),
+          guaranteedRarity: z.enum(RARITY_KEYS),
+        })
+        .strict(),
+      /** Points du classement mensuel : objectif rempli, carte du codex de clan. */
+      ranking: z.object({ objective: count, codexCard: z.number().min(0) }).strict(),
+      monthlyRewards: z
+        .array(
+          z
+            .object({
+              rank: z.number().int().min(1),
+              cosmetics: z.array(cosmeticKind).max(5),
+              title: z.string().min(1).max(60).nullable(),
+            })
+            .strict(),
+        )
+        .max(10),
+    })
+    .strict(),
 } as const;
 
 export type EconomyKey = keyof typeof ECONOMY_SCHEMAS;
@@ -488,6 +551,40 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     cosmetics: ['background', 'cardBack'],
   },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
+  clans: {
+    maxMembers: 30,
+    rankedMinMembers: 10,
+    accountAgeDays: 7,
+    officersMax: 3,
+    switchCooldownHours: 48,
+    leaderInactiveDays: 30,
+    chestMinMemberDays: 3,
+    objectivesPerWeek: 3,
+    objectiveMinMembers: 5,
+    objectives: [
+      { type: 'packs_opened', perMember: 15, weight: 3 },
+      { type: 'new_cards', perMember: 12, weight: 3 },
+      { type: 'boss_plus', perMember: 1, weight: 2 },
+      { type: 'recycled', perMember: 20, weight: 1 },
+      { type: 'duel_wins', perMember: 2, weight: 1 },
+    ],
+    chest: [
+      { objectives: 1, shards: 30, clanPacks: 0, cosmeticPercent: 0 },
+      { objectives: 2, shards: 60, clanPacks: 1, cosmeticPercent: 0 },
+      { objectives: 3, shards: 100, clanPacks: 1, cosmeticPercent: 20 },
+    ],
+    clanPack: {
+      odds: rarities([45, 30, 16, 6.5, 2, 0.5]),
+      size: 5,
+      guaranteedRarity: 'bonus',
+    },
+    ranking: { objective: 100, codexCard: 0.1 },
+    monthlyRewards: [
+      { rank: 1, cosmetics: ['badge', 'frame', 'background'], title: 'Clan champion {month}' },
+      { rank: 2, cosmetics: ['badge', 'frame'], title: null },
+      { rank: 3, cosmetics: ['badge'], title: null },
+    ],
+  },
 };
 
 export const ECONOMY_KEYS = Object.keys(ECONOMY_SCHEMAS) as EconomyKey[];

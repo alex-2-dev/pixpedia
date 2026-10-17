@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earnedTitles, profileVisibility, seasonCosmeticLabel } from './community';
+import { earnedTitles, profileVisibility, cosmeticLabel } from './community';
 
 describe('profil public', () => {
   it('confidentialité : public, amis, privé, blocage', () => {
@@ -26,7 +26,14 @@ describe('profil public', () => {
   });
 
   it('libellé des cosmétiques de saison', () => {
-    expect(seasonCosmeticLabel('S0:title:12')).toBe('Titre de la saison S0 (palier 12)');
-    expect(seasonCosmeticLabel('n’importe quoi')).toBeNull();
+    expect(cosmeticLabel('S0:title:12')).toBe('Titre de la saison S0 (palier 12)');
+    expect(cosmeticLabel('clan:RTG:2026-10-19:badge')).toBe(
+      'Badge du coffre RTG (semaine du 19/10)',
+    );
+    expect(cosmeticLabel('clan:2026-10:title:1')).toBe('Clan champion d’octobre 2026');
+    expect(cosmeticLabel('clan:2026-10:frame:2')).toBe(
+      'Cadre du classement des clans (octobre 2026, 2e)',
+    );
+    expect(cosmeticLabel('n’importe quoi')).toBeNull();
   });
 });

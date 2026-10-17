@@ -3,6 +3,8 @@ import type { IgdbClient } from './igdb/client';
 import { runImport } from './import';
 import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
+import { grantClanMonth } from '@pixpedia/db';
+import { parisDayKey } from '@pixpedia/shared';
 import { runSeasonLifecycle } from './season-lifecycle';
 
 /**
@@ -44,6 +46,17 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
       schedule: { kind: 'every', minutes: 15 },
       async run({ db, settings, now, dryRun, log }) {
         return runSeasonLifecycle(db, settings, now, { dryRun, log });
+      },
+    },
+    {
+      name: 'clan-month',
+      description: 'Clans : cosmétiques du classement du mois écoulé (le 1er du mois)',
+      clock: 'game',
+      schedule: { kind: 'dailyParis', hour: 0, minute: 30 },
+      async run({ db, settings, now, dryRun }) {
+        // Idempotent (une référence de cosmétique par mois) : relancer le 1er ne double rien.
+        if (!parisDayKey(now).endsWith('-01')) return 'skipped';
+        return grantClanMonth(db, settings, now, dryRun);
       },
     },
   ];

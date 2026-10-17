@@ -15,7 +15,7 @@ import {
   earnedTitles,
   profileVisibility,
   rankOf,
-  seasonCosmeticLabel,
+  cosmeticLabel,
   type NotificationKind,
   type ProfilePrivacy,
   type ProfileRelation,
@@ -131,7 +131,7 @@ export async function profileOptions(db: Db, userId: number) {
   const s = await stats(db, userId);
   const { rows } = await db.execute<{ cosmetic_ref: string; kind: string }>(sql`
     select cosmetic_ref, kind from user_cosmetics
-    where user_id = ${userId} and kind in ('title', 'avatar', 'badge', 'frame')
+    where user_id = ${userId} and kind in ('title', 'avatar', 'badge', 'frame', 'background')
     order by obtained_at
   `);
   const cosmetic = (kind: string) =>
@@ -139,7 +139,7 @@ export async function profileOptions(db: Db, userId: number) {
       .filter((r) => r.kind === kind)
       .map((r) => ({
         ref: r.cosmetic_ref,
-        label: seasonCosmeticLabel(r.cosmetic_ref) ?? r.cosmetic_ref,
+        label: cosmeticLabel(r.cosmetic_ref) ?? r.cosmetic_ref,
       }));
   return {
     stats: s,
@@ -214,8 +214,26 @@ export async function publicProfile(
   const title =
     [...options.titles].find((t) => t.ref === p.titleRef)?.label ?? options.titles[0]!.label;
   const friend = viewer && relation !== 'self' ? await friendStatus(db, viewer, owner.id) : null;
+  const { rows: clanRows } = await db.execute<{
+    name: string;
+    tag: string;
+    emblem: string;
+    emblem_color: string;
+  }>(sql`
+    select c.name, c.tag, c.emblem, c.emblem_color from clan_members m join clans c on c.id = m.clan_id
+    where m.user_id = ${owner.id}
+  `);
+  const clan = clanRows[0]
+    ? {
+        name: clanRows[0].name,
+        tag: clanRows[0].tag,
+        emblem: clanRows[0].emblem,
+        emblemColor: clanRows[0].emblem_color,
+      }
+    : null;
   const card = {
     username: owner.username,
+    clan,
     friend,
     avatar: p.avatar,
     avatarColor: p.avatarColor,

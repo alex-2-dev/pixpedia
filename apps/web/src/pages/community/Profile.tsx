@@ -4,6 +4,7 @@ import type { CardView } from '@pixpedia/shared';
 import { api, errorMessage, type PublicProfile } from '../../api';
 import { CardLink } from '../../components/CardLink';
 import { Avatar } from '../../components/community/Avatar';
+import { ClanEmblem } from '../../components/community/ClanEmblem';
 import { FRIEND_LABEL, useFriendActions } from '../../components/community/useFriendActions';
 import { useCardWidth } from '../../useCardWidth';
 
@@ -66,6 +67,16 @@ export function Profile() {
         <div className="profile-id">
           <h1>{profile.username}</h1>
           <p className="px-label profile-title">{profile.title}</p>
+          {profile.clan && (
+            <Link
+              to={`/clans/${profile.clan.tag}`}
+              className="profile-clan"
+              data-testid="profile-clan"
+            >
+              <ClanEmblem emblem={profile.clan.emblem} color={profile.clan.emblemColor} size={24} />
+              {profile.clan.name} [{profile.clan.tag}]
+            </Link>
+          )}
           {profile.memberSince && (
             <p className="muted small">Joueur depuis {date(profile.memberSince)}</p>
           )}

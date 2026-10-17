@@ -281,6 +281,13 @@
       "when": 1792192124666,
       "tag": "0039_community",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1792226869574,
+      "tag": "0040_clans",
+      "breakpoints": true
     }
   ]
 }

@@ -632,6 +632,10 @@ export const users = pgTable(
     autoRecycleStarter: boolean('auto_recycle_starter').notNull().default(false),
     /** Packs de combat gagnés (tutoriel, victoires) et pas encore ouverts (§23.0 ter, §23.4). */
     combatPacks: integer('combat_packs').notNull().default(0),
+    /** Packs de clan gagnés dans le coffre (§25.6), cartes toujours liées. */
+    clanPacks: integer('clan_packs').notNull().default(0),
+    /** Dernière requête connectée (au plus une écriture par heure) : chef de clan inactif. */
+    lastActiveAt: timestamptz('last_active_at'),
     /** Tutoriel du duel : fin (récompensée une seule fois) et étape où le reprendre. */
     tutorialDuelDoneAt: timestamptz('tutorial_duel_done_at'),
     tutorialDuelStep: integer('tutorial_duel_step').notNull().default(0),
@@ -1785,4 +1789,130 @@ export const notifications = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [index('notifications_user_idx').on(t.userId, t.createdAt.desc())],
+);
+
+/**
+ * Clans (lot 5, §25.6) : nom (règle de format des pseudos), tag de 3-4 caractères, emblème et
+ * devise choisis dans des listes (aucun texte libre en dehors du nom).
+ */
+export const clans = pgTable(
+  'clans',
+  {
+    id: serial('id').primaryKey(),
+    name: text('name').notNull(),
+    tag: text('tag').notNull(),
+    emblem: text('emblem').notNull(),
+    emblemColor: text('emblem_color').notNull(),
+    /** Clé d'une devise prédéfinie (`CLAN_MOTTOS`). */
+    motto: text('motto').notNull(),
+    /** `open` (entrée libre), `request` (sur demande) ou `invite` (sur invitation). */
+    recruit: text('recruit').notNull().default('open'),
+    createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('clans_name_unique').on(sql`lower(${t.name})`),
+    uniqueIndex('clans_tag_unique').on(sql`upper(${t.tag})`),
+    check('clans_recruit_check', sql`${t.recruit} in ('open', 'request', 'invite')`),
+  ],
+);
+
+/** Un joueur est dans un clan au plus (clé primaire sur le joueur). */
+export const clanMembers = pgTable(
+  'clan_members',
+  {
+    userId: integer('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    clanId: integer('clan_id')
+      .notNull()
+      .references(() => clans.id, { onDelete: 'cascade' }),
+    /** `leader`, `officer` ou `member`. */
+    role: text('role').notNull().default('member'),
+    joinedAt: timestamptz('joined_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('clan_members_clan_idx').on(t.clanId),
+    check('clan_members_role_check', sql`${t.role} in ('leader', 'officer', 'member')`),
+  ],
+);
+
+/** Demandes d'entrée (`request`) et invitations (`invite`) en attente. */
+export const clanRequests = pgTable(
+  'clan_requests',
+  {
+    clanId: integer('clan_id')
+      .notNull()
+      .references(() => clans.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    invitedBy: integer('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.clanId, t.userId] }),
+    index('clan_requests_user_idx').on(t.userId),
+    check('clan_requests_kind_check', sql`${t.kind} in ('request', 'invite')`),
+  ],
+);
+
+/** Délai avant de rejoindre un autre clan après un départ (48 h, validé le 14/10). */
+export const clanCooldowns = pgTable('clan_cooldowns', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  until: timestamptz('until').notNull(),
+});
+
+/** Objectifs de la semaine (3), cibles calculées à leur création selon la taille du clan. */
+export const clanObjectives = pgTable(
+  'clan_objectives',
+  {
+    clanId: integer('clan_id')
+      .notNull()
+      .references(() => clans.id, { onDelete: 'cascade' }),
+    /** Lundi de la semaine (heure de Paris), `YYYY-MM-DD`. */
+    week: text('week').notNull(),
+    idx: smallint('idx').notNull(),
+    type: text('type').notNull(),
+    target: integer('target').notNull(),
+    progress: integer('progress').notNull().default(0),
+    completedAt: timestamptz('completed_at'),
+  },
+  (t) => [primaryKey({ columns: [t.clanId, t.week, t.idx] })],
+);
+
+/** Participation de chaque membre à la semaine (membre actif = au moins un point). */
+export const clanContributions = pgTable(
+  'clan_contributions',
+  {
+    clanId: integer('clan_id')
+      .notNull()
+      .references(() => clans.id, { onDelete: 'cascade' }),
+    week: text('week').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    points: integer('points').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.clanId, t.week, t.userId] })],
+);
+
+/** Coffres ouverts : un par membre et par semaine terminée. */
+export const clanChests = pgTable(
+  'clan_chests',
+  {
+    clanId: integer('clan_id')
+      .notNull()
+      .references(() => clans.id, { onDelete: 'cascade' }),
+    week: text('week').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    contents: jsonb('contents').notNull(),
+    openedAt: timestamptz('opened_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.week, t.userId] })],
 );

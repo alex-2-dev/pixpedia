@@ -31,3 +31,4 @@ export * from './season-rewards';
 export * from './season-planner';
 export * from './duel';
 export * from './community';
+export * from './clans';

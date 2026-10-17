@@ -1,3 +1,5 @@
+import { Clan } from './pages/community/Clan';
+import { ClanPublic } from './pages/community/ClanPublic';
 import { Feed } from './pages/community/Feed';
 import { Friends } from './pages/community/Friends';
 import { Profile } from './pages/community/Profile';
@@ -158,6 +160,22 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <Feed />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="clan"
+                  element={
+                    <Private>
+                      <Clan />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="clans/:tag"
+                  element={
+                    <Private>
+                      <ClanPublic />
                     </Private>
                   }
                 />

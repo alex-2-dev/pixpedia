@@ -20,6 +20,7 @@ import { settingsRoutes } from './routes/settings';
 import { economyRoutes } from './routes/economy';
 import { seasonRoutes } from './routes/season';
 import { adminSeasonRoutes } from './routes/admin-seasons';
+import { clanRoutes } from './routes/clans';
 import { communityRoutes } from './routes/community';
 import { duelRoutes } from './routes/duel';
 import { stockRoutes } from './routes/stock';
@@ -115,6 +116,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
     sweepMs: deps.duelSweepMs,
   });
+  await app.register(clanRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(communityRoutes, {
     db: deps.db,
     settings,

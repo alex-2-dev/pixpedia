@@ -326,6 +326,14 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
     });
     expect((await call(b.cookie, 'GET', '/feed?scope=friends')).json().items[1].mine).toBe('crown');
 
+    // Une entrée hors de ses fils (set terminé d'une inconnue) : pas de réaction possible.
+    const stranger = await player('Dora');
+    const setEntry = f.items[0].id as number;
+    expect(
+      (await call(stranger.cookie, 'POST', `/feed/${setEntry}/react`, { reaction: 'gg' }))
+        .statusCode,
+    ).toBe(404);
+
     // Global : seulement Boss final et Hall of Fame, sans les joueurs qui masquent leur activité.
     const c = await player('Chloe');
     f = (await call(c.cookie, 'GET', '/feed?scope=global')).json();

@@ -1,6 +1,12 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { activity, activityReactions, type Db } from '@pixpedia/db';
-import { GLOBAL_FEED_KINDS, type FeedScope, type ReactionKey, type Rarity } from '@pixpedia/shared';
+import {
+  FEED_SCOPES,
+  GLOBAL_FEED_KINDS,
+  type FeedScope,
+  type ReactionKey,
+  type Rarity,
+} from '@pixpedia/shared';
 import { loadCardViews } from '../cards';
 import { ApiError } from '../errors';
 import { notify } from './community';
@@ -76,6 +82,22 @@ export async function recordReveal(
   }
 }
 
+/** Entrées d'un fil vues par `viewer` (alias `a` sur `activity`). */
+function scopeWhere(viewer: number, scope: FeedScope) {
+  if (scope === 'friends') {
+    return sql`(a.user_id = ${viewer} or a.user_id in (
+      select case when f.user_low = ${viewer} then f.user_high else f.user_low end
+      from friendships f where f.status = 'accepted' and (f.user_low = ${viewer} or f.user_high = ${viewer})))`;
+  }
+  if (scope === 'clan') {
+    return sql`a.user_id in (
+      select m.user_id from clan_members m
+      where m.clan_id = (select clan_id from clan_members where user_id = ${viewer}))`;
+  }
+  return sql`(a.kind = any(${sql.param([...GLOBAL_FEED_KINDS])}::text[])
+    and not coalesce((select p.hide_activity from user_profiles p where p.user_id = a.user_id), false))`;
+}
+
 /** Fil : amis (et soi), clan, ou global (Boss final et Hall of Fame des profils visibles). */
 export async function feed(
   db: Db,
@@ -84,17 +106,7 @@ export async function feed(
   before: number | null,
   limit = 30,
 ) {
-  const who =
-    scope === 'friends'
-      ? sql`(a.user_id = ${viewer} or a.user_id in (
-          select case when f.user_low = ${viewer} then f.user_high else f.user_low end
-          from friendships f where f.status = 'accepted' and (f.user_low = ${viewer} or f.user_high = ${viewer})))`
-      : scope === 'clan'
-        ? sql`a.user_id in (
-            select m.user_id from clan_members m
-            where m.clan_id = (select clan_id from clan_members where user_id = ${viewer}))`
-        : sql`a.kind = any(${sql.param([...GLOBAL_FEED_KINDS])}::text[])
-              and not coalesce((select p.hide_activity from user_profiles p where p.user_id = a.user_id), false)`;
+  const who = scopeWhere(viewer, scope);
   const { rows } = await db.execute<{
     id: number;
     kind: string;
@@ -153,6 +165,14 @@ export async function react(
 ) {
   const [entry] = await db.select().from(activity).where(eq(activity.id, activityId));
   if (!entry) throw new ApiError(404, 'activity_not_found');
+  // Seulement une entrée d'un des fils du joueur (pas d'id deviné, pas d'activité masquée).
+  const { rows: visible } = await db.execute(sql`
+    select 1 from activity a where a.id = ${activityId} and (${sql.join(
+      FEED_SCOPES.map((scope) => scopeWhere(viewer, scope)),
+      sql` or `,
+    )}) limit 1
+  `);
+  if (!visible.length) throw new ApiError(404, 'activity_not_found');
   if (entry.userId === viewer) throw new ApiError(409, 'react_self');
   const { rows: blocked } = await db.execute(sql`
     select 1 from user_blocks where (blocker = ${viewer} and blocked = ${entry.userId})

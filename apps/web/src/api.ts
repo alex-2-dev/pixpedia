@@ -69,6 +69,22 @@ const MESSAGES: Record<string, string> = {
   friends_full: 'Tu as atteint 200 amis.',
   friends_full_other: 'Ce joueur a atteint 200 amis.',
   request_not_found: 'Cette demande n’existe plus.',
+  clan_not_found: 'Ce clan n’existe pas.',
+  clan_account_too_new: 'Il faut un compte de plus de 7 jours pour créer un clan.',
+  already_in_clan: 'Tu es déjà dans un clan.',
+  clan_cooldown: 'Tu viens de quitter un clan : attends 48 h avant d’en rejoindre un autre.',
+  clan_taken: 'Ce nom ou ce tag est déjà pris.',
+  clan_full: 'Ce clan est complet.',
+  clan_invite_only: 'Ce clan recrute uniquement sur invitation.',
+  clan_forbidden: 'Ton rôle dans le clan ne le permet pas.',
+  clan_officers_full: 'Le clan a déjà le maximum d’officiers.',
+  player_in_clan: 'Ce joueur est déjà dans un clan.',
+  no_clan: 'Tu n’es dans aucun clan.',
+  no_clan_packs: 'Plus de pack de clan.',
+  chest_opened: 'Tu as déjà ouvert le coffre de cette semaine.',
+  chest_no_objective: 'Aucun objectif rempli la semaine dernière : pas de coffre.',
+  chest_too_new: 'Arrivé trop récemment : le coffre sera pour la semaine prochaine.',
+  chest_inactive: 'Tu n’as pas participé la semaine dernière : pas de coffre cette fois.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
@@ -494,6 +510,7 @@ export interface PublicProfile {
   title: string;
   relation: 'self' | 'friend' | 'none';
   friend: FriendStatus | null;
+  clan: { name: string; tag: string; emblem: string; emblemColor: string } | null;
   visibility: 'full' | 'card';
   privacy?: 'public' | 'friends' | 'private';
   memberSince?: string;
@@ -539,6 +556,7 @@ export interface NotificationItem {
     | 'duel_challenge'
     | 'clan_invite'
     | 'clan_join'
+    | 'clan_request'
     | 'reaction';
   payload: {
     from?: string;
@@ -568,4 +586,90 @@ export interface FeedItem {
   createdAt: string;
   reactions: Record<string, number>;
   mine: string | null;
+}
+/** Clans (lot 5, §25.6). */
+export interface ClanSummary {
+  name: string;
+  tag: string;
+  emblem: string;
+  emblemColor: string;
+  motto?: string;
+  mottoText: string;
+  recruit: 'open' | 'request' | 'invite';
+  members: number;
+  createdAt?: string;
+}
+export interface ClanObjective {
+  type: string;
+  label: string;
+  target: number;
+  progress: number;
+  done: boolean;
+}
+export interface ClanMember {
+  username: string;
+  role: 'leader' | 'officer' | 'member';
+  joinedAt?: string;
+  points?: number;
+  avatar: string;
+  avatarColor: string;
+}
+export interface ClanChest {
+  week: string;
+  objectivesDone: number;
+  tier: { objectives: number; shards: number; clanPacks: number; cosmeticPercent: number } | null;
+  opened: { shards: number; clanPacks: number; cosmetic: string | null } | null;
+  canOpen: boolean;
+  reason: 'no_objective' | 'opened' | 'too_new' | 'inactive' | null;
+}
+export type MyClanView =
+  | {
+      clan: null;
+      invites: {
+        tag: string;
+        name: string;
+        emblem: string;
+        emblemColor: string;
+        by: string | null;
+      }[];
+      requested: string[];
+      cooldownUntil: string | null;
+      canCreateAt: string | null;
+    }
+  | {
+      clan: ClanSummary;
+      role: 'leader' | 'officer' | 'member';
+      maxMembers: number;
+      officersMax: number;
+      members: ClanMember[];
+      objectives: ClanObjective[];
+      chest: ClanChest;
+      requests: string[];
+      invited: string[];
+    };
+export interface ClanCodex {
+  cards: number;
+  byRarity: Record<string, number>;
+  setsDone: number;
+  closestSets: { name: string; type: string; key: string; owned: number; total: number }[];
+}
+export interface PublicClanView {
+  clan: ClanSummary;
+  maxMembers: number;
+  members: ClanMember[];
+  codex: ClanCodex;
+  mine: boolean;
+  request: 'request' | 'invite' | null;
+}
+export interface ClanRankingRow {
+  name: string;
+  tag: string;
+  emblem: string;
+  emblemColor: string;
+  members: number;
+  objectives: number;
+  codex: number;
+  score: number;
+  ranked: boolean;
+  rank: number | null;
 }

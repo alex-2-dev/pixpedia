@@ -28,6 +28,8 @@ export interface EconomyRules {
   flags: FeatureFlags;
   /** Saison en cours (lot ouvert) : XP du passe, missions de saison. */
   season: SeasonContext | null;
+  /** Réglages des clans si le lot Communauté est ouvert (objectifs de la semaine), sinon `null`. */
+  clans: EconomyConfig['clans'] | null;
 }
 
 /** Économie coupée : règles d'avant le lot 2 (valeur par défaut des services). */
@@ -36,6 +38,7 @@ export const ECONOMY_OFF: EconomyRules = {
   config: ECONOMY_DEFAULTS,
   flags: resolveFlags([]),
   season: null,
+  clans: null,
 };
 
 export async function economyRules(settings: Settings, db: Db, now: Date): Promise<EconomyRules> {
@@ -46,6 +49,7 @@ export async function economyRules(settings: Settings, db: Db, now: Date): Promi
     config: enabled ? await settings.economy(null) : ECONOMY_DEFAULTS,
     flags,
     season: await seasonContext(db, settings, now),
+    clans: flags.FEATURE_COMMUNITY ? (await settings.economy(null)).clans : null,
   };
 }
 

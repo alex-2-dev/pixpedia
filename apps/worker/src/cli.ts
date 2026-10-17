@@ -3,7 +3,12 @@ import { desc, sql } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createDb, createSettings, featureFlags, moderationLog, series, users } from '@pixpedia/db';
-import { FEATURE_FLAG_KEYS, PRESS_START_RULES, isFeatureFlag } from '@pixpedia/shared';
+import {
+  FEATURE_FLAG_KEYS,
+  PRESS_START_RULES,
+  clanNameSchema,
+  isFeatureFlag,
+} from '@pixpedia/shared';
 import { createSeason, deleteDraftSeason, endSeason, listSeasons } from './seasons';
 import { computeSeasonAwards, grantSeasonAwards } from './season-lifecycle';
 import { loadIgdbEnv } from './config';
@@ -46,6 +51,9 @@ const USAGE = `Usage : cli <commande> [options]
   grant combat-pack <pseudo> [--count 1]
                                 Crédite des packs de combat (inscrit au journal)
   reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
+  clan list                     Liste les clans (tag, nom, membres)
+  clan rename <TAG> "<nom>"     Renomme un clan au nom inapproprié (inscrit au journal)
+  clan delete <TAG>             Dissout un clan (membres libres tout de suite, inscrit au journal)
   schedule                      Planificateur unique : lance les jobs dus (sync IGDB à WORKER_SYNC_HOUR…)
   jobs                          Liste les jobs et leur dernière exécution
   job <nom> [--dry-run]         Lance un job tout de suite (à sec : rien n'est modifié)`;
@@ -297,6 +305,46 @@ async function main(): Promise<void> {
           return rows[0]!;
         });
         log(`${granted.username} : +${n} pack(s) de combat (${granted.combatPacks} en stock).`);
+        break;
+      }
+      case 'clan': {
+        const [action, tag, name] = positionals.slice(1);
+        if (action === 'list') {
+          const { rows } = await db.execute<{ tag: string; name: string; n: number }>(sql`
+            select c.tag, c.name, count(m.user_id)::int as n from clans c
+            left join clan_members m on m.clan_id = c.id group by c.id order by c.tag
+          `);
+          for (const r of rows) log(`${r.tag.padEnd(5)} ${r.name} (${r.n} membres)`);
+          break;
+        }
+        if (
+          !tag ||
+          (action !== 'rename' && action !== 'delete') ||
+          (action === 'rename' && !name)
+        ) {
+          throw new Error('Usage : cli clan list | clan rename <TAG> "<nom>" | clan delete <TAG>');
+        }
+        const [clan] = (
+          await db.execute<{ id: number; name: string }>(
+            sql`select id, name from clans where upper(tag) = upper(${tag})`,
+          )
+        ).rows;
+        if (!clan) throw new Error(`Aucun clan « ${tag} ».`);
+        await db.transaction(async (tx) => {
+          if (action === 'rename') {
+            const parsed = clanNameSchema.safeParse(name);
+            if (!parsed.success) throw new Error(parsed.error.issues[0]!.message);
+            await tx.execute(sql`update clans set name = ${parsed.data} where id = ${clan.id}`);
+          } else {
+            await tx.execute(sql`delete from clans where id = ${clan.id}`);
+          }
+          await tx.insert(moderationLog).values({
+            adminId: null,
+            action: action === 'rename' ? 'clan_rename' : 'clan_delete',
+            details: { clanId: clan.id, tag, before: clan.name, after: name ?? null, by: 'cli' },
+          });
+        });
+        log(action === 'rename' ? `${tag} : « ${clan.name} » → « ${name} ».` : `${tag} dissous.`);
         break;
       }
       case 'reset-tutorial': {

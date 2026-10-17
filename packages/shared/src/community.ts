@@ -82,14 +82,46 @@ export function earnedTitles(stats: TitleStats): { ref: string; label: string }[
   }));
 }
 
-/** Libellé d'un cosmétique de saison (`S0:title:12` → « Titre de la saison S0 »). */
-export function seasonCosmeticLabel(ref: string): string | null {
-  const m = /^(S\d+):(title|avatar|badge|frame):(\d+)$/.exec(ref);
-  if (!m) return null;
-  const what = { title: 'Titre', avatar: 'Avatar', badge: 'Badge', frame: 'Cadre' }[
-    m[2] as 'title'
-  ];
-  return `${what} de la saison ${m[1]} (palier ${m[3]})`;
+const KIND_LABEL: Record<string, string> = {
+  title: 'Titre',
+  avatar: 'Avatar',
+  badge: 'Badge',
+  frame: 'Cadre',
+  background: 'Fond',
+  cardBack: 'Dos de carte',
+};
+const MONTHS = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+/**
+ * Libellé d'un cosmétique : de saison (`S0:title:12`), du coffre de clan
+ * (`clan:TAG:2026-10-19:badge`) ou du classement mensuel des clans (`clan:2026-10:title:1`).
+ */
+export function cosmeticLabel(ref: string): string | null {
+  let m = /^(S\d+):(title|avatar|badge|frame):(\d+)$/.exec(ref);
+  if (m) return `${KIND_LABEL[m[2]!]} de la saison ${m[1]} (palier ${m[3]})`;
+  m = /^clan:([A-Z0-9]{3,4}):(\d{4})-(\d{2})-(\d{2}):(\w+)$/.exec(ref);
+  if (m)
+    return `${KIND_LABEL[m[5]!] ?? 'Cosmétique'} du coffre ${m[1]} (semaine du ${m[4]}/${m[3]})`;
+  m = /^clan:(\d{4})-(\d{2}):(\w+):(\d+)$/.exec(ref);
+  if (m) {
+    const month = `${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+    if (m[3] === 'title') return `Clan champion ${/^[aeiouéo]/.test(month) ? 'd’' : 'de '}${month}`;
+    return `${KIND_LABEL[m[3]!] ?? 'Cosmétique'} du classement des clans (${month}, ${m[4] === '1' ? '1er' : `${m[4]}e`})`;
+  }
+  return null;
 }
 
 export const profileUpdateSchema = z
@@ -114,6 +146,7 @@ export const NOTIFICATION_KINDS = [
   'duel_challenge',
   'clan_invite',
   'clan_join',
+  'clan_request',
   'reaction',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

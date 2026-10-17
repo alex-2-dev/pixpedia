@@ -200,3 +200,80 @@ for (const vp of VIEWPORTS) {
     await ctxB.close();
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`clan (${vp.name}) : création, adhésion, objectifs, coffre, fiche`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(150_000);
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    const alice = await player(a, baseURL!, 3);
+    // Création : compte de plus de 7 jours.
+    await pool.query(
+      `update users set created_at = now() - interval '30 days' where username = $1`,
+      [alice],
+    );
+    const tag = `T${Math.floor(Math.random() * 900 + 100)}`;
+    const name = `Clan ${tag}`;
+    await a.goto('/clan');
+    await a.getByTestId('clan-create-open').click();
+    const form = a.getByTestId('clan-create');
+    await form.getByLabel('Nom').fill(name);
+    await form.getByLabel('Tag (3 ou 4 caractères)').fill(tag);
+    await form.getByTestId('emblem-dragon').click();
+    await form.getByRole('radio', { name: 'Couleur #FF8A3D' }).click();
+    await form.getByTestId('clan-motto').selectOption('retro');
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/clan-create-${vp.name}.png`, fullPage: true });
+    await form.getByRole('button', { name: 'Créer' }).click();
+    await expect(a.getByTestId('clan-head')).toContainText(name);
+    await expect(a.getByTestId('clan-objectives').locator('li')).toHaveCount(3);
+
+    // Bruno trouve le clan et le rejoint.
+    const ctxB = await browser.newContext({ viewport: vp });
+    const b = await ctxB.newPage();
+    const bruno = await player(b, baseURL!, 3);
+    await b.goto('/clan');
+    await b.getByLabel('Nom ou tag du clan').fill(tag);
+    await b.getByTestId(`clan-join-${tag}`).click();
+    await expect(b.getByTestId('clan-head')).toContainText(name);
+
+    // Semaine passée : un objectif rempli et la participation d'Alice → coffre ouvrable.
+    await pool.query(
+      `insert into clan_objectives (clan_id, week, idx, type, target, progress, completed_at)
+       select c.id, to_char(date_trunc('week', now() at time zone 'Europe/Paris') - interval '7 days', 'YYYY-MM-DD'),
+              0, 'packs_opened', 10, 10, now() - interval '7 days'
+       from clans c where c.tag = $1`,
+      [tag],
+    );
+    await pool.query(
+      `insert into clan_contributions (clan_id, week, user_id, points)
+       select c.id, to_char(date_trunc('week', now() at time zone 'Europe/Paris') - interval '7 days', 'YYYY-MM-DD'), u.id, 12
+       from clans c, users u where c.tag = $1 and u.username = $2`,
+      [tag, alice],
+    );
+    await pool.query(
+      `update clan_members set joined_at = now() - interval '20 days' where user_id = (select id from users where username = $1)`,
+      [alice],
+    );
+    await a.reload();
+    await expect(a.getByTestId('clan-members')).toContainText(bruno);
+    await a.getByTestId('clan-chest-open').click();
+    await expect(a.getByTestId('clan-chest-result')).toContainText('+30 éclats');
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/clan-${vp.name}.png`, fullPage: true });
+
+    // Fiche publique et codex du clan.
+    await b.goto(`/clans/${tag}`);
+    await expect(b.getByTestId('clan-codex')).toContainText('Cartes');
+    await b.evaluate(() => document.fonts.ready);
+    await b.screenshot({ path: `captures/clan-public-${vp.name}.png`, fullPage: true });
+    await b.goto(`/joueur/${alice}`);
+    await expect(b.getByTestId('profile-clan')).toContainText(tag);
+    await pool.query(`delete from clans where tag = $1`, [tag]);
+    await ctxA.close();
+    await ctxB.close();
+  });
+}

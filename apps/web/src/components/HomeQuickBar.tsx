@@ -19,6 +19,7 @@ interface PackStock {
   } | null;
   collection: { packTypeId: number | null; count: number } | null;
   combat: { packTypeId: number | null; count: number } | null;
+  clan: { packTypeId: number | null; count: number } | null;
 }
 
 /** Au plus 10 packs par ouverture groupée (comme « Tout ouvrir »). */
@@ -142,7 +143,11 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
   const seasonCount = stock?.season ? stock.season.available + stock.season.bonus : 0;
   const hidden = pending.reduce((n, o) => n + o.total - o.revealedCount, 0);
   const packTotal =
-    me.packsAvailable + seasonCount + (stock?.collection?.count ?? 0) + (stock?.combat?.count ?? 0);
+    me.packsAvailable +
+    seasonCount +
+    (stock?.collection?.count ?? 0) +
+    (stock?.combat?.count ?? 0) +
+    (stock?.clan?.count ?? 0);
   const open = (packTypeId: number | null, count: number) => {
     if (!packTypeId || count < 1) return;
     navigate('/ouverture', {
@@ -227,6 +232,17 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
                   count={stock.combat.count}
                   action="Ouvrir"
                   onAction={() => (close(), open(stock.combat!.packTypeId, stock.combat!.count))}
+                />
+              )}
+              {stock?.clan && (
+                <StockRow
+                  testId="stock-clan"
+                  art={<Logo size={28} />}
+                  name="Pack de clan"
+                  detail="Gagné au coffre, cartes liées"
+                  count={stock.clan.count}
+                  action="Ouvrir"
+                  onAction={() => (close(), open(stock.clan!.packTypeId, stock.clan!.count))}
                 />
               )}
             </ul>

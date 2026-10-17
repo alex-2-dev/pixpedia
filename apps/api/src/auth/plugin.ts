@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { Db } from '@pixpedia/db';
@@ -15,6 +16,13 @@ export const authPlugin = fp<{ db: Db }>(async (app, { db }) => {
   app.addHook('onRequest', async (req) => {
     const token = req.cookies[SESSION_COOKIE];
     req.user = token ? await findSessionUser(db, token) : null;
+    // Dernière activité (chef de clan inactif) : une écriture par heure au plus.
+    if (req.user) {
+      await db.execute(sql`
+        update users set last_active_at = now()
+        where id = ${req.user.id} and (last_active_at is null or last_active_at < now() - interval '1 hour')
+      `);
+    }
   });
 });
 

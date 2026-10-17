@@ -37,6 +37,7 @@ import {
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { recordActivity } from './activity';
+import { trackClan } from './clans';
 import { seasonContext } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -635,6 +636,9 @@ async function finishDuel(
   if (duel.winner === null) return;
   const winner = duel.winner === 0 ? duel.p0 : duel.p1;
   if (winner === null) return;
+  // Objectif de clan « duels classés gagnés ».
+  const clansCfg = (await settings.flags()).FEATURE_COMMUNITY ? eco.clans : null;
+  await trackClan(tx, clansCfg, winner, [{ type: 'duel_won' }], now);
   const loser = duel.winner === 0 ? duel.p1 : duel.p0;
   // Victoires déjà récompensées aujourd'hui (jour de Paris), et contre ce même adversaire.
   const { rows } = await tx.execute<{ today: number; same: number }>(sql`
