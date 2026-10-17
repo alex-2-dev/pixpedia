@@ -916,6 +916,8 @@ export const dropEvents = pgTable(
       .notNull()
       .references(() => cards.id),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
+    /** Annonce dans le salon #drops du Discord (job `discord-drops`), `null` tant qu'à faire. */
+    announcedAt: timestamptz('announced_at'),
   },
   (t) => [
     check('drop_events_kind_check', sql`${t.kind} in ('card_drop_hof')`),
@@ -1916,3 +1918,35 @@ export const clanChests = pgTable(
   },
   (t) => [primaryKey({ columns: [t.week, t.userId] })],
 );
+
+/**
+ * Comptes Discord et Twitch liés (lot 5, §25.3), facultatifs : connexion par ces comptes,
+ * mention dans l'annonce des Hall of Fame. Seuls l'identifiant et le pseudo sont gardés.
+ */
+export const userLinks = pgTable(
+  'user_links',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerUserId: text('provider_user_id').notNull(),
+    providerUsername: text('provider_username').notNull(),
+    linkedAt: timestamptz('linked_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.provider] }),
+    uniqueIndex('user_links_provider_unique').on(t.provider, t.providerUserId),
+    check('user_links_provider_check', sql`${t.provider} in ('discord', 'twitch')`),
+  ],
+);
+
+/** États OAuth en cours (anti-CSRF), valables 10 minutes, effacés à l'usage. */
+export const oauthStates = pgTable('oauth_states', {
+  state: text('state').primaryKey(),
+  provider: text('provider').notNull(),
+  /** `link` (joueur connecté qui lie son compte) ou `login`. */
+  mode: text('mode').notNull(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamptz('expires_at').notNull(),
+});

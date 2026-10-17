@@ -288,6 +288,13 @@
       "when": 1792226869574,
       "tag": "0040_clans",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1792254717283,
+      "tag": "0041_oauth_links",
+      "breakpoints": true
     }
   ]
 }

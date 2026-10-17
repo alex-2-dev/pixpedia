@@ -21,6 +21,8 @@ import { economyRoutes } from './routes/economy';
 import { seasonRoutes } from './routes/season';
 import { adminSeasonRoutes } from './routes/admin-seasons';
 import { clanRoutes } from './routes/clans';
+import { oauthRoutes } from './routes/oauth';
+import { oauthCredentialsFromEnv, type OAuthConfig } from './services/oauth';
 import { communityRoutes } from './routes/community';
 import { duelRoutes } from './routes/duel';
 import { stockRoutes } from './routes/stock';
@@ -49,6 +51,8 @@ export interface AppDeps {
   mailer?: Mailer;
   /** Adresse publique du jeu, pour les liens des emails. */
   publicUrl?: string;
+  /** Identifiants OAuth Discord et Twitch (tests : `fetch` simulé). Défaut : l'environnement. */
+  oauth?: Pick<OAuthConfig, 'credentials' | 'fetch'>;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -82,6 +86,18 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     mailer: deps.mailer ?? createMailer(process.env, (m) => app.log.warn(m)),
     publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
     now: deps.now,
+  });
+  await app.register(oauthRoutes, {
+    db: deps.db,
+    settings,
+    oauth: {
+      publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
+      credentials: deps.oauth?.credentials ?? oauthCredentialsFromEnv(process.env),
+      fetch: deps.oauth?.fetch,
+    },
+    cookieSecure: deps.cookieSecure ?? true,
+    cookiePath: deps.cookiePath ?? '/',
+    now: deps.now ?? (() => new Date()),
   });
   await app.register(setsRoutes, { db: deps.db, settings, now: deps.now });
   await app.register(catalogueRoutes, { db: deps.db });

@@ -1,6 +1,7 @@
+import { PROVIDER_LABEL, oauthStartUrl, useOAuthProviders } from '../components/community/oauth';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, errorMessage } from '../api';
+import { ApiError, api, errorMessage } from '../api';
 import { useSession } from '../session';
 
 const COUNTRIES: [string, string][] = [
@@ -46,6 +47,9 @@ export function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const { providers } = useOAuthProviders();
+  const [params] = useSearchParams();
+  const oauthError = params.get('oauth');
   const { error, pending, submit } = useSubmit(async () => {
     await api('/auth/login', { method: 'POST', body: { email, password } });
     await refresh();
@@ -82,6 +86,25 @@ export function Login() {
       <button type="submit" className="btn" disabled={pending}>
         {pending ? 'Connexion…' : 'Se connecter'}
       </button>
+      {providers.length > 0 && (
+        <div className="oauth-login" data-testid="oauth-login">
+          <span className="px-label muted">ou, si tu as lié ton compte</span>
+          {providers.map((p) => (
+            <a
+              key={p}
+              href={oauthStartUrl(p, 'login')}
+              className={`btn btn-ghost oauth-btn oauth-btn--${p}`}
+            >
+              Se connecter avec {PROVIDER_LABEL[p]}
+            </a>
+          ))}
+        </div>
+      )}
+      {oauthError && (
+        <p className="error" role="alert" data-testid="oauth-error">
+          {errorMessage(new ApiError(400, oauthError))}
+        </p>
+      )}
       <p className="muted small">
         Pas encore de compte ? <Link to="/inscription">Créer un compte</Link>
       </p>

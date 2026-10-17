@@ -1,3 +1,4 @@
+import { useOAuthProviders } from './community/oauth';
 import { NotificationBell } from './community/NotificationBell';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -213,6 +214,8 @@ export function Layout() {
   useScrollRestoration();
   // Thème d'interface de la saison (ou celui choisi dans le profil).
   useUiTheme();
+  // Lien vers le serveur Discord officiel (§25.3), si l'invitation est configurée.
+  const { discordInvite } = useOAuthProviders();
   const [tabletOpen, setTabletOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -315,6 +318,17 @@ export function Layout() {
       </Link>
       <Nav collapsed={collapsed} onNavigate={() => setDrawer(false)} />
       <div className="sb-bottom">
+        {discordInvite && (
+          <a
+            href={discordInvite}
+            target="_blank"
+            rel="noreferrer"
+            className="sb-discord px-label"
+            title={collapsed ? 'Discord officiel' : undefined}
+          >
+            {collapsed ? 'DC' : 'Discord officiel ↗'}
+          </a>
+        )}
         {mode !== 'mobile' && <NotificationBell />}
         <FeedbackButton compact={collapsed} />
         <Account collapsed={collapsed} drawer={mode === 'mobile'} />

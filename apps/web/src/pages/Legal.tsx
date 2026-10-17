@@ -92,6 +92,18 @@ export function Privacy() {
           préférences d’affichage.
         </li>
         <li>
+          Communauté : ton profil public (avatar, titre, vitrine, choisis dans des listes, et le
+          réglage de qui peut le voir), tes amis et joueurs bloqués, ton clan, tes réactions et ton
+          activité de jeu affichée dans le fil (tirages Boss final et Hall of Fame, sets terminés,
+          rangs de duel). Tu peux rendre ton profil privé et masquer ton activité du fil global.
+        </li>
+        <li>
+          Si tu lies ton compte Discord ou Twitch (facultatif) : leur identifiant et ton pseudo chez
+          eux, pour te connecter avec ce compte et, pour Discord, te mentionner quand ton Hall of
+          Fame est annoncé sur notre serveur. Le jeton d’accès n’est jamais enregistré ; tu peux
+          délier le compte à tout moment dans tes réglages.
+        </li>
+        <li>
           Si tu nous écris : tes signalements et tes avis, avec la page concernée et le type de
           navigateur (pour reproduire un bug).
         </li>
@@ -117,7 +129,9 @@ export function Privacy() {
         Les éditeurs seuls. Hébergement : serveur d’Alexandre Bouvy, en France. Envoi des emails :
         le serveur de messagerie de l’éditeur, qui reçoit seulement ton adresse et le message.
         Transit : Cloudflare (États-Unis, encadré par les clauses contractuelles types de la
-        Commission européenne). IGDB ne reçoit aucune donnée te concernant.
+        Commission européenne). IGDB ne reçoit aucune donnée te concernant. Discord reçoit ton
+        pseudo, le nom de la carte et ton identifiant Discord (si tu l’as lié) quand un Hall of Fame
+        est annoncé sur notre serveur, sauf si tu masques ton activité.
       </p>
       <h2>Cookies</h2>
       <p>

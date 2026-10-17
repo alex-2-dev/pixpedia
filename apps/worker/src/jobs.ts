@@ -5,6 +5,7 @@ import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
 import { grantClanMonth } from '@pixpedia/db';
 import { parisDayKey } from '@pixpedia/shared';
+import { announceDrops } from './discord-drops';
 import { runSeasonLifecycle } from './season-lifecycle';
 
 /**
@@ -46,6 +47,15 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
       schedule: { kind: 'every', minutes: 15 },
       async run({ db, settings, now, dryRun, log }) {
         return runSeasonLifecycle(db, settings, now, { dryRun, log });
+      },
+    },
+    {
+      name: 'discord-drops',
+      description: 'Annonce des Hall of Fame dans #drops (DISCORD_DROPS_WEBHOOK)',
+      clock: 'real',
+      schedule: { kind: 'every', minutes: 2 },
+      async run({ db, dryRun }) {
+        return announceDrops(db, process.env, { dryRun });
       },
     },
     {

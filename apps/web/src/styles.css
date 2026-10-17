@@ -4548,3 +4548,19 @@ button.duel-tile:disabled {
 .profile-edit-block .segmented {
   flex-wrap: wrap;
 }
+/* Discord et Twitch */
+.oauth-login {
+  display: grid;
+  gap: 8px;
+}
+.oauth-btn--discord {
+  border-color: #5865f2;
+}
+.oauth-btn--twitch {
+  border-color: #9146ff;
+}
+.sb-discord {
+  display: block;
+  padding: 6px 0;
+  color: #8c96ff;
+}

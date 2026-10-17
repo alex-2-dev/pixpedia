@@ -1,0 +1,215 @@
+import { randomBytes } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
+import { oauthStates, userLinks, type Db } from '@pixpedia/db';
+import { ApiError } from '../errors';
+
+/**
+ * Comptes Discord et Twitch (lot 5, §25.3) : liaison facultative depuis les réglages, puis
+ * connexion par ce compte. Pas d'inscription par Discord ou Twitch : il faut d'abord un compte
+ * Pixpedia (âge, CGU, invitation de la bêta). Seuls l'identifiant et le pseudo sont gardés ;
+ * le jeton d'accès ne sert qu'à les lire et n'est jamais enregistré.
+ */
+export const OAUTH_PROVIDERS = ['discord', 'twitch'] as const;
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
+
+interface ProviderDef {
+  authorize: string;
+  token: string;
+  scope: string;
+  /** Lit l'identifiant et le pseudo avec le jeton d'accès. */
+  me: (
+    fetcher: typeof fetch,
+    accessToken: string,
+    clientId: string,
+  ) => Promise<{ id: string; username: string }>;
+}
+
+const PROVIDERS: Record<OAuthProvider, ProviderDef> = {
+  discord: {
+    authorize: 'https://discord.com/oauth2/authorize',
+    token: 'https://discord.com/api/oauth2/token',
+    scope: 'identify',
+    async me(fetcher, accessToken) {
+      const res = await fetcher('https://discord.com/api/users/@me', {
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+      if (!res.ok) throw new ApiError(502, 'oauth_failed');
+      const u = (await res.json()) as { id: string; username: string; global_name?: string };
+      return { id: String(u.id), username: u.global_name || u.username };
+    },
+  },
+  twitch: {
+    authorize: 'https://id.twitch.tv/oauth2/authorize',
+    token: 'https://id.twitch.tv/oauth2/token',
+    scope: '',
+    async me(fetcher, accessToken, clientId) {
+      const res = await fetcher('https://api.twitch.tv/helix/users', {
+        headers: { authorization: `Bearer ${accessToken}`, 'client-id': clientId },
+      });
+      if (!res.ok) throw new ApiError(502, 'oauth_failed');
+      const { data } = (await res.json()) as { data: { id: string; display_name: string }[] };
+      if (!data[0]) throw new ApiError(502, 'oauth_failed');
+      return { id: String(data[0].id), username: data[0].display_name };
+    },
+  },
+};
+
+export interface OAuthConfig {
+  /** Adresse publique du jeu (`https://alex2-server.fr/pixpedia`), pour les retours. */
+  publicUrl: string;
+  credentials: Partial<Record<OAuthProvider, { clientId: string; clientSecret: string }>>;
+  fetch?: typeof fetch;
+}
+
+/**
+ * Identifiants lus dans l'environnement : `DISCORD_CLIENT_ID`/`_SECRET`, et
+ * `TWITCH_OAUTH_CLIENT_ID`/`_SECRET` (sinon l'application Twitch de l'import IGDB, à condition
+ * d'y ajouter l'adresse de retour). Un fournisseur sans identifiants n'est pas proposé.
+ */
+export function oauthCredentialsFromEnv(env: NodeJS.ProcessEnv): OAuthConfig['credentials'] {
+  const out: OAuthConfig['credentials'] = {};
+  if (env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) {
+    out.discord = { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET };
+  }
+  const twitchId = env.TWITCH_OAUTH_CLIENT_ID || env.TWITCH_CLIENT_ID;
+  const twitchSecret = env.TWITCH_OAUTH_CLIENT_SECRET || env.TWITCH_CLIENT_SECRET;
+  // L'application Twitch de l'import IGDB ne sert à la connexion que si on l'a demandé
+  // (`OAUTH_TWITCH_ENABLED=1`, adresse de retour ajoutée dans la console Twitch).
+  if (
+    twitchId &&
+    twitchSecret &&
+    (env.TWITCH_OAUTH_CLIENT_ID || env.OAUTH_TWITCH_ENABLED === '1')
+  ) {
+    out.twitch = { clientId: twitchId, clientSecret: twitchSecret };
+  }
+  return out;
+}
+
+export const callbackUrl = (cfg: OAuthConfig, provider: OAuthProvider) =>
+  `${cfg.publicUrl.replace(/\/$/, '')}/api/auth/oauth/${provider}/callback`;
+
+function credentialsOf(cfg: OAuthConfig, provider: OAuthProvider) {
+  const c = cfg.credentials[provider];
+  if (!c) throw new ApiError(404, 'oauth_unavailable');
+  return c;
+}
+
+/** Adresse d'autorisation chez le fournisseur, avec un état à usage unique (10 min). */
+export async function startOAuth(
+  db: Db,
+  cfg: OAuthConfig,
+  provider: OAuthProvider,
+  mode: 'link' | 'login',
+  userId: number | null,
+  now: Date,
+) {
+  const { clientId } = credentialsOf(cfg, provider);
+  if (mode === 'link' && !userId) throw new ApiError(401, 'unauthenticated');
+  const state = randomBytes(24).toString('base64url');
+  await db.delete(oauthStates).where(sql`${oauthStates.expiresAt} < ${now}`);
+  await db.insert(oauthStates).values({
+    state,
+    provider,
+    mode,
+    userId: mode === 'link' ? userId : null,
+    expiresAt: new Date(now.getTime() + 10 * 60_000),
+  });
+  const def = PROVIDERS[provider];
+  const q = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: callbackUrl(cfg, provider),
+    response_type: 'code',
+    scope: def.scope,
+    state,
+  });
+  if (provider === 'discord') q.set('prompt', 'none');
+  return `${def.authorize}?${q}`;
+}
+
+/**
+ * Retour du fournisseur : échange du code, lecture du compte, puis liaison (mode `link`) ou
+ * connexion (mode `login`, compte déjà lié). Renvoie le joueur à connecter le cas échéant.
+ */
+export async function finishOAuth(
+  db: Db,
+  cfg: OAuthConfig,
+  provider: OAuthProvider,
+  code: string,
+  state: string,
+  now: Date,
+): Promise<{ mode: 'link' | 'login'; userId: number }> {
+  const { clientId, clientSecret } = credentialsOf(cfg, provider);
+  // État à usage unique : effacé tout de suite, rejoué = refusé.
+  const [st] = await db
+    .delete(oauthStates)
+    .where(and(eq(oauthStates.state, state), eq(oauthStates.provider, provider)))
+    .returning();
+  if (!st || st.expiresAt < now) throw new ApiError(400, 'oauth_state');
+  const fetcher = cfg.fetch ?? fetch;
+  const res = await fetcher(PROVIDERS[provider].token, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: callbackUrl(cfg, provider),
+    }).toString(),
+  });
+  if (!res.ok) throw new ApiError(502, 'oauth_failed');
+  const { access_token: accessToken } = (await res.json()) as { access_token?: string };
+  if (!accessToken) throw new ApiError(502, 'oauth_failed');
+  const account = await PROVIDERS[provider].me(fetcher, accessToken, clientId);
+
+  const [existing] = await db
+    .select()
+    .from(userLinks)
+    .where(and(eq(userLinks.provider, provider), eq(userLinks.providerUserId, account.id)));
+  if (st.mode === 'login') {
+    if (!existing) throw new ApiError(404, 'oauth_not_linked');
+    // Pseudo du fournisseur à jour à chaque connexion.
+    await db
+      .update(userLinks)
+      .set({ providerUsername: account.username })
+      .where(and(eq(userLinks.userId, existing.userId), eq(userLinks.provider, provider)));
+    return { mode: 'login', userId: existing.userId };
+  }
+  const userId = st.userId!;
+  if (existing && existing.userId !== userId) throw new ApiError(409, 'oauth_linked_elsewhere');
+  await db
+    .insert(userLinks)
+    .values({
+      userId,
+      provider,
+      providerUserId: account.id,
+      providerUsername: account.username,
+      linkedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [userLinks.userId, userLinks.provider],
+      set: { providerUserId: account.id, providerUsername: account.username, linkedAt: now },
+    });
+  return { mode: 'link', userId };
+}
+
+export async function linksOf(db: Db, cfg: OAuthConfig, userId: number) {
+  const rows = await db.select().from(userLinks).where(eq(userLinks.userId, userId));
+  return OAUTH_PROVIDERS.filter(
+    (p) => cfg.credentials[p] || rows.some((r) => r.provider === p),
+  ).map((p) => {
+    const r = rows.find((x) => x.provider === p);
+    return {
+      provider: p,
+      available: !!cfg.credentials[p],
+      username: r?.providerUsername ?? null,
+      linkedAt: r?.linkedAt ?? null,
+    };
+  });
+}
+
+export async function unlink(db: Db, userId: number, provider: OAuthProvider) {
+  await db
+    .delete(userLinks)
+    .where(and(eq(userLinks.userId, userId), eq(userLinks.provider, provider)));
+}

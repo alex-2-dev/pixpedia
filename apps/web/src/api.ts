@@ -85,6 +85,13 @@ const MESSAGES: Record<string, string> = {
   chest_no_objective: 'Aucun objectif rempli la semaine dernière : pas de coffre.',
   chest_too_new: 'Arrivé trop récemment : le coffre sera pour la semaine prochaine.',
   chest_inactive: 'Tu n’as pas participé la semaine dernière : pas de coffre cette fois.',
+  oauth_unavailable: 'Ce service n’est pas encore branché.',
+  oauth_not_linked:
+    'Aucun compte Pixpedia n’est lié à ce compte. Connecte-toi avec ton email, puis lie-le dans tes réglages.',
+  oauth_state: 'La demande a expiré : recommence.',
+  oauth_failed: 'Le service n’a pas répondu correctement : réessaie dans un instant.',
+  oauth_cancelled: 'Connexion annulée.',
+  oauth_linked_elsewhere: 'Ce compte est déjà lié à un autre joueur Pixpedia.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
@@ -672,4 +679,17 @@ export interface ClanRankingRow {
   score: number;
   ranked: boolean;
   rank: number | null;
+}
+
+/** Discord et Twitch (lot 5). */
+export type OAuthProvider = 'discord' | 'twitch';
+export interface OAuthProviders {
+  providers: OAuthProvider[];
+  discordInvite: string | null;
+}
+export interface AccountLink {
+  provider: OAuthProvider;
+  available: boolean;
+  username: string | null;
+  linkedAt: string | null;
 }
