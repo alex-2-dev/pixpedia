@@ -23,6 +23,7 @@ import { adminSeasonRoutes } from './routes/admin-seasons';
 import { clanRoutes } from './routes/clans';
 import { tradeRoutes } from './routes/trades';
 import { achievementRoutes } from './routes/achievements';
+import { dropsStreamRoutes } from './routes/drops-stream';
 import { oauthRoutes } from './routes/oauth';
 import { oauthCredentialsFromEnv, type OAuthConfig } from './services/oauth';
 import { communityRoutes } from './routes/community';
@@ -53,6 +54,8 @@ export interface AppDeps {
   mailer?: Mailer;
   /** Adresse publique du jeu, pour les liens des emails. */
   publicUrl?: string;
+  /** Lecture des nouveaux drops pour le bandeau en direct (ms, défaut 3 s). */
+  dropsPollMs?: number;
   /** Identifiants OAuth Discord et Twitch (tests : `fetch` simulé). Défaut : l'environnement. */
   oauth?: Pick<OAuthConfig, 'credentials' | 'fetch'>;
 }
@@ -134,6 +137,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
     sweepMs: deps.duelSweepMs,
   });
+  await app.register(dropsStreamRoutes, { db: deps.db, settings, pollMs: deps.dropsPollMs });
   await app.register(achievementRoutes, {
     db: deps.db,
     settings,

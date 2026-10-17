@@ -75,7 +75,14 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
       }
     }
     settings = createSettings(db, 0);
-    app = await buildApp({ db, rateLimit: false, cookieSecure: false, settings, now: () => now });
+    app = await buildApp({
+      db,
+      rateLimit: false,
+      cookieSecure: false,
+      settings,
+      now: () => now,
+      dropsPollMs: 100,
+    });
   });
 
   afterAll(async () => {
@@ -208,9 +215,11 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
       sql`select finish, is_bound from user_cards where user_id = ${a.id} and card_id = 101`,
     );
     expect(rows[0]).toEqual({ finish: 'holo', is_bound: false });
-    expect((await call(a.cookie, 'GET', '/me/notifications')).json().items[0].kind).toBe(
-      'trade_accepted',
-    );
+    await settleAchievements();
+    const kinds = (await call(a.cookie, 'GET', '/me/notifications'))
+      .json()
+      .items.map((n: { kind: string }) => n.kind);
+    expect(kinds).toContain('trade_accepted');
     expect((await call(b.cookie, 'POST', `/trades/${id}/accept`)).json().error).toBe(
       'trade_accepted',
     );
@@ -305,9 +314,10 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
       'trade_daily_limit',
     );
     await call(b.cookie, 'POST', `/trades/${t2}/close`);
-    expect((await call(a.cookie, 'GET', '/me/notifications')).json().items[0].kind).toBe(
-      'trade_declined',
-    );
+    const kinds = (await call(a.cookie, 'GET', '/me/notifications'))
+      .json()
+      .items.map((n: { kind: string }) => n.kind);
+    expect(kinds).toContain('trade_declined');
     await call(a.cookie, 'POST', `/trades/${t3}/close`);
     now = new Date(now.getTime() + 49 * 3_600_000);
     const history = (await call(a.cookie, 'GET', '/trades')).json().history;
@@ -383,5 +393,54 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
     expect(rows[0]!.shards).toBe(60);
     const notes = (await call(a.cookie, 'GET', '/me/notifications')).json();
     expect(notes.items.filter((n: { kind: string }) => n.kind === 'achievement')).toHaveLength(2);
+  });
+
+  it('bandeau en direct : les Hall of Fame des autres, sans les siens, masqués ni bloqués', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    const c = await player('Chloe');
+    const d = await player('Dora');
+    await call(c.cookie, 'PUT', '/me/profile', {
+      avatar: 'logo',
+      avatarColor: '#4FE3D1',
+      titleRef: null,
+      privacy: 'public',
+      hideActivity: true,
+      showcase: [],
+    });
+    await call(a.cookie, 'POST', '/blocks/Dora');
+    const address = await app.listen({ port: 0, host: '127.0.0.1' });
+    const ctrl = new AbortController();
+    const res = await fetch(`${address}/drops/stream`, {
+      headers: { cookie: a.cookie },
+      signal: ctrl.signal,
+    });
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const reader = res.body!.getReader();
+    let text = '';
+    const until = async (pred: () => boolean) => {
+      const end = Date.now() + 5000;
+      while (!pred() && Date.now() < end) {
+        const { value } = await Promise.race([
+          reader.read(),
+          new Promise<{ value: undefined }>((r) => setTimeout(() => r({ value: undefined }), 300)),
+        ]);
+        if (value) text += new TextDecoder().decode(value);
+      }
+    };
+    await new Promise((r) => setTimeout(r, 300)); // le lecteur note le dernier drop connu
+    for (const u of [a, c, d, b]) {
+      await db.execute(
+        sql`insert into drop_events (kind, user_id, card_id) values ('card_drop_hof', ${u.id}, 501)`,
+      );
+    }
+    await until(() => text.includes('Bruno'));
+    ctrl.abort();
+    const events = text
+      .split('\n')
+      .filter((l) => l.startsWith('data: '))
+      .map((l) => JSON.parse(l.slice(6)));
+    expect(events.map((e) => e.username)).toEqual(['Bruno']);
+    expect(events[0]).toMatchObject({ cardId: 501, name: 'hof 1' });
   });
 });

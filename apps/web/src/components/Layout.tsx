@@ -1,3 +1,5 @@
+import { HofBanner } from './HofBanner';
+import { useHofStream } from './useHofStream';
 import { useOAuthProviders } from './community/oauth';
 import { NotificationBell } from './community/NotificationBell';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -233,6 +235,8 @@ export function Layout() {
   useUiTheme();
   // Lien vers le serveur Discord officiel (§25.3), si l'invitation est configurée.
   const { discordInvite } = useOAuthProviders();
+  // Bandeau Hall of Fame en direct (pas pendant une ouverture de pack, plein écran).
+  const hof = useHofStream(location.pathname.startsWith('/ouverture'));
   const [tabletOpen, setTabletOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -392,6 +396,7 @@ export function Layout() {
         <div className="sb-backdrop" data-testid="sidebar-backdrop" onClick={closeDrawer} />
       )}
       {sidebar}
+      {hof.drop && <HofBanner key={hof.drop.id} drop={hof.drop} onDismiss={hof.dismiss} />}
       <div className="shell-main">
         <main className="content">
           <Outlet />

@@ -138,3 +138,29 @@ for (const vp of VIEWPORTS) {
     await (await download).saveAs(`captures/share-image-${vp.name}.png`);
   });
 }
+
+test('bandeau Hall of Fame en direct : le tirage d’un autre joueur s’annonce', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const a = await ctx.newPage();
+  await player(a, baseURL!, 30);
+  const ctxB = await browser.newContext();
+  const b = await ctxB.newPage();
+  const bruno = await player(b, baseURL!, 40);
+  await a.goto('/codex');
+  await a.waitForTimeout(4000); // le flux est ouvert et le lecteur a noté le dernier drop
+  await pool.query(
+    `insert into drop_events (kind, user_id, card_id)
+     select 'card_drop_hof', u.id, (select card_id from user_cards where user_id = u.id limit 1)
+     from users u where u.username = $1`,
+    [bruno],
+  );
+  const banner = a.getByTestId('hof-banner');
+  await expect(banner).toContainText(bruno, { timeout: 15_000 });
+  await a.screenshot({ path: 'captures/hof-banner-live-mobile.png' });
+  await ctx.close();
+  await ctxB.close();
+});
