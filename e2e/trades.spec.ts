@@ -264,3 +264,19 @@ for (const vp of VIEWPORTS) {
     await ctxB.close();
   });
 }
+
+test('coins en mode test : un admin crédite gratuitement depuis le Marché', async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const me = await player(page, baseURL!, 80);
+  await pool.query(`update users set role = 'admin' where username = $1`, [me]);
+  await page.goto('/marche?onglet=coins');
+  await expect(page.getByTestId('coins-test-note')).toContainText('Mode test');
+  await page.getByTestId('coins-buy-moyen').click();
+  await expect(page.getByText('crédités (mode test, gratuit)')).toBeVisible();
+  await expect(page.getByTestId('market-coins')).toContainText('1 200');
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/market-coins-mobile.png', fullPage: true });
+});

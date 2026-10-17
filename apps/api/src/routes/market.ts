@@ -1,8 +1,9 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { Db, Settings } from '@pixpedia/db';
+import { currencyLedger, moderationLog, users, type Db, type Settings } from '@pixpedia/db';
+import { eq, sql } from 'drizzle-orm';
 import { RARITY_KEYS } from '@pixpedia/shared';
-import { requireUser } from '../auth/plugin';
+import { requireAdmin, requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import { tradeableOf } from '../services/trades';
 import {
@@ -103,4 +104,48 @@ export const marketRoutes: FastifyPluginAsync<{
       }
     },
   );
+
+  /** Offres de coins (prix en euros prévus ; pas encore de paiement). */
+  app.get('/coins/offers', { preHandler: guard }, async (req) => ({
+    offers: (await settings.economy(null)).coinShop.offers,
+    // Mode test : seuls les admins créditent, gratuitement.
+    testMode: req.user!.role === 'admin',
+  }));
+
+  /**
+   * Achat de coins en **mode test** : réservé aux admins, gratuit, inscrit au journal des coins
+   * et au journal de modération. Le vrai paiement (Stripe, France) remplacera cette route.
+   */
+  app.post('/coins/buy', { preHandler: [requireAdmin, ...guard] }, async (req, reply) => {
+    const body = z
+      .object({ offerId: z.string().max(20) })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    const offer = (await settings.economy(null)).coinShop.offers.find(
+      (o) => o.id === body.data.offerId,
+    );
+    if (!offer) return reply.code(404).send({ error: 'offer_not_found' });
+    const userId = req.user!.id;
+    const coins = await db.transaction(async (tx) => {
+      const [u] = await tx
+        .update(users)
+        .set({ coins: sql`${users.coins} + ${offer.coins}` })
+        .where(eq(users.id, userId))
+        .returning({ coins: users.coins });
+      await tx.insert(currencyLedger).values({
+        userId,
+        currency: 'coins',
+        delta: offer.coins,
+        reason: 'test_purchase',
+      });
+      await tx.insert(moderationLog).values({
+        adminId: userId,
+        action: 'coins_test_purchase',
+        details: { offer: offer.id, coins: offer.coins, priceEur: offer.priceEur },
+      });
+      return u!.coins;
+    });
+    return { coins, credited: offer.coins };
+  });
 };

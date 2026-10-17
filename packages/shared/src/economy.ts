@@ -320,6 +320,26 @@ export const ECONOMY_SCHEMAS = {
    * jour et en même temps, durée d'une annonce, prix plancher par rareté (contre les ventes à
    * 1 coin entre comptes liés) et plafond.
    */
+  /**
+   * §17 : offres de coins. Prix en euros affiché pour l'aperçu ; **aucun paiement codé** :
+   * pour l'instant, seuls les admins « achètent », gratuitement (mode test).
+   */
+  coinShop: z
+    .object({
+      offers: z
+        .array(
+          z
+            .object({
+              id: z.string().regex(/^[a-z0-9-]{1,20}$/),
+              coins: z.number().int().min(1),
+              priceEur: z.number().min(0),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(8),
+    })
+    .strict(),
   market: z
     .object({
       feePercent: z.number().min(0).max(50),
@@ -647,6 +667,14 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     forged: [
       { target: 1, shards: 20 },
       { target: 10, shards: 60 },
+    ],
+  },
+  coinShop: {
+    offers: [
+      { id: 'petit', coins: 500, priceEur: 4.99 },
+      { id: 'moyen', coins: 1200, priceEur: 9.99 },
+      { id: 'grand', coins: 2600, priceEur: 19.99 },
+      { id: 'enorme', coins: 5500, priceEur: 39.99 },
     ],
   },
   market: {

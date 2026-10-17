@@ -11,11 +11,7 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import {
-  DEFAULT_RARITY_PARAMS,
-  FAMILY_KEYS,
-  RARITY_KEYS,
-} from '@pixpedia/shared';
+import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/shared';
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
 
@@ -283,5 +279,23 @@ describe.skipIf(!url)('Marché (intégration, FEATURE_MARKET)', () => {
     expect(res.map((r) => r.statusCode).sort()).toEqual([200, 404]);
     expect((await coins(b.id)) + (await coins(c.id))).toBe(190);
     expect(await coins(a.id)).toBe(9);
+  });
+
+  it('achat de coins en mode test : admins seulement, gratuit, au journal', async () => {
+    const a = await player('Alice');
+    expect((await call(a.cookie, 'GET', '/coins/offers')).json().testMode).toBe(false);
+    expect((await call(a.cookie, 'POST', '/coins/buy', { offerId: 'petit' })).statusCode).toBe(403);
+    await db.execute(sql`update users set role = 'admin' where id = ${a.id}`);
+    expect((await call(a.cookie, 'POST', '/coins/buy', { offerId: 'moyen' })).json()).toEqual({
+      coins: 1200,
+      credited: 1200,
+    });
+    expect((await call(a.cookie, 'POST', '/coins/buy', { offerId: 'inconnue' })).statusCode).toBe(
+      404,
+    );
+    const { rows } = await db.execute<{ action: string }>(
+      sql`select action from moderation_log where admin_id = ${a.id}`,
+    );
+    expect(rows.map((r) => r.action)).toEqual(['coins_test_purchase']);
   });
 });

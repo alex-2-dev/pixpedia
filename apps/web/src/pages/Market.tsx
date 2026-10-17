@@ -20,6 +20,7 @@ const TABS = [
   ['acheter', 'Acheter'],
   ['vendre', 'Vendre'],
   ['ventes', 'Mes ventes'],
+  ['coins', 'Coins'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -374,6 +375,74 @@ function Mine({ onCoins }: { onCoins: (n: number) => void }) {
   );
 }
 
+interface CoinOffer {
+  id: string;
+  coins: number;
+  priceEur: number;
+}
+
+/**
+ * Achat de coins. Aucun paiement n'est branché : en **mode test**, les admins créditent
+ * gratuitement (journal des coins et de modération) ; les joueurs voient les offres seulement.
+ */
+function BuyCoins({ onCoins }: { onCoins: (n: number) => void }) {
+  const [data, setData] = useState<{ offers: CoinOffer[]; testMode: boolean } | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    api<{ offers: CoinOffer[]; testMode: boolean }>('/coins/offers').then(setData, (err) =>
+      setError(errorMessage(err)),
+    );
+  }, []);
+  if (!data) return error ? <p className="error">{error}</p> : <p className="muted">Chargement…</p>;
+  const buy = (o: CoinOffer) => {
+    setPending(true);
+    setError(null);
+    api<{ coins: number; credited: number }>('/coins/buy', {
+      method: 'POST',
+      body: { offerId: o.id },
+    })
+      .then(
+        (r) => {
+          onCoins(r.coins);
+          setDone(`+${coinsText(r.credited)} crédités (mode test, gratuit).`);
+        },
+        (err) => setError(errorMessage(err)),
+      )
+      .finally(() => setPending(false));
+  };
+  const eur = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+  return (
+    <>
+      <p className="panel small market-test" data-testid="coins-test-note">
+        {data.testMode
+          ? 'Mode test : aucun paiement, les coins sont crédités gratuitement. Réservé à l’équipe, inscrit au journal.'
+          : 'L’achat de coins arrive bientôt.'}
+      </p>
+      {done && <p className="success">{done}</p>}
+      {error && <p className="error">{error}</p>}
+      <ul className="coin-offers" data-testid="coin-offers">
+        {data.offers.map((o) => (
+          <li key={o.id} className="panel">
+            <span className="px-label market-price">● {o.coins.toLocaleString('fr-FR')}</span>
+            <span className="muted small">{eur(o.priceEur)} (prix prévu)</span>
+            <button
+              type="button"
+              className="btn btn-small"
+              disabled={!data.testMode || pending}
+              onClick={() => buy(o)}
+              data-testid={`coins-buy-${o.id}`}
+            >
+              {data.testMode ? 'Créditer (test)' : 'Bientôt'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /**
  * Marché (§17.5) : vente de doublons libres entre joueurs, en coins, avec taxe. Derrière
  * `FEATURE_MARKET` : fermé aux joueurs tant qu'il n'est pas ouvert, visible des admins.
@@ -410,6 +479,7 @@ export function Market() {
       {tab === 'acheter' && <Buy onCoins={setCoins} />}
       {tab === 'vendre' && <Sell />}
       {tab === 'ventes' && <Mine onCoins={setCoins} />}
+      {tab === 'coins' && <BuyCoins onCoins={setCoins} />}
       <p className="muted small">
         Les coins ne se retirent jamais en euros. <Link to="/cgu">Règles du jeu</Link>.
       </p>

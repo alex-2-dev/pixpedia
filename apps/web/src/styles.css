@@ -4779,3 +4779,24 @@ button.duel-tile:disabled {
   flex: 1;
   min-width: 0;
 }
+.market-test {
+  border-color: #f2c94c;
+  color: var(--parch);
+}
+.coin-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.coin-offers li {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.coin-offers .market-price {
+  font-size: 18px;
+}
