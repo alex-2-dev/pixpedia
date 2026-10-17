@@ -164,3 +164,54 @@ test('bandeau Hall of Fame en direct : le tirage d’un autre joueur s’annonce
   await ctx.close();
   await ctxB.close();
 });
+
+test('sons : déchirure neutre, aucune note avant la révélation, option dans Paramètres', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  // Espion Web Audio : notes (oscillateurs) et bruits (déchirure).
+  await page.addInitScript(() => {
+    const w = window as unknown as { __osc: number; __noise: number };
+    w.__osc = 0;
+    w.__noise = 0;
+    const proto = AudioContext.prototype;
+    const osc = proto.createOscillator;
+    const buf = proto.createBufferSource;
+    proto.createOscillator = function (this: AudioContext) {
+      w.__osc++;
+      return osc.call(this);
+    };
+    proto.createBufferSource = function (this: AudioContext) {
+      w.__noise++;
+      return buf.call(this);
+    };
+  });
+  const count = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __osc: number; __noise: number };
+      return { osc: w.__osc, noise: w.__noise };
+    });
+  await page.goto('/dev/animations');
+  await page.getByTestId('open-1').click();
+  await page.getByTestId('tear').click();
+  expect(await count()).toEqual({ osc: 0, noise: 1 });
+  await page.waitForTimeout(2500); // fin de la déchirure, cartes face cachée
+  expect((await count()).osc).toBe(0);
+  await page.getByTestId('reveal-all').click();
+  await expect(page.getByTestId('pack-opening')).toHaveAttribute('data-phase', 'recap');
+  await expect.poll(async () => (await count()).osc).toBeGreaterThan(0);
+
+  // Option « Sons » : coupée, plus rien ne joue.
+  await player(page, baseURL!, 50);
+  await page.goto('/reglages');
+  await page.getByTestId('setting-sound').uncheck();
+  await expect(page.getByTestId('setting-volume')).toBeDisabled();
+  await page.screenshot({ path: 'captures/settings-sound-mobile.png' });
+  await page.goto('/dev/animations');
+  await page.getByTestId('open-1').click();
+  await page.getByTestId('tear').click();
+  await page.getByTestId('reveal-all').click();
+  await expect(page.getByTestId('pack-opening')).toHaveAttribute('data-phase', 'recap');
+  expect(await count()).toEqual({ osc: 0, noise: 0 });
+});

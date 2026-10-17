@@ -206,10 +206,15 @@ export const preferencesSchema = z.object({
     .partial(),
   sidebarCollapsed: z.boolean().optional(),
   theme: z.string().optional(),
+  sound: z.boolean().optional(),
+  soundVolume: z.number().min(0).max(1).optional(),
 });
 export type Preferences = {
   lists?: { [K in ListKey]?: ListState<K> };
   sidebarCollapsed?: boolean;
+  /** Sons du jeu (lot 6), actifs par défaut, et leur volume (0 à 1, 0,5 par défaut). */
+  sound?: boolean;
+  soundVolume?: number;
   /**
    * Thème d'interface (§26.3 ter) : `auto` (celui de la saison en cours, par défaut),
    * `pixpedia` (thème d'origine) ou le slug d'un thème débloqué.

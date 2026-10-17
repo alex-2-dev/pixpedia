@@ -1,3 +1,4 @@
+import { setSoundEnabled, setSoundVolume } from '../sound/sfx';
 import { HofBanner } from './HofBanner';
 import { useHofStream } from './useHofStream';
 import { useOAuthProviders } from './community/oauth';
@@ -237,6 +238,12 @@ export function Layout() {
   const { discordInvite } = useOAuthProviders();
   // Bandeau Hall of Fame en direct (pas pendant une ouverture de pack, plein écran).
   const hof = useHofStream(location.pathname.startsWith('/ouverture'));
+  // Sons (lot 6) : option du profil, coupés tant que le lot est fermé.
+  const sounds = useFeature('FEATURE_TRADES');
+  useEffect(() => {
+    setSoundEnabled(sounds && (me?.preferences.sound ?? true));
+    setSoundVolume(me?.preferences.soundVolume ?? 0.5);
+  }, [sounds, me?.preferences.sound, me?.preferences.soundVolume]);
   const [tabletOpen, setTabletOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);

@@ -2,6 +2,17 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-17 — Lot 6 : échanges, succès, partage, bandeau en direct, sons (`FEATURE_TRADES`)
+
+- **Profil (demande d'Alexis)** : l'onglet Profil ouvre son profil public, « Paramètres » est à part (menu et bouton sur le profil). Photo de profil au choix : avatar pixel, jaquette d'une de ses cartes, ou image importée, ré-encodée par le serveur (WebP 256 px, sans métadonnées) et **visible des autres seulement après validation** (back-office, onglet Photos de profil ; refus notifié, retour à l'avatar pixel). Raison : jeu ouvert dès 15 ans.
+- **Échanges** carte contre carte, proposés depuis le profil d'un joueur (profil ouvert au proposant), acceptés par l'autre, exécutés tout ou rien (exemplaires revérifiés et verrouillés ; un exemplaire disparu = échec sans rien bouger). Seulement les **doublons libres** : jamais le dernier exemplaire, ni carte liée, Arène, forgée, de saison ou d'événement (§17.4). Garde-fous contre le farm multi-comptes (§25.8, « don déguisé ») : comptes de 7 jours, **5 échanges par jour**, 10 propositions en attente, 3 cartes par côté, **raretés les plus hautes à un cran au plus** l'une de l'autre, expiration 48 h. Réglages `trades`. L'édition tirée (remake) suit l'exemplaire.
+- **Succès** : 9 mesures (cartes, Hall of Fame, Boss final, sets complets, packs, victoires en duel, échanges, amis, forge), paliers et éclats dans `achievements` ; vérifiés après les actions et sur `/succes`, éclats versés une fois. Comptes existants : les paliers déjà atteints sont versés à la première vérification.
+- **Partage du tirage** (§10.2) : image 1080 × 1350 dessinée dans le navigateur (6 plus belles cartes, pseudo, compteurs, adresse du jeu), menu de partage du téléphone, sinon téléchargement ; rien n'est envoyé au serveur.
+- **Bandeau Hall of Fame en direct** : flux SSE `/drops/stream` (un lecteur des `drop_events` toutes les 3 s, seulement avec des abonnés), sauf ses propres tirages, l'activité masquée et les blocages. Une annonce à la fois, jamais pendant une ouverture.
+- **Sons** synthétisés en 8 bits (Web Audio, aucun fichier) : déchirure (bruit neutre), retournement, son de rareté, fanfares Boss / Boss final / Hall of Fame, finition, récap. **Anti-fuite** : aucune note avant la révélation serveur (test e2e qui espionne Web Audio). Option « Sons » et volume dans Paramètres, actifs par défaut.
+- Corrigé au passage : les victoires en duel du profil comptaient le statut `ended` au lieu de `over` (toujours 0).
+- **Reste** : réactions sur les vitrines ; marquer « à l'échange » depuis la fiche pour qu'un autre joueur trouve qui a la carte (recherche par carte) ; succès cachés ou saisonniers ; sons de duel et de menu ; lecteur des drops en mémoire (une seule instance d'API).
+
 ## 2026-10-17 — Lot 5 : communauté (profils, amis, fil, clans, Discord et Twitch)
 
 - **Aucun texte libre** (§25.1) : avatar (12 icônes pixel, plus les avatars de saison), titre (gagné en jouant : collection, Hall of Fame, sets complets, duels ; ou cosmétique de saison ou de clan), emblème et devise de clan se choisissent dans des listes. Seul le nom du clan est saisi, avec la règle de format des pseudos ; un nom inapproprié se renomme avec `cli clan rename`.

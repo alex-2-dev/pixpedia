@@ -18,7 +18,7 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | 4a    | Moteur de duel            | `packages/shared/duel`, bots, `sim:duel`                                                                      | M      | Fait (16/10) |
 | 4b    | Duel jouable              | WebSocket, decks, tutoriel, pack et Édition Combat, classement                                                | XL     | Fait (16/10) |
 | 5     | Communauté                | Discord et Twitch, profils, amis, fil d'activité, clans                                                       | L      | Fait (17/10) |
-| 6     | Échanges, succès, partage | Échanges, succès, image du tirage, bandeau Hall of Fame en direct, sons                                       | L      | À faire      |
+| 6     | Échanges, succès, partage | Échanges, succès, image du tirage, bandeau Hall of Fame en direct, sons                                       | L      | Fait (17/10) |
 | 7     | Événements                | §18 et planificateur d'événements                                                                             | XL     | À faire      |
 | 8     | Parrainage                | §22                                                                                                           | S      | À faire      |
 | 9     | Traduction FR             | §24                                                                                                           | S      | À faire      |

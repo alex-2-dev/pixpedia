@@ -119,6 +119,14 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   objectifs par `trackClan` (appelé par `trackMissions` et la fin de duel), classement et cosmétiques du mois
   dans `packages/db/src/clan-month.ts` (job `clan-month`). Discord et Twitch : `services/oauth.ts` (liaison,
   connexion, jamais d'inscription), annonces #drops par le job `discord-drops` (worker).
+- **Échanges, succès, partage, sons** (lot 6, `FEATURE_TRADES`) : échanges `services/trades.ts` (doublons libres
+  seulement, `tradeOfferCopies` shared, acceptation tout ou rien avec `for update`, toute requête `on conflict` sur
+  `user_cards` garde sa cible complète), réglages `trades`. Succès `services/achievements.ts` (`playerStats` de
+  `community.ts`, `checkAchievementsLater` après une action ; tests : `settleAchievements()` avant de vider la base).
+  Image du tirage dessinée dans le navigateur (`features/share`). Bandeau en direct : SSE `routes/drops-stream.ts`.
+  Sons : `apps/web/src/sound/sfx.ts` (Web Audio) ; **un son lié à la rareté ne joue jamais avant la révélation
+  serveur** (même règle que l'anti-fuite visuelle). Photos de profil importées : `services/avatars.ts`, visibles des
+  autres après validation (back-office).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

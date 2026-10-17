@@ -1,3 +1,4 @@
+import { play, setSoundEnabled } from '../sound/sfx';
 import { PROVIDER_LABEL, oauthStartUrl } from '../components/community/oauth';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useCallback, useEffect, useState } from 'react';
@@ -154,8 +155,15 @@ export function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const community = useFeature('FEATURE_COMMUNITY');
+  const sounds = useFeature('FEATURE_TRADES');
   if (!me) return null;
 
+  const setPref = (patch: { sound?: boolean; soundVolume?: number }) => {
+    setMe({ ...me, preferences: { ...me.preferences, ...patch } });
+    void api('/me/preferences', { method: 'PATCH', body: patch }).catch((err) =>
+      setError(errorMessage(err)),
+    );
+  };
   const toggle = async (patch: { reducedMotion?: boolean; autoRecycleStarter?: boolean }) => {
     setPending(true);
     setError(null);
@@ -190,6 +198,43 @@ export function Settings() {
           />
           Animations réduites
         </label>
+        {sounds && (
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={me.preferences.sound ?? true}
+                onChange={(e) => {
+                  setPref({ sound: e.target.checked });
+                  if (e.target.checked) {
+                    setSoundEnabled(true);
+                    play('success');
+                  }
+                }}
+                data-testid="setting-sound"
+              />
+              Sons
+            </label>
+            <label>
+              Volume
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.1}
+                value={me.preferences.soundVolume ?? 0.5}
+                disabled={!(me.preferences.sound ?? true)}
+                onChange={(e) => setPref({ soundVolume: Number(e.target.value) })}
+                onPointerUp={() => play('click')}
+                data-testid="setting-volume"
+              />
+            </label>
+            <p className="muted small">
+              Déchirure du pack, retournement, fanfare des cartes rares. Rien ne joue avant que la
+              carte soit révélée.
+            </p>
+          </>
+        )}
         <p className="muted small">
           Pas de secousse, de flash ni de rotation : les révélations et les drops passent par un
           simple fondu. Activé automatiquement si ton appareil demande moins d’animations.

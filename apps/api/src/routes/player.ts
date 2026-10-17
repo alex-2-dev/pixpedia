@@ -79,6 +79,9 @@ const listParams = z.object({ list: z.enum(LIST_KEYS as [ListKey, ...ListKey[]])
 const interfacePreferencesSchema = z
   .object({
     sidebarCollapsed: z.boolean().optional(),
+    /** Sons du jeu (lot 6) et leur volume (0 à 1). */
+    sound: z.boolean().optional(),
+    soundVolume: z.number().min(0).max(1).optional(),
     theme: z
       .string()
       .regex(/^[a-z0-9-]{1,40}$/)

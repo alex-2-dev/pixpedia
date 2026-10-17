@@ -1,3 +1,4 @@
+import { play, revealSound } from '../../sound/sfx';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { Rarity } from '@pixpedia/shared';
 import { RevealOverlay, hasRevealOverlay } from '../../components/reveal/RevealOverlay';
@@ -107,6 +108,11 @@ export function PackOpening(props: PackOpeningProps) {
     };
   }, [phase, source, props.resume]);
 
+  // Récap : petit jingle (une fois par ouverture).
+  useEffect(() => {
+    if (currentPhase === 'recap') play('recap');
+  }, [currentPhase]);
+
   // Carte courante : connue seulement une fois révélée par le serveur.
   const item = cardAt(shown);
 
@@ -134,8 +140,13 @@ export function PackOpening(props: PackOpeningProps) {
           setPending(false);
         }
       }
+      // Son après la révélation serveur seulement (anti-fuite) ; les drops ont le leur.
       if (hasRevealOverlay(card.card)) setDropOpen(true);
-      else setUp(true);
+      else {
+        play('flip');
+        play(revealSound(card.rarity));
+        setUp(true);
+      }
       return;
     }
     if (shown >= total - 1) {
@@ -217,7 +228,10 @@ export function PackOpening(props: PackOpeningProps) {
                   type="button"
                   className="op-btn"
                   data-testid="tear"
-                  onClick={() => setPhase('tearing')}
+                  onClick={() => {
+                    play('tear');
+                    setPhase('tearing');
+                  }}
                 >
                   {packCount > 1 ? `DÉCHIRER LES ${packCount} PACKS` : 'DÉCHIRER LE PACK'}
                 </button>

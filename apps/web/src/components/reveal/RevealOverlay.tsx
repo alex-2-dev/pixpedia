@@ -1,3 +1,4 @@
+import { play } from '../../sound/sfx';
 import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import {
   REVEAL_STEP_MS,
@@ -244,6 +245,19 @@ export function RevealOverlay(props: RevealOverlayProps) {
       document.body.style.overflow = previous;
     };
   }, []);
+
+  // Son de chaque étape : fanfare du drop de rareté, puis scintillement de la finition.
+  useEffect(() => {
+    if (!seq.step) return;
+    const step = seq.step;
+    play(
+      step.startsWith('drop-')
+        ? (step as 'drop-boss' | 'drop-final' | 'drop-hof')
+        : step.startsWith('flip')
+          ? 'flip'
+          : 'finish',
+    );
+  }, [seq.step]);
 
   if (!seq.step) return null;
 
