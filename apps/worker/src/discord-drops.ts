@@ -25,12 +25,12 @@ export async function announceDrops(
     discord_id: string | null;
     hidden: boolean;
   }>(sql`
-    select e.id, u.username, g.name, l.provider_user_id as discord_id,
+    select e.id, u.username, g.name, l.discord_id,
            coalesce(p.hide_activity, false) as hidden
     from drop_events e
     join users u on u.id = e.user_id
     join cards c on c.id = e.card_id join games g on g.id = c.game_id
-    left join user_links l on l.user_id = e.user_id and l.provider = 'discord'
+    left join discord_links l on l.user_id = e.user_id
     left join user_profiles p on p.user_id = e.user_id
     where e.kind = 'card_drop_hof' and e.announced_at is null
       and e.created_at > ${new Date(now.getTime() - 3_600_000)}

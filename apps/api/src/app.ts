@@ -30,7 +30,7 @@ import { referralRoutes } from './routes/referral';
 import { achievementRoutes } from './routes/achievements';
 import { dropsStreamRoutes } from './routes/drops-stream';
 import { oauthRoutes } from './routes/oauth';
-import { oauthCredentialsFromEnv, type OAuthConfig } from './services/oauth';
+import { fakeOAuth, oauthCredentialsFromEnv, type OAuthConfig } from './services/oauth';
 import { communityRoutes } from './routes/community';
 import { duelRoutes } from './routes/duel';
 import { stockRoutes } from './routes/stock';
@@ -104,6 +104,8 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
       publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
       credentials: deps.oauth?.credentials ?? oauthCredentialsFromEnv(process.env),
       fetch: deps.oauth?.fetch,
+      // OAuth simulé pour les tests de bout en bout (dev seulement).
+      ...(deps.oauth ? {} : (fakeOAuth(process.env) ?? {})),
     },
     cookieSecure: deps.cookieSecure ?? true,
     cookiePath: deps.cookiePath ?? '/',

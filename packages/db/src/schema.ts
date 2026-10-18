@@ -641,6 +641,9 @@ export const users = pgTable(
     emailVerifiedAt: timestamptz('email_verified_at'),
     /** Compte sanctionné par la modération : retiré des classements (§26.3 bis). */
     sanctionedAt: timestamptz('sanctioned_at'),
+    /** Bannissement (sanction grave, §25.3.1 : tout le groupe de comptes liés) : connexion refusée. */
+    bannedAt: timestamptz('banned_at'),
+    banReason: text('ban_reason'),
     packsAvailable: smallint('packs_available').notNull().default(10),
     packsUpdatedAt: timestamptz('packs_updated_at').notNull().defaultNow(),
     pityCounter: smallint('pity_counter').notNull().default(0),
@@ -1957,26 +1960,128 @@ export const clanChests = pgTable(
 );
 
 /**
- * Comptes Discord et Twitch liés (lot 5, §25.3), facultatifs : connexion par ces comptes,
- * mention dans l'annonce des Hall of Fame. Seuls l'identifiant et le pseudo sont gardés.
+ * Comptes liés (§25.3.1) : un compte Discord = un groupe de 5 comptes Pixpedia au plus, avec
+ * un compte principal (seul classé). Une ligne par Discord : pseudo, compte actif du bot,
+ * option de rappel en message privé, changements de principal de la saison.
  */
-export const userLinks = pgTable(
-  'user_links',
+export const discordAccounts = pgTable('discord_accounts', {
+  discordId: text('discord_id').primaryKey(),
+  username: text('username').notNull(),
+  /** Rappel des packs de saison à 23 h en message privé (lu par le bot). */
+  dmSeasonReminder: boolean('dm_season_reminder').notNull().default(false),
+  /** Compte utilisé par les commandes du bot (`/switch`), indépendant du site. */
+  botActiveUserId: integer('bot_active_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  /** Saison du dernier changement de principal, et nombre de changements dans cette saison. */
+  primaryChangedSeasonId: integer('primary_changed_season_id'),
+  primaryChanges: integer('primary_changes').notNull().default(0),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});
+
+export const discordLinks = pgTable(
+  'discord_links',
   {
+    discordId: text('discord_id')
+      .notNull()
+      .references(() => discordAccounts.discordId, { onDelete: 'cascade' }),
     userId: integer('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    provider: text('provider').notNull(),
-    providerUserId: text('provider_user_id').notNull(),
-    providerUsername: text('provider_username').notNull(),
     linkedAt: timestamptz('linked_at').notNull().defaultNow(),
+    isPrimary: boolean('is_primary').notNull().default(false),
   },
   (t) => [
-    primaryKey({ columns: [t.userId, t.provider] }),
-    uniqueIndex('user_links_provider_unique').on(t.provider, t.providerUserId),
-    check('user_links_provider_check', sql`${t.provider} in ('discord', 'twitch')`),
+    primaryKey({ columns: [t.userId] }),
+    index('discord_links_discord_idx').on(t.discordId),
+    uniqueIndex('discord_links_one_primary')
+      .on(t.discordId)
+      .where(sql`${t.isPrimary}`),
   ],
 );
+
+/** Twitch (§25.3.1) : un par compte, partageable seulement entre comptes du même groupe Discord. */
+export const twitchLinks = pgTable(
+  'twitch_links',
+  {
+    userId: integer('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    twitchId: text('twitch_id').notNull(),
+    username: text('username').notNull(),
+    linkedAt: timestamptz('linked_at').notNull().defaultNow(),
+  },
+  (t) => [index('twitch_links_twitch_idx').on(t.twitchId)],
+);
+
+/**
+ * Délais après une déliaison (30 jours) : un compte délié d'un Discord ne rejoint pas un autre
+ * Discord, un Twitch délié ne se relie pas à un autre compte. Levables par un admin.
+ */
+export const linkCooldowns = pgTable(
+  'link_cooldowns',
+  {
+    id: serial('id').primaryKey(),
+    provider: text('provider').notNull(),
+    externalId: text('external_id').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    unlinkedAt: timestamptz('unlinked_at').notNull().defaultNow(),
+    liftedAt: timestamptz('lifted_at'),
+    liftedBy: integer('lifted_by'),
+  },
+  (t) => [
+    index('link_cooldowns_user_idx').on(t.userId),
+    index('link_cooldowns_external_idx').on(t.provider, t.externalId),
+    check('link_cooldowns_provider_check', sql`${t.provider} in ('discord', 'twitch')`),
+  ],
+);
+
+/** Webhooks vers le bot Discord (signés HMAC), envoyés par le job `bot-webhooks`. */
+export const botWebhooks = pgTable(
+  'bot_webhooks',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    event: text('event').notNull(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    attempts: integer('attempts').notNull().default(0),
+    nextAt: timestamptz('next_at').notNull().defaultNow(),
+    sentAt: timestamptz('sent_at'),
+    lastError: text('last_error'),
+  },
+  (t) => [
+    index('bot_webhooks_pending_idx')
+      .on(t.nextAt)
+      .where(sql`${t.sentAt} is null`),
+  ],
+);
+
+/** Appels du bot à l'API interne (état du bot dans le back-office). */
+export const botCommandsLog = pgTable(
+  'bot_commands_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    route: text('route').notNull(),
+    discordId: text('discord_id'),
+    status: integer('status').notNull(),
+    error: text('error'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('bot_commands_log_created_idx').on(t.createdAt.desc())],
+);
+
+/** Plus tard (après la bêta) : jeton du mode streamer (`/stream/:userId` dans OBS). */
+export const streamerTokens = pgTable('streamer_tokens', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+  revokedAt: timestamptz('revoked_at'),
+});
 
 /** États OAuth en cours (anti-CSRF), valables 10 minutes, effacés à l'usage. */
 export const oauthStates = pgTable('oauth_states', {

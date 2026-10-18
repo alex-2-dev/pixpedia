@@ -37,3 +37,4 @@ export * from './achievements';
 export * from './market';
 export * from './events';
 export * from './referral';
+export * from './linked-accounts';

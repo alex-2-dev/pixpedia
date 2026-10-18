@@ -23,6 +23,9 @@ describe.skipIf(!url)('Annonces #drops (intégration)', () => {
     });
     await db.execute(sql`delete from drop_events where card_id = 990001`);
     await db.execute(sql`delete from users where username like 'drop_%'`);
+    await db?.execute(
+      sql`delete from discord_accounts a where not exists (select 1 from discord_links l where l.discord_id = a.discord_id)`,
+    );
     const { rows } = await db.execute<{ id: number }>(sql`
       insert into series (code, name, rarity_params) values ('DD', 'Drops', ${JSON.stringify(DEFAULT_RARITY_PARAMS)}::jsonb)
       on conflict (code) do update set name = excluded.name returning id
@@ -48,8 +51,11 @@ describe.skipIf(!url)('Annonces #drops (intégration)', () => {
       const id = u[0]!.id;
       if (discord) {
         await db.execute(sql`
-          insert into user_links (user_id, provider, provider_user_id, provider_username)
-          values (${id}, 'discord', ${discord}, 'Lié#1')
+          insert into discord_accounts (discord_id, username) values (${discord}, 'Lié#1')
+          on conflict do nothing
+        `);
+        await db.execute(sql`
+          insert into discord_links (discord_id, user_id, is_primary) values (${discord}, ${id}, true)
         `);
       }
       if (hidden) {
@@ -71,6 +77,9 @@ describe.skipIf(!url)('Annonces #drops (intégration)', () => {
 
   afterAll(async () => {
     await db?.execute(sql`delete from users where username like 'drop_%'`);
+    await db?.execute(
+      sql`delete from discord_accounts a where not exists (select 1 from discord_links l where l.discord_id = a.discord_id)`,
+    );
     await end?.();
   });
 

@@ -365,6 +365,20 @@
       "when": 1792349738536,
       "tag": "0051_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1792366522938,
+      "tag": "0052_linked_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1792366530541,
+      "tag": "0053_drop_user_links",
+      "breakpoints": true
     }
   ]
 }

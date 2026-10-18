@@ -32,6 +32,45 @@ export const oauthRoutes: FastifyPluginAsync<{
 }> = async (app, { db, settings, oauth, cookieSecure, cookiePath, now }) => {
   const flag = requireFlag(settings, 'FEATURE_COMMUNITY');
   const base = oauth.publicUrl.replace(/\/$/, '');
+  /** Page de retour d'une liaison (réussie ou non), avec la fin du délai le cas échéant. */
+  const linkPage = (code: string, err?: ApiError) => {
+    const until = err?.details?.until;
+    return `${base}/moi/comptes-lies?liaison=${code}${typeof until === 'string' ? `&jusqua=${encodeURIComponent(until)}` : ''}`;
+  };
+
+  // OAuth simulé (tests) : page d'autorisation factice, jamais en production.
+  if (oauth.fake) {
+    const fakeQuery = z.object({
+      provider: z.enum(OAUTH_PROVIDERS),
+      state: z.string().min(1).max(200),
+    });
+    app.get('/auth/oauth/fake/authorize', async (req, reply) => {
+      const q = fakeQuery.safeParse(req.query);
+      if (!q.success) return sendInvalid(reply, q.error);
+      return reply.type('text/html').send(`<!doctype html><meta charset="utf-8">
+<title>OAuth simulé</title>
+<form method="get" action="${base}/api/auth/oauth/fake/approve">
+<p>Fournisseur : ${q.data.provider}</p>
+<input type="hidden" name="provider" value="${q.data.provider}">
+<input type="hidden" name="state" value="${q.data.state}">
+<label>Identifiant <input name="id" value="1000"></label>
+<label>Pseudo <input name="username" value="testeur"></label>
+<button>Autoriser</button>
+</form>`);
+    });
+    app.get('/auth/oauth/fake/approve', async (req, reply) => {
+      const q = fakeQuery
+        .extend({ id: z.string().regex(/^\d{1,20}$/), username: z.string().min(1).max(32) })
+        .safeParse(req.query);
+      if (!q.success) return sendInvalid(reply, q.error);
+      const code = Buffer.from(
+        JSON.stringify({ id: q.data.id, username: q.data.username }),
+      ).toString('base64url');
+      return reply.redirect(
+        `${base}/api/auth/oauth/${q.data.provider}/callback?code=${code}&state=${encodeURIComponent(q.data.state)}`,
+      );
+    });
+  }
 
   /** Fournisseurs proposés sur la page de connexion. */
   app.get('/auth/oauth/providers', { preHandler: flag }, async () => ({
@@ -72,9 +111,7 @@ export const oauthRoutes: FastifyPluginAsync<{
       } catch (err) {
         if (!(err instanceof ApiError)) throw err;
         return reply.redirect(
-          q.data.mode === 'link'
-            ? `${base}/reglages?liaison=${err.code}`
-            : `${base}/connexion?oauth=${err.code}`,
+          q.data.mode === 'link' ? linkPage(err.code, err) : `${base}/connexion?oauth=${err.code}`,
         );
       }
     },
@@ -105,9 +142,9 @@ export const oauthRoutes: FastifyPluginAsync<{
           q.data.state,
           browser,
           now(),
+          settings,
         );
-        if (done.mode === 'link')
-          return reply.redirect(`${base}/reglages?liaison=${p.data.provider}`);
+        if (done.mode === 'link') return reply.redirect(linkPage(p.data.provider));
         const session = await createSession(db, done.userId);
         reply.setCookie(SESSION_COOKIE, session.token, {
           httpOnly: true,
@@ -122,7 +159,7 @@ export const oauthRoutes: FastifyPluginAsync<{
         // Une liaison ratée revient aux réglages, une connexion ratée à la page de connexion.
         const linking = !!req.user && err.code !== 'oauth_not_linked';
         return reply.redirect(
-          linking ? `${base}/reglages?liaison=${err.code}` : `${base}/connexion?oauth=${err.code}`,
+          linking ? linkPage(err.code, err) : `${base}/connexion?oauth=${err.code}`,
         );
       }
     },
@@ -135,7 +172,7 @@ export const oauthRoutes: FastifyPluginAsync<{
   app.delete('/me/links/:provider', { preHandler: [requireUser, flag] }, async (req, reply) => {
     const p = providerParams.safeParse(req.params);
     if (!p.success) return sendInvalid(reply, p.error);
-    await unlink(db, req.user!.id, p.data.provider);
+    await unlink(db, req.user!.id, p.data.provider, now());
     return { ok: true };
   });
 };

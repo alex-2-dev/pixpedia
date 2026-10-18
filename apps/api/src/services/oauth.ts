@@ -1,11 +1,26 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { oauthStates, userLinks, type Db } from '@pixpedia/db';
+import {
+  discordAccounts,
+  discordLinks,
+  oauthStates,
+  twitchLinks,
+  type Db,
+  type Settings,
+} from '@pixpedia/db';
 import { ApiError } from '../errors';
+import {
+  linkDiscord,
+  linkTwitch,
+  unlinkDiscord,
+  unlinkTwitch,
+  userForDiscord,
+  userForTwitch,
+} from './linked-accounts';
 
 /**
- * Comptes Discord et Twitch (lot 5, §25.3) : liaison facultative depuis les réglages, puis
- * connexion par ce compte. Pas d'inscription par Discord ou Twitch : il faut d'abord un compte
+ * Comptes Discord et Twitch (lot 5, §25.3) : liaison depuis « Mes comptes liés », puis
+ * connexion par ce compte. Discord groupe jusqu'à 5 comptes (§25.3.1, `linked-accounts.ts`). Pas d'inscription par Discord ou Twitch : il faut d'abord un compte
  * Pixpedia (âge, CGU, invitation de la bêta). Seuls l'identifiant et le pseudo sont gardés ;
  * le jeton d'accès ne sert qu'à les lire et n'est jamais enregistré.
  */
@@ -59,6 +74,41 @@ export interface OAuthConfig {
   publicUrl: string;
   credentials: Partial<Record<OAuthProvider, { clientId: string; clientSecret: string }>>;
   fetch?: typeof fetch;
+  /** OAuth simulé (tests de bout en bout) : page d'autorisation factice du jeu. */
+  fake?: boolean;
+}
+
+/**
+ * OAuth simulé (`OAUTH_FAKE=1`, jamais en production) : l'autorisation passe par une page du
+ * jeu où l'on saisit l'identifiant et le pseudo, le code porte ces deux valeurs.
+ */
+export function fakeOAuth(
+  env: NodeJS.ProcessEnv,
+): Pick<OAuthConfig, 'credentials' | 'fetch' | 'fake'> | null {
+  if (env.OAUTH_FAKE !== '1' || env.NODE_ENV === 'production') return null;
+  const fakeFetch = (async (
+    input: string,
+    init?: { body?: string; headers?: Record<string, string> },
+  ) => {
+    if (input.endsWith('/token')) {
+      const code = new URLSearchParams(init?.body ?? '').get('code') ?? '';
+      return Response.json({ access_token: code });
+    }
+    const auth = init?.headers?.authorization ?? '';
+    const { id, username } = JSON.parse(
+      Buffer.from(auth.replace('Bearer ', ''), 'base64url').toString(),
+    ) as { id: string; username: string };
+    if (input.includes('discord.com')) return Response.json({ id, username });
+    return Response.json({ data: [{ id, display_name: username }] });
+  }) as unknown as typeof fetch;
+  return {
+    fake: true,
+    fetch: fakeFetch,
+    credentials: {
+      discord: { clientId: 'fake', clientSecret: 'fake' },
+      twitch: { clientId: 'fake', clientSecret: 'fake' },
+    },
+  };
 }
 
 /**
@@ -122,7 +172,10 @@ export async function startOAuth(
     scope: def.scope,
     state,
   });
-  return { url: `${def.authorize}?${q}`, state };
+  const authorize = cfg.fake
+    ? `${cfg.publicUrl.replace(/\/$/, '')}/api/auth/oauth/fake/authorize`
+    : def.authorize;
+  return { url: `${authorize}?${q}&provider=${provider}`, state };
 }
 
 /**
@@ -138,6 +191,7 @@ export async function finishOAuth(
   /** État posé dans le cookie du navigateur qui a lancé la demande, et joueur connecté. */
   browser: { state: string | undefined; userId: number | null },
   now: Date,
+  settings: Settings,
 ): Promise<{ mode: 'link' | 'login'; userId: number }> {
   const { clientId, clientSecret } = credentialsOf(cfg, provider);
   // État à usage unique : effacé tout de suite, rejoué = refusé.
@@ -167,54 +221,51 @@ export async function finishOAuth(
   if (!accessToken) throw new ApiError(502, 'oauth_failed');
   const account = await PROVIDERS[provider].me(fetcher, accessToken, clientId);
 
-  const [existing] = await db
-    .select()
-    .from(userLinks)
-    .where(and(eq(userLinks.provider, provider), eq(userLinks.providerUserId, account.id)));
   if (st.mode === 'login') {
-    if (!existing) throw new ApiError(404, 'oauth_not_linked');
+    const userId =
+      provider === 'discord'
+        ? await userForDiscord(db, account.id)
+        : await userForTwitch(db, account.id);
+    if (!userId) throw new ApiError(404, 'oauth_not_linked');
     // Pseudo du fournisseur à jour à chaque connexion.
-    await db
-      .update(userLinks)
-      .set({ providerUsername: account.username })
-      .where(and(eq(userLinks.userId, existing.userId), eq(userLinks.provider, provider)));
-    return { mode: 'login', userId: existing.userId };
+    if (provider === 'discord') {
+      await db
+        .update(discordAccounts)
+        .set({ username: account.username })
+        .where(eq(discordAccounts.discordId, account.id));
+    } else {
+      await db
+        .update(twitchLinks)
+        .set({ username: account.username })
+        .where(eq(twitchLinks.twitchId, account.id));
+    }
+    return { mode: 'login', userId };
   }
   const userId = st.userId!;
-  if (existing && existing.userId !== userId) throw new ApiError(409, 'oauth_linked_elsewhere');
-  await db
-    .insert(userLinks)
-    .values({
-      userId,
-      provider,
-      providerUserId: account.id,
-      providerUsername: account.username,
-      linkedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: [userLinks.userId, userLinks.provider],
-      set: { providerUserId: account.id, providerUsername: account.username, linkedAt: now },
-    });
+  if (provider === 'discord') await linkDiscord(db, settings, userId, account, now);
+  else await linkTwitch(db, settings, userId, account, now);
   return { mode: 'link', userId };
 }
 
 export async function linksOf(db: Db, cfg: OAuthConfig, userId: number) {
-  const rows = await db.select().from(userLinks).where(eq(userLinks.userId, userId));
-  return OAUTH_PROVIDERS.filter(
-    (p) => cfg.credentials[p] || rows.some((r) => r.provider === p),
-  ).map((p) => {
-    const r = rows.find((x) => x.provider === p);
-    return {
-      provider: p,
-      available: !!cfg.credentials[p],
-      username: r?.providerUsername ?? null,
-      linkedAt: r?.linkedAt ?? null,
-    };
-  });
+  const [d] = await db
+    .select({ username: discordAccounts.username, linkedAt: discordLinks.linkedAt })
+    .from(discordLinks)
+    .innerJoin(discordAccounts, eq(discordAccounts.discordId, discordLinks.discordId))
+    .where(eq(discordLinks.userId, userId));
+  const [t] = await db
+    .select({ username: twitchLinks.username, linkedAt: twitchLinks.linkedAt })
+    .from(twitchLinks)
+    .where(eq(twitchLinks.userId, userId));
+  const rows = { discord: d, twitch: t };
+  return OAUTH_PROVIDERS.filter((p) => cfg.credentials[p] || rows[p]).map((p) => ({
+    provider: p,
+    available: !!cfg.credentials[p],
+    username: rows[p]?.username ?? null,
+    linkedAt: rows[p]?.linkedAt ?? null,
+  }));
 }
 
-export async function unlink(db: Db, userId: number, provider: OAuthProvider) {
-  await db
-    .delete(userLinks)
-    .where(and(eq(userLinks.userId, userId), eq(userLinks.provider, provider)));
+export async function unlink(db: Db, userId: number, provider: OAuthProvider, now: Date) {
+  return provider === 'discord' ? unlinkDiscord(db, userId, now) : unlinkTwitch(db, userId, now);
 }

@@ -16,6 +16,8 @@ export const FEATURE_FLAGS = {
   FEATURE_EVENTS: 'Événements esport, thématiques et communautaires (lot 7)',
   FEATURE_REFERRAL: 'Parrainage (lot 8)',
   FEATURE_TRANSLATION: 'Descriptions traduites en français (lot 9)',
+  FEATURE_LINKED_ACCOUNTS:
+    'Comptes liés : jusqu’à 5 comptes par Discord, changement de compte direct',
   FEATURE_EMAIL_VERIFICATION: 'Vérification de l’adresse email à l’inscription',
 } as const;
 

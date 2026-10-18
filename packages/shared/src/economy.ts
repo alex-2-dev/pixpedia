@@ -352,6 +352,17 @@ export const ECONOMY_SCHEMAS = {
         .max(6),
     })
     .strict(),
+  /**
+   * §25.3.1 : comptes liés à un même Discord (5 au plus), délai avant de relier un compte
+   * ailleurs après l'avoir délié, changements du compte principal par saison.
+   */
+  linkedAccounts: z
+    .object({
+      maxAccounts: z.number().int().min(1).max(10),
+      cooldownDays: count,
+      primaryChangesPerSeason: z.number().int().min(0),
+    })
+    .strict(),
   coinShop: z
     .object({
       offers: z
@@ -711,6 +722,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
       { count: 25, cosmetic: 'badge', title: 'Ambassadeur' },
     ],
   },
+  linkedAccounts: { maxAccounts: 5, cooldownDays: 30, primaryChangesPerSeason: 1 },
   coinShop: {
     offers: [
       { id: 'petit', coins: 500, priceEur: 4.99 },
