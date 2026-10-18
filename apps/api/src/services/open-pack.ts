@@ -60,6 +60,8 @@ export interface DrawnCard {
   seasonId?: number;
   /** Édition Combat (pack de combat) : mêmes stats, cadre acier. */
   combat?: boolean;
+  /** Édition Arène d'un événement (pack thématique) : liée, nom de l'événement sur la carte. */
+  eventId?: number;
 }
 
 export interface OpenPackResult {

@@ -1,3 +1,4 @@
+import { trackCommunity } from './events';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import {
   deckCards,
@@ -639,6 +640,9 @@ async function finishDuel(
   // Objectif de clan « duels classés gagnés ».
   const clansCfg = (await settings.flags()).FEATURE_COMMUNITY ? eco.clans : null;
   await trackClan(tx, clansCfg, winner, [{ type: 'duel_won' }], now);
+  if ((await settings.flags()).FEATURE_EVENTS) {
+    await trackCommunity(tx, winner, [{ type: 'duel_won' }], now);
+  }
   const loser = duel.winner === 0 ? duel.p1 : duel.p0;
   // Victoires déjà récompensées aujourd'hui (jour de Paris), et contre ce même adversaire.
   const { rows } = await tx.execute<{ today: number; same: number }>(sql`

@@ -1,3 +1,4 @@
+import { trackCommunity } from './events';
 import { trackClan } from './clans';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { currencyLedger, userMissions, users, type Db } from '@pixpedia/db';
@@ -126,6 +127,8 @@ export async function trackMissions(
 ): Promise<string[]> {
   // Objectifs de clan : indépendants du lot Économie (seul le lot Communauté compte).
   await trackClan(tx, rules.clans, userId, events, now);
+  // Objectif collectif des événements communautaires (lot 7).
+  if (rules.flags.FEATURE_EVENTS) await trackCommunity(tx, userId, events, now);
   if (!rules.enabled || !events.length) return [];
   await ensureMissions(tx, userId, rules, now);
   const [p, w, d] = periods(now) as [Period, Period, Period];

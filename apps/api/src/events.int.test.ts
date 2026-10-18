@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -419,5 +420,119 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
       'event:WORLDS:participation:badge',
     ]);
     void b;
+  });
+
+  /** Événement thématique lancé (pool : genre « fighting ») et son set dans la série. */
+  async function liveThematic(kind: 'thematic' | 'community' = 'thematic') {
+    const a = await admin('Admin');
+    const code = kind === 'thematic' ? 'HALLO' : 'MILLION';
+    await call(a.cookie, 'POST', '/admin/events', {
+      code,
+      name: kind === 'thematic' ? 'Halloween' : 'Le million',
+      type: kind,
+      startsAt: at('2026-10-20T00:00:00Z'),
+      endsAt: at('2026-11-01T00:00:00Z'),
+    });
+    const d = (await call(a.cookie, 'GET', `/admin/events/${code}`)).json();
+    if (kind === 'thematic') {
+      await call(a.cookie, 'PATCH', `/admin/events/${code}`, {
+        config: {
+          ...d.event.config,
+          pool: { genres: ['fighting'], themes: [], franchises: [], platforms: [], dailyPacks: 1 },
+        },
+      });
+    } else {
+      await call(a.cookie, 'PATCH', `/admin/events/${code}`, {
+        config: {
+          ...d.event.config,
+          goal: { metric: 'packs_opened', target: 3, label: '3 packs' },
+          rewards: {
+            participation: 'badge',
+            tiers: [{ count: 1, cosmetic: 'frame', title: null }],
+          },
+        },
+      });
+    }
+    await db.execute(sql`update events set status = 'active' where code = ${code}`);
+    return { a, code };
+  }
+
+  it('thématique : pack gratuit du thème, 1 par jour, dernière carte en Édition Arène liée', async () => {
+    await db.execute(sql`delete from sets`);
+    const [set] = (
+      await db.execute<{ id: number }>(sql`
+        insert into sets (series_id, type, key, name, total) values ((select max(id) from series), 'genre', 'fighting', 'Combat', 6) returning id
+      `)
+    ).rows;
+    await db.execute(
+      sql`insert into set_cards (set_id, card_id) select ${set!.id}, id from cards where id in (1, 2, 3, 101, 102, 201)`,
+    );
+    await db.execute(sql`
+      insert into pack_types (code, name, odds, binds_cards, is_active)
+      values ('event', 'Pack d''événement', ${JSON.stringify(Array.from({ length: 5 }, () => ({ starter: 100 })))}::jsonb, false, false)
+      on conflict (code) do nothing
+    `);
+    await liveThematic();
+    const p = await player('Paul', [], 60);
+    const res = await call(p.cookie, 'POST', '/events/HALLO/pack', {
+      idempotencyKey: randomUUID(),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ total: 5, revealedCount: 0 });
+    expect(res.json().cards).toBeUndefined();
+    expect(
+      (await call(p.cookie, 'POST', '/events/HALLO/pack', { idempotencyKey: randomUUID() })).json()
+        .error,
+    ).toBe('event_pack_daily');
+    await call(p.cookie, 'POST', `/packs/openings/${res.json().openingId}/reveal-all`);
+    const { rows } = await db.execute<{
+      card_id: number;
+      finish: string;
+      is_bound: boolean;
+      event: string | null;
+    }>(sql`
+      select uc.card_id, uc.finish, uc.is_bound, e.code as event from user_cards uc
+      left join events e on e.id = uc.event_id where uc.user_id = ${p.id}
+    `);
+    expect(rows.every((r) => [1, 2, 3, 101, 102, 201].includes(r.card_id))).toBe(true);
+    const arena = rows.filter((r) => r.finish === 'arena');
+    expect(arena).toHaveLength(1);
+    expect(arena[0]).toMatchObject({ is_bound: true, event: 'HALLO' });
+    expect(
+      rows.filter((r) => r.finish !== 'arena').every((r) => !r.is_bound && r.event === null),
+    ).toBe(true);
+    // Lendemain : un nouveau pack.
+    now = new Date(now.getTime() + 86_400_000);
+    expect(
+      (await call(p.cookie, 'POST', '/events/HALLO/pack', { idempotencyKey: randomUUID() }))
+        .statusCode,
+    ).toBe(200);
+  });
+
+  it('communautaire : jauge collective, palier atteint pour tous les participants', async () => {
+    const { code } = await liveThematic('community');
+    const p = await player('Paul');
+    const q = await player('Quentin');
+    const { trackCommunity } = await import('./services/events');
+    await db.transaction((tx) =>
+      trackCommunity(tx, p.id, [{ type: 'pack_opened', count: 2 }], now),
+    );
+    await db.transaction((tx) =>
+      trackCommunity(tx, q.id, [{ type: 'pack_opened', count: 1 }, { type: 'card_revealed' }], now),
+    );
+    const page = (await call(p.cookie, 'GET', `/events/${code}`)).json();
+    expect(page.goal).toMatchObject({ target: 3, total: 3, mine: 2 });
+    await runEventLifecycle(db, new Date('2026-11-01T00:05:00Z'));
+    await db.execute(
+      sql`update events set status = 'results', rewards_at = ${new Date('2026-11-01T00:00:00Z')} where code = ${code}`,
+    );
+    await runEventLifecycle(db, new Date('2026-11-01T00:10:00Z'));
+    const { rows } = await db.execute<{ user_id: number; cosmetic_ref: string }>(
+      sql`select user_id, cosmetic_ref from user_cosmetics order by user_id, cosmetic_ref`,
+    );
+    expect(rows.filter((r) => r.user_id === q.id).map((r) => r.cosmetic_ref)).toEqual([
+      'event:MILLION:1:frame',
+      'event:MILLION:participation:badge',
+    ]);
   });
 });

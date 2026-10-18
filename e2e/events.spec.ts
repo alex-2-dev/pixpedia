@@ -10,8 +10,12 @@ process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
 const { pool } = createDb(process.env.DATABASE_URL);
 const created: number[] = [];
 test.afterAll(async () => {
-  await pool.query(`delete from events where code like 'E2E%'`);
+  // Comptes d'abord (leurs cartes Arène sont rattachées aux événements), puis les événements.
   if (created.length) await pool.query(`delete from users where id = any($1::int[])`, [created]);
+  await pool.query(
+    `delete from user_cards where event_id in (select id from events where code like 'E2E%')`,
+  );
+  await pool.query(`delete from events where code like 'E2E%'`);
   await pool.end();
 });
 
@@ -232,5 +236,69 @@ for (const vp of VIEWPORTS) {
     await ctxA.close();
     await ctxB.close();
     await ctxP.close();
+  });
+}
+
+for (const vp of VIEWPORTS) {
+  test(`thématique et communautaire (${vp.name}) : pack du jour ouvert, jauge`, async ({
+    page,
+    baseURL,
+  }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize(vp);
+    const me = await player(page, baseURL!, 0);
+    await pool.query(`update users set role = 'admin' where username = $1`, [me]);
+    const suffix = `${vp.name === 'mobile' ? 'M' : 'D'}${Math.floor(Math.random() * 9000 + 1000)}`;
+    const create = async (code: string, type: string, name: string) => {
+      const r = await page.request.post('/api/admin/events', {
+        data: {
+          code,
+          name,
+          type,
+          startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+          endsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+        },
+      });
+      expect(r.ok()).toBe(true);
+      return (await (await page.request.get(`/api/admin/events/${code}`)).json()).event.config;
+    };
+    const hallo = `E2EH${suffix}`;
+    const cfg = await create(hallo, 'thematic', 'Halloween de test');
+    await page.request.patch(`/api/admin/events/${hallo}`, {
+      data: {
+        config: {
+          ...cfg,
+          pool: { genres: [], themes: ['horror'], franchises: [], platforms: [], dailyPacks: 1 },
+        },
+      },
+    });
+    const million = `E2EC${suffix}`;
+    const cfg2 = await create(million, 'community', 'Le million de test');
+    await page.request.patch(`/api/admin/events/${million}`, {
+      data: {
+        config: {
+          ...cfg2,
+          goal: { metric: 'packs_opened', target: 1000, label: '1 000 packs ouverts' },
+        },
+      },
+    });
+    await pool.query(`update events set status = 'active' where code = any($1)`, [
+      [hallo, million],
+    ]);
+
+    await page.goto(`/evenements/${hallo}`);
+    await expect(page.getByTestId('event-pack')).toContainText('horror');
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `captures/event-thematic-${vp.name}.png`, fullPage: true });
+    await page.getByTestId('event-pack-open').click();
+    await expect(page).toHaveURL(/ouverture\?reprise=/);
+    await page.getByTestId('reveal-all').click();
+    await expect(page.getByTestId('pack-opening')).toHaveAttribute('data-phase', 'recap');
+    await expect(page.getByTestId('recap-grid').locator('.op-best-card')).toHaveCount(5);
+    await expect(page.getByTestId('finish-counts')).toContainText('ARÈNE');
+
+    await page.goto(`/evenements/${million}`);
+    await expect(page.getByTestId('event-goal')).toContainText('1 000 packs ouverts');
+    await page.screenshot({ path: `captures/event-community-${vp.name}.png`, fullPage: true });
   });
 }

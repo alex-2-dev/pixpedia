@@ -123,8 +123,8 @@ export async function revealOpening(
           for_trade: number;
           locked: number;
         }>(sql`
-          insert into user_cards (user_id, card_id, finish, is_bound, combat, first_obtained_at)
-          values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${card.combat ?? false}, ${opening.openedAt})
+          insert into user_cards (user_id, card_id, finish, is_bound, combat, event_id, first_obtained_at)
+          values (${userId}, ${card.cardId}, ${card.finish}, ${isBound}, ${card.combat ?? false}, ${card.eventId ?? null}, ${opening.openedAt})
           on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
           do update set quantity = user_cards.quantity + 1
           returning id, quantity, for_trade, locked_quantity as locked

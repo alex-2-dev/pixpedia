@@ -525,3 +525,43 @@ export async function eventDashboard(db: Db, code: string) {
     }),
   };
 }
+
+/**
+ * Objectif collectif des événements communautaires en cours (§18.10) : chaque action compte
+ * (packs ouverts, cartes révélées, duels gagnés), dans la transaction de l'action. Le joueur
+ * qui contribue participe (cosmétique de participation).
+ */
+export async function trackCommunity(
+  tx: Exec,
+  userId: number,
+  actions: readonly { type: string; count?: number }[],
+  now: Date,
+) {
+  if (!actions.length) return;
+  const { rows } = await tx.execute<{ id: number; metric: string }>(sql`
+    select id, config -> 'goal' ->> 'metric' as metric from events
+    where type = 'community' and status = 'active' and config -> 'goal' is not null
+  `);
+  for (const e of rows) {
+    const inc = actions.reduce(
+      (a, x) =>
+        a +
+        (e.metric === 'packs_opened' && x.type === 'pack_opened'
+          ? (x.count ?? 1)
+          : e.metric === 'cards_revealed' && x.type === 'card_revealed'
+            ? 1
+            : e.metric === 'duel_wins' && x.type === 'duel_won'
+              ? 1
+              : 0),
+      0,
+    );
+    if (inc <= 0) continue;
+    await tx
+      .insert(eventParticipants)
+      .values({ eventId: e.id, userId, joinedAt: now, contribution: inc })
+      .onConflictDoUpdate({
+        target: [eventParticipants.eventId, eventParticipants.userId],
+        set: { contribution: sql`${eventParticipants.contribution} + ${inc}` },
+      });
+  }
+}

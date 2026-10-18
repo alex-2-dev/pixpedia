@@ -126,6 +126,8 @@ const MESSAGES: Record<string, string> = {
   event_account_too_new: 'Les pronostics s’ouvrent aux comptes de plus de 30 jours.',
   match_locked: 'Ce match a commencé : pronostics fermés.',
   match_not_found: 'Ce match n’existe plus.',
+  event_pack_daily: 'Tu as ouvert ton pack de l’événement aujourd’hui. Reviens demain !',
+  event_pool_empty: 'Aucun jeu ne correspond au thème de cet événement.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',

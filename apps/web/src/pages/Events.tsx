@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EVENT_TYPE_LABELS } from '@pixpedia/shared';
 import {
   api,
@@ -179,7 +179,57 @@ function MatchRow({
   );
 }
 
-/** Page d'un événement. Esport : pronostics et collections ; thématique et communautaire : à venir. */
+/** Pack thématique du jour : ouvert comme les autres packs (même animation, même révélation). */
+function ThematicPack({
+  code,
+  pool,
+  active,
+}: {
+  code: string;
+  pool: NonNullable<EventPageView['rules']['pool']>;
+  active: boolean;
+}) {
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const open = () => {
+    setPending(true);
+    setError(null);
+    api<{ openingId: number }>(`/events/${code}/pack`, {
+      method: 'POST',
+      body: { idempotencyKey: crypto.randomUUID() },
+    })
+      .then(
+        (r) => navigate(`/ouverture?reprise=${r.openingId}`),
+        (err) => setError(errorMessage(err)),
+      )
+      .finally(() => setPending(false));
+  };
+  const theme = [...pool.genres, ...pool.themes, ...pool.franchises, ...pool.platforms].join(', ');
+  return (
+    <div className="panel friends-block" data-testid="event-pack">
+      <h2 className="px-label profile-section">Pack de l’événement</h2>
+      <p>
+        {pool.dailyPacks} pack{pool.dailyPacks > 1 ? 's' : ''} gratuit
+        {pool.dailyPacks > 1 ? 's' : ''} par jour, tiré{pool.dailyPacks > 1 ? 's' : ''} dans les
+        jeux du thème ({theme}). La dernière carte est en Édition Arène de l’événement, liée à ton
+        compte.
+      </p>
+      <button
+        type="button"
+        className="btn"
+        disabled={!active || pending}
+        onClick={open}
+        data-testid="event-pack-open"
+      >
+        {active ? 'Ouvrir le pack du jour' : 'Événement fermé'}
+      </button>
+      {error && <p className="error small">{error}</p>}
+    </div>
+  );
+}
+
+/** Page d'un événement : pronostics (esport), pack du jour (thématique) ou jauge (communautaire). */
 export function EventDetail() {
   const { code = '' } = useParams();
   const [page, setPage] = useState<EventPageView | null>(null);
@@ -210,6 +260,30 @@ export function EventDetail() {
           ← Tous les événements
         </Link>
       </header>
+
+      {e.type === 'thematic' && r.pool && (
+        <ThematicPack code={e.code} pool={r.pool} active={e.status === 'active'} />
+      )}
+
+      {e.type === 'community' && page.goal && (
+        <div className="panel friends-block" data-testid="event-goal">
+          <h2 className="px-label profile-section">Objectif de la communauté</h2>
+          <p>
+            <strong>{page.goal.label}</strong>
+          </p>
+          <Progress
+            owned={Math.min(page.goal.total, page.goal.target)}
+            total={page.goal.target}
+            label={page.goal.label}
+          />
+          <p className="muted small">
+            Ta part : {page.goal.mine.toLocaleString('fr-FR')}. Objectif atteint à la fin :
+            récompense pour tous les participants.
+            {r.rewards.participation &&
+              ` Participation : ${COSMETIC_LABEL[r.rewards.participation] ?? r.rewards.participation}.`}
+          </p>
+        </div>
+      )}
 
       {e.type === 'esport' && (
         <>

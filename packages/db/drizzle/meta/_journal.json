@@ -337,6 +337,13 @@
       "when": 1792314470105,
       "tag": "0047_event_artworks",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1792316873941,
+      "tag": "0048_event_pack_type",
+      "breakpoints": true
     }
   ]
 }
