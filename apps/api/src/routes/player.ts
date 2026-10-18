@@ -17,6 +17,8 @@ import {
   users,
   type Db,
   type Settings,
+  gameTranslations,
+  translateGames,
 } from '@pixpedia/db';
 import {
   EXTRA_STANDARD_PACK_SHARDS,
@@ -843,9 +845,26 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       where gp.game_id = ${view.gameId} and p.is_official order by p.id
     `);
 
+    // Description en français (lot 9) ; sinon l'anglais, traduit en arrière-plan pour la suite.
+    const translation = (await settings.flags()).FEATURE_TRANSLATION || req.user?.role === 'admin';
+    const [fr] = translation
+      ? await db
+          .select({ summary: gameTranslations.summary })
+          .from(gameTranslations)
+          .where(and(eq(gameTranslations.gameId, view.gameId), eq(gameTranslations.lang, 'fr')))
+      : [];
+    if (translation && !fr && game!.summary && process.env.LIBRETRANSLATE_URL) {
+      void translateGames(db, {
+        url: process.env.LIBRETRANSLATE_URL,
+        scope: 'all',
+        limit: 1,
+        gameIds: [view.gameId],
+      }).catch((err: unknown) => app.log.warn(err, 'traduction à la demande'));
+    }
     return {
       ...view,
-      summary: game!.summary,
+      summary: fr?.summary ?? game!.summary,
+      summaryLang: fr ? 'fr' : 'en',
       developer: game!.developer,
       platforms: platforms.map((p) => p.name),
       // Attribution et lien vers la fiche IGDB (spec §20.2).

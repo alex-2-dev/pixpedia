@@ -2,6 +2,14 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-18 — Lot 9 : descriptions en français (`FEATURE_TRANSLATION`)
+
+- **LibreTranslate sur le serveur** (décision d'Alexis) plutôt que DeepL ou l'API Claude : gratuit et illimité, rien ne sort du serveur. Conteneur `libretranslate` (`deploy/libretranslate.compose.yml`, anglais → français seulement, 2 Go de mémoire au plus, branché aux réseaux dev et prod, port local 5005). Qualité correcte mais parfois maladroite (« water chip » → « puce d'eau ») : d'où la correction manuelle.
+- **Table `game_translations`** (jeu, langue, texte, source, empreinte de l'anglais, à revoir) plutôt que des colonnes `summary_fr` : les autres langues (§24.5) viendront sans migration. L'anglais reste dans `games.summary`.
+- **Noms jamais traduits** : le nom du jeu est remplacé par un jeton avant l'envoi, puis remis.
+- Commande `cli translate [--limit] [--all] [--concurrency] [--dry-run]` (cartes de la série d'abord, Hall of Fame en tête, puis tout le catalogue) ; job `translate` chaque nuit à 3 h (nouvelles cartes et descriptions changées) ; traduction à la demande à l'ouverture d'une fiche non traduite. Pas de retraduction si l'anglais n'a pas changé.
+- **Correction manuelle** (back-office, onglet Traductions) : jamais écrasée ; si l'anglais change, elle est marquée « à revoir ». Fiche : français s'il existe, sinon l'anglais avec la mention « Description en anglais ».
+
 ## 2026-10-18 — Lot 8 : parrainage (`FEATURE_REFERRAL`)
 
 - Code personnel de 8 caractères (sans 0/O ni 1/I/L), lien `/inscription?parrain=CODE`. **Le code ne remplace pas l'invitation de la bêta** : il ne sert qu'aux récompenses. Code invalide à l'inscription : l'inscription passe quand même. Parrain choisi à l'inscription ou dans les 7 jours (page Parrainage), ni soi-même, ni croisé, ni un joueur bloqué.

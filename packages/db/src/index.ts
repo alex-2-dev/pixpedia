@@ -6,3 +6,4 @@ export * from './mailer';
 export * from './clan-month';
 export * from './event-lifecycle';
 export * from './referral-job';
+export * from './translate';

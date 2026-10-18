@@ -1,3 +1,4 @@
+import { translationRoutes } from './routes/translations';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -152,6 +153,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     now: deps.now ?? (() => new Date()),
   });
+  await app.register(translationRoutes, { db: deps.db });
   await app.register(referralRoutes, {
     db: deps.db,
     settings,

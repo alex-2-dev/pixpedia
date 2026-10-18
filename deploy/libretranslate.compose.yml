@@ -1,0 +1,29 @@
+# Traducteur des descriptions (lot 9, §24) : LibreTranslate, anglais → français seulement, partagé
+# par le jeu en dev et en prod (réseaux internes), jamais exposé hors du serveur.
+# Démarrage : docker compose -f deploy/libretranslate.compose.yml up -d
+name: libretranslate
+services:
+  libretranslate:
+    container_name: libretranslate
+    image: libretranslate/libretranslate@sha256:3c1b5409c99ba7c1c361564564418c00890d83bb2f38e4dac3a7736cfda00d02
+    restart: unless-stopped
+    environment:
+      LT_LOAD_ONLY: en,fr
+      LT_UPDATE_MODELS: 'false'
+    ports:
+      - '127.0.0.1:5005:5000'
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: '4'
+    networks:
+      - pixpedia-prod
+      - pixpedia-dev
+networks:
+  pixpedia-prod:
+    external: true
+    name: pixpedia-prod_internal
+  pixpedia-dev:
+    external: true
+    name: pixpedia_pixpedia-net

@@ -1,3 +1,4 @@
+import { translateGames } from '@pixpedia/db';
 import { parseArgs } from 'node:util';
 import { desc, sql } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
@@ -53,6 +54,8 @@ const USAGE = `Usage : cli <commande> [options]
   grant coins <pseudo> --count 500
                                 Crédite des coins de test du marché (inscrit au journal)
   reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
+  translate [--limit 500] [--all] [--concurrency 3] [--dry-run]
+                                Traduit les descriptions en français (LibreTranslate, LIBRETRANSLATE_URL)
   clan list                     Liste les clans (tag, nom, membres)
   clan rename <TAG> "<nom>"     Renomme un clan au nom inapproprié (inscrit au journal)
   clan delete <TAG>             Dissout un clan (membres libres tout de suite, inscrit au journal)
@@ -100,6 +103,8 @@ async function main(): Promise<void> {
       count: { type: 'string', default: '1' },
       theme: { type: 'string', default: 'press-start' },
       economy: { type: 'string' },
+      all: { type: 'boolean', default: false },
+      concurrency: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -373,6 +378,22 @@ async function main(): Promise<void> {
           });
         });
         log(action === 'rename' ? `${tag} : « ${clan.name} » → « ${name} ».` : `${tag} dissous.`);
+        break;
+      }
+      case 'translate': {
+        // Descriptions en français (lot 9) : cartes de la série d'abord, `--all` pour tout.
+        const report = await translateGames(db, {
+          url: process.env.LIBRETRANSLATE_URL,
+          scope: values.all ? 'all' : 'tradable',
+          limit: intOption(values.limit, 'limit') ?? 500,
+          dryRun: values['dry-run'],
+          concurrency: intOption(values.concurrency, 'concurrency') ?? 3,
+          log,
+        });
+        log(
+          `${values['dry-run'] ? '(à sec) ' : ''}${report.games} jeux, ${report.chars.toLocaleString('fr-FR')} caractères : ` +
+            `${report.translated} traduits, ${report.review} manuels à revoir, ${report.failed} échecs.`,
+        );
         break;
       }
       case 'reset-tutorial': {

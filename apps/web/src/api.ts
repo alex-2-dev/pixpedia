@@ -313,6 +313,8 @@ export interface CollectionPage {
 
 export type CardDetail = CardView & {
   summary: string | null;
+  /** Langue de la description (lot 9) : `fr` traduite, `en` d'origine. */
+  summaryLang?: 'fr' | 'en';
   developer: string | null;
   platforms: string[];
   igdbUrl: string;

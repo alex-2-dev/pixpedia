@@ -1,0 +1,79 @@
+import type { FastifyPluginAsync } from 'fastify';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { summaryHash, type Db } from '@pixpedia/db';
+import { requireAdmin } from '../auth/plugin';
+import { nameMatches } from '../games';
+import { sendInvalid } from '../errors';
+
+/**
+ * Traductions (lot 9, §24.4) : recherche d'un jeu, anglais et français côte à côte, correction
+ * manuelle (jamais écrasée ensuite), liste des corrections « à revoir » (anglais changé).
+ */
+export const translationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
+  app.get('/admin/translations', { preHandler: requireAdmin }, async (req, reply) => {
+    const q = z
+      .object({ q: z.string().max(80).default(''), review: z.coerce.boolean().default(false) })
+      .safeParse(req.query);
+    if (!q.success) return sendInvalid(reply, q.error);
+    const filter = q.data.review
+      ? sql`t.needs_review`
+      : q.data.q.trim().length >= 2
+        ? nameMatches(sql.raw('g.name'), q.data.q)
+        : sql`t.source = 'manual'`;
+    const { rows } = await db.execute<{
+      game_id: number;
+      name: string;
+      summary: string | null;
+      fr: string | null;
+      source: string | null;
+      needs_review: boolean | null;
+    }>(sql`
+      select g.id as game_id, g.name, g.summary, t.summary as fr, t.source, t.needs_review
+      from games g left join game_translations t on t.game_id = g.id and t.lang = 'fr'
+      where g.summary is not null and ${filter}
+      order by g.prestige_score desc nulls last limit 30
+    `);
+    const { rows: stats } = await db.execute<{ done: number; manual: number; review: number }>(sql`
+      select count(*)::int as done, count(*) filter (where source = 'manual')::int as manual,
+             count(*) filter (where needs_review)::int as review
+      from game_translations where lang = 'fr'
+    `);
+    return {
+      stats: stats[0],
+      games: rows.map((r) => ({
+        gameId: r.game_id,
+        name: r.name,
+        en: r.summary,
+        fr: r.fr,
+        source: r.source,
+        needsReview: !!r.needs_review,
+      })),
+    };
+  });
+
+  app.put('/admin/translations/:gameId', { preHandler: requireAdmin }, async (req, reply) => {
+    const p = z.object({ gameId: z.coerce.number().int().positive() }).safeParse(req.params);
+    const body = z
+      .object({ summary: z.string().trim().min(1).max(5000) })
+      .strict()
+      .safeParse(req.body);
+    if (!p.success) return sendInvalid(reply, p.error);
+    if (!body.success) return sendInvalid(reply, body.error);
+    const { rows } = await db.execute<{ summary: string | null }>(
+      sql`select summary from games where id = ${p.data.gameId}`,
+    );
+    if (!rows[0]?.summary) return reply.code(404).send({ error: 'game_not_found' });
+    await db.execute(sql`
+      insert into game_translations (game_id, lang, summary, source, source_hash, needs_review, translated_at)
+      values (${p.data.gameId}, 'fr', ${body.data.summary}, 'manual', ${summaryHash(rows[0].summary)}, false, now())
+      on conflict (game_id, lang) do update set summary = excluded.summary, source = 'manual',
+        source_hash = excluded.source_hash, needs_review = false, translated_at = now()
+    `);
+    await db.execute(sql`
+      insert into moderation_log (admin_id, action, details)
+      values (${req.user!.id}, 'translation', ${JSON.stringify({ gameId: p.data.gameId })}::jsonb)
+    `);
+    return { ok: true };
+  });
+};

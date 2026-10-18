@@ -305,7 +305,14 @@ export function CardDetail() {
           </p>
         )}
         <p className="muted">{[card.year, card.developer].filter(Boolean).join(' · ')}</p>
-        {card.summary && <p className="summary">{card.summary}</p>}
+        {card.summary && (
+          <>
+            <p className="summary">{card.summary}</p>
+            {card.summaryLang === 'en' && (
+              <p className="px-label muted small">Description en anglais</p>
+            )}
+          </>
+        )}
         {card.platforms.length > 0 && (
           <p className="small">
             <span className="px-label muted">Plateformes</span>

@@ -141,6 +141,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   (code, rattachement, `assertNoReferralTransfer` appelé par les échanges et le marché), packs `services/referral-pack.ts`
   (types `referral` libre et `welcome` lié 30 jours), job `packages/db/src/referral-job.ts` (validation, 1 pack par
   semaine, paliers, libération des cartes de bienvenue). Empreinte d'appareil `apps/web/src/device.ts`.
+- **Traductions** (lot 9, `FEATURE_TRANSLATION`) : LibreTranslate maison (`deploy/libretranslate.compose.yml`,
+  `LIBRETRANSLATE_URL`), table `game_translations` (une ligne par jeu et langue, `manual` jamais écrasée),
+  `translateGames` dans `packages/db/src/translate.ts` (noms protégés par jetons), commande `cli translate`, job
+  `translate` la nuit, correction dans le back-office. Les noms des jeux ne sont jamais traduits.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

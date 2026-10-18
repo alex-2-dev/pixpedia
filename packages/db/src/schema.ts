@@ -2351,3 +2351,31 @@ export const welcomeUnbinds = pgTable('welcome_unbinds', {
     .references(() => packOpenings.id, { onDelete: 'cascade' }),
   unboundAt: timestamptz('unbound_at').notNull().defaultNow(),
 });
+
+/**
+ * Traductions des descriptions (lot 9, §24) : une ligne par jeu et par langue. `source` :
+ * `libretranslate` (automatique) ou `manual` (corrigée dans le back-office, jamais écrasée).
+ * `source_hash` : empreinte du texte anglais traduit ; s'il change, l'automatique est refait et
+ * la manuelle signalée « à revoir ». Les noms des jeux ne sont jamais traduits.
+ */
+export const gameTranslations = pgTable(
+  'game_translations',
+  {
+    gameId: integer('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    lang: text('lang').notNull(),
+    summary: text('summary').notNull(),
+    source: text('source').notNull(),
+    sourceHash: text('source_hash').notNull(),
+    needsReview: boolean('needs_review').notNull().default(false),
+    translatedAt: timestamptz('translated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.lang] }),
+    check(
+      'game_translations_source_check',
+      sql`${t.source} in ('libretranslate', 'deepl', 'claude', 'manual')`,
+    ),
+  ],
+);

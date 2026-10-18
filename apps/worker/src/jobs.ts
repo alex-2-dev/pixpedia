@@ -3,7 +3,7 @@ import type { IgdbClient } from './igdb/client';
 import { runImport } from './import';
 import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
-import { grantClanMonth, runEventLifecycle, runReferrals } from '@pixpedia/db';
+import { grantClanMonth, runEventLifecycle, runReferrals, translateGames } from '@pixpedia/db';
 import { parisDayKey } from '@pixpedia/shared';
 import { announceDrops } from './discord-drops';
 import { runSeasonLifecycle } from './season-lifecycle';
@@ -75,6 +75,31 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
       schedule: { kind: 'dailyParis', hour: 4, minute: 15 },
       async run({ db, settings, now, dryRun }) {
         return runReferrals(db, settings, now, { dryRun });
+      },
+    },
+    {
+      name: 'translate',
+      description:
+        'Descriptions en français : nouvelles cartes et descriptions changées (LibreTranslate)',
+      clock: 'real',
+      schedule: { kind: 'dailyParis', hour: 3, minute: 0 },
+      async run({ db, dryRun, log }) {
+        // Toutes les nuits : cartes de la série, puis le reste du catalogue, un lot à la fois.
+        const cards = await translateGames(db, {
+          url: process.env.LIBRETRANSLATE_URL,
+          scope: 'tradable',
+          limit: 3000,
+          dryRun,
+          log,
+        });
+        const all = await translateGames(db, {
+          url: process.env.LIBRETRANSLATE_URL,
+          scope: 'all',
+          limit: cards.games >= 3000 ? 0 : 5000,
+          dryRun,
+          log,
+        });
+        return { cards, all };
       },
     },
     {

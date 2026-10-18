@@ -1,3 +1,4 @@
+import { TranslationsTab } from './admin/TranslationsTab';
 import { ReferralsTab } from './admin/ReferralsTab';
 import { EventsTab } from './admin/EventsTab';
 import { AvatarsTab } from './admin/AvatarsTab';
@@ -32,6 +33,7 @@ type Tab =
   | 'invites'
   | 'avatars'
   | 'referrals'
+  | 'translations'
   | 'stats'
   | 'seasons'
   | 'events'
@@ -45,6 +47,7 @@ const ALL_TABS: [Tab, string][] = [
   ['invites', 'Invitations'],
   ['avatars', 'Photos de profil'],
   ['referrals', 'Parrainages'],
+  ['translations', 'Traductions'],
   ['stats', 'Équilibrage'],
   ['seasons', 'Saisons'],
   ['events', 'Événements'],
@@ -811,6 +814,7 @@ export function Admin() {
     invites: null,
     avatars: summary?.pendingAvatars ?? null,
     referrals: null,
+    translations: null,
     stats: null,
     seasons: null,
     events: null,
@@ -841,6 +845,7 @@ export function Admin() {
       {tab === 'invites' && <Invites />}
       {tab === 'avatars' && <AvatarsTab refresh={refresh} />}
       {tab === 'referrals' && <ReferralsTab />}
+      {tab === 'translations' && <TranslationsTab />}
       {tab === 'stats' && <Stats />}
       {tab === 'seasons' && <SeasonsTab />}
       {tab === 'events' && <EventsTab />}
