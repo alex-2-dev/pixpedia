@@ -1,3 +1,4 @@
+import { Referral } from './pages/Referral';
 import { EventDetail, Events } from './pages/Events';
 import { Market } from './pages/Market';
 import { Achievements } from './pages/community/Achievements';
@@ -205,6 +206,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <Market />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="parrainage"
+                  element={
+                    <Private>
+                      <Referral />
                     </Private>
                   }
                 />

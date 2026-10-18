@@ -2,6 +2,13 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-18 — Lot 8 : parrainage (`FEATURE_REFERRAL`)
+
+- Code personnel de 8 caractères (sans 0/O ni 1/I/L), lien `/inscription?parrain=CODE`. **Le code ne remplace pas l'invitation de la bêta** : il ne sert qu'aux récompenses. Code invalide à l'inscription : l'inscription passe quand même. Parrain choisi à l'inscription ou dans les 7 jours (page Parrainage), ni soi-même, ni croisé, ni un joueur bloqué.
+- **Filleul** : un pack de bienvenue en plus (menu « Packs »), cartes **liées 30 jours** puis libérées par le job ; titre « Recrue » à la validation. **Parrain** : un pack de parrainage (cartes libres) à la validation du filleul (7 jours d'ancienneté et 5 jours avec un pack ouvert), un autre à sa première collection terminée, **au plus 1 par semaine** (le reste attend la semaine suivante) ; paliers 3, 10, 25 filleuls validés (badge, cadre, titre « Ambassadeur »), jamais plafonnés. Réglages `referral`.
+- **Anti-abus** : empreinte d'appareil hachée dans le navigateur (inscription et connexion) : même appareil que le parrain = refus ; empreinte brouillée de l'adresse IP d'inscription : plus de 3 filleuls sur la même adresse = revue manuelle (back-office, onglet Parrainages) ; pas d'échange ni de vente entre parrain et filleul pendant 30 jours. **E-mail vérifié exigé seulement si `FEATURE_EMAIL_VERIFICATION` est ouvert** (pas de SMTP en prod pour l'instant : à ouvrir avant le parrainage).
+- Job `referrals` chaque jour à 4 h 15 (Paris).
+
 ## 2026-10-18 — Lot 7 : événements (`FEATURE_EVENTS`, fermé aux joueurs)
 
 - **Planificateur** (back-office, onglet Événements, utilisable lot fermé) : 3 types (esport, thématique, communautaire), statuts brouillon → prêt → programmé → en cours → résultats → terminé, frise commune avec les saisons et alertes (chevauchement, deux saisons, semaine de transition, pas prêt à J−7), éditeur à onglets, liste de contrôle, **2 admins** pour « prêt », verrou une fois lancé (seuls nom, texte, visuels et annonces changent ; matchs des phases suivantes ajoutables), export/import JSON décalé d'une année sur l'autre. Réglages copiés de l'événement précédent du même type.

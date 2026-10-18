@@ -20,6 +20,8 @@ interface PackStock {
   collection: { packTypeId: number | null; count: number } | null;
   combat: { packTypeId: number | null; count: number } | null;
   clan: { packTypeId: number | null; count: number } | null;
+  referral?: { packTypeId: number | null; count: number } | null;
+  welcome?: { packTypeId: number | null; count: number } | null;
 }
 
 /** Au plus 10 packs par ouverture groupée (comme « Tout ouvrir »). */
@@ -147,7 +149,9 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
     seasonCount +
     (stock?.collection?.count ?? 0) +
     (stock?.combat?.count ?? 0) +
-    (stock?.clan?.count ?? 0);
+    (stock?.clan?.count ?? 0) +
+    (stock?.referral?.count ?? 0) +
+    (stock?.welcome?.count ?? 0);
   const open = (packTypeId: number | null, count: number) => {
     if (!packTypeId || count < 1) return;
     navigate('/ouverture', {
@@ -232,6 +236,31 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
                   count={stock.combat.count}
                   action="Ouvrir"
                   onAction={() => (close(), open(stock.combat!.packTypeId, stock.combat!.count))}
+                />
+              )}
+              {stock?.welcome && (
+                <StockRow
+                  testId="stock-welcome"
+                  art={<Logo size={28} />}
+                  name="Pack de bienvenue"
+                  detail="Offert par ton parrain, cartes liées 30 jours"
+                  count={stock.welcome.count}
+                  action="Ouvrir"
+                  onAction={() => (close(), open(stock.welcome!.packTypeId, stock.welcome!.count))}
+                />
+              )}
+              {stock?.referral && (
+                <StockRow
+                  testId="stock-referral"
+                  art={<Logo size={28} />}
+                  name="Pack de parrainage"
+                  detail="Gagné grâce à tes filleuls"
+                  count={stock.referral.count}
+                  action="Ouvrir"
+                  onAction={() => (
+                    close(),
+                    open(stock.referral!.packTypeId, stock.referral!.count)
+                  )}
                 />
               )}
               {stock?.clan && (

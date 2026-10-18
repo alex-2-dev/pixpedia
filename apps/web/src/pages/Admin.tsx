@@ -1,3 +1,4 @@
+import { ReferralsTab } from './admin/ReferralsTab';
 import { EventsTab } from './admin/EventsTab';
 import { AvatarsTab } from './admin/AvatarsTab';
 import { useCallback, useEffect, useState } from 'react';
@@ -30,6 +31,7 @@ type Tab =
   | 'feedback'
   | 'invites'
   | 'avatars'
+  | 'referrals'
   | 'stats'
   | 'seasons'
   | 'events'
@@ -42,6 +44,7 @@ const ALL_TABS: [Tab, string][] = [
   ['feedback', 'Retours'],
   ['invites', 'Invitations'],
   ['avatars', 'Photos de profil'],
+  ['referrals', 'Parrainages'],
   ['stats', 'Équilibrage'],
   ['seasons', 'Saisons'],
   ['events', 'Événements'],
@@ -807,6 +810,7 @@ export function Admin() {
     feedback: null,
     invites: null,
     avatars: summary?.pendingAvatars ?? null,
+    referrals: null,
     stats: null,
     seasons: null,
     events: null,
@@ -836,6 +840,7 @@ export function Admin() {
       {tab === 'feedback' && <Feedback />}
       {tab === 'invites' && <Invites />}
       {tab === 'avatars' && <AvatarsTab refresh={refresh} />}
+      {tab === 'referrals' && <ReferralsTab />}
       {tab === 'stats' && <Stats />}
       {tab === 'seasons' && <SeasonsTab />}
       {tab === 'events' && <EventsTab />}

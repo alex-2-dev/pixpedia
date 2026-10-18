@@ -324,6 +324,34 @@ export const ECONOMY_SCHEMAS = {
    * §17 : offres de coins. Prix en euros affiché pour l'aperçu ; **aucun paiement codé** :
    * pour l'instant, seuls les admins « achètent », gratuitement (mode test).
    */
+  /**
+   * §22 : parrainage. Validation après `activeDays` jours de pack ouvert sur `windowDays`,
+   * plafond d'un pack par semaine pour le parrain, paliers de filleuls validés, cartes du pack
+   * de bienvenue liées `welcomeBoundDays` jours, revue manuelle au-delà de `sameIpReview`
+   * filleuls sur la même adresse.
+   */
+  referral: z
+    .object({
+      chooseWithinDays: count,
+      windowDays: z.number().int().min(1),
+      activeDays: z.number().int().min(1),
+      welcomeBoundDays: count,
+      noTransferDays: count,
+      weeklyReferrerPacks: z.number().int().min(0),
+      sameIpReview: count,
+      tiers: z
+        .array(
+          z
+            .object({
+              count: z.number().int().min(1),
+              cosmetic: cosmeticKind,
+              title: z.string().min(1).max(60).nullable(),
+            })
+            .strict(),
+        )
+        .max(6),
+    })
+    .strict(),
   coinShop: z
     .object({
       offers: z
@@ -667,6 +695,20 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     forged: [
       { target: 1, shards: 20 },
       { target: 10, shards: 60 },
+    ],
+  },
+  referral: {
+    chooseWithinDays: 7,
+    windowDays: 7,
+    activeDays: 5,
+    welcomeBoundDays: 30,
+    noTransferDays: 30,
+    weeklyReferrerPacks: 1,
+    sameIpReview: 3,
+    tiers: [
+      { count: 3, cosmetic: 'badge', title: null },
+      { count: 10, cosmetic: 'frame', title: null },
+      { count: 25, cosmetic: 'badge', title: 'Ambassadeur' },
     ],
   },
   coinShop: {

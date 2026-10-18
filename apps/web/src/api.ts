@@ -128,6 +128,13 @@ const MESSAGES: Record<string, string> = {
   match_not_found: 'Ce match n’existe plus.',
   event_pack_daily: 'Tu as ouvert ton pack de l’événement aujourd’hui. Reviens demain !',
   event_pool_empty: 'Aucun jeu ne correspond au thème de cet événement.',
+  referral_invalid: 'Ce code de parrainage n’existe pas.',
+  referral_self: 'Tu ne peux pas être ton propre parrain.',
+  referral_too_late: 'Le parrain se choisit dans les 7 jours qui suivent l’inscription.',
+  referral_already: 'Tu as déjà un parrain.',
+  referral_transfer:
+    'Pas d’échange ni de vente entre parrain et filleul pendant les 30 premiers jours.',
+  no_referral_packs: 'Plus de pack de ce type.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
@@ -616,6 +623,7 @@ export interface NotificationItem {
     | 'market_sold'
     | 'event_result'
     | 'event_rewards'
+    | 'referral'
     | 'reaction';
   payload: {
     from?: string;
@@ -632,6 +640,7 @@ export interface NotificationItem {
     cards?: string[];
     cancelled?: boolean;
     count?: number;
+    step?: string;
   };
   read: boolean;
   createdAt: string;

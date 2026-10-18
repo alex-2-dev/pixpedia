@@ -1,3 +1,4 @@
+import { assertNoReferralTransfer } from './referral';
 import { and, eq, sql } from 'drizzle-orm';
 import { tradeItems, trades, users, type Db, type Settings } from '@pixpedia/db';
 import {
@@ -150,6 +151,7 @@ export async function createTrade(
   if (profileVisibility(p.privacy, relation) !== 'full')
     throw new ApiError(404, 'player_not_found');
   await assertOldEnough(db, [fromId, target.id], cfg.accountAgeDays, now);
+  await assertNoReferralTransfer(db, settings, fromId, target.id, now);
   const [pending] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(trades)

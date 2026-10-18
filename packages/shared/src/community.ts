@@ -118,6 +118,12 @@ export function cosmeticLabel(ref: string): string | null {
   m = /^clan:([A-Z0-9]{3,4}):(\d{4})-(\d{2})-(\d{2}):(\w+)$/.exec(ref);
   if (m)
     return `${KIND_LABEL[m[5]!] ?? 'Cosmétique'} du coffre ${m[1]} (semaine du ${m[4]}/${m[3]})`;
+  if (ref === 'referral:recruit:title') return 'Recrue';
+  m = /^referral:tier:(\d+):(\w+)$/.exec(ref);
+  if (m)
+    return m[2] === 'title'
+      ? 'Ambassadeur'
+      : `${KIND_LABEL[m[2]!] ?? 'Cosmétique'} de parrain (${m[1]} filleuls)`;
   m = /^clan:(\d{4})-(\d{2}):(\w+):(\d+)$/.exec(ref);
   if (m) {
     const month = `${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
@@ -161,6 +167,7 @@ export const NOTIFICATION_KINDS = [
   'market_sold',
   'event_rewards',
   'event_result',
+  'referral',
   'reaction',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

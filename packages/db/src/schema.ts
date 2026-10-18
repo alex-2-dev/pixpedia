@@ -659,6 +659,12 @@ export const users = pgTable(
     combatPacks: integer('combat_packs').notNull().default(0),
     /** Packs de clan gagnés dans le coffre (§25.6), cartes toujours liées. */
     clanPacks: integer('clan_packs').notNull().default(0),
+    /** Parrainage (lot 8, §22) : code personnel, packs gagnés comme parrain (libres) et pack de bienvenue du filleul (cartes liées 30 jours). */
+    referralCode: text('referral_code').unique(),
+    referralPacks: integer('referral_packs').notNull().default(0),
+    welcomePacks: integer('welcome_packs').notNull().default(0),
+    /** Empreinte de l'adresse IP d'inscription (hachée avec un sel, jamais l'adresse) : revue des parrainages. */
+    signupIpHash: text('signup_ip_hash'),
     /** Dernière requête connectée (au plus une écriture par heure) : chef de clan inactif. */
     lastActiveAt: timestamptz('last_active_at'),
     /** Tutoriel du duel : fin (récompensée une seule fois) et étape où le reprendre. */
@@ -2271,4 +2277,77 @@ export const eventArtworks = pgTable('event_artworks', {
   image: bytea('image').notNull(),
   uploadedBy: integer('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamptz('created_at').notNull().defaultNow(),
+});
+
+/**
+ * Parrainages (lot 8, §22) : un filleul a au plus un parrain, choisi à l'inscription ou dans
+ * les 7 jours. Statuts : pending, validated (7 jours actifs), rejected (même appareil),
+ * review (trop de filleuls sur la même adresse, décision dans le back-office).
+ */
+export const referrals = pgTable(
+  'referrals',
+  {
+    id: serial('id').primaryKey(),
+    referrerId: integer('referrer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    refereeId: integer('referee_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('pending'),
+    reason: text('reason'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    validatedAt: timestamptz('validated_at'),
+    /** Première collection (set) terminée par le filleul : 2e pack du parrain. */
+    collectionAt: timestamptz('collection_at'),
+    /** Packs dus au parrain (validation, collection), versés au plus 1 par semaine. */
+    packsOwed: integer('packs_owed').notNull().default(0),
+  },
+  (t) => [
+    index('referrals_referrer_idx').on(t.referrerId),
+    check(
+      'referrals_status_check',
+      sql`${t.status} in ('pending', 'validated', 'rejected', 'review')`,
+    ),
+  ],
+);
+
+/** Empreintes d'appareil (hachées) vues à l'inscription et à la connexion : anti-abus du parrainage. */
+export const userDevices = pgTable(
+  'user_devices',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    fingerprint: text('fingerprint').notNull(),
+    firstSeenAt: timestamptz('first_seen_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.fingerprint] }),
+    index('user_devices_fp_idx').on(t.fingerprint),
+  ],
+);
+
+/** Versements de pack au parrain (plafond hebdomadaire) et libération des cartes de bienvenue. */
+export const referralGrants = pgTable(
+  'referral_grants',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Lundi de la semaine (Paris). */
+    week: text('week').notNull(),
+    grantedAt: timestamptz('granted_at').notNull().defaultNow(),
+  },
+  (t) => [index('referral_grants_user_week_idx').on(t.userId, t.week)],
+);
+
+/** Ouvertures de pack de bienvenue dont les cartes ont été libérées (après 30 jours). */
+export const welcomeUnbinds = pgTable('welcome_unbinds', {
+  openingId: bigint('opening_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => packOpenings.id, { onDelete: 'cascade' }),
+  unboundAt: timestamptz('unbound_at').notNull().defaultNow(),
 });

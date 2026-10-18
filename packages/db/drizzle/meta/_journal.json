@@ -344,6 +344,20 @@
       "when": 1792316873941,
       "tag": "0048_event_pack_type",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1792336223753,
+      "tag": "0049_referral",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1792338258081,
+      "tag": "0050_welcome_unbinds_fk",
+      "breakpoints": true
     }
   ]
 }

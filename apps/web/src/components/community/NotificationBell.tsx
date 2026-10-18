@@ -47,6 +47,18 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
             {n.payload.shards ? ` (+${n.payload.shards} éclats)` : ''}.
           </>
         )}
+        {n.kind === 'referral' && (
+          <>
+            {n.payload.step === 'joined' && <>{who} s’est inscrit avec ton code de parrainage.</>}
+            {n.payload.step === 'validated_referrer' && (
+              <>Un de tes filleuls est validé : un pack arrive !</>
+            )}
+            {n.payload.step === 'validated_referee' && (
+              <>Bienvenue pour de bon : tu as le titre « Recrue ».</>
+            )}
+            {n.payload.step === 'pack' && <>Pack de parrainage disponible dans « Packs ».</>}
+          </>
+        )}
         {n.kind === 'event_result' &&
           (n.payload.cancelled ? (
             <>Match annulé ({n.payload.match}) : ton pronostic est annulé.</>

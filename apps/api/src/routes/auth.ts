@@ -1,3 +1,5 @@
+import { clientIp } from '../client-ip';
+import { attachReferral, hashIp, recordDevice } from '../services/referral';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -6,7 +8,7 @@ import { loginSchema, registerSchema } from '@pixpedia/shared';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../auth/password';
 import { SESSION_COOKIE, createSession, deleteSession } from '../auth/sessions';
 import { requireUser } from '../auth/plugin';
-import { sendInvalid } from '../errors';
+import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { sendVerificationEmail, verifyEmailToken } from '../services/email-verification';
 import type { Mailer } from '../services/mailer';
@@ -117,6 +119,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
             termsAcceptedAt: now,
             inviteCode,
             createdAt: now,
+            signupIpHash: hashIp(clientIp(req)),
             // Éclats de départ (spec §26.6) : la boutique sert dès le premier jour.
             shards: signupShards,
           })
@@ -132,10 +135,18 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
         return created!;
       });
       if (!user) return reply.code(403).send({ error: 'invalid_invite' });
+      await recordDevice(db, user.id, input.device, gameNow());
+      // Parrainage (lot 8) : un code invalide ne bloque jamais l'inscription.
+      let referral: { referrer: string } | { error: string } | null = null;
+      if (input.referralCode && (await settings.flags()).FEATURE_REFERRAL) {
+        referral = await attachReferral(db, settings, user.id, input.referralCode, gameNow()).catch(
+          (err) => ({ error: err instanceof ApiError ? err.code : 'referral_invalid' }),
+        );
+      }
       const session = await createSession(db, user!.id);
       setSessionCookie(reply, session.token, session.expiresAt);
       if ((await settings.flags()).FEATURE_EMAIL_VERIFICATION) await sendVerification(user.id);
-      return reply.code(201).send({ user });
+      return reply.code(201).send({ user, referral });
     },
   );
 
@@ -158,6 +169,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
 
       const session = await createSession(db, user.id);
       setSessionCookie(reply, session.token, session.expiresAt);
+      await recordDevice(db, user.id, parsed.data.device, gameNow());
       return { user: { id: user.id, username: user.username } };
     },
   );

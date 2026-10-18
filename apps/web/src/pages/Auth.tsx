@@ -1,3 +1,5 @@
+import { deviceFingerprint } from '../device';
+import { useFeature } from '../flags';
 import { PROVIDER_LABEL, oauthStartUrl, useOAuthProviders } from '../components/community/oauth';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -51,7 +53,10 @@ export function Login() {
   const [params] = useSearchParams();
   const oauthError = params.get('oauth');
   const { error, pending, submit } = useSubmit(async () => {
-    await api('/auth/login', { method: 'POST', body: { email, password } });
+    await api('/auth/login', {
+      method: 'POST',
+      body: { email, password, device: await deviceFingerprint() },
+    });
     await refresh();
     navigate('/');
   });
@@ -118,6 +123,7 @@ export function Register() {
   const [params] = useSearchParams();
   // Bêta fermée : un code d'invitation est demandé ; un lien `?invitation=CODE` le pré-remplit.
   const [inviteOnly, setInviteOnly] = useState(false);
+  const referral = useFeature('FEATURE_REFERRAL') || !!params.get('parrain');
   useEffect(() => {
     api<{ inviteOnly: boolean }>('/auth/config').then(
       (r) => setInviteOnly(r.inviteOnly),
@@ -132,6 +138,8 @@ export function Register() {
     ageConfirmed: false,
     termsAccepted: false,
     inviteCode: params.get('invitation') ?? '',
+    // Lien de parrainage `?parrain=CODE` (lot 8).
+    referralCode: params.get('parrain') ?? '',
   });
   const set = (k: keyof typeof form) => (e: { target: HTMLInputElement | HTMLSelectElement }) =>
     setForm((f) => ({
@@ -142,10 +150,15 @@ export function Register() {
           : e.target.value,
     }));
   const { error, pending, submit } = useSubmit(async () => {
-    const { inviteCode, ...rest } = form;
+    const { inviteCode, referralCode, ...rest } = form;
     await api('/auth/register', {
       method: 'POST',
-      body: { ...rest, inviteCode: inviteCode.trim() || undefined },
+      body: {
+        ...rest,
+        inviteCode: inviteCode.trim() || undefined,
+        referralCode: referralCode.trim() || undefined,
+        device: await deviceFingerprint(),
+      },
     });
     await refresh();
     navigate('/');
@@ -162,6 +175,18 @@ export function Register() {
             placeholder="PIX-XXXX-XXXX"
             value={form.inviteCode}
             onChange={set('inviteCode')}
+          />
+        </label>
+      )}
+      {referral && (
+        <label>
+          Code de parrainage <span className="muted small">(facultatif)</span>
+          <input
+            autoComplete="off"
+            maxLength={12}
+            value={form.referralCode}
+            onChange={set('referralCode')}
+            data-testid="register-referral"
           />
         </label>
       )}

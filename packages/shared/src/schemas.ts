@@ -79,12 +79,23 @@ export const registerSchema = z.object({
   termsAccepted: z.literal(true),
   /** Code d'invitation, demandé pendant la bêta fermée (`REGISTRATION_MODE=invite`). */
   inviteCode: z.string().trim().toUpperCase().max(40).optional(),
+  /** Code de parrainage (lot 8), facultatif. */
+  referralCode: z.string().trim().toUpperCase().max(12).optional(),
+  /** Empreinte d'appareil hachée par le navigateur (anti-abus du parrainage). */
+  device: z
+    .string()
+    .regex(/^[a-f0-9]{16,64}$/)
+    .optional(),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(200),
+  device: z
+    .string()
+    .regex(/^[a-f0-9]{16,64}$/)
+    .optional(),
 });
 
 /* ---------- Packs et collection ---------- */

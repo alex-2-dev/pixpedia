@@ -35,6 +35,7 @@ export function Profile() {
   const [reload, setReload] = useState(0);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const trades = useFeature('FEATURE_TRADES');
+  const referralOn = useFeature('FEATURE_REFERRAL');
   const actions = useFriendActions(() => setReload((n) => n + 1));
 
   useEffect(() => {
@@ -147,6 +148,15 @@ export function Profile() {
             <Link to="/profil" className="btn btn-small" data-testid="profile-edit">
               Modifier le profil
             </Link>
+            {referralOn && (
+              <Link
+                to="/parrainage"
+                className="btn btn-ghost btn-small"
+                data-testid="profile-referral"
+              >
+                Parrainage
+              </Link>
+            )}
             {trades && (
               <Link
                 to="/succes"

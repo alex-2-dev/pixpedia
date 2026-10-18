@@ -100,6 +100,13 @@ export function Privacy() {
           rangs de duel). Tu peux rendre ton profil privé et masquer ton activité du fil global.
         </li>
         <li>
+          Parrainage (facultatif) : ton parrain ou tes filleuls, leur avancement, et pour éviter
+          qu’un joueur se parraine lui-même, une empreinte de ton appareil (calculée dans ton
+          navigateur à partir de quelques réglages comme la taille de l’écran, puis brouillée avant
+          l’envoi) et une empreinte brouillée de l’adresse IP d’inscription (jamais l’adresse
+          elle-même).
+        </li>
+        <li>
           Si tu importes une photo de profil (facultatif) : l’image, réduite à 256 × 256 pixels et
           enregistrée sans ses métadonnées (lieu, appareil), vue par l’équipe avant d’être montrée
           aux autres joueurs. Elle est effacée avec ton compte.

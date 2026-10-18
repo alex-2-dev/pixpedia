@@ -137,6 +137,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `rewardMatch` idempotent, `trackCommunity` appelé par `trackMissions` et la fin de duel), pack thématique
   `services/event-pack.ts` (type `event`, Arène liée avec `event_id`). Cycle de vie et récompenses de fin dans
   `packages/db/src/event-lifecycle.ts` (job `event-lifecycle`). Jamais « mise », « cote » ni « gain ».
+- **Parrainage** (lot 8, `FEATURE_REFERRAL`) : règles pures shared `referral.ts`, service `services/referral.ts`
+  (code, rattachement, `assertNoReferralTransfer` appelé par les échanges et le marché), packs `services/referral-pack.ts`
+  (types `referral` libre et `welcome` lié 30 jours), job `packages/db/src/referral-job.ts` (validation, 1 pack par
+  semaine, paliers, libération des cartes de bienvenue). Empreinte d'appareil `apps/web/src/device.ts`.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

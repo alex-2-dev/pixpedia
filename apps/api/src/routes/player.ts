@@ -1,3 +1,4 @@
+import { REFERRAL_PACK_CODE, WELCOME_PACK_CODE, openReferralPack } from '../services/referral-pack';
 import { checkAchievementsLater } from '../services/achievements';
 import { CLAN_PACK_CODE, openClanPack } from '../services/clan-pack';
 import { randomInt } from 'node:crypto';
@@ -352,37 +353,44 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           .from(packTypes)
           .where(eq(packTypes.id, parsed.data.packTypeId));
         const result =
-          type?.code === CLAN_PACK_CODE
-            ? await openClanPack(
+          type?.code === REFERRAL_PACK_CODE || type?.code === WELCOME_PACK_CODE
+            ? await openReferralPack(
+                type.code === REFERRAL_PACK_CODE ? 'referral' : 'welcome',
                 { db, settings, randomInt: rng, now },
                 req.user!.id,
                 parsed.data.idempotencyKey,
               )
-            : type?.code === COMBAT_PACK_CODE
-              ? await openCombatPack(
+            : type?.code === CLAN_PACK_CODE
+              ? await openClanPack(
                   { db, settings, randomInt: rng, now },
                   req.user!.id,
                   parsed.data.idempotencyKey,
                 )
-              : type?.code === COLLECTION_PACK_CODE
-                ? await openCollectionPack(
+              : type?.code === COMBAT_PACK_CODE
+                ? await openCombatPack(
                     { db, settings, randomInt: rng, now },
                     req.user!.id,
                     parsed.data.idempotencyKey,
                   )
-                : type?.code === SEASON_PACK_CODE
-                  ? await openSeasonPack(
-                      { db, settings, randomInt: rng, now, rules },
+                : type?.code === COLLECTION_PACK_CODE
+                  ? await openCollectionPack(
+                      { db, settings, randomInt: rng, now },
                       req.user!.id,
                       parsed.data.idempotencyKey,
                     )
-                  : await openPack(
-                      { db, randomInt: rng, now, pack, rules },
-                      req.user!.id,
-                      parsed.data.packTypeId,
-                      parsed.data.idempotencyKey,
-                      parsed.data.useShards,
-                    );
+                  : type?.code === SEASON_PACK_CODE
+                    ? await openSeasonPack(
+                        { db, settings, randomInt: rng, now, rules },
+                        req.user!.id,
+                        parsed.data.idempotencyKey,
+                      )
+                    : await openPack(
+                        { db, randomInt: rng, now, pack, rules },
+                        req.user!.id,
+                        parsed.data.packTypeId,
+                        parsed.data.idempotencyKey,
+                        parsed.data.useShards,
+                      );
         // Règle anti-fuite : ni rareté ni finition avant la révélation. Seul le nombre de cartes
         // part, plus celles déjà révélées si la requête est rejouée (rechargement de la page).
         const { cards: all, revealedCount, ...rest } = result;

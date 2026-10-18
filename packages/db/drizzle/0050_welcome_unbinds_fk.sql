@@ -1,0 +1,1 @@
+ALTER TABLE "welcome_unbinds" ADD CONSTRAINT "welcome_unbinds_opening_id_pack_openings_id_fk" FOREIGN KEY ("opening_id") REFERENCES "public"."pack_openings"("id") ON DELETE cascade ON UPDATE no action;
