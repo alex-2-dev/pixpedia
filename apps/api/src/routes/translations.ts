@@ -52,6 +52,43 @@ export const translationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { d
     };
   });
 
+  /**
+   * Avancement (barres du back-office) : cartes que les joueurs tirent (jeux connus) et le reste
+   * du catalogue, traduites / total, vitesse sur les 10 dernières minutes, fin estimée.
+   */
+  app.get('/admin/translations/progress', { preHandler: requireAdmin }, async () => {
+    const { rows } = await db.execute<{
+      known_total: number;
+      known_done: number;
+      all_total: number;
+      all_done: number;
+      recent: number;
+      last_at: Date | null;
+    }>(sql`
+      select
+        count(*) filter (where g.is_known)::int as known_total,
+        count(t.game_id) filter (where g.is_known)::int as known_done,
+        count(*) filter (where not g.is_known)::int as all_total,
+        count(t.game_id) filter (where not g.is_known)::int as all_done,
+        (select count(*)::int from game_translations where lang = 'fr'
+           and translated_at > now() - interval '10 minutes') as recent,
+        (select max(translated_at) from game_translations where lang = 'fr') as last_at
+      from games g left join game_translations t on t.game_id = g.id and t.lang = 'fr'
+      where g.status = 'eligible' and g.summary is not null and length(g.summary) > 0
+    `);
+    const r = rows[0]!;
+    const perMinute = r.recent / 10;
+    const eta = (left: number) =>
+      perMinute > 0 && left > 0 ? new Date(Date.now() + (left / perMinute) * 60_000) : null;
+    return {
+      perMinute,
+      running: !!r.last_at && Date.now() - new Date(r.last_at).getTime() < 120_000,
+      lastAt: r.last_at,
+      known: { done: r.known_done, total: r.known_total, eta: eta(r.known_total - r.known_done) },
+      all: { done: r.all_done, total: r.all_total, eta: eta(r.all_total - r.all_done) },
+    };
+  });
+
   app.put('/admin/translations/:gameId', { preHandler: requireAdmin }, async (req, reply) => {
     const p = z.object({ gameId: z.coerce.number().int().positive() }).safeParse(req.params);
     const body = z

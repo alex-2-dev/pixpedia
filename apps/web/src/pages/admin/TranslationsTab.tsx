@@ -11,6 +11,102 @@ interface Row {
   needsReview: boolean;
 }
 
+interface Progress {
+  perMinute: number;
+  running: boolean;
+  lastAt: string | null;
+  known: { done: number; total: number; eta: string | null };
+  all: { done: number; total: number; eta: string | null };
+}
+
+const when = (s: string | null) =>
+  s
+    ? new Date(s).toLocaleString('fr-FR', {
+        timeZone: 'Europe/Paris',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—';
+
+function Bar({
+  label,
+  done,
+  total,
+  eta,
+  testId,
+}: {
+  label: string;
+  done: number;
+  total: number;
+  eta: string | null;
+  testId: string;
+}) {
+  const pct = total ? (done / total) * 100 : 0;
+  return (
+    <div className="translate-bar" data-testid={testId}>
+      <div className="trade-head">
+        <strong>{label}</strong>
+        <span className="px-label muted">
+          {done.toLocaleString('fr-FR')} / {total.toLocaleString('fr-FR')} · {pct.toFixed(1)} %
+        </span>
+      </div>
+      <div
+        className="translate-track"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        aria-label={label}
+      >
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <span className="muted small">
+        {done >= total
+          ? 'Terminé.'
+          : eta
+            ? `Fin estimée : ${when(eta)}`
+            : 'En attente (job de nuit à 3 h).'}
+      </span>
+    </div>
+  );
+}
+
+/** Avancement de la traduction : rafraîchi toutes les 15 s. */
+function TranslationProgress() {
+  const [p, setP] = useState<Progress | null>(null);
+  useEffect(() => {
+    const load = () => api<Progress>('/admin/translations/progress').then(setP, () => undefined);
+    load();
+    const t = setInterval(load, 15_000);
+    return () => clearInterval(t);
+  }, []);
+  if (!p) return null;
+  return (
+    <div className="panel translate-progress" data-testid="translate-progress">
+      <p className="px-label muted">
+        {p.running
+          ? `Traduction en cours · ${Math.round(p.perMinute)} jeux par minute`
+          : `À l’arrêt · dernière traduction : ${when(p.lastAt)}`}
+      </p>
+      <Bar
+        label="Cette nuit : cartes tirées par les joueurs"
+        done={p.known.done}
+        total={p.known.total}
+        eta={p.known.eta}
+        testId="bar-known"
+      />
+      <Bar
+        label="Le reste du catalogue"
+        done={p.all.done}
+        total={p.all.total}
+        eta={p.all.eta}
+        testId="bar-all"
+      />
+    </div>
+  );
+}
+
 /**
  * Traductions des descriptions (lot 9, §24.4) : anglais et français côte à côte, correction
  * manuelle (jamais écrasée ensuite par la traduction automatique), corrections à revoir.
@@ -42,6 +138,7 @@ export function TranslationsTab() {
   return (
     <section className="panel" data-testid="admin-translations">
       <h2>Traductions</h2>
+      <TranslationProgress />
       {data && (
         <p className="muted small">
           {data.stats.done.toLocaleString('fr-FR')} descriptions en français · {data.stats.manual}{' '}

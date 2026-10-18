@@ -4988,3 +4988,29 @@ button.duel-tile:disabled {
   color: #f2c94c;
   margin: 0;
 }
+/* Avancement des traductions (back-office) */
+.translate-progress {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.translate-bar {
+  display: grid;
+  gap: 6px;
+}
+.translate-track {
+  height: 14px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.translate-track span {
+  display: block;
+  height: 100%;
+  background: var(--rune);
+  transition: width 0.6s steps(12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .translate-track span {
+    transition: none;
+  }
+}
