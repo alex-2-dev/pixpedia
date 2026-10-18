@@ -1,3 +1,4 @@
+import { EventsTab } from './admin/EventsTab';
 import { AvatarsTab } from './admin/AvatarsTab';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
@@ -31,6 +32,7 @@ type Tab =
   | 'avatars'
   | 'stats'
   | 'seasons'
+  | 'events'
   | 'settings'
   | 'log';
 const ALL_TABS: [Tab, string][] = [
@@ -42,6 +44,7 @@ const ALL_TABS: [Tab, string][] = [
   ['avatars', 'Photos de profil'],
   ['stats', 'Équilibrage'],
   ['seasons', 'Saisons'],
+  ['events', 'Événements'],
   ['settings', 'Lots et réglages'],
   ['log', 'Journal'],
 ];
@@ -806,6 +809,7 @@ export function Admin() {
     avatars: summary?.pendingAvatars ?? null,
     stats: null,
     seasons: null,
+    events: null,
     settings: null,
     log: null,
   };
@@ -834,6 +838,7 @@ export function Admin() {
       {tab === 'avatars' && <AvatarsTab refresh={refresh} />}
       {tab === 'stats' && <Stats />}
       {tab === 'seasons' && <SeasonsTab />}
+      {tab === 'events' && <EventsTab />}
       {tab === 'settings' && <SettingsTab />}
       {tab === 'log' && <Log />}
     </section>

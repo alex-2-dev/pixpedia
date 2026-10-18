@@ -550,16 +550,40 @@ export const packTypes = pgTable('pack_types', {
   size: integer('size').notNull().default(0),
 });
 
-/** Événements (spec §18). Pour l'instant : le nom affiché sur les Éditions Arène. */
-export const events = pgTable('events', {
-  id: serial('id').primaryKey(),
-  code: text('code').notNull().unique(),
-  /** Nom générique, sans marque de tournoi (ex. « Worlds 2026 »). */
-  name: text('name').notNull(),
-  startsAt: timestamptz('starts_at').notNull(),
-  endsAt: timestamptz('ends_at').notNull(),
-  createdAt: timestamptz('created_at').notNull().defaultNow(),
-});
+/**
+ * Événements (lot 7, spec §18 et §18.10) : esport (pronostics, cartes d'équipe), thématique
+ * (pack temporaire, missions) ou communautaire (objectif collectif). Préparés à l'avance dans
+ * le planificateur, ouverts et fermés par le job `event-lifecycle`. Aussi le nom affiché sur
+ * les Éditions Arène.
+ */
+export const events = pgTable(
+  'events',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    /** Nom générique, sans marque de tournoi (ex. « Worlds 2026 »). */
+    name: text('name').notNull(),
+    type: text('type').notNull().default('thematic'),
+    status: text('status').notNull().default('draft'),
+    description: text('description').notNull().default(''),
+    startsAt: timestamptz('starts_at').notNull(),
+    endsAt: timestamptz('ends_at').notNull(),
+    /** Distribution des récompenses (fin de la phase « résultats »). */
+    rewardsAt: timestamptz('rewards_at'),
+    /** Réglages de l'événement (shared `eventConfigSchema`). */
+    config: jsonb('config').notNull().default({}),
+    createdBy: integer('created_by'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('events_type_check', sql`${t.type} in ('esport', 'thematic', 'community')`),
+    check(
+      'events_status_check',
+      sql`${t.status} in ('draft', 'ready', 'scheduled', 'active', 'results', 'ended')`,
+    ),
+  ],
+);
 
 /** Index dense par rareté : un tirage = une lecture par clé primaire (spec §8.1). Reconstruit après chaque sync. */
 export const drawPool = pgTable(
@@ -2095,3 +2119,156 @@ export const marketListings = pgTable(
     check('market_listings_price_check', sql`${t.price} > 0`),
   ],
 );
+
+/** Validations « prêt » d'un événement (2 admins distincts), effacées à chaque changement. */
+export const eventApprovals = pgTable(
+  'event_approvals',
+  {
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    adminId: integer('admin_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    approvedAt: timestamptz('approved_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.adminId] })],
+);
+
+/** Annonces programmées d'un événement (Discord et bannière d'accueil). */
+export const eventAnnouncements = pgTable(
+  'event_announcements',
+  {
+    id: serial('id').primaryKey(),
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    at: timestamptz('at').notNull(),
+    text: text('text').notNull(),
+    sentAt: timestamptz('sent_at'),
+  },
+  (t) => [index('event_announcements_due_idx').on(t.sentAt, t.at)],
+);
+
+/**
+ * Matchs d'un événement esport. Pronostics verrouillés à `starts_at` ; résultat saisi par un
+ * admin (`entered_by`) et confirmé par un deuxième (`confirmed_by`) avant toute distribution.
+ * `outsider` désigné par l'équipe avant l'ouverture (§18.4). Statuts : scheduled, played,
+ * cancelled (pronostics remboursés).
+ */
+export const eventMatches = pgTable(
+  'event_matches',
+  {
+    id: serial('id').primaryKey(),
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    phase: text('phase').notNull(),
+    startsAt: timestamptz('starts_at').notNull(),
+    teamA: text('team_a').notNull(),
+    teamB: text('team_b').notNull(),
+    outsider: text('outsider'),
+    status: text('status').notNull().default('scheduled'),
+    /** Vainqueur saisi (`a` ou `b`), en attente de confirmation tant que `confirmed_by` est vide. */
+    winner: text('winner'),
+    enteredBy: integer('entered_by').references(() => users.id, { onDelete: 'set null' }),
+    confirmedBy: integer('confirmed_by').references(() => users.id, { onDelete: 'set null' }),
+    confirmedAt: timestamptz('confirmed_at'),
+  },
+  (t) => [
+    index('event_matches_event_idx').on(t.eventId, t.startsAt),
+    check(
+      'event_matches_outsider_check',
+      sql`${t.outsider} is null or ${t.outsider} in ('a', 'b')`,
+    ),
+    check('event_matches_winner_check', sql`${t.winner} is null or ${t.winner} in ('a', 'b')`),
+    check('event_matches_status_check', sql`${t.status} in ('scheduled', 'played', 'cancelled')`),
+  ],
+);
+
+/** Pronostics (gratuits) : un par joueur et par match, modifiable jusqu'au début du match. */
+export const eventPredictions = pgTable(
+  'event_predictions',
+  {
+    matchId: integer('match_id')
+      .notNull()
+      .references(() => eventMatches.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pick: text('pick').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    /** Récompense versée (pack d'événement, bonus outsider) après confirmation du résultat. */
+    rewardedAt: timestamptz('rewarded_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.matchId, t.userId] }),
+    check('event_predictions_pick_check', sql`${t.pick} in ('a', 'b')`),
+  ],
+);
+
+/** Collections d'un événement (par groupe, région ou phase). */
+export const eventCollections = pgTable('event_collections', {
+  id: serial('id').primaryKey(),
+  eventId: integer('event_id')
+    .notNull()
+    .references(() => events.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  idx: smallint('idx').notNull().default(0),
+});
+
+/** Cartes d'équipe : nom en texte, visuel maison (jamais un logo, §18.5). */
+export const eventCards = pgTable('event_cards', {
+  id: serial('id').primaryKey(),
+  collectionId: integer('collection_id')
+    .notNull()
+    .references(() => eventCollections.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  artworkRef: text('artwork_ref'),
+});
+
+/** Cartes d'événement obtenues : toujours liées au compte (ni échange, ni marché). */
+export const userEventCards = pgTable(
+  'user_event_cards',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    eventCardId: integer('event_card_id')
+      .notNull()
+      .references(() => eventCards.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull().default(1),
+    obtainedAt: timestamptz('obtained_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.eventCardId] })],
+);
+
+/**
+ * Participation à un événement (pronostic, pack thématique, contribution à l'objectif) : base
+ * du cosmétique de participation, du plafond du bonus outsider et des packs du jour.
+ */
+export const eventParticipants = pgTable(
+  'event_participants',
+  {
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    joinedAt: timestamptz('joined_at').notNull().defaultNow(),
+    outsiderCoins: integer('outsider_coins').notNull().default(0),
+    contribution: integer('contribution').notNull().default(0),
+    rewardedAt: timestamptz('rewarded_at'),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.userId] })],
+);
+
+/** Visuels maison des cartes d'équipe et des cosmétiques d'événement (jamais un logo, §18.5). */
+export const eventArtworks = pgTable('event_artworks', {
+  id: serial('id').primaryKey(),
+  image: bytea('image').notNull(),
+  uploadedBy: integer('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+});

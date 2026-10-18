@@ -10,6 +10,12 @@ import { createDb } from '../packages/db/src/index';
 process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
 const { pool } = createDb(process.env.DATABASE_URL);
 test.afterAll(async () => {
+  // Comptes et « événements » Arène de test : jamais laissés en base (ils polluaient la frise).
+  await pool.query(`delete from users where username like 'vues_%'`);
+  await pool.query(
+    `delete from user_cards where event_id in (select id from events where code like 'vues-%')`,
+  );
+  await pool.query(`delete from events where code like 'vues-%'`);
   await pool.end();
 });
 

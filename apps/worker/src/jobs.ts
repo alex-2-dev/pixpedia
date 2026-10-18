@@ -3,7 +3,7 @@ import type { IgdbClient } from './igdb/client';
 import { runImport } from './import';
 import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
-import { grantClanMonth } from '@pixpedia/db';
+import { grantClanMonth, runEventLifecycle } from '@pixpedia/db';
 import { parisDayKey } from '@pixpedia/shared';
 import { announceDrops } from './discord-drops';
 import { runSeasonLifecycle } from './season-lifecycle';
@@ -56,6 +56,15 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
       schedule: { kind: 'every', minutes: 2 },
       async run({ db, dryRun }) {
         return announceDrops(db, process.env, { dryRun });
+      },
+    },
+    {
+      name: 'event-lifecycle',
+      description: 'Événements : ouverture, fermeture, récompenses de fin, annonces Discord',
+      clock: 'game',
+      schedule: { kind: 'every', minutes: 5 },
+      async run({ db, now, dryRun, log }) {
+        return runEventLifecycle(db, now, { dryRun, log });
       },
     },
     {

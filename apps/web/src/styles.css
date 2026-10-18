@@ -4800,3 +4800,56 @@ button.duel-tile:disabled {
 .coin-offers .market-price {
   font-size: 18px;
 }
+/* Planificateur d'événements */
+.frise-season .frise-bar {
+  background: var(--shadow);
+}
+.frise-bar.frise-event {
+  background: #f2c94c;
+}
+.event-collection {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  border: 2px solid var(--shadow);
+  padding: 12px;
+}
+.event-card-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.event-card-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.event-card-list img,
+.event-art-empty {
+  width: 60px;
+  height: 84px;
+  object-fit: cover;
+  border: 2px solid var(--shadow);
+  image-rendering: pixelated;
+}
+.event-art-empty {
+  display: grid;
+  place-items: center;
+  color: var(--ash);
+}
+.event-matches input,
+.event-matches select {
+  min-width: 0;
+  width: 100%;
+}
+.event-matches table {
+  display: block;
+  overflow-x: auto;
+}
+.event-ann {
+  border-bottom: 2px solid var(--shadow);
+  padding-bottom: 8px;
+}
