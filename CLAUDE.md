@@ -131,6 +131,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   (séquestre de l'exemplaire, achat en une transaction avec `for update`, taxe), transfert d'exemplaires commun aux
   échanges dans `services/copies.ts` (`takeCopy`, `giveCopy`), réglages `market`, règles pures shared `market.ts`.
   Coins de test : `cli grant coins`. Ne pas l'ouvrir avant l'ANJ et le paiement (§17).
+- **Événements** (lot 7, `FEATURE_EVENTS`) : règles pures shared `events.ts` (statuts, alertes, liste de contrôle,
+  `nextEventStatus`, export). Planificateur `services/event-planner.ts` + `routes/admin-events.ts` (admins, lot fermé
+  compris). Joueurs `services/events.ts` (pronostics verrouillés à l'heure du match, résultats confirmés par 2 admins,
+  `rewardMatch` idempotent, `trackCommunity` appelé par `trackMissions` et la fin de duel), pack thématique
+  `services/event-pack.ts` (type `event`, Arène liée avec `event_id`). Cycle de vie et récompenses de fin dans
+  `packages/db/src/event-lifecycle.ts` (job `event-lifecycle`). Jamais « mise », « cote » ni « gain ».
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

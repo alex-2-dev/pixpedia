@@ -88,9 +88,10 @@ export function Privacy() {
           sans ton accord.
         </li>
         <li>
-          En jouant : ta collection, tes ouvertures de packs, tes éclats, tes succès, l’historique
-          de tes échanges et de tes ventes et achats au marché (cartes, prix, joueur), ton solde de
-          coins, tes réglages et préférences d’affichage (sons compris).
+          En jouant : ta collection, tes ouvertures de packs, tes éclats, tes succès, tes pronostics
+          et ta participation aux événements (cartes d’équipe, contribution aux objectifs),
+          l’historique de tes échanges et de tes ventes et achats au marché (cartes, prix, joueur),
+          ton solde de coins, tes réglages et préférences d’affichage (sons compris).
         </li>
         <li>
           Communauté : ton profil public (avatar, titre, vitrine, choisis dans des listes, et le

@@ -19,7 +19,7 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | 4b    | Duel jouable              | WebSocket, decks, tutoriel, pack et Édition Combat, classement                                                | XL     | Fait (16/10) |
 | 5     | Communauté                | Discord et Twitch, profils, amis, fil d'activité, clans                                                       | L      | Fait (17/10) |
 | 6     | Échanges, succès, partage | Échanges, succès, image du tirage, bandeau Hall of Fame en direct, sons                                       | L      | Fait (17/10) |
-| 7     | Événements                | §18 et planificateur d'événements                                                                             | XL     | À faire      |
+| 7     | Événements                | §18 et planificateur d'événements                                                                             | XL     | Fait (18/10) |
 | 8     | Parrainage                | §22                                                                                                           | S      | À faire      |
 | 9     | Traduction FR             | §24                                                                                                           | S      | À faire      |
 | 10    | Prêt pour la bêta         | Accès, retours, tableau de bord, fiabilité, charge, e2e, remise à zéro de la bêta, gel de la série            | L      | À faire      |

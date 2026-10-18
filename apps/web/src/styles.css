@@ -4969,3 +4969,10 @@ button.duel-tile:disabled {
   background: linear-gradient(160deg, #2a1f0a, var(--ink));
   font-size: 22px;
 }
+.event-banner {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  border-color: #f2c94c;
+  color: var(--parch);
+}

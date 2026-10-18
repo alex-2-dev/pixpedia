@@ -2,6 +2,16 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-18 — Lot 7 : événements (`FEATURE_EVENTS`, fermé aux joueurs)
+
+- **Planificateur** (back-office, onglet Événements, utilisable lot fermé) : 3 types (esport, thématique, communautaire), statuts brouillon → prêt → programmé → en cours → résultats → terminé, frise commune avec les saisons et alertes (chevauchement, deux saisons, semaine de transition, pas prêt à J−7), éditeur à onglets, liste de contrôle, **2 admins** pour « prêt », verrou une fois lancé (seuls nom, texte, visuels et annonces changent ; matchs des phases suivantes ajoutables), export/import JSON décalé d'une année sur l'autre. Réglages copiés de l'événement précédent du même type.
+- **Esport** : pronostics gratuits, modifiables jusqu'au début du match puis verrouillés côté serveur, compte de 30 jours ; répartition des pronostics affichée seulement après le verrou (pas d'effet de foule). Résultat **saisi par un admin, confirmé par un autre** avant toute distribution. Bon pronostic : pack de 3 cartes d'équipe **liées** (en priorité celles qui manquent), XP de passe, bonus outsider en coins (compte de 30 jours, plafond par événement, journal). Correction journalisée (rien n'est repris, les lésés reçoivent leur dû) ; match annulé : pronostics annulés, joueurs prévenus. Tableau de bord en direct.
+- **Cartes d'équipe** : nom en texte et visuel maison envoyé dans le back-office (ré-encodé, `event_artworks`), jamais de logo ni de joueur pro (§18.5). Sans visuel : initiales de l'équipe.
+- **Thématique** : 1 pack gratuit par jour (réglable), tiré dans les sets du thème aux taux du pack classique, dernière carte en **Édition Arène** de l'événement (liée), même ouverture et révélation que les autres packs (anti-fuite).
+- **Communautaire** : jauge collective (packs ouverts, cartes révélées ou duels gagnés) alimentée dans la transaction des actions ; objectif atteint = palier pour tous les participants.
+- **Fin** (job `event-lifecycle`, toutes les 5 min) : cosmétique de participation, cosmétiques par collections complétées (esport) ou objectif atteint (communautaire), notification. Annonces envoyées au webhook Discord des annonces à l'heure prévue.
+- **Reporté** : **tournoi de duels communautaire** (inscriptions, tableau, horaires), à faire après la bêta ou à la demande ; missions d'événement (le thématique a déjà son pack du jour) ; bac à sable avec faux résultats (les tests d'intégration jouent un événement complet) ; API de résultats esport. **Avant la bêta** : préparer un événement de chaque type et programmer un vrai tournoi pendant la S0 (calendrier des matchs à fournir).
+
 ## 2026-10-17 — Marché en coins (`FEATURE_MARKET`, fermé aux joueurs)
 
 - Demande d'Alexis : un marché **en coins** pour que les joueurs vendent leurs cartes (§17.5), construit tout de suite mais **fermé** ; les admins le voient (bandeau « fermé aux joueurs ») pour le tester en prod. L'ouvrir attend toujours la réponse de l'ANJ, Stripe et les règles fiscales (§17, §20).
