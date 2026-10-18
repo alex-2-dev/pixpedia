@@ -286,6 +286,8 @@ describe.skipIf(!url)('Marché (intégration, FEATURE_MARKET)', () => {
     expect((await call(a.cookie, 'GET', '/coins/offers')).json().testMode).toBe(false);
     expect((await call(a.cookie, 'POST', '/coins/buy', { offerId: 'petit' })).statusCode).toBe(403);
     await db.execute(sql`update users set role = 'admin' where id = ${a.id}`);
+    // Journal propre : il n'est pas vidé avec les comptes (numéros réutilisés d'un test à l'autre).
+    await db.execute(sql`delete from moderation_log`);
     expect((await call(a.cookie, 'POST', '/coins/buy', { offerId: 'moyen' })).json()).toEqual({
       coins: 1200,
       credited: 1200,
