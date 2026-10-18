@@ -83,6 +83,8 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
         'Descriptions en français : nouvelles cartes et descriptions changées (LibreTranslate)',
       clock: 'real',
       schedule: { kind: 'dailyParis', hour: 3, minute: 0 },
+      // Jamais rattrapé hors de son heure (un déploiement ne lance pas une traduction en journée).
+      maxLateMinutes: 60,
       async run({ db, dryRun, log }) {
         // Toutes les nuits : cartes de la série, puis le reste du catalogue, un lot à la fois.
         const cards = await translateGames(db, {
