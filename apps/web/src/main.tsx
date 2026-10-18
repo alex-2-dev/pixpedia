@@ -1,3 +1,4 @@
+import { EventDetail, Events } from './pages/Events';
 import { Market } from './pages/Market';
 import { Achievements } from './pages/community/Achievements';
 import { TradeNew, Trades } from './pages/community/Trades';
@@ -180,6 +181,22 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <ClanPublic />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="evenements"
+                  element={
+                    <Private>
+                      <Events />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="evenements/:code"
+                  element={
+                    <Private>
+                      <EventDetail />
                     </Private>
                   }
                 />

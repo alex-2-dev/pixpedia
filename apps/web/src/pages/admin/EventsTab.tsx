@@ -276,10 +276,11 @@ function ImportEvent({ onImported }: { onImported: (code: string) => void }) {
   );
 }
 
-type Tab = 'general' | 'competition' | 'cards' | 'pool' | 'goal' | 'rewards' | 'comms';
+type Tab = 'general' | 'competition' | 'results' | 'cards' | 'pool' | 'goal' | 'rewards' | 'comms';
 const TAB_LABEL: Record<Tab, string> = {
   general: 'Général',
   competition: 'Compétition',
+  results: 'Résultats',
   cards: 'Cartes d’équipe',
   pool: 'Pool et missions',
   goal: 'Objectif',
@@ -288,7 +289,7 @@ const TAB_LABEL: Record<Tab, string> = {
 };
 const tabsFor = (t: EventType): Tab[] =>
   t === 'esport'
-    ? ['general', 'competition', 'cards', 'rewards', 'comms']
+    ? ['general', 'competition', 'results', 'cards', 'rewards', 'comms']
     : t === 'thematic'
       ? ['general', 'pool', 'rewards', 'comms']
       : ['general', 'goal', 'rewards', 'comms'];
@@ -723,12 +724,212 @@ function Editor({
       <section className="panel">
         {tab === 'general' && general}
         {tab === 'competition' && competition}
+        {tab === 'results' && <Results code={code} onChange={load} />}
         {tab === 'cards' && cards}
         {tab === 'pool' && pool}
         {tab === 'goal' && goal}
         {tab === 'rewards' && rewards}
         {tab === 'comms' && comms}
       </section>
+    </div>
+  );
+}
+
+interface Dashboard {
+  participants: number;
+  cardsGiven: number;
+  packsGiven: number;
+  matches: {
+    id: number;
+    phase: string;
+    teamA: string;
+    teamB: string;
+    startsAt: string;
+    status: string;
+    winner: 'a' | 'b' | null;
+    enteredBy: string | null;
+    confirmedBy: string | null;
+    picks: { a: number; b: number };
+    correctRate: number | null;
+    rewarded: number;
+  }[];
+}
+
+/**
+ * Résultats (§18.10) : un admin saisit, un deuxième confirme (les packs partent alors),
+ * correction journalisée, annulation (pronostics annulés), ajout d'un match en cours de tournoi.
+ * Tableau de bord en direct.
+ */
+function Results({ code, onChange }: { code: string; onChange: () => void }) {
+  const [dash, setDash] = useState<Dashboard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(() => {
+    api<Dashboard>(`/admin/events/${code}/dashboard`).then(setDash, (err) => setError(fail(err)));
+  }, [code]);
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 15_000);
+    return () => clearInterval(t);
+  }, [load]);
+  const act = (path: string, body?: unknown, ok = 'Enregistré.') =>
+    api<{ rewarded?: number }>(`/admin/events/${code}/matches${path}`, {
+      method: 'POST',
+      body,
+    }).then(
+      (r) => {
+        setMsg(r?.rewarded !== undefined ? `${ok} ${r.rewarded} joueur(s) récompensé(s).` : ok);
+        setError(null);
+        load();
+        onChange();
+      },
+      (err) => {
+        setMsg(null);
+        setError(fail(err));
+      },
+    );
+  if (!dash) return error ? <p className="error">{error}</p> : <p className="muted">Chargement…</p>;
+  return (
+    <div className="event-results" data-testid="event-results">
+      <p className="px-label muted">
+        {dash.participants} participants · {dash.packsGiven} packs distribués ({dash.cardsGiven}{' '}
+        cartes)
+      </p>
+      {msg && <p className="success small">{msg}</p>}
+      {error && <p className="error small">{error}</p>}
+      <ul className="planner-comms">
+        {dash.matches.map((m) => (
+          <li key={m.id} data-testid={`result-${m.id}`}>
+            <strong>
+              {m.phase} · {m.teamA} – {m.teamB}
+            </strong>
+            <span className="muted small">
+              {day(m.startsAt)} · pronostics {m.picks.a} / {m.picks.b}
+              {m.correctRate !== null && ` · ${Math.round(m.correctRate * 100)} % de bons`}
+              {m.status === 'cancelled' && ' · annulé'}
+            </span>
+            {m.status !== 'cancelled' && (
+              <span className="friend-actions">
+                {!m.confirmedBy && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-small"
+                      onClick={() =>
+                        void act(`/${m.id}/result`, { winner: 'a' }, 'Saisi, à confirmer.')
+                      }
+                    >
+                      {m.teamA} gagne
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-small"
+                      onClick={() =>
+                        void act(`/${m.id}/result`, { winner: 'b' }, 'Saisi, à confirmer.')
+                      }
+                    >
+                      {m.teamB} gagne
+                    </button>
+                  </>
+                )}
+                {m.winner && !m.confirmedBy && (
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    onClick={() => void act(`/${m.id}/confirm`, undefined, 'Confirmé.')}
+                    data-testid={`confirm-${m.id}`}
+                  >
+                    Confirmer « {m.winner === 'a' ? m.teamA : m.teamB} » (saisi par {m.enteredBy})
+                  </button>
+                )}
+                {m.confirmedBy && (
+                  <>
+                    <span className="px-label success">
+                      {m.winner === 'a' ? m.teamA : m.teamB} · confirmé par {m.confirmedBy} ·{' '}
+                      {m.rewarded} récompensés
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-link small"
+                      onClick={() =>
+                        void act(
+                          `/${m.id}/correct`,
+                          { winner: m.winner === 'a' ? 'b' : 'a' },
+                          'Corrigé.',
+                        )
+                      }
+                    >
+                      Corriger (inverser)
+                    </button>
+                  </>
+                )}
+                {!m.confirmedBy && (
+                  <button
+                    type="button"
+                    className="btn-link small danger"
+                    onClick={() => void act(`/${m.id}/cancel`, undefined, 'Match annulé.')}
+                  >
+                    Annuler le match
+                  </button>
+                )}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form
+        className="planner-form"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          const f = new FormData(ev.currentTarget);
+          void api(`/admin/events/${code}/matches`, {
+            method: 'POST',
+            body: {
+              phase: String(f.get('phase')),
+              startsAt: iso(String(f.get('startsAt'))),
+              teamA: String(f.get('teamA')),
+              teamB: String(f.get('teamB')),
+              outsider: f.get('outsider') ? String(f.get('outsider')) : null,
+            },
+          }).then(
+            () => {
+              setMsg('Match ajouté.');
+              load();
+              onChange();
+            },
+            (err) => setError(fail(err)),
+          );
+        }}
+      >
+        <h3>Ajouter un match (phase suivante)</h3>
+        <label>
+          Phase
+          <input name="phase" required maxLength={40} />
+        </label>
+        <label>
+          Début
+          <input name="startsAt" type="datetime-local" required />
+        </label>
+        <label>
+          Équipe A
+          <input name="teamA" required maxLength={60} />
+        </label>
+        <label>
+          Équipe B
+          <input name="teamB" required maxLength={60} />
+        </label>
+        <label>
+          Outsider
+          <select name="outsider" defaultValue="">
+            <option value="">—</option>
+            <option value="a">A</option>
+            <option value="b">B</option>
+          </select>
+        </label>
+        <button type="submit" className="btn btn-ghost btn-small">
+          Ajouter
+        </button>
+      </form>
     </div>
   );
 }

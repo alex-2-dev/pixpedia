@@ -125,3 +125,112 @@ for (const vp of VIEWPORTS) {
     await page.screenshot({ path: `captures/event-frise-${vp.name}.png`, fullPage: true });
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`esport côté joueur (${vp.name}) : pronostic, résultat confirmé, cartes d’équipe`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(150_000);
+    await pool.query(
+      `insert into feature_flags (key, enabled) values ('FEATURE_EVENTS', true)
+       on conflict (key) do update set enabled = true`,
+    );
+    // Deux admins (saisie et confirmation) et un joueur.
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    const adminA = await player(a, baseURL!, 0);
+    const ctxB = await browser.newContext();
+    const b = await ctxB.newPage();
+    const adminB = await player(b, baseURL!, 0);
+    await pool.query(`update users set role = 'admin' where username = any($1)`, [
+      [adminA, adminB],
+    ]);
+    const ctxP = await browser.newContext({ viewport: vp });
+    const p = await ctxP.newPage();
+    await player(p, baseURL!, 0);
+
+    // Événement en cours : un match demain, un match déjà commencé (pour la saisie du résultat).
+    const code = `E2EP${vp.name === 'mobile' ? 'M' : 'D'}${Math.floor(Math.random() * 9000 + 1000)}`;
+    const soon = new Date(Date.now() + 86_400_000).toISOString();
+    const r = await a.request.post('/api/admin/events', {
+      data: {
+        code,
+        name: 'Masters de test',
+        type: 'esport',
+        startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+        endsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      },
+    });
+    expect(r.ok()).toBe(true);
+    await a.request.put(`/api/admin/events/${code}/matches`, {
+      data: {
+        matches: [
+          {
+            phase: 'Demi-finale',
+            startsAt: new Date(Date.now() + 120_000).toISOString(),
+            teamA: 'Rouges',
+            teamB: 'Bleus',
+            outsider: 'b',
+          },
+          { phase: 'Finale', startsAt: soon, teamA: 'Verts', teamB: 'Jaunes', outsider: null },
+        ],
+      },
+    });
+    await a.request.put(`/api/admin/events/${code}/collections`, {
+      data: {
+        collections: [
+          {
+            name: 'Demi-finalistes',
+            cards: ['Rouges', 'Bleus', 'Verts', 'Jaunes'].map((name) => ({
+              name,
+              artworkRef: null,
+            })),
+          },
+        ],
+      },
+    });
+    await pool.query(`update events set status = 'active' where code = $1`, [code]);
+
+    await p.goto('/evenements');
+    await p.getByTestId(`event-${code}`).click();
+    const matches = p.getByTestId('event-matches').locator('li');
+    await expect(matches).toHaveCount(2);
+    const first = matches.first();
+    await first.getByRole('button', { name: /Bleus/ }).click();
+    await expect(first.getByRole('button', { name: /Bleus/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await p.evaluate(() => document.fonts.ready);
+    await p.screenshot({ path: `captures/event-esport-${vp.name}.png`, fullPage: true });
+
+    // Le match commence (on avance son heure), résultat saisi puis confirmé par un autre admin.
+    await pool.query(
+      `update event_matches set starts_at = now() - interval '1 minute' where phase = 'Demi-finale'
+       and event_id = (select id from events where code = $1)`,
+      [code],
+    );
+    const id = (await (await a.request.get(`/api/admin/events/${code}`)).json()).matches[0].id;
+    await a.request.post(`/api/admin/events/${code}/matches/${id}/result`, {
+      data: { winner: 'b' },
+    });
+    await a.goto(`/admin?onglet=events&evenement=${code}`);
+    await a.getByRole('button', { name: 'Résultats' }).click();
+    await expect(a.getByTestId(`confirm-${id}`)).toBeVisible();
+    await a.screenshot({ path: `captures/event-results-${vp.name}.png`, fullPage: true });
+    const c = await b.request.post(`/api/admin/events/${code}/matches/${id}/confirm`);
+    expect((await c.json()).rewarded).toBe(1);
+
+    await p.reload();
+    await expect(p.getByTestId('event-me')).toContainText('1 bon pronostic');
+    await expect(p.getByTestId('event-detail').locator('.team-card:not(.is-missing)')).toHaveCount(
+      3,
+    );
+    await expect(first.getByText('Bon pronostic !')).toBeVisible();
+    await p.screenshot({ path: `captures/event-esport-after-${vp.name}.png`, fullPage: true });
+    await ctxA.close();
+    await ctxB.close();
+    await ctxP.close();
+  });
+}

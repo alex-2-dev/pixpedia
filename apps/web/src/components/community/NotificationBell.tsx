@@ -47,6 +47,18 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
             {n.payload.shards ? ` (+${n.payload.shards} éclats)` : ''}.
           </>
         )}
+        {n.kind === 'event_result' &&
+          (n.payload.cancelled ? (
+            <>Match annulé ({n.payload.match}) : ton pronostic est annulé.</>
+          ) : (
+            <>
+              Bon pronostic ({n.payload.match}) : {n.payload.cards?.join(', ')}
+              {n.payload.coins ? ` et ${n.payload.coins} coins` : ''} !
+            </>
+          ))}
+        {n.kind === 'event_rewards' && (
+          <>Fin de {n.payload.event} : tes récompenses sont dans ton profil.</>
+        )}
         {n.kind === 'market_sold' && (
           <>
             Vendu : <strong>{n.payload.card}</strong> (+{n.payload.coins} coins).

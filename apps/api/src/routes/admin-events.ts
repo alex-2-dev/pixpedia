@@ -1,6 +1,13 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { eventArtworks, type Db } from '@pixpedia/db';
+import { eventArtworks, type Db, type Settings } from '@pixpedia/db';
+import {
+  cancelMatch,
+  confirmResult,
+  correctResult,
+  enterResult,
+  eventDashboard,
+} from '../services/events';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import {
@@ -42,10 +49,11 @@ const matchSchema = z
  * Planificateur d'événements du back-office (lot 7, §18.10). Admins seulement, même lot
  * fermé : on prépare les événements avant de les ouvrir.
  */
-export const adminEventRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> = async (
-  app,
-  { db, now },
-) => {
+export const adminEventRoutes: FastifyPluginAsync<{
+  db: Db;
+  settings: Settings;
+  now: () => Date;
+}> = async (app, { db, settings, now }) => {
   const guard = requireAdmin;
   const code = (req: FastifyRequest) => (req.params as { code: string }).code;
   const run = async (reply: FastifyReply, fn: () => Promise<unknown>) => {
@@ -276,4 +284,44 @@ export const adminEventRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> =
       .header('x-content-type-options', 'nosniff')
       .send(row.image);
   });
+
+  /** Résultats (§18.10) : saisie, confirmation par un autre admin, correction, annulation. */
+  const matchParams = z.object({ code: z.string(), id: z.coerce.number().int().positive() });
+  app.post('/admin/events/:code/matches/:id/result', { preHandler: guard }, async (req, reply) => {
+    const p = matchParams.safeParse(req.params);
+    const body = z
+      .object({ winner: z.enum(['a', 'b']) })
+      .strict()
+      .safeParse(req.body);
+    if (!p.success) return sendInvalid(reply, p.error);
+    if (!body.success) return sendInvalid(reply, body.error);
+    return run(reply, () =>
+      enterResult(db, admin(req), p.data.code, p.data.id, body.data.winner, now()),
+    );
+  });
+  app.post('/admin/events/:code/matches/:id/confirm', { preHandler: guard }, async (req, reply) => {
+    const p = matchParams.safeParse(req.params);
+    if (!p.success) return sendInvalid(reply, p.error);
+    return run(reply, () => confirmResult(db, settings, admin(req), p.data.code, p.data.id, now()));
+  });
+  app.post('/admin/events/:code/matches/:id/correct', { preHandler: guard }, async (req, reply) => {
+    const p = matchParams.safeParse(req.params);
+    const body = z
+      .object({ winner: z.enum(['a', 'b']) })
+      .strict()
+      .safeParse(req.body);
+    if (!p.success) return sendInvalid(reply, p.error);
+    if (!body.success) return sendInvalid(reply, body.error);
+    return run(reply, () =>
+      correctResult(db, settings, admin(req), p.data.code, p.data.id, body.data.winner, now()),
+    );
+  });
+  app.post('/admin/events/:code/matches/:id/cancel', { preHandler: guard }, async (req, reply) => {
+    const p = matchParams.safeParse(req.params);
+    if (!p.success) return sendInvalid(reply, p.error);
+    return run(reply, () => cancelMatch(db, admin(req), p.data.code, p.data.id, now()));
+  });
+  app.get('/admin/events/:code/dashboard', { preHandler: guard }, async (req, reply) =>
+    run(reply, () => eventDashboard(db, code(req))),
+  );
 };

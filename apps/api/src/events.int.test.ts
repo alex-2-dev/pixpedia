@@ -300,4 +300,124 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
     const h = (await call(a.cookie, 'GET', '/admin/events/HALLOWEEN')).json();
     expect(h.event.config.pool).toMatchObject({ genres: [], dailyPacks: 1 });
   });
+
+  /** Événement esport lancé (2 validations, programmé, ouvert par le job) ; renvoie les ids des matchs. */
+  async function liveEsport() {
+    const a = await admin('Admin');
+    const b = await admin('Bruno');
+    await fullEsport(a);
+    await call(a.cookie, 'POST', '/admin/events/WORLDS/approve');
+    await call(b.cookie, 'POST', '/admin/events/WORLDS/approve');
+    await call(a.cookie, 'POST', '/admin/events/WORLDS/status', { to: 'scheduled' });
+    await runEventLifecycle(db, new Date('2026-10-25T10:05:00Z'));
+    const d = (await call(a.cookie, 'GET', '/admin/events/WORLDS')).json();
+    return { a, b, quarts: d.matches[0].id as number, finale: d.matches[1].id as number };
+  }
+
+  it('pronostics : gratuits, modifiables jusqu’au match, verrouillés ensuite, compte de 30 jours', async () => {
+    const { quarts } = await liveEsport();
+    now = new Date('2026-10-26T10:00:00Z');
+    const p = await player('Paul');
+    const young = await player('Jeune', [], 5);
+    const pick = (c: { cookie: string }, x: 'a' | 'b') =>
+      call(c.cookie, 'POST', '/events/WORLDS/predictions', { matchId: quarts, pick: x });
+    expect((await pick(young, 'a')).json().error).toBe('event_account_too_new');
+    expect((await pick(p, 'a')).statusCode).toBe(200);
+    expect((await pick(p, 'b')).statusCode).toBe(200);
+    let page = (await call(p.cookie, 'GET', '/events/WORLDS')).json();
+    expect(page.matches[0]).toMatchObject({ pick: 'b', open: true, split: null, outsider: 'b' });
+    expect(page.me.joined).toBe(true);
+    now = new Date('2026-10-26T15:00:01Z');
+    expect((await pick(p, 'a')).json().error).toBe('match_locked');
+    page = (await call(p.cookie, 'GET', '/events/WORLDS')).json();
+    expect(page.matches[0]).toMatchObject({ open: false, split: { a: 0, b: 1 } });
+  });
+
+  it('résultat confirmé par un 2e admin : pack d’équipe sans doublon, bonus outsider plafonné', async () => {
+    const { a, b, quarts } = await liveEsport();
+    now = new Date('2026-10-26T10:00:00Z');
+    const p = await player('Paul', [], 60);
+    const q = await player('Quentin', [], 60);
+    await call(p.cookie, 'POST', '/events/WORLDS/predictions', { matchId: quarts, pick: 'b' });
+    await call(q.cookie, 'POST', '/events/WORLDS/predictions', { matchId: quarts, pick: 'a' });
+    expect(
+      (
+        await call(a.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/result`, {
+          winner: 'b',
+        })
+      ).json().error,
+    ).toBe('match_not_started');
+    now = new Date('2026-10-26T18:00:00Z');
+    await call(a.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/result`, { winner: 'b' });
+    // Pas encore confirmé : rien n'est versé, le joueur ne voit pas de résultat.
+    expect((await call(p.cookie, 'GET', '/events/WORLDS')).json().matches[0].winner).toBeNull();
+    expect(
+      (await call(a.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/confirm`)).json().error,
+    ).toBe('result_same_admin');
+    expect(
+      (await call(b.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/confirm`)).json(),
+    ).toEqual({
+      rewarded: 1,
+    });
+    const page = (await call(p.cookie, 'GET', '/events/WORLDS')).json();
+    expect(page.me).toMatchObject({ correct: 1, played: 1, outsiderCoins: 20 });
+    // Pack de 3 cartes parmi 4 équipes : 3 différentes (priorité aux manquantes).
+    const owned = page.collections
+      .flatMap((c: { cards: { owned: number }[] }) => c.cards)
+      .filter((c: { owned: number }) => c.owned);
+    expect(owned).toHaveLength(3);
+    expect((await call(q.cookie, 'GET', '/events/WORLDS')).json().me.correct).toBe(0);
+    const { rows } = await db.execute<{ coins: number }>(
+      sql`select coins from users where id = ${p.id}`,
+    );
+    expect(rows[0]!.coins).toBe(20);
+    const notes = (await call(p.cookie, 'GET', '/me/notifications')).json();
+    expect(notes.items[0]).toMatchObject({ kind: 'event_result', payload: { coins: 20 } });
+    expect(notes.items[0].payload.cards).toHaveLength(3);
+
+    // Correction : Quentin avait vu juste avec le bon résultat, il reçoit ce qui lui manque ;
+    // Paul garde son pack.
+    await call(a.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/correct`, { winner: 'a' });
+    expect((await call(q.cookie, 'GET', '/events/WORLDS')).json().me.correct).toBe(1);
+    const dash = (await call(a.cookie, 'GET', '/admin/events/WORLDS/dashboard')).json();
+    expect(dash).toMatchObject({ participants: 2, cardsGiven: 6 });
+    expect(dash.matches[0]).toMatchObject({
+      picks: { a: 1, b: 1 },
+      rewarded: 2,
+      enteredBy: 'Admin',
+      confirmedBy: 'Bruno',
+    });
+  });
+
+  it('match annulé : pronostics annulés et joueurs prévenus ; fin : cosmétiques par collections', async () => {
+    const { a, b, quarts, finale } = await liveEsport();
+    now = new Date('2026-10-26T10:00:00Z');
+    const p = await player('Paul', [], 60);
+    await call(p.cookie, 'POST', '/events/WORLDS/predictions', { matchId: finale, pick: 'a' });
+    await call(a.cookie, 'POST', `/admin/events/WORLDS/matches/${finale}/cancel`);
+    let page = (await call(p.cookie, 'GET', '/events/WORLDS')).json();
+    expect(page.matches[1]).toMatchObject({ status: 'cancelled', pick: null });
+    expect(
+      (await call(p.cookie, 'GET', '/me/notifications')).json().items[0].payload.cancelled,
+    ).toBe(true);
+
+    // Paul reçoit toutes les cartes du groupe A : 1 collection complète à la fin.
+    await db.execute(sql`
+      insert into user_event_cards (user_id, event_card_id)
+      select ${p.id}, c.id from event_cards c join event_collections k on k.id = c.collection_id where k.name = 'Groupe A'
+    `);
+    await call(p.cookie, 'POST', '/events/WORLDS/predictions', { matchId: quarts, pick: 'a' });
+    page = (await call(p.cookie, 'GET', '/events/WORLDS')).json();
+    expect(page.collections.map((c: { complete: boolean }) => c.complete)).toEqual([true, false]);
+    await runEventLifecycle(db, new Date('2026-11-09T22:05:00Z'));
+    await runEventLifecycle(db, new Date('2026-11-10T22:05:00Z'));
+    const { rows } = await db.execute<{ cosmetic_ref: string }>(
+      sql`select cosmetic_ref from user_cosmetics where user_id = ${p.id} order by cosmetic_ref`,
+    );
+    expect(rows.map((r) => r.cosmetic_ref)).toEqual([
+      'event:WORLDS:1:badge',
+      'event:WORLDS:participation:badge',
+    ]);
+    void b;
+  });
 });

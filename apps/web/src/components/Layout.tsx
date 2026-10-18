@@ -27,6 +27,11 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
 const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
+const EVENTS_LINK: (typeof LINKS)[number] = {
+  to: '/evenements',
+  label: 'Événements',
+  icon: 'navEvents',
+};
 const MARKET_LINK: (typeof LINKS)[number] = { to: '/marche', label: 'Marché', icon: 'navMarket' };
 const SETTINGS_LINK: (typeof LINKS)[number] = {
   to: '/reglages',
@@ -191,11 +196,13 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
   const duel = useFeature('FEATURE_DUEL');
   const community = useFeature('FEATURE_COMMUNITY');
   const market = useFeature('FEATURE_MARKET');
+  const eventsOn = useFeature('FEATURE_EVENTS');
   const base = [
     LINKS[0]!,
     ...(seasons ? [SEASON_LINK] : []),
     ...(duel ? [COMBAT_LINK] : []),
     ...LINKS.slice(1, -1),
+    ...(eventsOn && me ? [EVENTS_LINK] : []),
     ...(market && me ? [MARKET_LINK] : []),
     ...(community && me ? [FRIENDS_LINK] : []),
     LINKS[LINKS.length - 1]!,

@@ -121,6 +121,11 @@ const MESSAGES: Record<string, string> = {
   market_own_listing: 'C’est ta propre annonce.',
   listing_not_found: 'Cette annonce n’est plus disponible.',
   not_enough_coins: 'Pas assez de coins.',
+  event_not_found: 'Cet événement n’existe pas.',
+  event_closed: 'Les pronostics de cet événement sont fermés.',
+  event_account_too_new: 'Les pronostics s’ouvrent aux comptes de plus de 30 jours.',
+  match_locked: 'Ce match a commencé : pronostics fermés.',
+  match_not_found: 'Ce match n’existe plus.',
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
@@ -607,6 +612,8 @@ export interface NotificationItem {
     | 'trade_declined'
     | 'achievement'
     | 'market_sold'
+    | 'event_result'
+    | 'event_rewards'
     | 'reaction';
   payload: {
     from?: string;
@@ -617,6 +624,12 @@ export interface NotificationItem {
     label?: string;
     shards?: number;
     coins?: number;
+    event?: string;
+    code?: string;
+    match?: string;
+    cards?: string[];
+    cancelled?: boolean;
+    count?: number;
   };
   read: boolean;
   createdAt: string;
@@ -838,4 +851,56 @@ export interface CardMarket {
   listed: number;
   circulation: number;
   sales: { price: number; soldAt: string }[];
+}
+/** Événements (lot 7, §18). */
+export interface EventSummary {
+  code: string;
+  name: string;
+  type: 'esport' | 'thematic' | 'community';
+  status: 'scheduled' | 'active' | 'results' | 'ended';
+  description: string;
+  startsAt: string;
+  endsAt: string;
+}
+export interface EventMatchView {
+  id: number;
+  phase: string;
+  startsAt: string;
+  teamA: string;
+  teamB: string;
+  outsider: 'a' | 'b' | null;
+  status: 'scheduled' | 'played' | 'cancelled';
+  winner: 'a' | 'b' | null;
+  open: boolean;
+  pick: 'a' | 'b' | null;
+  split: { a: number; b: number } | null;
+}
+export interface EventPageView {
+  event: EventSummary & { rewardsAt: string | null };
+  rules: {
+    packSize: number;
+    outsiderCoins: number;
+    outsiderCap: number;
+    accountAgeDays: number;
+    rewards: {
+      participation: string | null;
+      tiers: { count: number; cosmetic: string; title: string | null }[];
+    };
+    pool: {
+      genres: string[];
+      themes: string[];
+      franchises: string[];
+      platforms: string[];
+      dailyPacks: number;
+    } | null;
+  };
+  goal: { metric: string; target: number; label: string; total: number; mine: number } | null;
+  me: { joined: boolean; correct: number; played: number; outsiderCoins: number };
+  matches: EventMatchView[];
+  collections: {
+    id: number;
+    name: string;
+    complete: boolean;
+    cards: { id: number; name: string; artworkRef: string | null; owned: number }[];
+  }[];
 }

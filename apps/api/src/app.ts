@@ -24,6 +24,7 @@ import { clanRoutes } from './routes/clans';
 import { tradeRoutes } from './routes/trades';
 import { marketRoutes } from './routes/market';
 import { adminEventRoutes } from './routes/admin-events';
+import { eventRoutes } from './routes/events';
 import { achievementRoutes } from './routes/achievements';
 import { dropsStreamRoutes } from './routes/drops-stream';
 import { oauthRoutes } from './routes/oauth';
@@ -145,7 +146,12 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     now: deps.now ?? (() => new Date()),
   });
-  await app.register(adminEventRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
+  await app.register(adminEventRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+  });
+  await app.register(eventRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(marketRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(tradeRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(clanRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
