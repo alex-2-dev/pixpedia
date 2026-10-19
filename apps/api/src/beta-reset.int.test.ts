@@ -134,7 +134,9 @@ describe.skipIf(!url)('Remise à zéro de la bêta (intégration)', () => {
       insert into friendships (user_low, user_high, status, requested_by) values (${alice}, ${bruno}, 'accepted', ${alice})
     `);
     await db.execute(sql`truncate discord_accounts cascade`);
-    await db.execute(sql`insert into discord_accounts (discord_id, username) values ('42', 'alice')`);
+    await db.execute(
+      sql`insert into discord_accounts (discord_id, username) values ('42', 'alice')`,
+    );
     await db.execute(sql`insert into discord_links (user_id, discord_id) values (${alice}, '42')`);
     await db.execute(sql`
       insert into site_settings (key, value) values ('maintenance', '{"enabled":false,"message":"avant"}')
@@ -198,7 +200,9 @@ describe.skipIf(!url)('Remise à zéro de la bêta (intégration)', () => {
     expect(await one(sql`select 1 from discord_links`)).toHaveLength(1);
     expect(await one(sql`select username from users order by id`)).toHaveLength(3);
     // S1 débloquée, journal, maintenance revenue comme avant.
-    expect(await one(sql`select beta_reset_at is not null as done from seasons where code = 'S1'`)).toEqual([{ done: true }]);
+    expect(
+      await one(sql`select beta_reset_at is not null as done from seasons where code = 'S1'`),
+    ).toEqual([{ done: true }]);
     expect(
       await one(sql`select admin_id, target_id from moderation_log where action = 'beta_reset'`),
     ).toEqual([{ admin_id: adminId, target_id: 'S1' }]);
