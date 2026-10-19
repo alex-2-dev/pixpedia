@@ -10,13 +10,11 @@ import {
   Quarantine,
   Reports,
   Review,
-  Stats,
   type Summary,
 } from './legacy/Backoffice';
 import { EventsTab } from './legacy/EventsTab';
 import { SeasonsTab } from './legacy/SeasonsTab';
 import { SettingsTab } from './legacy/SettingsTab';
-import { TranslationsTab } from './legacy/TranslationsTab';
 
 /**
  * Pages du dashboard qui reprennent les onglets du back-office d'avant, sans perte de fonction.
@@ -64,18 +62,6 @@ export function ModerationPage() {
   );
 }
 
-export function CataloguePage() {
-  return (
-    <section className="admin admin-page">
-      <h1>Catalogue</h1>
-      <Tabs
-        label="Catalogue"
-        tabs={[{ key: 'traductions', label: 'Traductions', render: () => <TranslationsTab /> }]}
-      />
-    </section>
-  );
-}
-
 export const SeasonsPage = () => (
   <section className="admin admin-page">
     <h1>Saisons</h1>
@@ -89,18 +75,6 @@ export const EventsPage = () => (
     <EventsTab />
   </section>
 );
-
-export function EconomyPage() {
-  return (
-    <section className="admin admin-page">
-      <h1>Économie</h1>
-      <Tabs
-        label="Économie"
-        tabs={[{ key: 'equilibrage', label: 'Équilibrage', render: () => <Stats /> }]}
-      />
-    </section>
-  );
-}
 
 export function BetaPage() {
   const { can } = useSession();

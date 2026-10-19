@@ -13,6 +13,7 @@ import {
   translateGames,
 } from '@pixpedia/db';
 import { parisDayKey } from '@pixpedia/shared';
+import { runAdminRequests } from './admin-requests';
 import { announceDrops } from './discord-drops';
 import { runSeasonLifecycle } from './season-lifecycle';
 
@@ -110,6 +111,15 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
           log,
         });
         return { cards, all };
+      },
+    },
+    {
+      name: 'admin-requests',
+      description: 'Dashboard admin : imports, simulations et jobs demandés (un à la fois)',
+      clock: 'real',
+      schedule: { kind: 'every', minutes: 1 },
+      async run({ db, dryRun, log }) {
+        return runAdminRequests(db, { dryRun, log });
       },
     },
     {

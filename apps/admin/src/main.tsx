@@ -6,14 +6,14 @@ import '@web/styles.css';
 import './admin.css';
 import { DialogsProvider } from './components/Dialogs';
 import { NAV, Shell } from './components/Shell';
+import { CataloguePage } from './pages/Catalogue';
 import { DiscordPage } from './pages/Discord';
+import { DuelPage, EconomyPage } from './pages/Economy';
 import { Home } from './pages/Home';
 import { PlayerSheet, PlayersPage } from './pages/Players';
 import {
   BetaPage,
-  CataloguePage,
   ConfigPage,
-  EconomyPage,
   EventsPage,
   JournalPage,
   ModerationPage,
@@ -50,6 +50,7 @@ function App() {
     '/saisons': <SeasonsPage />,
     '/evenements': <EventsPage />,
     '/economie': <EconomyPage />,
+    '/duel': <DuelPage />,
     '/discord': <DiscordPage />,
     '/beta': <BetaPage />,
     '/configuration': <ConfigPage />,

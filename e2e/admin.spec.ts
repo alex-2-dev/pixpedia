@@ -260,3 +260,66 @@ test('Discord : aperçu puis application de la création du serveur (bot simulé
   await page.screenshot({ path: 'captures/admin-discord-announce-desktop.png', fullPage: true });
   await ctx.close();
 });
+
+test('catalogue, économie (diff avant enregistrement), duel', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[0] });
+  const page = await ctx.newPage();
+  const admin = await staffAccount(page, 'admin');
+  await staffSession(pool, ctx, admin.userId);
+  const before = (
+    await pool.query<{ value: unknown }>(
+      `select value from economy_config where season_id is null and key = 'linkedAccounts'`,
+    )
+  ).rows[0]?.value;
+  try {
+    await page.goto(`${ADMIN}catalogue`);
+    await expect(page.getByTestId('catalogue-games').locator('tbody tr').first()).toBeVisible();
+    await page.getByLabel('Chercher un jeu').fill('zelda');
+    await page.getByRole('button', { name: 'Chercher', exact: true }).click();
+    await page
+      .getByTestId('catalogue-games')
+      .locator('tbody tr')
+      .first()
+      .getByRole('button')
+      .click();
+    await expect(page.getByTestId('catalogue-game')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: 'captures/admin-catalogue-desktop.png', fullPage: true });
+
+    await page.goto(`${ADMIN}economie`);
+    await page.getByRole('button', { name: 'linkedAccounts' }).click();
+    const editor = page.getByTestId('economy-editor');
+    const value = JSON.parse(await editor.locator('textarea').inputValue()) as {
+      maxAccounts: number;
+    };
+    await editor.locator('textarea').fill(JSON.stringify({ ...value, maxAccounts: 4 }, null, 2));
+    await editor.getByLabel('Raison (au journal)').fill('test e2e');
+    await editor.getByRole('button', { name: 'Voir le diff et enregistrer' }).click();
+    const dialog = page.getByTestId('confirm-dialog');
+    await expect(dialog.locator('.diff-add')).toContainText('"maxAccounts": 4');
+    await page.screenshot({ path: 'captures/admin-economy-diff-desktop.png' });
+    await page.getByTestId('confirm-ok').click();
+    await expect(page.getByText('linkedAccounts enregistré')).toBeVisible();
+    await page.getByRole('button', { name: 'Historique' }).click();
+    await expect(page.getByTestId('economy-history')).toContainText('test e2e');
+
+    await page.goto(`${ADMIN}duel`);
+    await expect(page.getByTestId('duel-page')).toContainText('Par famille');
+    await page.screenshot({ path: 'captures/admin-duel-desktop.png', fullPage: true });
+  } finally {
+    // La base de dev revient comme avant.
+    if (before === undefined) {
+      await pool.query(
+        `delete from economy_config where season_id is null and key = 'linkedAccounts'`,
+      );
+    } else {
+      await pool.query(
+        `update economy_config set value = $1 where season_id is null and key = 'linkedAccounts'`,
+        [JSON.stringify(before)],
+      );
+    }
+    await pool.query(`delete from economy_config_history where reason = 'test e2e'`);
+  }
+  await ctx.close();
+});

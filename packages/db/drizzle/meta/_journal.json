@@ -400,6 +400,13 @@
       "when": 1792395910522,
       "tag": "0056_login_events",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1792404959350,
+      "tag": "0057_admin_jobs_economy_history",
+      "breakpoints": true
     }
   ]
 }

@@ -412,3 +412,56 @@ html[data-admin] body {
   max-width: none;
   margin: 0;
 }
+
+/* Économie, tâches du worker */
+.admin-page textarea.code,
+.json-diff,
+.job-output {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 13px;
+}
+.json-diff,
+.job-output {
+  max-height: 360px;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 8px 10px;
+  background: var(--ink);
+  border: 1px solid var(--shadow);
+  white-space: pre-wrap;
+}
+.diff-add {
+  color: var(--rune);
+}
+.diff-del {
+  color: var(--danger);
+}
+.diff-same {
+  color: var(--ash);
+}
+.job-requests {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.job-requests li {
+  padding: 8px 10px;
+  background: var(--ink);
+  border-left: 4px solid var(--shadow);
+}
+.job-requests .job-done {
+  border-left-color: var(--rune);
+}
+.job-requests .job-error {
+  border-left-color: var(--danger);
+}
+.job-requests .job-running,
+.job-requests .job-pending {
+  border-left-color: #ffd23f;
+}
+.history-entry {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--shadow);
+}

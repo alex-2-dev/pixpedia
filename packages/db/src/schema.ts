@@ -2565,3 +2565,41 @@ export const loginEvents = pgTable(
     index('login_events_created_idx').on(t.createdAt),
   ],
 );
+
+/**
+ * Tâches lancées depuis le dashboard (import IGDB, simulations, jobs) : exécutées une à une par
+ * le worker (job `admin-requests`), sortie gardée pour l'affichage.
+ */
+export const adminJobRequests = pgTable(
+  'admin_job_requests',
+  {
+    id: serial('id').primaryKey(),
+    /** job | sim-economy | sim-duel */
+    kind: text('kind').notNull(),
+    params: jsonb('params').notNull().default({}),
+    requestedBy: integer('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    startedAt: timestamptz('started_at'),
+    finishedAt: timestamptz('finished_at'),
+    /** pending | running | done | error */
+    status: text('status').notNull().default('pending'),
+    output: text('output'),
+  },
+  (t) => [index('admin_job_requests_pending_idx').on(t.requestedAt).where(sql`${t.status} = 'pending'`)],
+);
+
+/** Historique des réglages d'économie : valeur avant et après, auteur, raison. */
+export const economyConfigHistory = pgTable(
+  'economy_config_history',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    seasonId: integer('season_id'),
+    key: text('key').notNull(),
+    before: jsonb('before'),
+    after: jsonb('after'),
+    adminId: integer('admin_id'),
+    reason: text('reason'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('economy_config_history_key_idx').on(t.key, t.createdAt.desc())],
+);

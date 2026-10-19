@@ -28,7 +28,9 @@ import { adminEventRoutes } from './routes/admin-events';
 import { eventRoutes } from './routes/events';
 import { adminGuardPlugin } from './auth/admin';
 import { adminAuthRoutes } from './routes/admin-auth';
+import { adminCatalogueRoutes } from './routes/admin-catalogue';
 import { adminDiscordRoutes } from './routes/admin-discord';
+import { adminEconomyRoutes } from './routes/admin-economy';
 import { adminHomeRoutes } from './routes/admin-home';
 import { adminPlayerRoutes } from './routes/admin-players';
 import { adminLinksRoutes } from './routes/admin-links';
@@ -196,6 +198,12 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   });
   await app.register(adminHomeRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
   await app.register(adminPlayerRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
+  await app.register(adminCatalogueRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
+  await app.register(adminEconomyRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+  });
   await app.register(adminDiscordRoutes, {
     db: deps.db,
     bot: deps.botControl ?? botControlFromEnv(process.env),
