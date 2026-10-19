@@ -7,6 +7,8 @@ import { ApiError, sendInvalid } from '../errors';
 import {
   botAccounts,
   botCardSearch,
+  botDiscordOfUser,
+  botReminders,
   botLeaderboard,
   botOpenPredictions,
   botPacks,
@@ -210,6 +212,17 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
       );
     }),
   );
+
+  app.get(
+    '/internal/discord/by-user/:userId',
+    limit,
+    wrap(async (req, reply) => {
+      const p = parse(userParams, req.params, reply);
+      return p && botDiscordOfUser(db, p.userId);
+    }),
+  );
+
+  app.get('/internal/discord/reminders', limit, async () => botReminders(db, settings, now()));
 
   app.get(
     '/internal/discord/leaderboard',

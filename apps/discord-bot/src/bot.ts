@@ -1,0 +1,438 @@
+import {
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelType,
+  Client,
+  EmbedBuilder,
+  Events,
+  GatewayIntentBits,
+  Partials,
+  type Guild,
+  type GuildMember,
+  type Interaction,
+  type TextChannel,
+} from 'discord.js';
+import { GameApiError, type GameApi } from './api';
+import {
+  STAFF_COMMANDS,
+  autocomplete,
+  commandDefinitions,
+  errorReply,
+  handleButton,
+  handlers,
+  type BotReply,
+  type CommandInput,
+} from './commands';
+import { managedRoleNames, roleName, type Layout } from './layout';
+import { applySetup, previewSetup } from './setup-apply';
+
+export interface BotConfig {
+  token: string;
+  guildId: string;
+  publicUrl: string;
+  /** IDs Discord autorisés pour les commandes staff (en plus de la permission Administrateur). */
+  adminIds: string[];
+}
+
+/** État du bot pour /bot-etat et le dashboard (`/control/health`). */
+export const health = {
+  startedAt: Date.now(),
+  lastErrors: [] as { at: string; message: string }[],
+  recentCommands: [] as { at: string; command: string; user: string }[],
+  webhooks: { received: 0, rejected: 0 },
+};
+export function recordError(message: string) {
+  health.lastErrors.unshift({ at: new Date().toISOString(), message: message.slice(0, 300) });
+  health.lastErrors.length = Math.min(health.lastErrors.length, 20);
+}
+
+/** Limite par utilisateur : 6 commandes par 20 secondes. */
+const usage = new Map<string, number[]>();
+export function rateLimited(userId: string, now = Date.now()) {
+  const recent = (usage.get(userId) ?? []).filter((t) => now - t < 20_000);
+  recent.push(now);
+  usage.set(userId, recent);
+  return recent.length > 6;
+}
+
+export function toMessage(reply: BotReply) {
+  const embeds = reply.embed
+    ? [
+        new EmbedBuilder()
+          .setTitle(reply.embed.title)
+          .setColor(reply.embed.color ?? 0x4fe3d1)
+          .setDescription(reply.embed.description ?? null)
+          .addFields(reply.embed.fields ?? [])
+          .setImage(reply.embed.image ?? null),
+      ]
+    : [];
+  const buttons = (reply.buttons ?? []).slice(0, 5).map((b) =>
+    'url' in b
+      ? new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(b.label).setURL(b.url)
+      : new ButtonBuilder()
+          .setStyle(b.danger ? ButtonStyle.Secondary : ButtonStyle.Primary)
+          .setLabel(b.label)
+          .setCustomId(b.customId),
+  );
+  return {
+    content: reply.content,
+    embeds,
+    files: reply.file ? [new AttachmentBuilder(reply.file.data, { name: reply.file.name })] : [],
+    components: buttons.length
+      ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)]
+      : [],
+  };
+}
+
+export class PixpediaBot {
+  readonly client: Client;
+  private guild: Guild | null = null;
+
+  constructor(
+    readonly cfg: BotConfig,
+    readonly api: GameApi,
+    readonly layout: Layout,
+  ) {
+    this.client = new Client({
+      intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMembers,
+        GatewayIntentBits.GuildMessageReactions,
+        GatewayIntentBits.DirectMessages,
+      ],
+      partials: [Partials.Message, Partials.Reaction, Partials.User, Partials.Channel],
+    });
+    this.client.on(Events.InteractionCreate, (i) => void this.onInteraction(i));
+    this.client.on(Events.GuildMemberAdd, (m) => void this.welcome(m));
+    this.client.on(
+      Events.MessageReactionAdd,
+      (r, u) => void this.onReaction(r.message.id, r.emoji.name, u.id, true),
+    );
+    this.client.on(
+      Events.MessageReactionRemove,
+      (r, u) => void this.onReaction(r.message.id, r.emoji.name, u.id, false),
+    );
+    this.client.on(Events.Error, (e) => recordError(e.message));
+  }
+
+  get ctx() {
+    return { api: this.api, publicUrl: this.cfg.publicUrl };
+  }
+
+  async start() {
+    await this.client.login(this.cfg.token);
+    await new Promise<void>((r) => this.client.once(Events.ClientReady, () => r()));
+    this.guild = await this.client.guilds.fetch(this.cfg.guildId);
+    // Commandes du serveur : mises à jour à chaque démarrage (immédiates, contrairement aux globales).
+    await this.guild.commands.set(commandDefinitions());
+  }
+
+  get latencyMs() {
+    return this.client.ws.ping >= 0 ? this.client.ws.ping : null;
+  }
+
+  requireGuild(): Guild {
+    if (!this.guild) throw new Error('bot pas encore connecté');
+    return this.guild;
+  }
+
+  channel(name: string): TextChannel | null {
+    const ch = this.guild?.channels.cache.find(
+      (c) => c.name === name && c.type !== ChannelType.GuildCategory,
+    );
+    return ch && ch.isTextBased() ? (ch as TextChannel) : null;
+  }
+
+  async log(text: string) {
+    await this.channel('logs-bot')
+      ?.send({ content: text.slice(0, 1900), allowedMentions: { parse: [] } })
+      .catch(() => undefined);
+  }
+
+  private isStaff(i: Interaction) {
+    if (this.cfg.adminIds.length && !this.cfg.adminIds.includes(i.user.id)) return false;
+    return i.inCachedGuild() && i.memberPermissions.has('Administrator');
+  }
+
+  private async onInteraction(i: Interaction) {
+    try {
+      if (i.isAutocomplete()) {
+        const focused = i.options.getFocused();
+        await i.respond(await autocomplete(this.ctx, i.user.id, i.commandName, String(focused)));
+        return;
+      }
+      if (i.isButton()) {
+        await i.deferReply({ ephemeral: true });
+        await i.editReply(
+          toMessage(await handleButton(this.ctx, i.user.id, i.customId).catch((e) => this.fail(e))),
+        );
+        return;
+      }
+      if (!i.isChatInputCommand()) return;
+      health.recentCommands.unshift({
+        at: new Date().toISOString(),
+        command: i.commandName,
+        user: i.user.tag,
+      });
+      health.recentCommands.length = Math.min(health.recentCommands.length, 30);
+      void this.log(`/${i.commandName} par ${i.user.tag}`);
+      if (rateLimited(i.user.id)) {
+        await i.reply({ content: 'Doucement : réessaie dans quelques secondes.', ephemeral: true });
+        return;
+      }
+      if (STAFF_COMMANDS.has(i.commandName)) {
+        if (!this.isStaff(i)) {
+          await i.reply({ content: 'Commande réservée au staff.', ephemeral: true });
+          return;
+        }
+        await i.deferReply({ ephemeral: true });
+        await i.editReply(
+          toMessage(await this.staffCommand(i.commandName, i).catch((e) => this.fail(e))),
+        );
+        return;
+      }
+      const handler = handlers[i.commandName];
+      if (!handler) return;
+      const user = i.options.getUser('joueur');
+      const input: CommandInput = {
+        discordId: i.user.id,
+        username: i.user.username,
+        options: Object.fromEntries(
+          i.options.data.map((o) => [o.name, o.value as string | number | boolean | undefined]),
+        ),
+        target: user ? { discordId: user.id, username: user.username } : undefined,
+      };
+      // Réponse différée : l'API et le rendu d'image peuvent prendre une seconde.
+      const reply = await handler(this.ctx, input).catch((e) => this.fail(e));
+      await i.reply({ ...toMessage(reply), ephemeral: reply.ephemeral });
+    } catch (err) {
+      recordError((err as Error).message);
+    }
+  }
+
+  private fail(err: unknown): BotReply {
+    const known = errorReply(this.ctx, err);
+    if (known) return known;
+    recordError((err as Error).message);
+    void this.log(`⚠️ erreur : ${(err as Error).message}`);
+    return { content: 'Une erreur est survenue. Elle a été notée.', ephemeral: true };
+  }
+
+  private async staffCommand(name: string, i: Interaction): Promise<BotReply> {
+    if (!i.isChatInputCommand()) return { content: '', ephemeral: true };
+    const guild = this.requireGuild();
+    if (name === 'setup-serveur') {
+      const mode = i.options.getString('mode', true);
+      const prune = i.options.getBoolean('prune') ?? false;
+      const r = await this.setup(mode === 'apply' ? 'apply' : 'preview', prune);
+      const changes = r.changes.filter((c) => c.action !== 'keep');
+      return {
+        embed: {
+          title: mode === 'apply' ? 'Serveur mis à jour' : 'Aperçu (rien n’a changé)',
+          description: `${r.summary}\n\n${changes
+            .slice(0, 30)
+            .map((c) => `• ${c.action} ${c.kind} **${c.name}**${c.detail ? ` (${c.detail})` : ''}`)
+            .join('\n')}${changes.length > 30 ? `\n… et ${changes.length - 30} autres` : ''}`,
+        },
+        ephemeral: true,
+      };
+    }
+    if (name === 'annonce') {
+      await this.announce(
+        i.options.getString('titre', true),
+        i.options.getString('message', true),
+        i.user.username,
+      );
+      return { content: 'Annonce publiée dans #annonces.', ephemeral: true };
+    }
+    if (name === 'roles-sync') {
+      const user = i.options.getUser('joueur');
+      const n = user ? ((await this.syncRoles(user.id)) ? 1 : 0) : await this.syncAllRoles();
+      return { content: `${n} membre(s) mis à jour.`, ephemeral: true };
+    }
+    if (name === 'bot-etat') {
+      return {
+        embed: {
+          title: 'État du bot',
+          fields: [
+            { name: 'Latence', value: `${this.latencyMs ?? '—'} ms`, inline: true },
+            {
+              name: 'En ligne depuis',
+              value: `<t:${Math.floor(health.startedAt / 1000)}:R>`,
+              inline: true,
+            },
+            {
+              name: 'Webhooks reçus',
+              value: `${health.webhooks.received} (refusés : ${health.webhooks.rejected})`,
+              inline: true,
+            },
+            {
+              name: 'Dernières erreurs',
+              value:
+                health.lastErrors
+                  .slice(0, 5)
+                  .map((e) => `${e.at.slice(11, 19)} ${e.message}`)
+                  .join('\n') || 'aucune',
+            },
+          ],
+        },
+        ephemeral: true,
+      };
+    }
+    void guild;
+    return { content: 'Commande inconnue.', ephemeral: true };
+  }
+
+  async setup(mode: 'preview' | 'apply', prune: boolean) {
+    const guild = this.requireGuild();
+    const botId = this.client.user!.id;
+    if (mode === 'preview') return previewSetup(guild, this.layout, botId, prune);
+    const r = await applySetup(guild, this.layout, botId, { prune, publicUrl: this.cfg.publicUrl });
+    await this.log(`🛠 /setup-serveur appliqué : ${r.summary}`);
+    return r;
+  }
+
+  async announce(title: string, body: string, by: string) {
+    const ch = this.channel('annonces');
+    if (!ch) throw new Error('#annonces introuvable (lance /setup-serveur)');
+    const msg = await ch.send({
+      embeds: [
+        new EmbedBuilder()
+          .setTitle(title)
+          .setDescription(body)
+          .setColor(0x4fe3d1)
+          .setFooter({ text: `Annonce · ${by}` }),
+      ],
+    });
+    if ((ch.type as ChannelType) === ChannelType.GuildAnnouncement)
+      await msg.crosspost().catch(() => undefined);
+    await this.log(`📣 annonce « ${title} » par ${by}`);
+  }
+
+  /**
+   * Rôles d'un membre recalculés sur son compte principal (API) : les rôles gérés par le bot
+   * sont ajoutés ou retirés, les autres ne sont jamais touchés. Vrai si le membre existe.
+   */
+  async syncRoles(discordId: string): Promise<boolean> {
+    const guild = this.requireGuild();
+    const member = await guild.members.fetch(discordId).catch(() => null);
+    if (!member) return false;
+    const { roles } = await this.api.roles(discordId).catch((e) => {
+      if (e instanceof GameApiError && e.status === 404) return { roles: [] as string[] };
+      throw e;
+    });
+    const wanted = new Set(
+      roles.map((k) => roleName(this.layout, k)).filter((x): x is string => !!x),
+    );
+    const managed = managedRoleNames(
+      this.layout,
+      guild.roles.cache.map((r) => r.name),
+    );
+    // Rôle de faction absent : créé à la volée.
+    for (const name of wanted) {
+      if (
+        !guild.roles.cache.some((r) => r.name === name) &&
+        name.startsWith(this.layout.factionRolePrefix)
+      ) {
+        await guild.roles.create({ name });
+        managed.add(name);
+      }
+    }
+    const add = guild.roles.cache.filter(
+      (r) => wanted.has(r.name) && !member.roles.cache.has(r.id),
+    );
+    const remove = member.roles.cache.filter((r) => managed.has(r.name) && !wanted.has(r.name));
+    if (add.size) await member.roles.add([...add.values()], 'Pixpedia : rôles du compte principal');
+    if (remove.size)
+      await member.roles.remove([...remove.values()], 'Pixpedia : rôles du compte principal');
+    return true;
+  }
+
+  async syncAllRoles(): Promise<number> {
+    const guild = this.requireGuild();
+    const members = await guild.members.fetch();
+    let n = 0;
+    for (const m of members.values()) {
+      if (m.user.bot) continue;
+      try {
+        if (await this.syncRoles(m.id)) n++;
+      } catch (e) {
+        recordError(`roles ${m.id} : ${(e as Error).message}`);
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    await this.log(`🔁 rôles recalculés pour ${n} membre(s)`);
+    return n;
+  }
+
+  private async welcome(member: GuildMember) {
+    await member
+      .send({
+        embeds: [
+          new EmbedBuilder()
+            .setTitle('Bienvenue sur le Discord Pixpedia !')
+            .setDescription(
+              'Lis #règles et réagis avec ✅ pour accéder au serveur. Lie ensuite ton compte dans le jeu (Profil → « Mes comptes liés ») pour tes rôles et les commandes du bot.\n\n🔒 Pixpedia ne te demandera jamais ton mot de passe.',
+            )
+            .setColor(0x4fe3d1),
+        ],
+        components: [
+          new ActionRowBuilder<ButtonBuilder>().addComponents(
+            new ButtonBuilder()
+              .setStyle(ButtonStyle.Link)
+              .setLabel('Lier mon compte')
+              .setURL(`${this.cfg.publicUrl.replace(/\/$/, '')}/moi/comptes-lies`),
+          ),
+        ],
+      })
+      .catch(() => undefined);
+    await this.syncRoles(member.id).catch(() => undefined);
+  }
+
+  /** ✅ sur le message des règles : rôle « Membre » (le reste du serveur devient visible). */
+  private async onReaction(
+    messageId: string,
+    emoji: string | null,
+    userId: string,
+    added: boolean,
+  ) {
+    const rules = this.layout.pinned.find((p) => p.verifyReaction);
+    if (!rules || emoji !== rules.verifyReaction || userId === this.client.user?.id) return;
+    const ch = this.channel('règles');
+    const pins = await ch?.messages.fetchPinned().catch(() => null);
+    const isRules = pins?.some(
+      (m) => m.id === messageId && m.embeds[0]?.footer?.text === `pixpedia:${rules.key}`,
+    );
+    if (!isRules) return;
+    const guild = this.requireGuild();
+    const member = await guild.members.fetch(userId).catch(() => null);
+    const role = guild.roles.cache.find(
+      (r) => r.name === this.layout.roles.find((x) => x.key === 'member')?.name,
+    );
+    if (!member || !role) return;
+    if (added) await member.roles.add(role, 'Règles acceptées');
+    else await member.roles.remove(role, 'Règles retirées');
+  }
+
+  /** Message privé (rappel de 23 h). */
+  async dm(discordId: string, content: string, link?: { label: string; path: string }) {
+    const user = await this.client.users.fetch(discordId).catch(() => null);
+    if (!user) return false;
+    const components = link
+      ? [
+          new ActionRowBuilder<ButtonBuilder>().addComponents(
+            new ButtonBuilder()
+              .setStyle(ButtonStyle.Link)
+              .setLabel(link.label)
+              .setURL(`${this.cfg.publicUrl.replace(/\/$/, '')}${link.path}`),
+          ),
+        ]
+      : [];
+    return user
+      .send({ content, components })
+      .then(() => true)
+      .catch(() => false);
+  }
+}

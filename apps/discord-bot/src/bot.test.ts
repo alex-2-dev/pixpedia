@@ -1,0 +1,317 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GameApiError, type Accounts, type GameApi } from './api';
+import { rateLimited } from './bot';
+import {
+  autocomplete,
+  errorReply,
+  handleButton,
+  handlers,
+  type BotReply,
+  type Ctx,
+} from './commands';
+import { DropFeedLimiter, handleEvent, type EventTarget } from './events';
+import { createHttpServer } from './http';
+import { signPayload } from './signature';
+
+const accounts: Accounts = {
+  discordId: '42',
+  username: 'alice_dc',
+  dmSeasonReminder: false,
+  primaryChangesLeft: 1,
+  primaryUserId: 1,
+  activeUserId: 2,
+  accounts: [
+    { userId: 1, username: 'Alice', isPrimary: true, banned: false },
+    { userId: 2, username: 'Alicia', isPrimary: false, banned: false },
+  ],
+};
+
+/** API du jeu simulée : `linked` = le Discord 42 est lié. */
+function fakeApi(over: Partial<GameApi> = {}): GameApi {
+  const notLinked = () => Promise.reject(new GameApiError(404, 'discord_not_linked'));
+  return {
+    accounts: (id) => (id === '42' ? Promise.resolve(accounts) : notLinked()),
+    setActive: async (_id, userId) => ({ ...accounts, activeUserId: userId }),
+    setPrimary: async (_id, userId) => ({
+      ...accounts,
+      accounts: accounts.accounts.map((a) => ({ ...a, isPrimary: a.userId === userId })),
+    }),
+    profile: async (userId) => ({
+      username: userId === 1 ? 'Alice' : 'Alicia',
+      public: userId === 1,
+    }),
+    cardSearch: async () => ({
+      cards: [
+        {
+          cardId: 7,
+          name: 'Zelda',
+          rarity: 'hof',
+          year: 1986,
+          platform: 'NES',
+          owned: [{ copyId: 99, finish: 'holo', quantity: 2, season: false }],
+        },
+      ],
+    }),
+    packs: async () => ({
+      username: 'Alicia',
+      classic: { available: 3, max: 10, nextAt: '2026-10-20T09:00:00Z' },
+      season: null,
+    }),
+    season: async () => ({
+      code: 'S1',
+      name: 'PRESS START',
+      set: { owned: 12, total: 328, completedAt: null },
+      pass: { tier: 4, tiers: 40 },
+      rank: null,
+      participants: 50,
+    }),
+    leaderboard: async () => ({ season: 'S1', top: [{ rank: 1, username: 'Bob' }], me: null }),
+    openPredictions: async () => ({ matches: [] }),
+    roles: async () => ({ userId: 1, roles: ['verified'] }),
+    discordOfUser: async () => ({ discordId: '42', isPrimary: true }),
+    reminders: async () => ({ reminders: [] }),
+    cardPng: async () => Buffer.from('png'),
+    profilePng: async () => Buffer.from('png'),
+    ...over,
+  };
+}
+const ctx = (api = fakeApi()): Ctx => ({ api, publicUrl: 'https://jeu.test/pixpedia' });
+const input = (discordId = '42', options: Record<string, string> = {}) => ({
+  discordId,
+  username: 'alice',
+  options,
+});
+
+describe('commandes du bot', () => {
+  it('/lier et /delier renvoient vers le jeu, en privé', async () => {
+    const r = await handlers.lier!(ctx(), input());
+    expect(r).toMatchObject({
+      ephemeral: true,
+      buttons: [{ url: 'https://jeu.test/pixpedia/moi/comptes-lies' }],
+    });
+    expect((await handlers.delier!(ctx(), input())).ephemeral).toBe(true);
+  });
+
+  it('compte non lié : message et lien, pour chaque commande personnelle', async () => {
+    for (const name of ['comptes', 'switch', 'principal', 'packs', 'saison', 'profil']) {
+      const r = await handlers[name]!(ctx(), input('7'));
+      expect(r.content, name).toContain('n’est lié à aucun compte');
+      expect(r.ephemeral).toBe(true);
+    }
+  });
+
+  it('/comptes, /switch, /principal (avec confirmation)', async () => {
+    const list = await handlers.comptes!(ctx(), input());
+    expect(list.embed?.description).toContain('★ **Alice**');
+    expect(list.embed?.description).toContain('**Alicia** — actif pour le bot');
+    expect((await handlers.switch!(ctx(), input('42', { compte: '1' }))).content).toContain(
+      '**Alice**',
+    );
+    const ask = await handlers.principal!(ctx(), input('42', { compte: '2' }));
+    expect(ask.buttons).toEqual([
+      { label: 'Confirmer', customId: 'principal:2' },
+      { label: 'Annuler', customId: 'cancel', danger: true },
+    ]);
+    expect((await handleButton(ctx(), '42', 'principal:2')).content).toContain('**Alicia** ★');
+  });
+
+  it('/profil : image, public seulement si le profil l’est', async () => {
+    const mine = await handlers.profil!(ctx(), input());
+    expect(mine.file?.name).toBe('profil.png');
+    expect(mine.ephemeral).toBe(true); // Alicia (compte actif) a un profil privé
+    const other = await handlers.profil!(ctx(), {
+      ...input('9'),
+      target: { discordId: '42', username: 'alice' },
+    });
+    expect(other).toMatchObject({ ephemeral: false, embed: { title: 'Alice' } });
+  });
+
+  it('/carte : image de l’exemplaire et éditions du compte actif', async () => {
+    const r = await handlers.carte!(ctx(), input('42', { nom: 'zelda' }));
+    expect(r.embed?.fields?.[0]).toEqual({ name: 'Éditions de Alicia', value: 'Holo ×2' });
+    expect(r.file?.name).toBe('carte.png');
+  });
+
+  it('/packs, /saison, /classement, /prono', async () => {
+    expect((await handlers.packs!(ctx(), input())).embed?.fields?.[0]?.value).toContain('3/10');
+    expect((await handlers.saison!(ctx(), input())).embed?.title).toBe('S1 · PRESS START');
+    const top = await handlers.classement!(ctx(), input());
+    expect(top).toMatchObject({ ephemeral: false });
+    expect(top.embed?.description).toContain('**1.** Bob');
+    expect((await handlers.prono!(ctx(), input())).content).toContain('Aucun match');
+  });
+
+  it('API hors ligne : message lisible', async () => {
+    const down = fakeApi({ accounts: () => Promise.reject(new GameApiError(503, 'api_offline')) });
+    const err = await handlers.comptes!(ctx(down), input()).catch((e) => errorReply(ctx(down), e));
+    expect(err?.content).toContain('Le jeu ne répond pas');
+  });
+
+  it('autocomplétion des comptes et des cartes', async () => {
+    expect(await autocomplete(ctx(), '42', 'switch', 'ali')).toEqual([
+      { name: '★ Alice', value: '1' },
+      { name: 'Alicia', value: '2' },
+    ]);
+    expect(await autocomplete(ctx(), '42', 'carte', 'ze')).toEqual([
+      { name: 'Zelda (Hall of Fame)', value: '7' },
+    ]);
+  });
+
+  it('limite par utilisateur', () => {
+    for (let i = 0; i < 6; i++) expect(rateLimited('u1', 1000 + i)).toBe(false);
+    expect(rateLimited('u1', 1010)).toBe(true);
+    expect(rateLimited('u1', 30_000)).toBe(false);
+  });
+});
+
+function target(api = fakeApi()) {
+  const posts: { channel: string; reply: BotReply }[] = [];
+  const t: EventTarget & { posts: typeof posts } = {
+    api,
+    publicUrl: 'https://jeu.test/pixpedia',
+    posts,
+    post: async (channel, reply) => void posts.push({ channel, reply }),
+    syncRoles: vi.fn(async () => true),
+    announce: vi.fn(async () => undefined),
+    log: vi.fn(async () => undefined),
+  };
+  return t;
+}
+
+describe('automatismes', () => {
+  it('Hall of Fame : #drops et #hall-of-fame, avec l’image ; fil limité par minute', async () => {
+    const t = target();
+    const feed = new DropFeedLimiter(1);
+    const e = {
+      id: 1,
+      event: 'card_drop_hof',
+      createdAt: '',
+      data: { userId: 1, cardId: 7, copyId: 99 },
+    };
+    expect(await handleEvent(t, e, feed)).toBe('annoncé');
+    expect(t.posts.map((p) => p.channel)).toEqual(['drops', 'hall-of-fame']);
+    expect(t.posts[0]!.reply.content).toContain('<@42> (Alice)');
+    expect(t.posts[0]!.reply.file?.name).toBe('hall-of-fame.png');
+    expect(await handleEvent(t, e, feed)).toBe('limite du fil des drops');
+  });
+  it('profil privé : annonce sans nom', async () => {
+    const t = target();
+    await handleEvent(
+      t,
+      { id: 1, event: 'card_drop_hof', createdAt: '', data: { userId: 2, cardId: 7 } },
+      new DropFeedLimiter(5),
+    );
+    expect(t.posts[0]!.reply.content).toContain('Un joueur');
+  });
+  it('saison, match, rôles, sanction, annonce', async () => {
+    const t = target();
+    const feed = new DropFeedLimiter(5);
+    await handleEvent(
+      t,
+      { id: 2, event: 'season_started', createdAt: '', data: { code: 'S1', name: 'PRESS START' } },
+      feed,
+    );
+    await handleEvent(
+      t,
+      {
+        id: 3,
+        event: 'match_soon',
+        createdAt: '',
+        data: {
+          event: 'WORLDS',
+          eventName: 'Worlds',
+          phase: 'Finale',
+          teamA: 'A',
+          teamB: 'B',
+          startsAt: '2026-10-20T10:00:00Z',
+        },
+      },
+      feed,
+    );
+    expect(t.posts.map((p) => p.channel)).toEqual(['saison', 'événements']);
+    await handleEvent(
+      t,
+      { id: 4, event: 'rank_changed', createdAt: '', data: { userId: 1 } },
+      feed,
+    );
+    await handleEvent(
+      t,
+      {
+        id: 5,
+        event: 'sanction_applied',
+        createdAt: '',
+        data: { userIds: [1], discordId: '42', lifted: false },
+      },
+      feed,
+    );
+    expect(t.syncRoles).toHaveBeenCalledTimes(2);
+    expect(t.log).toHaveBeenCalledWith(expect.stringContaining('sanction appliquée'));
+    await handleEvent(
+      t,
+      { id: 6, event: 'announcement', createdAt: '', data: { title: 'T', body: 'B', by: 'Admin' } },
+      feed,
+    );
+    expect(t.announce).toHaveBeenCalledWith('T', 'B', 'Admin');
+  });
+});
+
+describe('serveur HTTP du bot', () => {
+  it('webhooks signés seulement ; contrôle avec le jeton', async () => {
+    const t = target();
+    const control = {
+      latencyMs: () => 40,
+      guildName: () => 'Pixpedia',
+      setup: vi.fn(async () => ({ changes: [], summary: '0 à créer' })),
+      syncRoles: vi.fn(async () => true),
+      syncAllRoles: vi.fn(async () => 12),
+    };
+    const server = createHttpServer({ webhookSecret: 'secret', controlToken: 'jeton' }, t, control);
+    await new Promise<void>((r) => server.listen(0, r));
+    const port = (server.address() as { port: number }).port;
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const body = JSON.stringify({
+        id: 1,
+        event: 'season_started',
+        createdAt: '',
+        data: { code: 'S1', name: 'X' },
+      });
+      const now = Math.floor(Date.now() / 1000);
+      const bad = await fetch(`${base}/webhooks`, {
+        method: 'POST',
+        body,
+        headers: { 'x-pixpedia-signature': 'sha256=faux', 'x-pixpedia-timestamp': String(now) },
+      });
+      expect(bad.status).toBe(401);
+      const good = await fetch(`${base}/webhooks`, {
+        method: 'POST',
+        body,
+        headers: {
+          'x-pixpedia-signature': signPayload('secret', now, body),
+          'x-pixpedia-timestamp': String(now),
+        },
+      });
+      expect(await good.json()).toEqual({ ok: true, result: 'annoncé' });
+      expect((await fetch(`${base}/control/health`)).status).toBe(401);
+      const auth = { authorization: 'Bearer jeton' };
+      expect(await (await fetch(`${base}/control/health`, { headers: auth })).json()).toMatchObject(
+        { online: true, latencyMs: 40, guild: 'Pixpedia' },
+      );
+      const setup = await fetch(`${base}/control/setup`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ mode: 'preview' }),
+      });
+      expect(await setup.json()).toEqual({ changes: [], summary: '0 à créer' });
+      expect(control.setup).toHaveBeenCalledWith('preview', false);
+      const sync = await fetch(`${base}/control/roles-sync`, {
+        method: 'POST',
+        headers: auth,
+        body: '{}',
+      });
+      expect(await sync.json()).toEqual({ synced: 12 });
+    } finally {
+      server.close();
+    }
+  });
+});

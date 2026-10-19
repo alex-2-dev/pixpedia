@@ -2,6 +2,16 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-19 — Bot Discord (partie C)
+
+- **Dashboard admin mis en pause** (demande d'Alexis) pour faire le bot d'abord. Fait côté dashboard : sécurité (TOTP, rôles, journal), app `apps/admin`, onglets migrés et `/admin` retiré du jeu, Joueurs, Discord, Catalogue, Économie, Duel, API Bêta/Statistiques/Configuration/Journal. Reste : pages Bêta, Statistiques, Configuration et Journal, puis la mise en ligne (migrations 0055 à 0058).
+- Bot dans `apps/discord-bot` (discord.js 14, TypeScript, tsx), même image que l'API, service `discord-bot` sous le profil Docker `bot` (il ne démarre pas tant que `DISCORD_BOT_TOKEN` manque).
+- **/setup-serveur idempotent** : tout est repéré par le nom (pas d'ID stocké) ; messages épinglés repérés par leur pied `pixpedia:<clé>`. Annonces et forums demandent un serveur « Communauté » : sinon salons texte. Rôles « Membre » après ✅ sur les règles (le reste du serveur devient visible).
+- Réponses personnelles en privé (éphémères) ; publiques : /classement, /profil si le profil est public, annonces. Le bot ne lie jamais un compte lui-même : /lier et /delier renvoient vers « Mes comptes liés ».
+- Fil des drops limité (`DROP_FEED_PER_MINUTE`, 6 par défaut) ; profil privé = annonce sans nom.
+- Rappels de 23 h et recalcul des rôles à 4 h 30 (heure de Paris) par le bot ; liste des rappels via `/internal/discord/reminders` (option activée, packs de saison restants du compte principal).
+- Limite : 6 commandes par 20 s et par personne ; chaque commande notée dans #logs-bot.
+
 ## 2026-10-19 — Comptes liés, Discord et Twitch, API du bot (partie A, `FEATURE_LINKED_ACCOUNTS`)
 
 - **Groupe = un compte Discord** : jusqu'à 5 comptes Pixpedia (`discord_links`, réglage `linkedAccounts.maxAccounts`). Pour grouper un 2e compte, on s'y connecte et on refait « Lier mon Discord ». Le premier compte du groupe est le **principal** ; s'il est délié, le plus ancien restant le devient. Changement de principal **une fois par saison** (`primaryChangesPerSeason`), libre hors saison, forcé par un admin avec une raison.

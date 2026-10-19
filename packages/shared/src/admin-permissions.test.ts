@@ -39,6 +39,7 @@ describe('droits du dashboard admin', () => {
     expect(needsReauth('POST', '/admin/links/sanction')).toBe(true);
     expect(needsReauth('POST', '/admin/seasons/:code/status')).toBe(true);
     expect(needsReauth('GET', '/admin/events/:code/export')).toBe(true);
+    expect(needsReauth('GET', '/admin/log/export.csv')).toBe(true);
     expect(needsReauth('GET', '/admin/reports')).toBe(false);
   });
 });

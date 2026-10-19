@@ -1,0 +1,292 @@
+{
+  "$comment": "Structure du serveur Discord Pixpedia (§25.3.2, §25.3.3). Lue par /setup-serveur : crée ce qui manque, met à jour ce qui existe (repéré par le nom), ne supprime rien sans --prune.",
+  "roles": [
+    {
+      "key": "staff",
+      "name": "Staff",
+      "color": "#4FE3D1",
+      "hoist": true,
+      "permissions": ["Administrator"]
+    },
+    {
+      "key": "moderator",
+      "name": "Modérateur",
+      "color": "#3D8BFF",
+      "hoist": true,
+      "permissions": ["ManageMessages", "ModerateMembers", "KickMembers", "ManageThreads"]
+    },
+    {
+      "key": "bot",
+      "name": "Bot",
+      "color": "#A79DB3",
+      "hoist": false
+    },
+    {
+      "key": "member",
+      "name": "Membre",
+      "color": null,
+      "hoist": false
+    },
+    {
+      "key": "verified",
+      "name": "Joueur vérifié",
+      "color": "#3FB27F",
+      "hoist": false,
+      "managed": true
+    },
+    {
+      "key": "tester_s0",
+      "name": "Testeur S0",
+      "color": "#39FF6A",
+      "hoist": true,
+      "managed": true
+    },
+    {
+      "key": "pioneer_s1",
+      "name": "Pionnier S1",
+      "color": "#FFB000",
+      "hoist": false,
+      "managed": true
+    },
+    {
+      "key": "duel_bronze",
+      "name": "Duel · Bronze",
+      "color": "#CD7F32",
+      "managed": true
+    },
+    {
+      "key": "duel_silver",
+      "name": "Duel · Argent",
+      "color": "#C0C0C0",
+      "managed": true
+    },
+    {
+      "key": "duel_gold",
+      "name": "Duel · Or",
+      "color": "#FFD23F",
+      "managed": true
+    },
+    {
+      "key": "duel_platinum",
+      "name": "Duel · Platine",
+      "color": "#9EF0EC",
+      "managed": true
+    },
+    {
+      "key": "duel_diamond",
+      "name": "Duel · Diamant",
+      "color": "#B8D4FF",
+      "managed": true
+    },
+    {
+      "key": "duel_legend",
+      "name": "Duel · Légende",
+      "color": "#FF8A3D",
+      "hoist": true,
+      "managed": true
+    },
+    {
+      "key": "top100",
+      "name": "Top 100",
+      "color": "#A05CFF",
+      "hoist": true,
+      "managed": true
+    },
+    {
+      "key": "hof_1",
+      "name": "Collectionneur HoF",
+      "color": "#E2A36A",
+      "managed": true
+    },
+    {
+      "key": "hof_10",
+      "name": "Collectionneur HoF ×10",
+      "color": "#FFD76A",
+      "managed": true
+    },
+    {
+      "key": "hof_50",
+      "name": "Collectionneur HoF ×50",
+      "color": "#FF6BD5",
+      "hoist": true,
+      "managed": true
+    },
+    {
+      "key": "clan_leader",
+      "name": "Chef de clan",
+      "color": "#4FE3D1",
+      "managed": true
+    }
+  ],
+  "factionRolePrefix": "Faction · ",
+  "categories": [
+    {
+      "name": "📌 Bienvenue",
+      "visibility": "everyone",
+      "channels": [
+        {
+          "name": "règles",
+          "readOnly": true
+        },
+        {
+          "name": "lier-mon-compte",
+          "readOnly": true
+        },
+        {
+          "name": "annonces",
+          "readOnly": true,
+          "type": "announcement"
+        },
+        {
+          "name": "saison",
+          "readOnly": true
+        },
+        {
+          "name": "événements",
+          "readOnly": true
+        }
+      ]
+    },
+    {
+      "name": "🎴 Le jeu",
+      "visibility": "members",
+      "channels": [
+        {
+          "name": "drops",
+          "readOnly": true
+        },
+        {
+          "name": "hall-of-fame",
+          "readOnly": true
+        },
+        {
+          "name": "mes-tirages"
+        },
+        {
+          "name": "collection-et-sets"
+        },
+        {
+          "name": "échanges",
+          "slowmode": 60
+        },
+        {
+          "name": "duels"
+        },
+        {
+          "name": "pronostics"
+        }
+      ]
+    },
+    {
+      "name": "💬 Communauté",
+      "visibility": "members",
+      "channels": [
+        {
+          "name": "général",
+          "slowmode": 10
+        },
+        {
+          "name": "jeux-vidéo"
+        },
+        {
+          "name": "clans-recrutement"
+        },
+        {
+          "name": "fan-art",
+          "linksAllowed": true
+        },
+        {
+          "name": "Salon vocal",
+          "type": "voice"
+        },
+        {
+          "name": "Salon vocal 2",
+          "type": "voice"
+        }
+      ]
+    },
+    {
+      "name": "🛠 Support",
+      "visibility": "members",
+      "channels": [
+        {
+          "name": "bugs",
+          "type": "forum",
+          "tags": ["iPhone", "Android", "PC", "packs", "duel", "saison", "autre"]
+        },
+        {
+          "name": "suggestions",
+          "type": "forum",
+          "tags": ["idée", "équilibrage", "interface"],
+          "reactions": true
+        },
+        {
+          "name": "aide"
+        }
+      ]
+    },
+    {
+      "name": "🧪 Bêta",
+      "visibility": "role:tester_s0",
+      "channels": [
+        {
+          "name": "bêta-annonces",
+          "readOnly": true
+        },
+        {
+          "name": "bêta-retours"
+        },
+        {
+          "name": "bêta-bugs"
+        }
+      ]
+    },
+    {
+      "name": "🔒 Staff",
+      "visibility": "role:staff",
+      "channels": [
+        {
+          "name": "modération"
+        },
+        {
+          "name": "logs-bot",
+          "readOnly": true
+        },
+        {
+          "name": "alertes",
+          "readOnly": true
+        }
+      ]
+    }
+  ],
+  "pinned": [
+    {
+      "channel": ["règles"],
+      "key": "rules",
+      "title": "Règles du serveur",
+      "body": "1. Respect de tous : pas d'insulte, de harcèlement ni de contenu choquant.\n2. Pas de pub ni de lien hors des salons prévus.\n3. Échanges : seulement dans le jeu. Personne ne te demandera jamais ton mot de passe.\n4. Pas de vente de comptes ni de cartes contre de l'argent.\n5. Les décisions du staff s'appliquent au serveur et au jeu.\n\nRéagis avec ✅ pour accéder au reste du serveur.",
+      "verifyReaction": "✅"
+    },
+    {
+      "channel": ["lier-mon-compte"],
+      "key": "link",
+      "title": "Lier mon compte Pixpedia",
+      "body": "Dans le jeu : Profil → « Mes comptes liés » → « Lier mon Discord ». Jusqu'à 5 comptes Pixpedia par Discord. Ensuite, /comptes et /switch ici.",
+      "button": {
+        "label": "Ouvrir « Mes comptes liés »",
+        "path": "/moi/comptes-lies"
+      }
+    },
+    {
+      "channel": ["règles", "échanges", "aide", "lier-mon-compte"],
+      "key": "password",
+      "title": "Sécurité",
+      "body": "🔒 Pixpedia ne te demandera jamais ton mot de passe, ni ici ni en message privé."
+    }
+  ],
+  "linkChannels": ["fan-art", "mes-tirages", "collection-et-sets", "échanges"],
+  "automod": {
+    "blockedWords": ["connard", "salope", "enculé", "nigger", "faggot", "retard", "fdp", "ntm"],
+    "mentionLimit": 5
+  }
+}

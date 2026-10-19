@@ -1,0 +1,14 @@
+{
+  "name": "@pixpedia/discord-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "setup": "tsx --env-file-if-exists=../../.env src/setup-cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "discord.js": "14.22.1"
+  }
+}

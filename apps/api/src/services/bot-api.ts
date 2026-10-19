@@ -345,3 +345,51 @@ export async function renderCardData(db: Db, copyId: number) {
     },
   };
 }
+
+/** Discord d'un compte (webhooks qui ne portent que l'identifiant du joueur). */
+export async function botDiscordOfUser(db: Db, userId: number) {
+  const { rows } = await db.execute<{ discord_id: string; is_primary: boolean }>(
+    sql`select discord_id, is_primary from discord_links where user_id = ${userId}`,
+  );
+  return {
+    userId,
+    discordId: rows[0]?.discord_id ?? null,
+    isPrimary: rows[0]?.is_primary ?? false,
+  };
+}
+
+/**
+ * Rappels de 23 h (§25.3.4) : Discord ayant activé l'option, dont le compte principal a encore
+ * des packs de saison du jour à ouvrir.
+ */
+export async function botReminders(db: Db, settings: Settings, now: Date) {
+  const ctx = await seasonContext(db, settings, now);
+  if (!ctx?.playing) return { reminders: [] };
+  const { rows } = await db.execute<{
+    discord_id: string;
+    user_id: number;
+    username: string;
+    opened: number | null;
+  }>(sql`
+    select a.discord_id, l.user_id, u.username, d.opened
+    from discord_accounts a
+    join discord_links l on l.discord_id = a.discord_id and l.is_primary
+    join users u on u.id = l.user_id and u.banned_at is null
+    left join season_packs_daily d on d.user_id = l.user_id and d.season_id = ${ctx.season.id}
+      and d.day = ${parisDayKey(now)}
+    where a.dm_season_reminder
+  `);
+  const out = [];
+  for (const r of rows) {
+    const stock = seasonDailyStock(ctx.eco['seasonPack.hours'], ctx.season, r.opened ?? 0, now);
+    if (stock.available > 0) {
+      out.push({
+        discordId: r.discord_id,
+        username: r.username,
+        available: stock.available,
+        expiresAt: stock.expiresAt,
+      });
+    }
+  }
+  return { reminders: out };
+}

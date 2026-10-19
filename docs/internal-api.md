@@ -36,6 +36,8 @@ Le bot **ne touche jamais la base de données** et **ne fait aucune action de je
 | `GET /season/:userId` | `/saison` | `{ code, name, playing, playEndsAt, set: { owned, total, completedAt }, pass: { tier, tiers, xp }, rank, participants }`, sinon 404 `no_season` |
 | `GET /leaderboard?userId=` | `/classement` | `{ season, top: [{ rank, username, completedAt }] (10), me, participants }` |
 | `GET /predictions/open` | `/prono` | `{ matches: [{ matchId, event, eventName, phase, teamA, teamB, startsAt, path }] }`. Le lien est `PUBLIC_URL + path` |
+| `GET /by-user/:userId` | webhooks | `{ userId, discordId, isPrimary }` : Discord d'un joueur |
+| `GET /reminders` | rappel de 23 h | `{ reminders: [{ discordId, username, available, expiresAt }] }` : option activée, packs de saison restants du principal |
 | `GET /roles/:discordId` | rôles | `{ discordId, userId (principal), roles: [...] }` (voir ci-dessous) |
 | `GET /render/card/:copyId.png` | `/carte`, annonces | Image PNG du vrai composant carte |
 | `GET /render/profile/:userId.png` | `/profil` | Image PNG du profil |

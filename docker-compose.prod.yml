@@ -60,6 +60,19 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  # Bot Discord (partie C) : docker compose -f docker-compose.prod.yml --profile bot up -d
+  # (DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, DISCORD_BOT_ADMIN_IDS dans .env.prod). Jamais d'accès à
+  # la base : il passe par l'API interne. Webhooks et contrôle sur le réseau interne (port 3200).
+  discord-bot:
+    <<: *node
+    profiles: [bot]
+    command: ['node_modules/.bin/tsx', 'apps/discord-bot/src/main.ts']
+    environment:
+      PIXPEDIA_API_URL: http://api:3014
+      PUBLIC_URL: https://alex2-server.fr/pixpedia
+      BOT_PORT: '3200'
+    depends_on: [api]
+
   # Images des cartes et profils pour le bot Discord (appelé par l'API seulement).
   renderer:
     image: pixpedia-renderer:latest

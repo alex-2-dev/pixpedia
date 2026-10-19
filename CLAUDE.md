@@ -158,6 +158,13 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   (packages/db `bot-webhooks.ts`) dans la transaction de l'action, envoyés signés par le job `bot-webhooks`. Images :
   service `renderer` (Chromium) qui photographie `/rendu/carte/:id` et `/rendu/profil/:id`
   (`docker compose --profile render up -d renderer` en dev).
+- **Bot Discord** (partie C, `apps/discord-bot`, discord.js 14) : **jamais d'accès à la base ni d'action de jeu**, tout
+  passe par l'API interne (`api.ts`). Structure du serveur dans `server-layout.json` ; `/setup-serveur` = plan pur
+  (`setup-plan.ts`, testé : zéro changement la 2e fois) + application (`setup-apply.ts`), aussi en
+  `pnpm discord:setup [--dry-run] [--prune]`. Commandes en données (`commands.ts`, réponses `BotReply`, testables sans
+  Discord), automatismes sur les webhooks signés (`events.ts`), serveur HTTP `/webhooks` + `/control/*` (`http.ts`).
+  Rôles calculés par l'API (shared `discord-roles.ts`), seuls les rôles `managed` du fichier sont touchés. En prod :
+  service `discord-bot` du profil `bot`.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 
