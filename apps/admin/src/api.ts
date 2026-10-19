@@ -1,0 +1,94 @@
+import { ApiError, errorMessage as gameMessage } from '@web/api';
+
+export { ApiError };
+
+/** Préfixe de l'API : /admin/ → /api, /pixpedia/admin/ → /pixpedia/api. */
+export const API_BASE = `${import.meta.env.BASE_URL.replace(/admin\/$/, '')}api`;
+
+const MESSAGES: Record<string, string> = {
+  admin_unauthenticated: 'Session expirée : reconnecte-toi.',
+  admin_ip_forbidden: 'Adresse non autorisée pour le dashboard.',
+  forbidden: 'Ton rôle ne permet pas cette action.',
+  reauth_required: 'Action sensible : saisis un nouveau code.',
+  totp_invalid: 'Code incorrect ou déjà utilisé.',
+  totp_already_enrolled: 'La double authentification est déjà active.',
+  invalid_credentials: 'Email ou mot de passe incorrect, ou compte sans accès au dashboard.',
+  rate_limited: 'Trop de tentatives : attends une minute.',
+};
+
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError && MESSAGES[err.code]) return MESSAGES[err.code]!;
+  return gameMessage(err);
+}
+
+/**
+ * Demande de code pour une action sensible : posé par le composant `ReauthProvider`. Renvoie
+ * vrai quand un nouveau code a été accepté (la requête est alors rejouée).
+ */
+let askReauth: (() => Promise<boolean>) | null = null;
+export const setReauthHandler = (fn: (() => Promise<boolean>) | null) => {
+  askReauth = fn;
+};
+let onUnauthenticated: (() => void) | null = null;
+export const setUnauthenticatedHandler = (fn: (() => void) | null) => {
+  onUnauthenticated = fn;
+};
+
+async function raw(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal },
+): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}${path}`, {
+      signal: init.signal,
+      method: init.method ?? 'GET',
+      credentials: 'same-origin',
+      headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new ApiError(0, 'network');
+  }
+}
+
+/** Appelle l'API admin. Une action sensible sans code récent redemande le code, puis rejoue. */
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  let res = await raw(path, init);
+  if (res.status === 403) {
+    const json = await res
+      .clone()
+      .json()
+      .catch(() => ({}));
+    if (json.error === 'reauth_required' && askReauth && (await askReauth())) {
+      res = await raw(path, init);
+    }
+  }
+  if (res.status === 204) return undefined as T;
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && json.error === 'admin_unauthenticated') onUnauthenticated?.();
+    throw new ApiError(
+      res.status,
+      res.status === 429 ? 'rate_limited' : (json.error ?? 'unknown'),
+      json,
+    );
+  }
+  return json as T;
+}
+
+/** Téléchargement d'un export CSV (même ré-authentification que les autres actions sensibles). */
+export async function download(path: string, filename: string) {
+  let res = await raw(path, {});
+  if (res.status === 403 && askReauth && (await askReauth())) res = await raw(path, {});
+  if (!res.ok) throw new ApiError(res.status, 'export_failed');
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}

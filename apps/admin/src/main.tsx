@@ -1,0 +1,63 @@
+import { StrictMode, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import type { Permission } from '@pixpedia/shared';
+import '@web/styles.css';
+import './admin.css';
+import { DialogsProvider } from './components/Dialogs';
+import { NAV, Shell } from './components/Shell';
+import { Home } from './pages/Home';
+import { Login } from './pages/Login';
+import { SessionProvider, useSession } from './session';
+
+/** Page pas encore migrée (étapes suivantes de la partie B). */
+function Soon({ label }: { label: string }) {
+  return (
+    <section>
+      <h1>{label}</h1>
+      <p className="muted">Arrive à l’étape suivante.</p>
+    </section>
+  );
+}
+
+/** Page réservée à une permission ; sinon un message (l'API refuse de toute façon). */
+function Guard({ permission, children }: { permission: Permission; children: ReactNode }) {
+  const { can } = useSession();
+  return can(permission) ? children : <p className="error">Ton rôle n’a pas accès à cette page.</p>;
+}
+
+function App() {
+  const { me } = useSession();
+  if (me === undefined) return <p className="muted center">Chargement…</p>;
+  if (!me || !me.verified) return <Login />;
+  const pages: Record<string, ReactNode> = { '/': <Home /> };
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        {NAV.map((n) => (
+          <Route
+            key={n.to}
+            path={n.to === '/' ? undefined : n.to.slice(1)}
+            index={n.to === '/'}
+            element={
+              <Guard permission={n.permission}>{pages[n.to] ?? <Soon label={n.label} />}</Guard>
+            }
+          />
+        ))}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+createRoot(document.getElementById('root') as HTMLElement).render(
+  <StrictMode>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+      <SessionProvider>
+        <DialogsProvider>
+          <App />
+        </DialogsProvider>
+      </SessionProvider>
+    </BrowserRouter>
+  </StrictMode>,
+);

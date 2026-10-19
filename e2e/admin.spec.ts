@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import { createDb } from '../packages/db/src/index';
+import { totpCode, totpStep } from '../apps/api/src/auth/totp';
+
+/**
+ * Dashboard admin (partie B, http://localhost:5187/admin/ en dev) : connexion avec la double
+ * authentification (enrôlement, codes de secours), recherche globale Ctrl+K. Captures desktop,
+ * tablette et mobile. Comptes supprimés à la fin.
+ */
+process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
+const { pool } = createDb(process.env.DATABASE_URL);
+const ADMIN = process.env.E2E_ADMIN_URL ?? 'http://localhost:5187/admin/';
+const created: number[] = [];
+test.afterAll(async () => {
+  if (created.length) await pool.query(`delete from users where id = any($1::int[])`, [created]);
+  await pool.end();
+});
+
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'tablette', width: 1024, height: 768 },
+  { name: 'mobile', width: 390, height: 844 },
+] as const;
+
+async function staffAccount(page: Page, role: string) {
+  const id = randomUUID().slice(0, 8);
+  const username = `staff_${id}`;
+  const email = `${username}@example.fr`;
+  const res = await page.request.post('http://localhost:5186/api/auth/register', {
+    headers: {
+      'cf-connecting-ip': `10.${Math.floor(Math.random() * 250)}.81.${Math.floor(Math.random() * 250)}`,
+    },
+    data: {
+      username,
+      email,
+      password: 'motdepasse-solide-42',
+      countryCode: 'FR',
+      ageConfirmed: true,
+      termsAccepted: true,
+    },
+  });
+  expect(res.ok()).toBe(true);
+  const userId = (await res.json()).user.id as number;
+  created.push(userId);
+  await pool.query(`update users set role = $2 where id = $1`, [userId, role]);
+  return { userId, username, email };
+}
+
+/** Connexion complète : mot de passe, enrôlement TOTP, codes de secours. */
+async function login(page: Page, email: string) {
+  await page.goto(ADMIN);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Mot de passe').fill('motdepasse-solide-42');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Activer la double authentification' }).click();
+  const secret = (await page.getByTestId('totp-secret').textContent())!.trim();
+  await page.getByTestId('totp-code').fill(totpCode(secret, totpStep(new Date())));
+  await page.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(page.getByTestId('admin-recovery').locator('li')).toHaveCount(10);
+  return secret;
+}
+
+test('connexion avec double authentification, recherche globale', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[0] });
+  const page = await ctx.newPage();
+  const staff = await staffAccount(page, 'admin');
+  // Mot de passe seul : rien d'accessible.
+  await page.goto(ADMIN);
+  await page.getByLabel('Email').fill(staff.email);
+  await page.getByLabel('Mot de passe').fill('motdepasse-solide-42');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Activer la double authentification' }),
+  ).toBeVisible();
+  const blocked = await page.request.get(`${ADMIN.replace(/admin\/$/, '')}api/admin/home`);
+  expect(blocked.status()).toBe(401);
+  await page.screenshot({ path: 'captures/admin-login-desktop.png' });
+
+  await page.getByRole('button', { name: 'Activer la double authentification' }).click();
+  await expect(page.getByTestId('admin-enroll').locator('img.qr')).toBeVisible();
+  await page.screenshot({ path: 'captures/admin-enroll-desktop.png' });
+  const secret = (await page.getByTestId('totp-secret').textContent())!.trim();
+  await page.getByTestId('totp-code').fill(totpCode(secret, totpStep(new Date())));
+  await page.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(page.getByTestId('admin-recovery').locator('li')).toHaveCount(10);
+  await page.getByRole('button', { name: 'C’est noté, entrer' }).click();
+  await expect(page.getByTestId('admin-home')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/admin-home-desktop.png', fullPage: true });
+
+  // Recherche globale : Ctrl+K, le joueur, Entrée.
+  await page.keyboard.press('Control+k');
+  await page.getByTestId('search-input').fill(staff.username);
+  const hit = page.getByRole('option').first();
+  await expect(hit).toContainText(staff.username);
+  await page.screenshot({ path: 'captures/admin-search-desktop.png' });
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/admin/joueurs/${staff.userId}$`));
+  await ctx.close();
+});
+
+for (const vp of VIEWPORTS.slice(1)) {
+  test(`accueil du dashboard (${vp.name})`, async ({ browser }) => {
+    test.setTimeout(90_000);
+    const ctx = await browser.newContext({ viewport: vp });
+    const page = await ctx.newPage();
+    const staff = await staffAccount(page, 'moderator');
+    await login(page, staff.email);
+    await page.getByRole('button', { name: 'C’est noté, entrer' }).click();
+    await expect(page.getByTestId('admin-home')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `captures/admin-home-${vp.name}.png`, fullPage: true });
+    // Modérateur : pas d'économie dans le menu.
+    if (vp.name === 'mobile') await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.getByRole('link', { name: 'Économie' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Modération' })).toBeVisible();
+    await page.screenshot({ path: `captures/admin-menu-${vp.name}.png` });
+    await ctx.close();
+  });
+}
