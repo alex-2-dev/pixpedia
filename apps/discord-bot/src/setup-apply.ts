@@ -345,9 +345,15 @@ export async function applySetup(
   for (const r of rules) {
     const cur = [...existing.values()].find((x) => x.name === r.name);
     if (cur) {
-      // Règle déjà là : réglages remis à jour (filtre, exceptions), sans la recréer.
+      // Règle déjà là : tout est remis comme prévu (filtre, exceptions, blocage, activée), sans la recréer.
       await cur
-        .edit({ triggerMetadata: r.triggerMetadata, exemptChannels: r.exemptChannels ?? [] })
+        .edit({
+          triggerMetadata: r.triggerMetadata,
+          exemptChannels: r.exemptChannels ?? [],
+          exemptRoles: staff,
+          actions: block,
+          enabled: true,
+        })
         .catch((err: unknown) =>
           console.error(`[setup] AutoMod « ${r.name} » non mise à jour :`, (err as Error).message),
         );
