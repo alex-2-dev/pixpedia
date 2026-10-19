@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { createDb } from '../packages/db/src/index';
+import { ADMIN_URL, staffSession } from './staff';
+
+process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
+const { pool } = createDb(process.env.DATABASE_URL);
+test.afterAll(async () => {
+  await pool.end();
+});
 
 async function newPlayer(page: Page) {
   const id = randomUUID().slice(0, 8);
@@ -74,11 +82,12 @@ test('back-office : invitations et équilibrage (compte admin de dev)', async ({
     data: { email: 'devmodo@example.fr', password: 'motdepasse-solide-42' },
   });
   test.skip(!login.ok(), 'compte admin de dev absent (pnpm worker:admin devmodo)');
-  await page.goto('/admin?onglet=invites');
+  await staffSession(pool, page.context(), (await login.json()).user.id);
+  await page.goto(`${ADMIN_URL}beta?onglet=invitations`);
   await page.getByLabel('Pour qui').fill('Testeur e2e');
   await page.getByRole('button', { name: 'Créer un code' }).click();
   await expect(page.locator('[data-testid^="invite-PIX-"]').first()).toContainText('Testeur e2e');
-  await page.goto('/admin?onglet=stats');
+  await page.goto(`${ADMIN_URL}economie?onglet=equilibrage`);
   await expect(
     page.getByRole('heading', { name: 'Taux de drop par emplacement (%)' }),
   ).toBeVisible();

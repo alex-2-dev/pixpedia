@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api';
-import { PlayerLink } from '../../components/community/PlayerLink';
+import { PlayerLink } from '../../components/PlayerLink';
 
 interface Row {
   id: number;

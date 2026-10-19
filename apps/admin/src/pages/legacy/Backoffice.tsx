@@ -1,10 +1,10 @@
-import { LinksTab } from './admin/LinksTab';
-import { TranslationsTab } from './admin/TranslationsTab';
-import { ReferralsTab } from './admin/ReferralsTab';
-import { EventsTab } from './admin/EventsTab';
-import { AvatarsTab } from './admin/AvatarsTab';
+/**
+ * Onglets du back-office d'avant (déplacés du site joueur), réutilisés par les pages du
+ * dashboard admin : signalements, quarantaine, revue Boss+, retours, invitations, équilibrage,
+ * journal.
+ */
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   FEEDBACK_KIND_LABELS,
   RARITIES,
@@ -17,46 +17,11 @@ import {
   type ModerationAction,
   type REPORT_REASONS,
 } from '@pixpedia/shared';
-import { api, errorMessage } from '../api';
-import { toCardData } from '../card/adapt';
-import { Card } from '../card/Card';
-import { SortField } from '../components/ListControls';
-import { useSession } from '../session';
-import { SettingsTab } from './admin/SettingsTab';
-import { SeasonsTab } from './admin/SeasonsTab';
-import { useFlagOn } from '../flags';
+import { GAME_URL, api, errorMessage } from '../../api';
+import { toCardData } from '@web/card/adapt';
+import { Card } from '@web/card/Card';
+import { SortField } from '@web/components/ListControls';
 
-type Tab =
-  | 'reports'
-  | 'quarantine'
-  | 'review'
-  | 'feedback'
-  | 'invites'
-  | 'avatars'
-  | 'referrals'
-  | 'translations'
-  | 'links'
-  | 'stats'
-  | 'seasons'
-  | 'events'
-  | 'settings'
-  | 'log';
-const ALL_TABS: [Tab, string][] = [
-  ['reports', 'Signalements'],
-  ['quarantine', 'Quarantaine'],
-  ['review', 'Revue Boss et plus'],
-  ['feedback', 'Retours'],
-  ['invites', 'Invitations'],
-  ['avatars', 'Photos de profil'],
-  ['referrals', 'Parrainages'],
-  ['translations', 'Traductions'],
-  ['links', 'Discord et Twitch'],
-  ['stats', 'Équilibrage'],
-  ['seasons', 'Saisons'],
-  ['events', 'Événements'],
-  ['settings', 'Lots et réglages'],
-  ['log', 'Journal'],
-];
 const ACTION_LABEL: Record<
   | ModerationAction
   | 'odds'
@@ -81,7 +46,7 @@ const ACTION_LABEL: Record<
   dismiss: 'Rejeter les signalements',
 };
 
-interface Summary {
+export interface Summary {
   openReports: number;
   quarantine: number;
   review: { total: number; done: number };
@@ -163,7 +128,7 @@ function Cover({ url, name, blur = false }: { url: string | null; name: string; 
   );
 }
 
-function Reports({ refresh }: { refresh: () => void }) {
+export function Reports({ refresh }: { refresh: () => void }) {
   const [games, setGames] = useState<ReportedGame[] | null>(null);
   const load = useCallback(
     () => api<{ games: ReportedGame[] }>('/admin/reports').then((r) => setGames(r.games)),
@@ -227,7 +192,7 @@ const QUARANTINE_SORTS = [
 ] as const;
 type QuarantineSort = (typeof QUARANTINE_SORTS)[number][0];
 
-function Quarantine({ refresh }: { refresh: () => void }) {
+export function Quarantine({ refresh }: { refresh: () => void }) {
   const [params, setParams] = useSearchParams();
   const sort = (QUARANTINE_SORTS.find(([s]) => s === params.get('tri'))?.[0] ??
     'votes') as QuarantineSort;
@@ -310,7 +275,7 @@ function Quarantine({ refresh }: { refresh: () => void }) {
   );
 }
 
-function Review({ summary, refresh }: { summary: Summary | null; refresh: () => void }) {
+export function Review({ summary, refresh }: { summary: Summary | null; refresh: () => void }) {
   const [cards, setCards] = useState<ReviewCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(
@@ -372,7 +337,7 @@ function Review({ summary, refresh }: { summary: Summary | null; refresh: () => 
   );
 }
 
-function Log() {
+export function Log() {
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
   useEffect(() => {
     void api<{ entries: LogEntry[] }>('/admin/log').then((r) => setEntries(r.entries));
@@ -421,7 +386,7 @@ interface FeedbackItem {
   username: string;
 }
 
-function Feedback() {
+export function Feedback() {
   const [items, setItems] = useState<FeedbackItem[] | null>(null);
   const load = useCallback(
     () => api<{ feedback: FeedbackItem[] }>('/admin/feedback').then((r) => setItems(r.feedback)),
@@ -465,7 +430,7 @@ interface Invite {
   createdAt: string;
 }
 
-function Invites() {
+export function Invites() {
   const [invites, setInvites] = useState<Invite[] | null>(null);
   // Heure de référence pour « expiré », prise au chargement de la liste.
   const [now, setNow] = useState(0);
@@ -481,7 +446,7 @@ function Invites() {
   );
   useEffect(() => void load(), [load]);
   const link = (code: string) =>
-    `${window.location.origin}${import.meta.env.BASE_URL}inscription?invitation=${code}`;
+    new URL(`${GAME_URL}inscription?invitation=${code}`, window.location.origin).href;
   const create = async () => {
     try {
       await api('/admin/invites', {
@@ -582,7 +547,7 @@ interface Stats {
 }
 const pct = (x: number) => `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
 
-function Stats() {
+export function Stats() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [odds, setOdds] = useState<SlotOdds[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -791,71 +756,3 @@ function Pager({
 }
 
 /** Back-office de modération (spec §4.4, phase 6) : admins seulement. */
-export function Admin() {
-  const { me } = useSession();
-  const [params, setParams] = useSearchParams();
-  // Planificateur de saisons : onglet visible une fois le lot 3c ouvert (l'API le coupe sinon).
-  const planner = useFlagOn('FEATURE_SEASON_PLANNER');
-  const TABS = ALL_TABS.filter(([t]) => t !== 'seasons' || planner);
-  const tab = (TABS.find(([t]) => t === params.get('onglet'))?.[0] ?? 'reports') as Tab;
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const refresh = useCallback(() => {
-    void api<Summary>('/admin/summary').then(setSummary, () => undefined);
-  }, []);
-  useEffect(() => {
-    if (me?.role === 'admin') refresh();
-  }, [me, refresh]);
-
-  if (me === undefined) return <p className="muted center">Chargement…</p>;
-  if (!me || me.role !== 'admin') return <Navigate to="/" replace />;
-
-  const badge: Record<Tab, number | null> = {
-    reports: summary?.openReports ?? null,
-    quarantine: summary?.quarantine ?? null,
-    review: summary ? summary.review.total - summary.review.done : null,
-    feedback: null,
-    invites: null,
-    avatars: summary?.pendingAvatars ?? null,
-    referrals: null,
-    translations: null,
-    links: null,
-    stats: null,
-    seasons: null,
-    events: null,
-    settings: null,
-    log: null,
-  };
-  return (
-    <section className="admin">
-      <h1>Modération</h1>
-      <nav className="tabs" aria-label="Back-office">
-        {TABS.map(([t, label]) => (
-          <button
-            key={t}
-            type="button"
-            className={t === tab ? 'is-active' : ''}
-            aria-pressed={t === tab}
-            onClick={() => setParams({ onglet: t }, { replace: true })}
-          >
-            {label}
-            {badge[t] ? <span className="tab-count">{badge[t]}</span> : null}
-          </button>
-        ))}
-      </nav>
-      {tab === 'reports' && <Reports refresh={refresh} />}
-      {tab === 'quarantine' && <Quarantine refresh={refresh} />}
-      {tab === 'review' && <Review summary={summary} refresh={refresh} />}
-      {tab === 'feedback' && <Feedback />}
-      {tab === 'invites' && <Invites />}
-      {tab === 'avatars' && <AvatarsTab refresh={refresh} />}
-      {tab === 'referrals' && <ReferralsTab />}
-      {tab === 'translations' && <TranslationsTab />}
-      {tab === 'links' && <LinksTab />}
-      {tab === 'stats' && <Stats />}
-      {tab === 'seasons' && <SeasonsTab />}
-      {tab === 'events' && <EventsTab />}
-      {tab === 'settings' && <SettingsTab />}
-      {tab === 'log' && <Log />}
-    </section>
-  );
-}

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { createDb } from '../packages/db/src/index';
+import { ADMIN_URL, staffSession } from './staff';
 
 /**
  * Événements (lot 7) : planificateur du back-office, puis pages des joueurs. Captures mobile et
@@ -72,10 +73,14 @@ for (const vp of VIEWPORTS) {
     test.setTimeout(120_000);
     await page.setViewportSize(vp);
     const me = await player(page, baseURL!, 0);
-    await pool.query(`update users set role = 'admin' where username = $1`, [me]);
+    const { rows: meRows } = await pool.query<{ id: number }>(
+      `update users set role = 'admin' where username = $1 returning id`,
+      [me],
+    );
+    await staffSession(pool, page.context(), meRows[0]!.id);
     const year = vp.name === 'mobile' ? 2030 : 2031;
     const code = `E2E${vp.name === 'mobile' ? 'M' : 'D'}${Math.floor(Math.random() * 9000 + 1000)}`;
-    await page.goto('/admin?onglet=events');
+    await page.goto(`${ADMIN_URL}evenements`);
     const form = page.getByTestId('event-new');
     await form.getByLabel('Code').fill(code);
     await form.getByLabel('Nom (sans marque)').fill('Worlds de test');
@@ -147,9 +152,12 @@ for (const vp of VIEWPORTS) {
     const ctxB = await browser.newContext();
     const b = await ctxB.newPage();
     const adminB = await player(b, baseURL!, 0);
-    await pool.query(`update users set role = 'admin' where username = any($1)`, [
-      [adminA, adminB],
-    ]);
+    const { rows: admins } = await pool.query<{ id: number; username: string }>(
+      `update users set role = 'admin' where username = any($1) returning id, username`,
+      [[adminA, adminB]],
+    );
+    await staffSession(pool, ctxA, admins.find((x) => x.username === adminA)!.id);
+    await staffSession(pool, ctxB, admins.find((x) => x.username === adminB)!.id);
     const ctxP = await browser.newContext({ viewport: vp });
     const p = await ctxP.newPage();
     await player(p, baseURL!, 0);
@@ -219,7 +227,7 @@ for (const vp of VIEWPORTS) {
     await a.request.post(`/api/admin/events/${code}/matches/${id}/result`, {
       data: { winner: 'b' },
     });
-    await a.goto(`/admin?onglet=events&evenement=${code}`);
+    await a.goto(`${ADMIN_URL}evenements?evenement=${code}`);
     await a.getByRole('button', { name: 'Résultats' }).click();
     await expect(a.getByTestId(`confirm-${id}`)).toBeVisible();
     await a.screenshot({ path: `captures/event-results-${vp.name}.png`, fullPage: true });
@@ -247,7 +255,11 @@ for (const vp of VIEWPORTS) {
     test.setTimeout(150_000);
     await page.setViewportSize(vp);
     const me = await player(page, baseURL!, 0);
-    await pool.query(`update users set role = 'admin' where username = $1`, [me]);
+    const { rows: meRows } = await pool.query<{ id: number }>(
+      `update users set role = 'admin' where username = $1 returning id`,
+      [me],
+    );
+    await staffSession(pool, page.context(), meRows[0]!.id);
     const suffix = `${vp.name === 'mobile' ? 'M' : 'D'}${Math.floor(Math.random() * 9000 + 1000)}`;
     const create = async (code: string, type: string, name: string) => {
       const r = await page.request.post('/api/admin/events', {

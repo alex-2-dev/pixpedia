@@ -2,8 +2,11 @@ import { ApiError, errorMessage as gameMessage } from '@web/api';
 
 export { ApiError };
 
-/** Préfixe de l'API : /admin/ → /api, /pixpedia/admin/ → /pixpedia/api. */
-export const API_BASE = `${import.meta.env.BASE_URL.replace(/admin\/$/, '')}api`;
+/** Adresse du jeu (/ en dev, /pixpedia/ en production) et préfixe de l'API. */
+export const GAME_BASE = import.meta.env.BASE_URL.replace(/admin\/$/, '');
+export const API_BASE = `${GAME_BASE}api`;
+/** Liens vers le jeu : même origine en production, serveur de dev du jeu (port 5186) en dev. */
+export const GAME_URL = import.meta.env.DEV ? 'http://localhost:5186/' : GAME_BASE;
 
 const MESSAGES: Record<string, string> = {
   admin_unauthenticated: 'Session expirée : reconnecte-toi.',

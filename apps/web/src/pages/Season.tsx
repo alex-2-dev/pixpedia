@@ -1,6 +1,6 @@
 import { PlayerLink } from '../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
 import {
   api,
@@ -195,8 +195,7 @@ export function Season() {
       {readOnly && (
         <p className="panel season-preview" role="status" data-testid="season-preview">
           Aperçu de {season.code} « {season.name} » tel qu’il sera le jour J. Rien n’est enregistré,
-          les boutons sont désactivés.{' '}
-          <Link to={`/admin?onglet=seasons&saison=${season.code}`}>Retour au planificateur</Link>
+          les boutons sont désactivés.
         </p>
       )}
       <header className="season-head">

@@ -1,7 +1,7 @@
 import { play, setSoundEnabled } from '../sound/sfx';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useFeature } from '../flags';
 import { api, errorMessage } from '../api';
 import { useSession } from '../session';
@@ -9,8 +9,6 @@ import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
 
 /** Suppression du compte (RGPD) : définitive, mot de passe et confirmation demandés. */
 function DeleteAccount() {
-  const { setMe } = useSession();
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -23,8 +21,9 @@ function DeleteAccount() {
     setError(null);
     try {
       await api('/me', { method: 'DELETE', body: { password } });
-      setMe(null);
-      navigate('/', { replace: true });
+      // Rechargement complet vers l'accueil : plus aucun état du compte supprimé (et la page
+      // privée ne renvoie pas vers la connexion avant d'avoir quitté les réglages).
+      window.location.replace(import.meta.env.BASE_URL);
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);

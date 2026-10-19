@@ -20,7 +20,6 @@ import { Layout } from './components/Layout';
 import { VerifyEmail } from './components/EmailVerification';
 import { Login, Register } from './pages/Auth';
 import { LegalNotice, Privacy, Terms } from './pages/Legal';
-import { Admin } from './pages/Admin';
 import { CardDetail } from './pages/CardDetail';
 import { Catalogue } from './pages/Catalogue';
 import { Collection } from './pages/Collection';
@@ -293,14 +292,6 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 <Route path="mentions-legales" element={<LegalNotice />} />
                 <Route path="confidentialite" element={<Privacy />} />
                 <Route path="cgu" element={<Terms />} />
-                <Route
-                  path="admin"
-                  element={
-                    <Private>
-                      <Admin />
-                    </Private>
-                  }
-                />
                 <Route path="sets/:type/:key" element={<SetDetail />} />
                 {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
                 {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}

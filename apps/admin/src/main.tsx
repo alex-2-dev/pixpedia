@@ -7,6 +7,18 @@ import './admin.css';
 import { DialogsProvider } from './components/Dialogs';
 import { NAV, Shell } from './components/Shell';
 import { Home } from './pages/Home';
+import {
+  BetaPage,
+  CataloguePage,
+  ConfigPage,
+  DiscordPage,
+  EconomyPage,
+  EventsPage,
+  JournalPage,
+  ModerationPage,
+  PlayersPage,
+  SeasonsPage,
+} from './pages/Sections';
 import { Login } from './pages/Login';
 import { SessionProvider, useSession } from './session';
 
@@ -30,7 +42,19 @@ function App() {
   const { me } = useSession();
   if (me === undefined) return <p className="muted center">Chargement…</p>;
   if (!me || !me.verified) return <Login />;
-  const pages: Record<string, ReactNode> = { '/': <Home /> };
+  const pages: Record<string, ReactNode> = {
+    '/': <Home />,
+    '/joueurs': <PlayersPage />,
+    '/moderation': <ModerationPage />,
+    '/catalogue': <CataloguePage />,
+    '/saisons': <SeasonsPage />,
+    '/evenements': <EventsPage />,
+    '/economie': <EconomyPage />,
+    '/discord': <DiscordPage />,
+    '/beta': <BetaPage />,
+    '/configuration': <ConfigPage />,
+    '/journal': <JournalPage />,
+  };
   return (
     <Routes>
       <Route element={<Shell />}>

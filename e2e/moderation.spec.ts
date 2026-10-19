@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { ADMIN_URL, mockStaff } from './staff';
 
 test('signaler un jeu depuis sa fiche (API de dev réelle)', async ({ page }) => {
   const id = randomUUID().slice(0, 8);
@@ -96,15 +97,17 @@ test('back-office : réservé aux admins, décision sur un signalement', async (
     await route.fulfill(json({ status: 'quarantine', coverHidden: true }));
   });
 
-  // Un joueur est renvoyé à l'accueil, sans lien Admin dans le menu.
-  await page.goto('/admin');
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-
+  // Le jeu n'a plus de lien vers le dashboard, même pour un admin.
   role = 'admin';
-  await page.goto('/admin');
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0);
+  // Dashboard sans session : écran de connexion.
+  await page.goto(`${ADMIN_URL}moderation`);
+  await expect(page.getByTestId('admin-login')).toBeVisible();
+
+  await mockStaff(page);
+  await page.goto(`${ADMIN_URL}moderation`);
   await expect(page.getByRole('heading', { name: 'Modération' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Admin' }).first()).toBeVisible();
   await expect(page.getByTestId('report-42')).toContainText('3 signalements');
   await page.screenshot({ path: 'captures/admin-reports.png' });
   await page.getByTestId('report-42').getByRole('button', { name: 'Masquer la jaquette' }).click();

@@ -9,7 +9,7 @@ import {
   type EventSummary,
 } from '../api';
 import { Progress } from '../components/Progress';
-import { artSrc } from './admin/EventsTab';
+import { artSrc } from '../components/eventArt';
 
 const when = (s: string) =>
   new Date(s).toLocaleString('fr-FR', {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { createDb } from '../packages/db/src/index';
+import { ADMIN_URL, staffSession } from './staff';
 
 /**
  * Traductions (lot 9) : barres d'avancement du back-office. Captures mobile et desktop.
@@ -64,8 +65,12 @@ for (const vp of VIEWPORTS) {
   test(`traductions (${vp.name}) : barres d’avancement`, async ({ page, baseURL }) => {
     await page.setViewportSize(vp);
     const me = await player(page, baseURL!, 0);
-    await pool.query(`update users set role = 'admin' where username = $1`, [me]);
-    await page.goto('/admin?onglet=translations');
+    const { rows } = await pool.query<{ id: number }>(
+      `update users set role = 'admin' where username = $1 returning id`,
+      [me],
+    );
+    await staffSession(pool, page.context(), rows[0]!.id);
+    await page.goto(`${ADMIN_URL}catalogue?onglet=traductions`);
     await expect(page.getByTestId('bar-known')).toContainText('Cette nuit');
     await expect(page.getByTestId('bar-all')).toContainText('Le reste du catalogue');
     await page.evaluate(() => document.fonts.ready);

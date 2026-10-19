@@ -25,7 +25,6 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/moi', label: 'Profil', icon: 'navProfile' },
 ];
 
-const ADMIN_LINK: (typeof LINKS)[number] = { to: '/admin', label: 'Admin', icon: 'navAdmin' };
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
 const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
 const EVENTS_LINK: (typeof LINKS)[number] = {
@@ -207,8 +206,8 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
     LINKS[LINKS.length - 1]!,
     ...(me ? [SETTINGS_LINK] : []),
   ];
-  // Back-office : visible des admins seulement.
-  const links = me?.role === 'admin' ? [...base, ADMIN_LINK] : base;
+  // Pas de lien vers le dashboard admin depuis le jeu (application à part, /pixpedia/admin/).
+  const links = base;
   return (
     <nav aria-label="Menu principal" className="sb-nav">
       {links.map((l) => (

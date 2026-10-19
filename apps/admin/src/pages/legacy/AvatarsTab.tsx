@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api';
-import { avatarSrc } from '../../components/community/Avatar';
-import { PlayerLink } from '../../components/community/PlayerLink';
+import { avatarSrc } from '@web/components/community/Avatar';
+import { PlayerLink } from '../../components/PlayerLink';
 
 interface UploadRow {
   id: number;

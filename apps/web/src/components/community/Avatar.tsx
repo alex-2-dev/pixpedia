@@ -125,7 +125,7 @@ export const AVATAR_LABELS: Record<string, string> = {
 
 /** Adresse d'une photo : relative à l'API (`/avatars/12`) ou externe (jaquette IGDB). */
 export const avatarSrc = (image: string) =>
-  image.startsWith('/') ? `${import.meta.env.BASE_URL}api${image}` : image;
+  image.startsWith('/') ? `${import.meta.env.BASE_URL.replace(/admin\/$/, '')}api${image}` : image;
 
 function pathOf(rows: readonly string[]) {
   let d = '';

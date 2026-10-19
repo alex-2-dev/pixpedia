@@ -65,8 +65,10 @@ export function useUiTheme() {
   const userId = me?.id;
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      api<ThemesView>('/themes').then(
+    const load = () => {
+      // Aperçu d'une saison (admins) : c'est la page qui pose le thème de la saison prévue.
+      if (new URLSearchParams(window.location.search).has('apercu')) return Promise.resolve();
+      return api<ThemesView>('/themes').then(
         (v) => {
           if (!alive) return;
           const slug = effectiveTheme(v);
@@ -74,6 +76,7 @@ export function useUiTheme() {
         },
         () => undefined,
       );
+    };
     void load();
     const onVisible = () => document.visibilityState === 'visible' && void load();
     document.addEventListener('visibilitychange', onVisible);

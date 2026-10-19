@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type FormEvent,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   ANNOUNCEMENT_LABELS,
   CHECK_LABELS,
@@ -29,7 +29,8 @@ import {
   type ThemeVars,
 } from '@pixpedia/shared';
 import { ApiError, api, errorMessage } from '../../api';
-import { SeasonEventCard } from '../../card/season';
+import { GAME_URL } from '../../api';
+import { SeasonEventCard } from '@web/card/season';
 
 interface TimelineRow {
   code: string;
@@ -511,13 +512,15 @@ function SeasonEditor({
             {SEASON_STATUS_LABELS[s.status]}
           </span>
         </h2>
-        <Link
+        <a
           className="btn btn-small"
-          to={`/saison?apercu=${s.code}`}
+          href={`${GAME_URL}saison?apercu=${s.code}`}
+          target="_blank"
+          rel="noreferrer"
           data-testid="season-preview-link"
         >
-          Aperçu jour J
-        </Link>
+          Aperçu jour J (dans le jeu)
+        </a>
         <p className="muted">
           {day(s.startsAt)} → {day(s.endsAt)} · contrôle {ok}/{detail.checklist.length}
           {s.locked && ' · lancée : set, taux et dates verrouillés, textes et visuels corrigeables'}

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { createDb } from '../packages/db/src/index';
+import { ADMIN_URL, staffSession } from './staff';
 
 /**
  * Comptes liés (§25.3.1, OAuth simulé `OAUTH_FAKE=1` en dev) : deux comptes liés au même
@@ -169,6 +170,7 @@ for (const vp of VIEWPORTS) {
     const adminPage = await adminCtx.newPage();
     const admin = await register(adminCtx, adminPage, baseURL!, 'adm');
     await pool.query(`update users set role = 'admin' where id = $1`, [admin.id]);
+    await staffSession(pool, adminCtx, admin.id);
     const code = `E2EL${vp.name === 'mobile' ? 'M' : 'D'}${Math.floor(Math.random() * 9000 + 1000)}`;
     const ev = await adminPage.request.post('/api/admin/events', {
       data: {
@@ -241,10 +243,11 @@ for (const vp of VIEWPORTS) {
     );
     const admin = await register(ctx, page, baseURL!, 'adm');
     await pool.query(`update users set role = 'admin' where id = $1`, [admin.id]);
-    await page.goto('/admin?onglet=links');
+    await staffSession(pool, ctx, admin.id);
+    await page.goto(`${ADMIN_URL}discord`);
     await expect(page.getByTestId('admin-bot')).toBeVisible();
     await page.getByLabel('Rechercher un joueur').fill(discordId);
-    await page.getByRole('button', { name: 'Chercher' }).click();
+    await page.getByTestId('admin-links').getByRole('button', { name: 'Chercher' }).click();
     await page.getByRole('button', { name: a.username }).click();
     await expect(page.getByTestId('admin-links-detail').locator('.linked-group li')).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready);

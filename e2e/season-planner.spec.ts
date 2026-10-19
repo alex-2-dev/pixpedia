@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { createDb } from '../packages/db/src/index';
+import { ADMIN_URL, staffSession } from './staff';
 
 /**
  * Planificateur de saisons (lot 3c, FEATURE_SEASON_PLANNER ouvert en dev) : frise, éditeur
@@ -36,6 +37,7 @@ async function admin(page: Page, baseURL: string) {
   expect(res.ok()).toBe(true);
   const userId = (await res.json()).user.id as number;
   await pool.query(`update users set role = 'admin' where id = $1`, [userId]);
+  await staffSession(pool, page.context(), userId);
   const session = /pixpedia_session=([^;]+)/.exec(res.headers()['set-cookie'] ?? '')![1]!;
   await page.context().addCookies([{ name: 'pixpedia_session', value: session, url: baseURL }]);
   await page.setExtraHTTPHeaders({ 'cf-connecting-ip': ip });
@@ -60,7 +62,7 @@ for (const vp of VIEWPORTS) {
     await page.setViewportSize(vp);
     const userId = await admin(page, baseURL!);
     try {
-      await page.goto('/admin?onglet=seasons');
+      await page.goto(`${ADMIN_URL}saisons`);
       const planner = page.getByTestId('season-planner');
       await expect(planner).toBeVisible();
       await expect(page.getByTestId('frise-S0')).toBeVisible();
@@ -114,7 +116,8 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByTestId('mission-pool').locator('tbody tr')).toHaveCount(11);
 
       // Aperçu jour J : page Saison de S2 en lecture seule, avec son thème.
-      await page.getByTestId('season-preview-link').click();
+      // Le lien ouvre le jeu dans un nouvel onglet : on suit son adresse.
+      await page.goto((await page.getByTestId('season-preview-link').getAttribute('href'))!);
       await expect(page).toHaveURL(/\/saison\?apercu=S2/);
       await expect(page.getByTestId('season-preview')).toContainText('CONSOLE WARS');
       await expect(page.getByTestId('season-factions')).toContainText('Nintendo');

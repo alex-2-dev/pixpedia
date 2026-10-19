@@ -23,6 +23,7 @@ import {
   type EventType,
 } from '@pixpedia/shared';
 import { ApiError, api, errorMessage } from '../../api';
+import { artSrc } from '@web/components/eventArt';
 
 const DAY = 86_400_000;
 const day = (s: string | null) =>
@@ -102,10 +103,6 @@ const fail = (err: unknown) => {
   }
   return errorMessage(err);
 };
-
-/** Adresse d'un visuel : relatif à l'API (`/event-art/3`) ou externe. */
-export const artSrc = (ref: string) =>
-  ref.startsWith('/') ? `${import.meta.env.BASE_URL}api${ref}` : ref;
 
 /** Frise commune : saisons en bandes, événements par-dessus (§18.10). */
 function Frise({ tl, onOpen }: { tl: Timeline; onOpen: (code: string) => void }) {

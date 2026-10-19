@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { ECONOMY_DEFAULTS, ECONOMY_KEYS } from '../packages/shared/src/economy';
 import { FEATURE_FLAGS, FEATURE_FLAG_KEYS } from '../packages/shared/src/flags';
+import { ADMIN_URL, mockStaff } from './staff';
 
 /**
  * Socle des lots : vérification de l'email (inscription réelle, drapeau et envoi simulés) et
@@ -175,7 +176,8 @@ for (const vp of VIEWPORTS) {
     );
 
     page.on('dialog', (d) => void d.accept());
-    await page.goto('/admin?onglet=settings');
+    await mockStaff(page);
+    await page.goto(`${ADMIN_URL}configuration`);
     const seasons = page.getByTestId('flag-FEATURE_SEASONS');
     await expect(page.getByText('recycle.weeklyCap')).toBeVisible();
     // Le tableau des réglages défile dans son cadre, jamais la page.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api';
-import { SearchField } from '../../components/ListControls';
+import { SearchField } from '@web/components/ListControls';
 
 interface Row {
   gameId: number;
