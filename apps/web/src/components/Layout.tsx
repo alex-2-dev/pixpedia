@@ -207,8 +207,9 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
     LINKS[LINKS.length - 1]!,
     ...(me ? [SETTINGS_LINK] : []),
   ];
-  // Pas de lien vers le dashboard admin depuis le jeu (application à part, /pixpedia/admin/).
   const links = base;
+  // Dashboard admin : application à part (`/pixpedia/admin/`), lien pour l'équipe seulement.
+  const staff = !!me && me.role !== 'player';
   return (
     <nav aria-label="Menu principal" className="sb-nav">
       {links.map((l) => (
@@ -226,6 +227,19 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
           <span className={collapsed ? 'sr-only' : undefined}>{l.label}</span>
         </NavLink>
       ))}
+      {staff && (
+        <a
+          href={`${import.meta.env.BASE_URL}admin/`}
+          className="sb-link"
+          draggable={false}
+          title={collapsed ? 'Admin' : undefined}
+          onClick={onNavigate}
+          data-testid="nav-admin"
+        >
+          <Px name="navAdmin" color="currentColor" scale={2} />
+          <span className={collapsed ? 'sr-only' : undefined}>Admin</span>
+        </a>
+      )}
     </nav>
   );
 }
