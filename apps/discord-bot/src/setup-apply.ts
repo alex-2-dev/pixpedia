@@ -302,7 +302,6 @@ export async function applySetup(
 
   // 4. AutoMod : mots, mentions de masse, liens hors des salons autorisés, spam.
   const existing = await guild.autoModerationRules.fetch();
-  const has = (name: string) => [...existing.values()].some((r) => r.name === name);
   const block = [{ type: AutoModerationActionType.BlockMessage }];
   const staff = guild.roles.cache
     .filter((r) => r.name === 'Staff' || r.name === 'Modérateur')
@@ -325,7 +324,16 @@ export async function applySetup(
       name: AUTOMOD_RULES[2]!,
       triggerType: AutoModerationRuleTriggerType.Keyword,
       // Pas de « (?!…) » : le moteur de Discord (Rust) ne le gère pas. Le site passe par allowList.
-      triggerMetadata: { regexPatterns: ['https?://\\S+'], allowList: ['*alex2-server.fr*'] },
+      // Exception ancrée au début du lien : « https://evil.com/?alex2-server.fr » reste bloqué.
+      triggerMetadata: {
+        regexPatterns: ['https?://\\S+'],
+        allowList: [
+          'https://alex2-server.fr',
+          'https://alex2-server.fr/*',
+          'https://www.alex2-server.fr',
+          'https://www.alex2-server.fr/*',
+        ],
+      },
       exemptChannels: linkChannels,
     },
     {
@@ -335,7 +343,16 @@ export async function applySetup(
     },
   ];
   for (const r of rules) {
-    if (has(r.name)) continue;
+    const cur = [...existing.values()].find((x) => x.name === r.name);
+    if (cur) {
+      // Règle déjà là : réglages remis à jour (filtre, exceptions), sans la recréer.
+      await cur
+        .edit({ triggerMetadata: r.triggerMetadata, exemptChannels: r.exemptChannels ?? [] })
+        .catch((err: unknown) =>
+          console.error(`[setup] AutoMod « ${r.name} » non mise à jour :`, (err as Error).message),
+        );
+      continue;
+    }
     await guild.autoModerationRules
       .create({
         ...r,
