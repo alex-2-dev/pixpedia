@@ -7,6 +7,7 @@ import { Clan } from './pages/community/Clan';
 import { ClanPublic } from './pages/community/ClanPublic';
 import { Feed } from './pages/community/Feed';
 import { Friends } from './pages/community/Friends';
+import { LinkedAccounts } from './pages/community/LinkedAccounts';
 import { MyProfile } from './pages/community/MyProfile';
 import { Profile } from './pages/community/Profile';
 import { ProfileEdit } from './pages/community/ProfileEdit';
@@ -254,6 +255,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                   element={
                     <Private>
                       <MyProfile />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="moi/comptes-lies"
+                  element={
+                    <Private>
+                      <LinkedAccounts />
                     </Private>
                   }
                 />

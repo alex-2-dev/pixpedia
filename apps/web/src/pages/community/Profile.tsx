@@ -148,6 +148,9 @@ export function Profile() {
             <Link to="/profil" className="btn btn-small" data-testid="profile-edit">
               Modifier le profil
             </Link>
+            <Link to="/moi/comptes-lies" className="btn btn-ghost btn-small">
+              Mes comptes liés
+            </Link>
             {referralOn && (
               <Link
                 to="/parrainage"

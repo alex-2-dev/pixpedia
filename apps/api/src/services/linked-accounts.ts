@@ -137,10 +137,11 @@ export async function linkDiscord(
       sql`select 1 from discord_accounts where discord_id = ${account.id} for update`,
     );
     const current = await discordOf(tx, userId);
-    const [{ n }] = await tx
+    const [count] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(discordLinks)
       .where(eq(discordLinks.discordId, account.id));
+    const n = count?.n ?? 0;
     // Délai : ce compte a été délié d'un autre Discord il y a moins de 30 jours.
     const cooldown = activeCooldown(
       cfg,

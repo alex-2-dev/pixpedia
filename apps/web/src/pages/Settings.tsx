@@ -1,10 +1,9 @@
 import { play, setSoundEnabled } from '../sound/sfx';
-import { PROVIDER_LABEL, oauthStartUrl } from '../components/community/oauth';
 import { EmailVerificationBanner } from '../components/EmailVerification';
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useFeature } from '../flags';
-import { ApiError, api, errorMessage, type AccountLink } from '../api';
+import { api, errorMessage } from '../api';
 import { useSession } from '../session';
 import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
 
@@ -84,67 +83,18 @@ function DeleteAccount() {
   );
 }
 
-/**
- * Comptes Discord et Twitch liés (lot 5) : connexion par ce compte et mention dans les annonces
- * Hall of Fame du Discord. Le retour du fournisseur arrive ici avec `?liaison=…`.
- */
+/** Discord et Twitch : gérés sur la page « Mes comptes liés » (§25.3.1). */
 function LinkedAccounts() {
-  const [links, setLinks] = useState<AccountLink[] | null>(null);
-  const [params, setParams] = useSearchParams();
-  const result = params.get('liaison');
-  const load = useCallback(() => {
-    api<{ links: AccountLink[] }>('/me/links').then(
-      (r) => setLinks(r.links),
-      () => setLinks([]),
-    );
-  }, []);
-  useEffect(load, [load]);
-  if (!links?.length) return null;
-  const unlink = (p: string) =>
-    api(`/me/links/${p}`, { method: 'DELETE' }).then(() => {
-      setParams({}, { replace: true });
-      load();
-    });
   return (
     <section className="panel form" data-testid="linked-accounts">
       <h2>Comptes liés</h2>
       <p className="muted small">
-        Facultatif : te connecter avec Discord ou Twitch, et être mentionné sur le Discord quand tu
-        tires un Hall of Fame. Seuls ton identifiant et ton pseudo sont gardés.
+        Discord et Twitch : connexion, mentions sur le serveur, et jusqu’à 5 comptes Pixpedia par
+        Discord.
       </p>
-      {result &&
-        (result in PROVIDER_LABEL ? (
-          <p className="success">
-            Compte {PROVIDER_LABEL[result as keyof typeof PROVIDER_LABEL]} lié.
-          </p>
-        ) : (
-          <p className="error">{errorMessage(new ApiError(400, result))}</p>
-        ))}
-      <ul className="friend-list">
-        {links.map((l) => (
-          <li key={l.provider}>
-            <span>
-              <strong>{PROVIDER_LABEL[l.provider]}</strong>
-              {l.username && <span className="muted"> · {l.username}</span>}
-            </span>
-            {l.username ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-small"
-                onClick={() => void unlink(l.provider)}
-              >
-                Délier
-              </button>
-            ) : (
-              l.available && (
-                <a className="btn btn-small" href={oauthStartUrl(l.provider, 'link')}>
-                  Lier mon compte
-                </a>
-              )
-            )}
-          </li>
-        ))}
-      </ul>
+      <Link to="/moi/comptes-lies" className="btn btn-small">
+        Mes comptes liés
+      </Link>
     </section>
   );
 }

@@ -26,6 +26,7 @@ import { tradeRoutes } from './routes/trades';
 import { marketRoutes } from './routes/market';
 import { adminEventRoutes } from './routes/admin-events';
 import { eventRoutes } from './routes/events';
+import { linkedAccountsRoutes } from './routes/linked-accounts';
 import { referralRoutes } from './routes/referral';
 import { achievementRoutes } from './routes/achievements';
 import { dropsStreamRoutes } from './routes/drops-stream';
@@ -156,6 +157,13 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
   });
   await app.register(translationRoutes, { db: deps.db });
+  await app.register(linkedAccountsRoutes, {
+    db: deps.db,
+    settings,
+    cookieSecure: deps.cookieSecure ?? true,
+    cookiePath: deps.cookiePath ?? '/',
+    now: deps.now ?? (() => new Date()),
+  });
   await app.register(referralRoutes, {
     db: deps.db,
     settings,

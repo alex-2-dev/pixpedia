@@ -12,6 +12,7 @@ import { usePackClock } from '../packClock';
 import { FeedbackButton } from './FeedbackButton';
 import { useFeature } from '../flags';
 import { useSession } from '../session';
+import { AccountSwitcher, SwitchedBanner } from './AccountSwitcher';
 import { useScrollRestoration } from '../useScrollRestoration';
 import { useUiTheme } from '../uiTheme';
 
@@ -171,9 +172,7 @@ function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean })
       </span>
       {!collapsed && (
         <span className="sb-user">
-          <Link to="/moi" className="username">
-            {me.username}
-          </Link>
+          <AccountSwitcher />
           <button
             type="button"
             className="btn-link"
@@ -413,6 +412,7 @@ export function Layout() {
         <div className="sb-backdrop" data-testid="sidebar-backdrop" onClick={closeDrawer} />
       )}
       {sidebar}
+      <SwitchedBanner />
       {hof.drop && <HofBanner key={hof.drop.id} drop={hof.drop} onDismiss={hof.dismiss} />}
       <div className="shell-main">
         <main className="content">
