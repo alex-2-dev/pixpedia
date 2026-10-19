@@ -24,8 +24,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Les réponses de l'API ne doivent jamais être servies depuis le cache.
-        navigateFallbackDenylist: [/\/api\//],
+        // Les réponses de l'API ne doivent jamais être servies depuis le cache, et le dashboard
+        // admin (`/admin/`) est une autre application : jamais la page du jeu à sa place.
+        navigateFallbackDenylist: [/\/api\//, /\/admin(\/|$)/],
       },
     }),
   ],

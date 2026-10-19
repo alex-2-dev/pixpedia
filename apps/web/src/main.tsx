@@ -12,7 +12,7 @@ import { RenderCardPage, RenderProfilePage } from './pages/Render';
 import { MyProfile } from './pages/community/MyProfile';
 import { Profile } from './pages/community/Profile';
 import { ProfileEdit } from './pages/community/ProfileEdit';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -45,6 +45,35 @@ import './styles.css';
 import './themes/press-start.css';
 
 /** Routes réservées aux joueurs connectés. */
+/**
+ * Ancien service worker du jeu qui a servi sa propre page à la place du dashboard admin :
+ * on le désinscrit et on recharge, le serveur sert alors la vraie application admin.
+ */
+function AdminRedirect() {
+  useEffect(() => {
+    // Une seule tentative (pas de boucle si le serveur renvoie quand même le jeu, ex. en dev).
+    const KEY = 'px-admin-redirect';
+    try {
+      if (sessionStorage.getItem(KEY)) return;
+      sessionStorage.setItem(KEY, '1');
+    } catch {
+      return;
+    }
+    const go = () => window.location.replace(window.location.href);
+    const sw = navigator.serviceWorker;
+    if (!sw) return go();
+    void sw
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .finally(go);
+  }, []);
+  return (
+    <p className="muted center">
+      Ouverture du dashboard… <a href={window.location.href}>Ouvrir</a>
+    </p>
+  );
+}
+
 function Private({ children }: { children: React.ReactElement }) {
   const { me } = useSession();
   if (me === undefined) return <p className="muted center">Chargement…</p>;
@@ -296,6 +325,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
                 {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}
                 {import.meta.env.DEV && <Route path="dev/cards" element={<DevCards />} />}
+                <Route path="admin/*" element={<AdminRedirect />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
