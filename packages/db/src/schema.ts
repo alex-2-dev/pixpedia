@@ -389,13 +389,13 @@ export const feedback = pgTable(
     /** Page où le joueur était (chemin seulement). */
     page: text('page'),
     userAgent: text('user_agent'),
-    /** new | done */
+    /** new | in_progress | done */
     status: text('status').notNull().default('new'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
     check('feedback_kind_check', sql`${t.kind} in ('bug', 'idea', 'balance', 'other')`),
-    check('feedback_status_check', sql`${t.status} in ('new', 'done')`),
+    check('feedback_status_check', sql`${t.status} in ('new', 'in_progress', 'done')`),
     index('feedback_created_idx').on(t.createdAt.desc()),
   ],
 );
@@ -2602,4 +2602,41 @@ export const economyConfigHistory = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [index('economy_config_history_key_idx').on(t.key, t.createdAt.desc())],
+);
+
+/**
+ * Réglages du site modifiables depuis le dashboard (hors équilibrage) : message de maintenance,
+ * plafond de comptes de la bêta.
+ */
+export const siteSettings = pgTable('site_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});
+
+/** Liste d'attente de la bêta fermée : adresse laissée sur la page d'inscription. */
+export const betaWaitlist = pgTable(
+  'beta_waitlist',
+  {
+    id: serial('id').primaryKey(),
+    email: text('email').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    /** Code d'invitation envoyé ou donné (dashboard). */
+    inviteCode: text('invite_code'),
+    invitedAt: timestamptz('invited_at'),
+  },
+  (t) => [uniqueIndex('beta_waitlist_email_idx').on(sql`lower(${t.email})`)],
+);
+
+/** Indicateurs du jour (§26.12), calculés chaque nuit par le job `daily-stats`. */
+export const dailyStats = pgTable(
+  'daily_stats',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    metric: text('metric').notNull(),
+    value: real('value'),
+    computedAt: timestamptz('computed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.metric] })],
 );

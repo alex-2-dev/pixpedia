@@ -8,3 +8,4 @@ export * from './event-lifecycle';
 export * from './referral-job';
 export * from './translate';
 export * from './bot-webhooks';
+export * from './daily-stats';

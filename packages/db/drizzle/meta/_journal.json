@@ -407,6 +407,13 @@
       "when": 1792404959350,
       "tag": "0057_admin_jobs_economy_history",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1792405624741,
+      "tag": "0058_beta_stats_site",
+      "breakpoints": true
     }
   ]
 }

@@ -404,17 +404,24 @@ export function Feedback() {
             {f.page ? ` · ${f.page}` : ''}
           </p>
           <p className="admin-feedback-text">{f.message}</p>
-          {f.status === 'new' && (
-            <button
-              type="button"
-              className="btn btn-small btn-ghost"
-              onClick={() =>
-                void api(`/admin/feedback/${f.id}/done`, { method: 'POST' }).then(() => load())
+          <label className="field feedback-status">
+            Statut
+            <select
+              className="input"
+              value={f.status}
+              data-testid={`feedback-status-${f.id}`}
+              onChange={(e) =>
+                void api(`/admin/beta/feedback/${f.id}/status`, {
+                  method: 'POST',
+                  body: { status: e.target.value },
+                }).then(() => load())
               }
             >
-              Marquer comme traité
-            </button>
-          )}
+              <option value="new">Nouveau</option>
+              <option value="in_progress">En cours</option>
+              <option value="done">Corrigé</option>
+            </select>
+          </label>
         </li>
       ))}
     </ul>

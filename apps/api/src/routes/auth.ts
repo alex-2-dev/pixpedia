@@ -13,6 +13,7 @@ import { economyRules } from '../services/economy';
 import { sendVerificationEmail, verifyEmailToken } from '../services/email-verification';
 import type { Mailer } from '../services/mailer';
 import { recordLogin } from '../services/login-events';
+import { siteSetting } from './admin-site';
 
 const verifyBody = z.object({ token: z.string().min(20).max(100) }).strict();
 
@@ -85,6 +86,12 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       const passwordHash = await hashPassword(input.password);
       const rules = await economyRules(settings, db, gameNow());
       const signupShards = rules.enabled ? rules.config['shards.signup'] : 0;
+      // Plafond de comptes de la bêta (dashboard admin), vérifié avant l'inscription.
+      const maxAccounts = await siteSetting<number | null>(db, 'beta.maxAccounts', null);
+      if (maxAccounts !== null) {
+        const { rows } = await db.execute<{ n: number }>(sql`select count(*)::int as n from users`);
+        if (rows[0]!.n >= maxAccounts) return reply.code(403).send({ error: 'beta_full' });
+      }
       // Bêta fermée : le code est vérifié et consommé dans la même transaction que l'inscription.
       const user = await db.transaction(async (tx) => {
         let inviteCode: string | null = null;

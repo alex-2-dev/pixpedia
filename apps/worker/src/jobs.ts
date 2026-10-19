@@ -4,6 +4,7 @@ import { runImport } from './import';
 import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
 import {
+  computeRecentStats,
   deliverBotWebhooks,
   enqueueMatchSoon,
   pruneBotData,
@@ -111,6 +112,16 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
           log,
         });
         return { cards, all };
+      },
+    },
+    {
+      name: 'daily-stats',
+      description: 'Indicateurs de pilotage (§26.12) des 3 derniers jours, pour le dashboard',
+      clock: 'game',
+      schedule: { kind: 'dailyParis', hour: 5, minute: 20 },
+      async run({ db, settings, now, dryRun }) {
+        if (dryRun) return { dryRun: true };
+        return computeRecentStats(db, settings, now, 3);
       },
     },
     {

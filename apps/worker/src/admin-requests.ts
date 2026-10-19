@@ -17,6 +17,7 @@ export const REQUESTABLE_JOBS = [
   'event-lifecycle',
   'referrals',
   'clan-month',
+  'daily-stats',
 ] as const;
 
 const MAX_OUTPUT = 20_000;
