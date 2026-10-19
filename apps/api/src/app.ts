@@ -26,6 +26,12 @@ import { tradeRoutes } from './routes/trades';
 import { marketRoutes } from './routes/market';
 import { adminEventRoutes } from './routes/admin-events';
 import { eventRoutes } from './routes/events';
+import { adminLinksRoutes } from './routes/admin-links';
+import {
+  internalConfigFromEnv,
+  internalDiscordRoutes,
+  type InternalConfig,
+} from './routes/internal-discord';
 import { linkedAccountsRoutes } from './routes/linked-accounts';
 import { referralRoutes } from './routes/referral';
 import { achievementRoutes } from './routes/achievements';
@@ -64,6 +70,8 @@ export interface AppDeps {
   dropsPollMs?: number;
   /** Identifiants OAuth Discord et Twitch (tests : `fetch` simulé). Défaut : l'environnement. */
   oauth?: Pick<OAuthConfig, 'credentials' | 'fetch'>;
+  /** API interne du bot Discord (jeton, adresses autorisées, rendu). Défaut : l'environnement. */
+  internal?: InternalConfig;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -157,6 +165,18 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
   });
   await app.register(translationRoutes, { db: deps.db });
+  await app.register(internalDiscordRoutes, {
+    db: deps.db,
+    settings,
+    internal: deps.internal ?? internalConfigFromEnv(process.env),
+    pack: deps.pack ?? { max: PACK_MAX, regenMs: PACK_REGEN_MINUTES * 60_000 },
+    now: deps.now ?? (() => new Date()),
+  });
+  await app.register(adminLinksRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+  });
   await app.register(linkedAccountsRoutes, {
     db: deps.db,
     settings,

@@ -1,6 +1,7 @@
 import { trackCommunity } from './events';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import {
+  enqueueBotEvent,
   deckCards,
   decks,
   duelRatings,
@@ -40,6 +41,7 @@ import { ApiError } from '../errors';
 import { recordActivity } from './activity';
 import { trackClan } from './clans';
 import { seasonContext } from './season';
+import { discordOf } from './linked-accounts';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
@@ -630,6 +632,14 @@ async function finishDuel(
     const after = rankOf(Math.max(peaks.get(p)!, ratings.get(p)! + (delta[p] ?? 0)), ranking.ranks);
     if (after.key !== before.key) {
       await recordActivity(tx, p, 'duel_rank', { rank: after.key, label: after.label }, now);
+    }
+  }
+  // Rôle de duel sur Discord : le bot recalcule les rôles quand le rang actuel change.
+  for (const p of players) {
+    const from = rankOf(ratings.get(p)!, ranking.ranks);
+    const to = rankOf(ratings.get(p)! + (delta[p] ?? 0), ranking.ranks);
+    if (from.key !== to.key && (await discordOf(tx, p))) {
+      await enqueueBotEvent(tx, 'rank_changed', { userId: p, from: from.key, to: to.key }, now);
     }
   }
 

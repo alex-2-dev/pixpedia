@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
+  enqueueBotEvent,
   discordAccounts,
   discordLinks,
   linkCooldowns,
@@ -306,6 +307,7 @@ export async function setPrimary(
       .set({ isPrimary: false })
       .where(eq(discordLinks.discordId, discordId));
     await tx.update(discordLinks).set({ isPrimary: true }).where(eq(discordLinks.userId, userId));
+    await enqueueBotEvent(tx, 'primary_changed', { discordId, userId, previous }, now);
     if (season && !opts.force) {
       const same = account.primaryChangedSeasonId === season.id;
       await tx
@@ -375,6 +377,13 @@ export async function sanctionGroup(
       .set({ bannedAt: now, banReason: reason, sanctionedAt: now })
       .where(and(inArray(users.id, ids), sql`${users.bannedAt} is null`));
     await tx.execute(sql`delete from sessions where user_id = any(${sql.param(ids)}::int[])`);
+    const link = await discordOf(tx, userId);
+    await enqueueBotEvent(
+      tx,
+      'sanction_applied',
+      { userIds: ids, discordId: link?.discordId ?? null, reason, lifted: false },
+      now,
+    );
     await tx.execute(sql`
       insert into moderation_log (admin_id, action, details, created_at)
       values (${adminId}, 'group_ban', ${JSON.stringify({ userId, ids, reason })}::jsonb, ${now})

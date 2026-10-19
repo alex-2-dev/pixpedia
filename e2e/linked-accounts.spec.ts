@@ -215,3 +215,40 @@ for (const vp of VIEWPORTS) {
     await ctx.close();
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`back-office Discord et Twitch (${vp.name}) : recherche et groupe`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000);
+    const discordId = String(Date.now()) + String(Math.floor(Math.random() * 1000));
+    discordIds.push(discordId);
+    const ctx = await browser.newContext({ viewport: vp });
+    await ctx.setExtraHTTPHeaders({
+      'cf-connecting-ip': `10.${Math.floor(Math.random() * 250)}.73.${Math.floor(Math.random() * 250)}`,
+    });
+    const page = await ctx.newPage();
+    const a = await register(ctx, page, baseURL!);
+    const b = await register(ctx, page, baseURL!);
+    await pool.query(
+      `insert into discord_accounts (discord_id, username) values ($1, 'dc_admin')`,
+      [discordId],
+    );
+    await pool.query(
+      `insert into discord_links (discord_id, user_id, is_primary) values ($1, $2, true), ($1, $3, false)`,
+      [discordId, a.id, b.id],
+    );
+    const admin = await register(ctx, page, baseURL!, 'adm');
+    await pool.query(`update users set role = 'admin' where id = $1`, [admin.id]);
+    await page.goto('/admin?onglet=links');
+    await expect(page.getByTestId('admin-bot')).toBeVisible();
+    await page.getByLabel('Rechercher un joueur').fill(discordId);
+    await page.getByRole('button', { name: 'Chercher' }).click();
+    await page.getByRole('button', { name: a.username }).click();
+    await expect(page.getByTestId('admin-links-detail').locator('.linked-group li')).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `captures/admin-links-${vp.name}.png`, fullPage: true });
+    await ctx.close();
+  });
+}

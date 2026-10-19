@@ -5104,3 +5104,62 @@ button.duel-tile:disabled {
   display: grid;
   gap: 4px;
 }
+
+/* ---------- Pages de rendu des images du bot (service renderer) ---------- */
+.render-stage {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--ink);
+  color: var(--parch);
+}
+.render-profile {
+  width: 560px;
+}
+.render-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.render-profile-head h1 {
+  margin: 0;
+}
+.render-profile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+.render-profile-stats dd {
+  margin: 0;
+}
+.render-showcase {
+  display: flex;
+  gap: 12px;
+}
+.admin-links .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-bot {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+}
+.admin-scheduled {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.discord-preview {
+  padding: 8px 10px;
+  border-left: 4px solid #5865f2;
+  background: var(--stone);
+  white-space: pre-wrap;
+}

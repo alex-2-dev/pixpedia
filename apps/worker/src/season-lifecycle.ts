@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   createMailer,
+  enqueueBotEvent,
   moderationLog,
   users,
   seasonAwards,
@@ -108,6 +109,13 @@ export async function runSeasonLifecycle(
         if (!opts.dryRun) {
           await db.update(seasons).set({ status: 'active' }).where(eq(seasons.id, s.id));
           await notify(`Saison ${s.code} « ${s.name} » lancée.`);
+          await enqueueBotEvent(
+            db,
+            'season_started',
+            { code: s.code, name: s.name, startsAt: s.startsAt, playEndsAt: s.playEndsAt },
+            now,
+            `season_started:${s.code}`,
+          );
         }
         report[s.code] = 'active';
       }
@@ -123,6 +131,22 @@ export async function runSeasonLifecycle(
         await db.update(seasons).set({ status: 'transition' }).where(eq(seasons.id, s.id));
       }
       report[s.code] = 'transition';
+    }
+    // Fin des packs dans 3 jours : annonce pour le bot (#saison), une fois.
+    if (
+      !opts.dryRun &&
+      s.status === 'active' &&
+      s.playEndsAt &&
+      s.playEndsAt > now &&
+      s.playEndsAt.getTime() - now.getTime() <= 3 * 86_400_000
+    ) {
+      await enqueueBotEvent(
+        db,
+        'season_ending',
+        { code: s.code, name: s.name, playEndsAt: s.playEndsAt, endsAt: s.endsAt },
+        now,
+        `season_ending:${s.code}`,
+      );
     }
     const next = nextOf(s);
     // J−3 : la saison suivante n'est toujours pas programmée.

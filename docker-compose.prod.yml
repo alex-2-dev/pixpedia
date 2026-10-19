@@ -48,6 +48,8 @@ services:
       REGISTRATION_MODE: invite
       # Liens des emails (vérification de l'adresse). SMTP_* dans .env.prod.
       PUBLIC_URL: https://alex2-server.fr/pixpedia
+      # API interne du bot : seulement depuis le réseau Docker interne (jamais exposée par Nginx).
+      RENDERER_URL: http://renderer:3100
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -57,6 +59,23 @@ services:
     command: ['node_modules/.bin/tsx', 'apps/worker/src/cli.ts', 'schedule']
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  # Images des cartes et profils pour le bot Discord (appelé par l'API seulement).
+  renderer:
+    image: pixpedia-renderer:latest
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: renderer
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env.prod
+    environment:
+      RENDER_WEB_URL: http://web/pixpedia
+      RENDER_API_URL: http://api:3014
+    # Chromium : mémoire plafonnée (crash mémoire du 13/10).
+    mem_limit: 768m
+    networks: [internal]
 
   web:
     image: pixpedia-web:latest

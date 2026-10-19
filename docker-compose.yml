@@ -61,6 +61,22 @@ services:
     ports:
       - '127.0.0.1:${WEB_PORT:-5186}:${WEB_PORT:-5186}'
 
+  # Images du bot Discord (facultatif) : docker compose --profile render up -d renderer
+  renderer:
+    image: mcr.microsoft.com/playwright:v1.64.0-noble
+    profiles: [render]
+    user: '${UID:-1000}:${GID:-1000}'
+    working_dir: /repo
+    volumes:
+      - ./:/repo
+    environment:
+      HOME: /tmp
+      RENDERER_TOKEN: ${DISCORD_BOT_TOKEN_INTERNAL:-}
+      RENDER_WEB_URL: http://web:${WEB_PORT:-5186}
+      RENDER_API_URL: http://api:${API_PORT:-3014}
+    command: ['node_modules/.bin/tsx', 'apps/renderer/src/server.ts']
+    networks: [pixpedia-net]
+
 volumes:
   pgdata:
 

@@ -39,7 +39,7 @@ describe.skipIf(!url)('Comptes liés (intégration)', () => {
 
   beforeEach(async () => {
     await db.execute(
-      sql`truncate users, seasons, feature_flags, economy_config, discord_accounts, moderation_log restart identity cascade`,
+      sql`truncate users, seasons, feature_flags, economy_config, discord_accounts, moderation_log, bot_webhooks restart identity cascade`,
     );
   });
 
@@ -151,5 +151,47 @@ describe.skipIf(!url)('Comptes liés (intégration)', () => {
       payload: { email: 'alice@test.fr', password: 'mot-de-passe-solide' },
     });
     expect(again.statusCode).toBe(200);
+  });
+
+  it('back-office : recherche, délier de force, lever un délai, sanctionner, tout journalisé', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    const admin = await player('Admin');
+    await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
+    await group(a.id, b.id);
+    const call = (method: 'GET' | 'POST', url: string, payload?: object, cookie = admin.cookie) =>
+      app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+    // Un joueur n'a accès à rien.
+    expect((await call('GET', '/admin/links/search?q=9', undefined, a.cookie)).statusCode).toBe(
+      403,
+    );
+    const found = (await call('GET', '/admin/links/search?q=9')).json().users;
+    expect(found.map((u: { username: string }) => u.username).sort()).toEqual(['Alice', 'Bruno']);
+    let detail = (await call('GET', `/admin/links/user/${a.id}`)).json();
+    expect(detail.discord.members).toHaveLength(2);
+    // Raison obligatoire.
+    expect(
+      (await call('POST', '/admin/links/unlink', { userId: b.id, provider: 'discord' })).statusCode,
+    ).toBe(400);
+    await call('POST', '/admin/links/unlink', {
+      userId: b.id,
+      provider: 'discord',
+      reason: 'mule',
+    });
+    detail = (await call('GET', `/admin/links/user/${b.id}`)).json();
+    expect(detail.discord).toBeNull();
+    const cooldown = detail.cooldowns[0];
+    await call('POST', `/admin/links/cooldowns/${cooldown.id}/lift`, { reason: 'erreur' });
+    await call('POST', '/admin/links/sanction', { userId: a.id, reason: 'triche' });
+    const { rows } = await db.execute<{ action: string }>(
+      sql`select action from moderation_log order by id`,
+    );
+    expect(rows.map((r) => r.action)).toEqual([
+      'link_force_unlink',
+      'link_cooldown_lift',
+      'group_ban',
+    ]);
+    const status = (await call('GET', '/admin/bot/status')).json();
+    expect(status).toMatchObject({ online: false, queue: { pending: 1 } });
   });
 });

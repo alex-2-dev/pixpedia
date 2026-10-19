@@ -31,6 +31,8 @@ export default defineConfig({
   ],
   server: {
     strictPort: true,
+    // Service de rendu des images du bot (docker compose --profile render) : il appelle `web`.
+    allowedHosts: ['web'],
     // Même origine que le front : le cookie de session suit sans CORS (comme derrière Nginx en prod).
     proxy: {
       '/api': {

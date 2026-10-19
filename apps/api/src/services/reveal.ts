@@ -1,5 +1,13 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { currencyLedger, dropEvents, packOpenings, packTypes, users, type Db } from '@pixpedia/db';
+import {
+  currencyLedger,
+  dropEvents,
+  enqueueBotEvent,
+  packOpenings,
+  packTypes,
+  users,
+  type Db,
+} from '@pixpedia/db';
 import { ECONOMY_DEFAULTS, recycleCurrency, recyclableCopies, type Finish } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import {
@@ -200,6 +208,19 @@ export async function revealOpening(
           .values(
             hofs.map((c) => ({ kind: 'card_drop_hof', userId, cardId: c.cardId, createdAt: now })),
           );
+        // Annonce du bot dans #drops et #hall-of-fame (avec l'image de l'exemplaire).
+        for (const c of hofs) {
+          const { rows: copy } = await tx.execute<{ id: number }>(sql`
+            select id from user_cards where user_id = ${userId} and card_id = ${c.cardId}
+            order by (season_id is null) desc, id desc limit 1
+          `);
+          await enqueueBotEvent(
+            tx,
+            'card_drop_hof',
+            { userId, cardId: c.cardId, copyId: copy[0] ? Number(copy[0].id) : null },
+            now,
+          );
+        }
       }
       await tx
         .update(packOpenings)

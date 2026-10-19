@@ -3,7 +3,15 @@ import type { IgdbClient } from './igdb/client';
 import { runImport } from './import';
 import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
-import { grantClanMonth, runEventLifecycle, runReferrals, translateGames } from '@pixpedia/db';
+import {
+  deliverBotWebhooks,
+  enqueueMatchSoon,
+  pruneBotData,
+  grantClanMonth,
+  runEventLifecycle,
+  runReferrals,
+  translateGames,
+} from '@pixpedia/db';
 import { parisDayKey } from '@pixpedia/shared';
 import { announceDrops } from './discord-drops';
 import { runSeasonLifecycle } from './season-lifecycle';
@@ -102,6 +110,24 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
           log,
         });
         return { cards, all };
+      },
+    },
+    {
+      name: 'bot-webhooks',
+      description:
+        'Bot Discord : rappels de match (30 min avant), puis envoi des webhooks signés (DISCORD_BOT_WEBHOOK_URL)',
+      clock: 'real',
+      schedule: { kind: 'every', minutes: 1 },
+      async run({ db, now, dryRun }) {
+        if (!dryRun) await pruneBotData(db, now);
+        const matchSoon = dryRun ? 0 : await enqueueMatchSoon(db, now);
+        const delivery = await deliverBotWebhooks(db, {
+          url: process.env.DISCORD_BOT_WEBHOOK_URL,
+          secret: process.env.DISCORD_BOT_WEBHOOK_SECRET,
+          now,
+          dryRun,
+        });
+        return { matchSoon, delivery };
       },
     },
     {

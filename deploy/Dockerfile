@@ -9,6 +9,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
+COPY apps/renderer/package.json apps/renderer/
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
 RUN pnpm install --frozen-lockfile
@@ -30,3 +31,11 @@ FROM deps AS node
 ENV NODE_ENV=production
 USER node
 CMD ["node_modules/.bin/tsx", "apps/api/src/server.ts"]
+
+# Images du bot Discord : Chromium sans écran (même version que playwright-core).
+FROM mcr.microsoft.com/playwright:v1.64.0-noble AS renderer
+WORKDIR /repo
+COPY --from=deps /repo /repo
+ENV NODE_ENV=production
+USER pwuser
+CMD ["node_modules/.bin/tsx", "apps/renderer/src/server.ts"]

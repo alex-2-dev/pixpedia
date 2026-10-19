@@ -1,0 +1,347 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { discordAccounts, discordLinks, users, type Db, type Settings } from '@pixpedia/db';
+import {
+  computePackStock,
+  discordRoles,
+  rankOf,
+  seasonDailyStock,
+  parisDayKey,
+} from '@pixpedia/shared';
+import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
+import { ApiError } from '../errors';
+import { nameMatches } from '../games';
+import { publicProfile } from './community';
+import { ratingOf } from './duel';
+import { discordGroup, primaryLeft } from './linked-accounts';
+import { seasonContext } from './season';
+import { seasonLeaderboard } from './season-leaderboard';
+
+/**
+ * Données lues par le bot Discord (API interne, §25.3.4). **Lecture seule** : aucune fonction
+ * de ce module n'ouvre de pack, n'échange ni ne dépense. Seuls le compte actif du bot et le
+ * compte principal (mêmes règles que dans le jeu) s'écrivent, dans `routes/internal-discord.ts`.
+ */
+
+/** Groupe d'un Discord vu par le bot : comptes, principal, compte actif du bot. */
+export async function botAccounts(db: Db, settings: Settings, discordId: string, now: Date) {
+  const group = await discordGroup(db, discordId);
+  if (!group) throw new ApiError(404, 'discord_not_linked');
+  const usable = group.members.filter((m) => !m.banned);
+  const primary = group.members.find((m) => m.isPrimary) ?? null;
+  // Compte actif du bot : celui choisi par /switch, sinon le principal.
+  const active =
+    usable.find((m) => m.userId === group.account.botActiveUserId) ??
+    usable.find((m) => m.isPrimary) ??
+    usable[0] ??
+    null;
+  const left = await primaryLeft(db, settings, group.account, now);
+  return {
+    discordId,
+    username: group.account.username,
+    dmSeasonReminder: group.account.dmSeasonReminder,
+    primaryChangesLeft: left === Infinity ? null : left,
+    primaryUserId: primary?.userId ?? null,
+    activeUserId: active?.userId ?? null,
+    accounts: group.members.map((m) => ({
+      userId: m.userId,
+      username: m.username,
+      isPrimary: m.isPrimary,
+      banned: m.banned,
+    })),
+  };
+}
+
+/** `/switch` : compte actif du bot, indépendant du site. Le compte doit être dans le groupe. */
+export async function setBotActive(db: Db, discordId: string, userId: number, now: Date) {
+  const [m] = await db
+    .select({ banned: sql<boolean>`${users.bannedAt} is not null` })
+    .from(discordLinks)
+    .innerJoin(users, eq(users.id, discordLinks.userId))
+    .where(and(eq(discordLinks.discordId, discordId), eq(discordLinks.userId, userId)));
+  if (!m) throw new ApiError(404, 'link_not_found');
+  if (m.banned) throw new ApiError(409, 'account_banned');
+  await db
+    .update(discordAccounts)
+    .set({ botActiveUserId: userId, updatedAt: now })
+    .where(eq(discordAccounts.discordId, discordId));
+}
+
+async function usernameOf(db: Db, userId: number) {
+  const [u] = await db
+    .select({ username: users.username, banned: users.bannedAt })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!u || u.banned) throw new ApiError(404, 'player_not_found');
+  return u.username;
+}
+
+/**
+ * Carte de profil (`/profil`) : ce que voit un visiteur anonyme du site (la confidentialité du
+ * profil s'applique), plus la saison en cours. `public` : le bot peut l'afficher à tous.
+ */
+export async function botProfile(db: Db, settings: Settings, userId: number, now: Date) {
+  const username = await usernameOf(db, userId);
+  const profile = await publicProfile(db, settings, null, username, now).catch((err) => {
+    if (err instanceof ApiError && err.code === 'player_not_found') return null;
+    throw err;
+  });
+  return {
+    userId,
+    username,
+    public: profile !== null && profile.visibility === 'full',
+    profile,
+    season: await botSeason(db, settings, userId, now),
+  };
+}
+
+/** Recherche de carte (`/carte`), avec les éditions possédées par le compte actif. */
+export async function botCardSearch(db: Db, q: string, userId: number | null) {
+  const { rows } = await db.execute<{ id: number }>(sql`
+    select c.id from cards c join games g on g.id = c.game_id
+    where c.series_id = (select max(id) from series) and g.status = 'eligible'
+      and ${nameMatches(sql`g.name`, q)}
+    order by g.prestige_score desc nulls last, c.id limit 10
+  `);
+  const ids = rows.map((r) => r.id);
+  const views = await loadCardViews(db, ids);
+  const owned = new Map<
+    number,
+    { copyId: number; finish: string; quantity: number; season: boolean }[]
+  >();
+  if (userId && ids.length) {
+    const { rows: copies } = await db.execute<{
+      id: number;
+      card_id: number;
+      finish: string;
+      quantity: number;
+      season_id: number | null;
+    }>(sql`
+      select id, card_id, finish, quantity, season_id from user_cards
+      where user_id = ${userId} and card_id = any(${sql.param(ids)}::int[]) order by id
+    `);
+    for (const c of copies) {
+      const list = owned.get(c.card_id) ?? [];
+      list.push({
+        copyId: Number(c.id),
+        finish: c.finish,
+        quantity: c.quantity,
+        season: c.season_id !== null,
+      });
+      owned.set(c.card_id, list);
+    }
+  }
+  return {
+    cards: ids.flatMap((id) => {
+      const v = views.get(id);
+      return v ? [{ ...v, owned: owned.get(id) ?? [] }] : [];
+    }),
+  };
+}
+
+/** Stock de packs (`/packs`) : packs classiques, prochain pack, packs de saison du jour. */
+export async function botPacks(
+  db: Db,
+  settings: Settings,
+  userId: number,
+  pack: { max: number; regenMs: number },
+  now: Date,
+) {
+  const [u] = await db.select().from(users).where(eq(users.id, userId));
+  if (!u || u.bannedAt) throw new ApiError(404, 'player_not_found');
+  const stock = computePackStock(
+    { available: u.packsAvailable, updatedAt: u.packsUpdatedAt },
+    now,
+    pack,
+  );
+  const ctx = await seasonContext(db, settings, now);
+  let season = null;
+  if (ctx?.playing) {
+    const { rows } = await db.execute<{ opened: number }>(sql`
+      select opened from season_packs_daily
+      where user_id = ${userId} and season_id = ${ctx.season.id} and day = ${parisDayKey(now)}
+    `);
+    const daily = seasonDailyStock(
+      ctx.eco['seasonPack.hours'],
+      ctx.season,
+      rows[0]?.opened ?? 0,
+      now,
+    );
+    season = {
+      code: ctx.season.code,
+      available: daily.available,
+      nextAt: daily.nextAt,
+      expiresAt: daily.expiresAt,
+    };
+  }
+  return {
+    username: u.username,
+    classic: { available: stock.available, max: pack.max, nextAt: stock.nextPackAt },
+    season,
+  };
+}
+
+/** Saison (`/saison`) : set, passe, rang au classement (lu, rien n'est versé ici). */
+export async function botSeason(db: Db, settings: Settings, userId: number, now: Date) {
+  const ctx = await seasonContext(db, settings, now);
+  if (!ctx) return null;
+  const { rows } = await db.execute<{
+    xp: number;
+    tier: number;
+    completed_at: Date | null;
+    owned: number;
+    total: number;
+  }>(sql`
+    select coalesce(us.xp, 0) as xp, coalesce(us.tier, 0) as tier, us.completed_at,
+      (select count(*)::int from user_cards where user_id = ${userId} and season_id = ${ctx.season.id}) as owned,
+      (select count(*)::int from season_cards where season_id = ${ctx.season.id}) as total
+    from (select 1) one
+    left join user_seasons us on us.user_id = ${userId} and us.season_id = ${ctx.season.id}
+  `);
+  const r = rows[0]!;
+  const board = await seasonLeaderboard(db, ctx.season.id);
+  const rank = board.entries.find((e) => e.userId === userId)?.rank ?? null;
+  return {
+    code: ctx.season.code,
+    name: ctx.season.name,
+    playing: ctx.playing,
+    playEndsAt: ctx.season.playEndsAt,
+    set: { owned: r.owned, total: r.total, completedAt: r.completed_at },
+    pass: { tier: r.tier, tiers: ctx.eco['pass.tiers'], xp: r.xp },
+    rank,
+    participants: board.participants,
+  };
+}
+
+/** Classement (`/classement`) : top 10 de la saison, et le rang du compte actif. */
+export async function botLeaderboard(db: Db, settings: Settings, userId: number | null, now: Date) {
+  const ctx = await seasonContext(db, settings, now);
+  if (!ctx) return { season: null, top: [], me: null };
+  const board = await seasonLeaderboard(db, ctx.season.id);
+  return {
+    season: ctx.season.code,
+    top: board.entries.slice(0, 10).map((e) => ({
+      rank: e.rank,
+      username: e.username,
+      completedAt: e.completedAt,
+    })),
+    me: userId ? (board.entries.find((e) => e.userId === userId)?.rank ?? null) : null,
+    participants: board.participants,
+  };
+}
+
+/** Matchs ouverts aux pronostics (`/prono`), avec le lien vers le jeu. */
+export async function botOpenPredictions(db: Db, now: Date) {
+  const { rows } = await db.execute<{
+    id: number;
+    code: string;
+    name: string;
+    phase: string;
+    team_a: string;
+    team_b: string;
+    starts_at: Date;
+  }>(sql`
+    select m.id, e.code, e.name, m.phase, m.team_a, m.team_b, m.starts_at
+    from event_matches m join events e on e.id = m.event_id
+    where e.status = 'active' and e.type = 'esport' and m.status = 'scheduled' and m.starts_at > ${now}
+    order by m.starts_at limit 25
+  `);
+  return {
+    matches: rows.map((m) => ({
+      matchId: m.id,
+      event: m.code,
+      eventName: m.name,
+      phase: m.phase,
+      teamA: m.team_a,
+      teamB: m.team_b,
+      startsAt: m.starts_at,
+      path: `/evenements/${m.code}`,
+    })),
+  };
+}
+
+/** Rôles à attribuer (§25.3.3), calculés sur le compte principal du groupe. */
+export async function botRoles(db: Db, settings: Settings, discordId: string, now: Date) {
+  const group = await discordGroup(db, discordId);
+  const primary = group?.members.find((m) => m.isPrimary) ?? null;
+  if (!group || !primary) return { discordId, userId: null, roles: [] as string[] };
+  const userId = primary.userId;
+  const { rows } = await db.execute<{
+    seasons: string[];
+    hof: number;
+    leader: boolean;
+  }>(sql`
+    select
+      coalesce((select array_agg(s.code) from user_seasons us join seasons s on s.id = us.season_id
+                where us.user_id = ${userId} and us.participant_number is not null), '{}') as seasons,
+      (select count(distinct uc.card_id)::int from user_cards uc join cards c on c.id = uc.card_id
+         where uc.user_id = ${userId} and uc.season_id is null and c.rarity = 'hof') as hof,
+      exists (select 1 from clan_members where user_id = ${userId} and role = 'leader') as leader
+  `);
+  const ctx = await seasonContext(db, settings, now);
+  const rating = await ratingOf(db, settings, userId, now);
+  const ranks = (await settings.economy(null))['duel.ranking'].ranks;
+  const board = ctx ? await seasonLeaderboard(db, ctx.season.id) : null;
+  const { rows: faction } = ctx
+    ? await db.execute<{ slug: string }>(sql`
+        select faction_slug as slug from user_factions where user_id = ${userId} and season_id = ${ctx.season.id}
+      `)
+    : { rows: [] };
+  const r = rows[0]!;
+  return {
+    discordId,
+    userId,
+    roles: discordRoles({
+      linked: true,
+      banned: primary.banned,
+      seasons: r.seasons,
+      duelRank: rating.games > 0 ? rankOf(rating.rating, ranks).key : null,
+      top100: !!board?.entries.some((e) => e.userId === userId && e.rank <= 100),
+      hofCards: r.hof,
+      clanLeader: r.leader,
+      faction: faction[0]?.slug ?? null,
+    }),
+  };
+}
+
+/**
+ * Données de la page de rendu d'un exemplaire (image du bot) : la vue de la carte telle que la
+ * voit son propriétaire (« Afficher comme », version Saison), avec sa finition et son édition.
+ */
+export async function renderCardData(db: Db, copyId: number) {
+  const { rows } = await db.execute<{
+    user_id: number;
+    card_id: number;
+    finish: string;
+    is_bound: boolean;
+    combat: boolean;
+    season_id: number | null;
+    event_name: string | null;
+    username: string;
+  }>(sql`
+    select uc.user_id, uc.card_id, uc.finish, uc.is_bound, uc.combat, uc.season_id,
+           e.name as event_name, u.username
+    from user_cards uc join users u on u.id = uc.user_id left join events e on e.id = uc.event_id
+    where uc.id = ${copyId} and u.banned_at is null
+  `);
+  const c = rows[0];
+  if (!c) throw new ApiError(404, 'copy_not_found');
+  const views = await applyLooks(db, c.user_id, await loadCardViews(db, [c.card_id]));
+  const base = views.get(c.card_id);
+  if (!base) throw new ApiError(404, 'copy_not_found');
+  const sv = c.season_id
+    ? (await loadSeasonVersions(db, [c.card_id]))
+        .get(c.card_id)
+        ?.find((x) => x.seasonId === c.season_id)
+    : undefined;
+  return {
+    username: c.username,
+    card: {
+      ...(sv ? withSeasonVersion(base, sv) : base),
+      finish: c.finish,
+      isBound: c.is_bound,
+      combat: c.combat,
+      eventName: c.event_name,
+      discovered: true,
+    },
+  };
+}

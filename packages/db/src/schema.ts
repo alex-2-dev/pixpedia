@@ -2050,6 +2050,8 @@ export const botWebhooks = pgTable(
     nextAt: timestamptz('next_at').notNull().defaultNow(),
     sentAt: timestamptz('sent_at'),
     lastError: text('last_error'),
+    /** Clé anti-doublon (« match_soon:12 ») : un même événement n'est mis en file qu'une fois. */
+    dedupeKey: text('dedupe_key').unique(),
   },
   (t) => [
     index('bot_webhooks_pending_idx')

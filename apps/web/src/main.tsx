@@ -8,6 +8,7 @@ import { ClanPublic } from './pages/community/ClanPublic';
 import { Feed } from './pages/community/Feed';
 import { Friends } from './pages/community/Friends';
 import { LinkedAccounts } from './pages/community/LinkedAccounts';
+import { RenderCardPage, RenderProfilePage } from './pages/Render';
 import { MyProfile } from './pages/community/MyProfile';
 import { Profile } from './pages/community/Profile';
 import { ProfileEdit } from './pages/community/ProfileEdit';
@@ -75,6 +76,9 @@ createRoot(document.getElementById('root') as HTMLElement).render(
         <FlagsProvider>
           <PackClockProvider>
             <Routes>
+              {/* Images du bot Discord (service de rendu), sans menu. */}
+              <Route path="rendu/carte/:copyId" element={<RenderCardPage />} />
+              <Route path="rendu/profil/:userId" element={<RenderProfilePage />} />
               <Route element={<Layout />}>
                 <Route index element={<Home />} />
                 <Route path="connexion" element={<Login />} />

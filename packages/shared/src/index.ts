@@ -38,3 +38,4 @@ export * from './market';
 export * from './events';
 export * from './referral';
 export * from './linked-accounts';
+export * from './discord-roles';
