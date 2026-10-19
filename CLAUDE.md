@@ -118,7 +118,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   lecture ou réaction passe par `scopeWhere`. Clans : `services/clans.ts`, réglages `clans`, progression des
   objectifs par `trackClan` (appelé par `trackMissions` et la fin de duel), classement et cosmétiques du mois
   dans `packages/db/src/clan-month.ts` (job `clan-month`). Discord et Twitch : `services/oauth.ts` (liaison,
-  connexion, jamais d'inscription), annonces #drops par le job `discord-drops` (worker).
+  connexion, jamais d'inscription ; groupes par `linked-accounts.ts`), annonces #drops par le job `discord-drops` (worker).
 - **Échanges, succès, partage, sons** (lot 6, `FEATURE_TRADES`) : échanges `services/trades.ts` (doublons libres
   seulement, `tradeOfferCopies` shared, acceptation tout ou rien avec `for update`, toute requête `on conflict` sur
   `user_cards` garde sa cible complète), réglages `trades`. Succès `services/achievements.ts` (`playerStats` de
@@ -145,6 +145,19 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `LIBRETRANSLATE_URL`), table `game_translations` (une ligne par jeu et langue, `manual` jamais écrasée),
   `translateGames` dans `packages/db/src/translate.ts` (noms protégés par jetons), commande `cli translate`, job
   `translate` la nuit, correction dans le back-office. Les noms des jeux ne sont jamais traduits.
+- **Comptes liés, Discord et Twitch** (§25.3.1, `FEATURE_LINKED_ACCOUNTS` pour le sélecteur et l'écran) : un Discord =
+  un groupe de 5 comptes (`discord_links`, principal ★), Twitch un par compte et jamais sur deux groupes, délai de
+  30 jours après une déliaison (`link_cooldowns`). **Toute règle entre deux joueurs ou de classement passe par
+  `services/linked-accounts.ts`** (`areLinked`, `groupIds`, `discordOf`, règles pures shared `linked-accounts.ts`) :
+  échanges de doublons, ni vente ni parrainage, un pronostic par groupe, seul le principal est classé et reçoit les
+  récompenses par personne, faction commune, un compte par groupe pour le clan. Ces règles s'appliquent même flag
+  coupé. Sanction grave : `sanctionGroup` (bannissement de tout le groupe, `users.banned_at`). Changement de compte :
+  `POST /me/switch`. OAuth simulé en dev : `OAUTH_FAKE=1`.
+- **API interne du bot** (`routes/internal-discord.ts`, doc `docs/internal-api.md`) : jeton, adresses autorisées,
+  limite de débit, journal `bot_commands_log`, **jamais d'action de jeu**. Webhooks vers le bot : `enqueueBotEvent`
+  (packages/db `bot-webhooks.ts`) dans la transaction de l'action, envoyés signés par le job `bot-webhooks`. Images :
+  service `renderer` (Chromium) qui photographie `/rendu/carte/:id` et `/rendu/profil/:id`
+  (`docker compose --profile render up -d renderer` en dev).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

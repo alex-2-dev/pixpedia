@@ -22,6 +22,7 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | 7     | Événements                | §18 et planificateur d'événements                                                                             | XL     | Fait (18/10) |
 | 8     | Parrainage                | §22                                                                                                           | S      | Fait (18/10) |
 | 9     | Traduction FR             | §24                                                                                                           | S      | Fait (18/10) |
+| 9 bis | Comptes liés (partie A)   | 5 comptes par Discord, sélecteur, règles anti-mules, Twitch, API interne du bot, webhooks, images, back-office | L      | Fait (19/10) |
 | 10    | Prêt pour la bêta         | Accès, retours, tableau de bord, fiabilité, charge, e2e, remise à zéro de la bêta, gel de la série            | L      | À faire      |
 
 ## Hors de ce plan (volontairement)

@@ -115,7 +115,14 @@ export function Privacy() {
           Si tu lies ton compte Discord ou Twitch (facultatif) : leur identifiant et ton pseudo chez
           eux, pour te connecter avec ce compte et, pour Discord, te mentionner quand ton Hall of
           Fame est annoncé sur notre serveur. Le jeton d’accès n’est jamais enregistré ; tu peux
-          délier le compte à tout moment dans tes réglages.
+          délier le compte à tout moment (Profil, « Mes comptes liés »).
+        </li>
+        <li>
+          Si tu lies plusieurs comptes Pixpedia au même Discord : la liste de ces comptes, le compte
+          principal, l’option de rappel en message privé et les dates de liaison et de déliaison
+          (gardées 30 jours après une déliaison, pour appliquer le délai avant de relier ailleurs).
+          Elles servent aux règles entre comptes liés (échanges, classement, sanctions). Notre bot
+          Discord ne lit que ce qu’il affiche, et ses appels sont journalisés.
         </li>
         <li>
           Si tu nous écris : tes signalements et tes avis, avec la page concernée et le type de

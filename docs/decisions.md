@@ -2,6 +2,26 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-19 — Comptes liés, Discord et Twitch, API du bot (partie A, `FEATURE_LINKED_ACCOUNTS`)
+
+- **Groupe = un compte Discord** : jusqu'à 5 comptes Pixpedia (`discord_links`, réglage `linkedAccounts.maxAccounts`). Pour grouper un 2e compte, on s'y connecte et on refait « Lier mon Discord ». Le premier compte du groupe est le **principal** ; s'il est délié, le plus ancien restant le devient. Changement de principal **une fois par saison** (`primaryChangesPerSeason`), libre hors saison, forcé par un admin avec une raison.
+- **Twitch** (`twitch_links`) : un par compte, partageable seulement entre comptes du **même** groupe Discord (refus `twitch_other_group`), jamais entre un compte sans Discord et un autre. Connexion « avec Twitch » : le principal du groupe, sinon le plus ancien. Twitch ne groupe jamais de comptes.
+- **Délai de 30 jours** (`link_cooldowns`, levable par un admin) : un compte délié ne rejoint pas un **autre** Discord (le même, tout de suite) ; un Twitch délié ne se relie pas à un **autre** compte. Un compte délié garde ses cartes.
+- **Jetons OAuth jamais enregistrés** (lus une fois pour l'identifiant et le pseudo) : c'est le strict minimum. S'il en faut un jour, ils seront chiffrés en AES-GCM avec une clé dans `.env`.
+- **Règles entre comptes liés** (module `linked-accounts`, shared + API) :
+  - échanges : doublons seulement, carte contre carte (déjà vrai pour tous ; vérifié à part, message propre) ;
+  - pas de vente (`linked_market`) ni de parrainage (`linked_referral`), et un parrainage en attente est refusé par le job si les comptes sont liés après coup ;
+  - **un seul pronostic par match** : le premier choix du groupe est recopié sur les autres comptes (s'ils ont l'ancienneté) ; un compte qui a déjà pronostiqué change celui du groupe. Pack d'événement pour chaque compte, **bonus outsider au principal seulement** (décision d'Alexis) ;
+  - classement, top 100, rangs % : seul le principal (et les comptes sans Discord) ; carte de saison numérotée et thème : au principal ;
+  - faction : celle du premier compte du groupe s'impose ; clans : seul le compte du groupe entré le premier dans le clan compte pour le coffre et les objectifs (`linked_clan` pour les autres).
+- **Sanction grave = bannissement de tout le groupe** (décision d'Alexis) : `users.banned_at` et `ban_reason`, sessions supprimées, connexion refusée (`account_banned`), retrait des classements. Levée par un admin. **Journal : `moderation_log`** fait office de `moderation_actions` (décision d'Alexis : un seul journal).
+- **Changement de compte direct** : `POST /me/switch`, le serveur vérifie le groupe et que la cible n'est pas bannie, ouvre une session neuve et supprime l'ancienne (une session par compte). Le front recharge la même page ; bandeau « Compte actif » 4 s.
+- **API interne du bot** (`/internal/discord/*`, doc `docs/internal-api.md`) : jeton `DISCORD_BOT_TOKEN_INTERNAL` comparé en temps constant, adresse de la **connexion** dans `INTERNAL_ALLOWED_IPS` (jamais un en-tête de proxy), limite de débit, journal `bot_commands_log`. Nginx renvoie 404 pour `/pixpedia/api/internal/`. Aucune action de jeu : lecture, compte actif du bot (`/switch`, indépendant du site) et compte principal.
+- **Images du bot : vrai rendu** (décision d'Alexis) : service `renderer` (Playwright + Chromium, 768 Mo au plus) qui photographie les pages `/rendu/carte/:id` et `/rendu/profil/:id` du front ; cache disque par empreinte des données ; 2 rendus en même temps au plus.
+- **Webhooks vers le bot** (`bot_webhooks`, job `bot-webhooks` chaque minute) : signés HMAC-SHA256 sur « horodatage.corps », 5 min de tolérance, nouvelles tentatives espacées (12 au plus, 24 h au plus), clé anti-doublon. Le job `discord-drops` (webhook Discord direct) reste en place jusqu'au bot (partie C).
+- **OAuth simulé** pour les tests (`OAUTH_FAKE=1`, ignoré en production).
+- Prévu, pas codé : mode streamer (`streamer_tokens`), bot de chat Twitch, Twitch Drops. Jamais de récompense contre des Bits ou des abonnements.
+
 ## 2026-10-18 — Lot 9 : descriptions en français (`FEATURE_TRANSLATION`)
 
 - **LibreTranslate sur le serveur** (décision d'Alexis) plutôt que DeepL ou l'API Claude : gratuit et illimité, rien ne sort du serveur. Conteneur `libretranslate` (`deploy/libretranslate.compose.yml`, anglais → français seulement, 2 Go de mémoire au plus, branché aux réseaux dev et prod, port local 5005). Qualité correcte mais parfois maladroite (« water chip » → « puce d'eau ») : d'où la correction manuelle.
