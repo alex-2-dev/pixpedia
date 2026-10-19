@@ -93,7 +93,9 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
 
   beforeEach(async () => {
     await settleAchievements();
-    await db.execute(sql`truncate users, feature_flags, economy_config restart identity cascade`);
+    await db.execute(
+      sql`truncate users, feature_flags, economy_config, discord_accounts restart identity cascade`,
+    );
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true), ('FEATURE_TRADES', true)`,
     );
@@ -163,6 +165,35 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
       insert into economy_config (season_id, key, value)
       values (null, 'trades', ${JSON.stringify({ ...ECONOMY_DEFAULTS.trades, ...patch })}::jsonb)
     `);
+
+  it('comptes liés : seulement des doublons, jamais le dernier exemplaire', async () => {
+    const a = await player('Alice', [
+      [1, 2],
+      [2, 1],
+    ]);
+    const b = await player('Bruno', [[3, 2]]);
+    await db.execute(sql`insert into discord_accounts (discord_id, username) values ('9', 'x')`);
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary)
+      values ('9', ${a.id}, true), ('9', ${b.id}, false)
+    `);
+    // Doublon contre doublon : accepté.
+    let res = await call(a.cookie, 'POST', '/trades', {
+      to: 'Bruno',
+      give: [await copyOf(a.id, 1)],
+      take: [await copyOf(b.id, 3)],
+    });
+    expect(res.statusCode).toBe(201);
+    expect((await call(b.cookie, 'POST', `/trades/${res.json().id}/accept`)).statusCode).toBe(200);
+    expect(await qty(b.id, 1)).toBe(1);
+    // Dernier exemplaire (carte 2) : refusé.
+    res = await call(a.cookie, 'POST', '/trades', {
+      to: 'Bruno',
+      give: [await copyOf(a.id, 2)],
+      take: [await copyOf(b.id, 3)],
+    });
+    expect(res.statusCode).toBe(409);
+  });
 
   it('lot coupé : pas d’échange', async () => {
     const a = await player('Alice');

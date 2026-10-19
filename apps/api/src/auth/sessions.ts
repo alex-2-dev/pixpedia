@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { sessions, users, type Db } from '@pixpedia/db';
 
 export const SESSION_COOKIE = 'pixpedia_session';
@@ -25,7 +25,14 @@ export async function findSessionUser(db: Db, token: string, now = new Date()) {
     .select({ id: users.id, username: users.username, role: users.role })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, now)));
+    .where(
+      and(
+        eq(sessions.tokenHash, hashToken(token)),
+        gt(sessions.expiresAt, now),
+        // Compte banni : plus aucune session valable.
+        isNull(users.bannedAt),
+      ),
+    );
   return row ?? null;
 }
 

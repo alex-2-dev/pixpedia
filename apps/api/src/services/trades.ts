@@ -1,7 +1,7 @@
-import { assertNoReferralTransfer } from './referral';
 import { and, eq, sql } from 'drizzle-orm';
 import { tradeItems, trades, users, type Db, type Settings } from '@pixpedia/db';
 import {
+  linkedTradeOk,
   parisDayKey,
   profileVisibility,
   startOfParisDay,
@@ -13,6 +13,8 @@ import { applyLooks, loadCardViews } from '../cards';
 import { ApiError } from '../errors';
 import { giveCopy, takeCopy } from './copies';
 import { findUser, isBlocked, notify, profileSettings, relationOf } from './community';
+import { areLinked } from './linked-accounts';
+import { assertNoReferralTransfer } from './referral';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
@@ -57,6 +59,22 @@ async function copies(db: Exec, ids: number[], lock = false) {
     ${lock ? sql`for update of uc` : sql``}
   `);
   return rows.map((r) => ({ ...r, id: Number(r.id) }));
+}
+
+/**
+ * Comptes liés (§25.3.1) : chaque exemplaire cédé doit être un doublon de l'édition échangée.
+ * Les échanges n'acceptent déjà que des doublons libres ; la règle est vérifiée à part pour
+ * rester vraie si les échanges s'ouvrent un jour à d'autres exemplaires.
+ */
+async function assertLinkedTrade(db: Exec, a: number, b: number, rows: CopyRow[], ids: number[]) {
+  if (!(await areLinked(db, a, b))) return;
+  const given = new Map<number, number>();
+  for (const id of ids) given.set(id, (given.get(id) ?? 0) + 1);
+  const side = [...given].map(([id, n]) => {
+    const r = rows.find((x) => x.id === id)!;
+    return { quantity: r.quantity, given: n, lockedQuantity: r.locked_quantity };
+  });
+  if (!linkedTradeOk(side)) throw new ApiError(409, 'linked_trade');
 }
 
 /** Combien de fois chaque exemplaire est demandé, comparé à ce qui peut partir. */
@@ -162,6 +180,7 @@ export async function createTrade(
   if (!checkCopies(rows, input.give, fromId) || !checkCopies(rows, input.take, target.id)) {
     throw new ApiError(409, 'trade_copy_unavailable');
   }
+  await assertLinkedTrade(db, fromId, target.id, rows, [...input.give, ...input.take]);
   const rarity = (id: number) => rows.find((r) => r.id === id)!.rarity;
   const issues = tradeIssues(cfg, input.give.map(rarity), input.take.map(rarity));
   if (issues.length) throw new ApiError(409, 'trade_invalid', { issues });
@@ -247,6 +266,7 @@ export async function acceptTrade(
     if (!checkCopies(rows, give, t.fromUser) || !checkCopies(rows, take, t.toUser)) {
       return 'failed' as const;
     }
+    await assertLinkedTrade(tx, t.fromUser, t.toUser, rows, [...give, ...take]);
     for (const c of give)
       await moveOne(
         tx,

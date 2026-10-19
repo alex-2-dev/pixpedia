@@ -87,7 +87,9 @@ describe.skipIf(!url)('Marché (intégration, FEATURE_MARKET)', () => {
 
   beforeEach(async () => {
     await settleAchievements();
-    await db.execute(sql`truncate users, feature_flags, economy_config restart identity cascade`);
+    await db.execute(
+      sql`truncate users, feature_flags, economy_config, discord_accounts restart identity cascade`,
+    );
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true), ('FEATURE_MARKET', true)`,
     );
@@ -206,6 +208,23 @@ describe.skipIf(!url)('Marché (intégration, FEATURE_MARKET)', () => {
       sql`select is_bound from user_cards where user_id = ${b.id} and card_id = 401`,
     );
     expect(rows[0]!.is_bound).toBe(false);
+  });
+
+  it('comptes liés : pas de vente entre eux', async () => {
+    const a = await player('Alice', [[401, 3]]);
+    const b = await player('Bruno');
+    await giveCoins(b.id, 1000);
+    await db.execute(sql`insert into discord_accounts (discord_id, username) values ('9', 'x')`);
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary)
+      values ('9', ${a.id}, true), ('9', ${b.id}, false)
+    `);
+    const res = await call(a.cookie, 'POST', '/market/listings', {
+      copyId: await copyOf(a.id, 401),
+      price: 400,
+    });
+    const buy = await call(b.cookie, 'POST', `/market/listings/${res.json().id}/buy`);
+    expect(buy.json().error).toBe('linked_market');
   });
 
   it('refus : coins insuffisants, dernier exemplaire, carte liée, prix plancher, compte récent', async () => {

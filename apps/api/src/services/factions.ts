@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { factionPoints, seasonFactions, seasonFronts, userFactions, type Db } from '@pixpedia/db';
+import { factionPoints, seasonFactions, seasonFronts, type Db } from '@pixpedia/db';
 import { factionPackPoints, factionStandings, type EconomyConfig } from '@pixpedia/shared';
+import { groupIds } from './linked-accounts';
 import type { SeasonRow } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -33,11 +34,13 @@ export async function userFaction(
   userId: number,
   seasonId: number,
 ): Promise<string | null> {
-  const [f] = await db
-    .select({ slug: userFactions.factionSlug })
-    .from(userFactions)
-    .where(and(eq(userFactions.userId, userId), eq(userFactions.seasonId, seasonId)));
-  return f?.slug ?? null;
+  // Comptes liés (§25.3.1) : la même faction pour tout le groupe, le premier choix s'impose.
+  const { rows } = await db.execute<{ slug: string }>(sql`
+    select f.faction_slug as slug from user_factions f
+    where f.season_id = ${seasonId} and f.user_id = any(${sql.param(await groupIds(db, userId))}::int[])
+    order by (f.user_id = ${userId}) desc, f.chosen_at limit 1
+  `);
+  return rows[0]?.slug ?? null;
 }
 
 async function addPoints(

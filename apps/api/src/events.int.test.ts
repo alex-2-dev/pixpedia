@@ -90,7 +90,7 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
   beforeEach(async () => {
     await settleAchievements();
     await db.execute(
-      sql`truncate users, feature_flags, economy_config, events, moderation_log restart identity cascade`,
+      sql`truncate users, feature_flags, economy_config, events, moderation_log, discord_accounts restart identity cascade`,
     );
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true), ('FEATURE_EVENTS', true)`,
@@ -388,6 +388,65 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
       enteredBy: 'Admin',
       confirmedBy: 'Bruno',
     });
+  });
+
+  it('comptes liés : un seul pronostic par match, recopié ; bonus outsider au principal', async () => {
+    const { a, b, quarts } = await liveEsport();
+    now = new Date('2026-10-26T10:00:00Z');
+    const main = await player('Paul', [], 60);
+    const alt = await player('Paulo', [], 60);
+    await db.execute(
+      sql`insert into discord_accounts (discord_id, username) values ('777', 'paul')`,
+    );
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary)
+      values ('777', ${main.id}, true), ('777', ${alt.id}, false)
+    `);
+    const pick = (c: { cookie: string }, x: 'a' | 'b') =>
+      call(c.cookie, 'POST', '/events/WORLDS/predictions', { matchId: quarts, pick: x });
+    // Le 2e compte pronostique en premier : son choix est recopié sur le principal.
+    expect((await pick(alt, 'b')).statusCode).toBe(200);
+    expect((await call(main.cookie, 'GET', '/events/WORLDS')).json().matches[0].pick).toBe('b');
+    // Le principal n'a pas encore pronostiqué lui-même, mais le groupe a une réponse : un autre
+    // choix venant d'un compte qui n'a pas de pronostic serait refusé ; ici il en a un (recopié).
+    expect((await pick(main, 'a')).statusCode).toBe(200);
+    expect((await call(alt.cookie, 'GET', '/events/WORLDS')).json().matches[0].pick).toBe('a');
+    // Un 3e compte rejoint le groupe : un choix différent est refusé, avec celui du groupe.
+    const third = await player('Paulette', [], 60);
+    await db.execute(
+      sql`insert into discord_links (discord_id, user_id) values ('777', ${third.id})`,
+    );
+    await db.execute(sql`delete from event_predictions where user_id = ${third.id}`);
+    const refused = await pick(third, 'b');
+    expect(refused.json()).toMatchObject({ error: 'linked_prediction' });
+    // Résultat « a » (l'outsider est « b » : pas de bonus) ; packs pour chaque compte.
+    now = new Date('2026-10-26T18:00:00Z');
+    await call(a.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/result`, { winner: 'a' });
+    await call(b.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/confirm`);
+    expect((await call(main.cookie, 'GET', '/events/WORLDS')).json().me.correct).toBe(1);
+    expect((await call(alt.cookie, 'GET', '/events/WORLDS')).json().me.correct).toBe(1);
+  });
+
+  it('comptes liés : bonus outsider seulement au compte principal', async () => {
+    const { a, b, quarts } = await liveEsport();
+    now = new Date('2026-10-26T10:00:00Z');
+    const main = await player('Paul', [], 60);
+    const alt = await player('Paulo', [], 60);
+    await db.execute(
+      sql`insert into discord_accounts (discord_id, username) values ('777', 'paul')`,
+    );
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary)
+      values ('777', ${main.id}, true), ('777', ${alt.id}, false)
+    `);
+    await call(alt.cookie, 'POST', '/events/WORLDS/predictions', { matchId: quarts, pick: 'b' });
+    now = new Date('2026-10-26T18:00:00Z');
+    await call(a.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/result`, { winner: 'b' });
+    await call(b.cookie, 'POST', `/admin/events/WORLDS/matches/${quarts}/confirm`);
+    const { rows } = await db.execute<{ id: number; coins: number }>(
+      sql`select id, coins from users where id in (${main.id}, ${alt.id}) order by id`,
+    );
+    expect(rows.map((r) => r.coins)).toEqual([20, 0]);
   });
 
   it('match annulé : pronostics annulés et joueurs prévenus ; fin : cosmétiques par collections', async () => {

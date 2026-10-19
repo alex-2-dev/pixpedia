@@ -416,7 +416,9 @@ export async function computeSeasonAwards(
     sanctioned: boolean;
   }>(sql`
     select us.user_id, us.completed_at, us.tier, u.created_at,
-           u.email_verified_at is not null as verified, u.sanctioned_at is not null as sanctioned
+           u.email_verified_at is not null as verified, -- Retirés du classement : sanctionnés, bannis, et comptes liés autres que le principal (§25.3.1).
+           (u.sanctioned_at is not null or u.banned_at is not null
+            or exists (select 1 from discord_links l where l.user_id = u.id and not l.is_primary)) as sanctioned
     from user_seasons us join users u on u.id = us.user_id
     where us.season_id = ${season.id} and us.completed_at is not null
   `);

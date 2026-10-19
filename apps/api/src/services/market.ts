@@ -1,4 +1,5 @@
 import { assertNoReferralTransfer } from './referral';
+import { assertNotLinked } from './linked-accounts';
 import { and, eq, sql } from 'drizzle-orm';
 import { currencyLedger, marketListings, users, type Db, type Settings } from '@pixpedia/db';
 import {
@@ -177,6 +178,8 @@ export async function buyListing(
     if (!l || l.status !== 'active') throw new ApiError(404, 'listing_not_found');
     if (l.sellerId === buyerId) throw new ApiError(409, 'market_own_listing');
     await assertNoReferralTransfer(tx, settings, buyerId, l.sellerId, now);
+    // Pas de vente entre comptes liés au même Discord (§25.3.1).
+    await assertNotLinked(tx, buyerId, l.sellerId, 'market');
     const { rows: blocked } = await tx.execute(sql`
       select 1 from user_blocks where (blocker = ${buyerId} and blocked = ${l.sellerId})
         or (blocker = ${l.sellerId} and blocked = ${buyerId}) limit 1

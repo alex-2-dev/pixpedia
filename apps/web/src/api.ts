@@ -138,6 +138,22 @@ const MESSAGES: Record<string, string> = {
   react_self: 'Tu ne peux pas réagir à ta propre activité.',
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
+  account_banned: 'Ce compte est suspendu par la modération.',
+  link_group_full: 'Ce Discord a déjà 5 comptes Pixpedia liés : c’est le maximum.',
+  link_cooldown:
+    'Ce compte a été délié il y a moins de 30 jours : il ne peut pas encore être lié ailleurs.',
+  link_other_group: 'Ce compte est déjà lié à un autre Discord. Délie-le d’abord.',
+  twitch_other_group: 'Ce Twitch est déjà lié à des comptes d’un autre groupe Discord.',
+  link_not_found: 'Ce compte ne fait pas partie de tes comptes liés.',
+  primary_once_per_season: 'Tu as déjà changé de compte principal cette saison.',
+  linked_trade: 'Les échanges entre tes comptes liés ne sont possibles qu’avec des doublons.',
+  linked_market: 'Pas de vente ni d’achat entre tes comptes liés.',
+  linked_referral: 'Pas de parrainage entre tes comptes liés.',
+  linked_prediction:
+    'Un seul pronostic par match pour tous tes comptes liés : un autre compte a déjà choisi.',
+  linked_faction: 'Tes comptes liés sont déjà dans une autre faction : c’est la même pour tous.',
+  linked_clan: 'Un autre de tes comptes liés compte déjà pour ce clan : le coffre est pour lui.',
+  switch_not_linked: 'Ce compte n’est pas lié au même Discord.',
 };
 
 export function errorMessage(err: unknown): string {

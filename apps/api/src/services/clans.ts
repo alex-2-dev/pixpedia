@@ -18,6 +18,7 @@ import {
   CLAN_OBJECTIVES,
   addParisDays,
   clanChestTier,
+  clanCountingMember,
   clanProgress,
   nextLeader,
   parisDayKey,
@@ -31,6 +32,7 @@ import {
 import { ApiError } from '../errors';
 import { recordActivity } from './activity';
 import { findUser, notify } from './community';
+import { groupIds } from './linked-accounts';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
@@ -42,6 +44,20 @@ const config = async (settings: Settings) => (await settings.economy(null)).clan
 async function membership(db: Exec, userId: number) {
   const [m] = await db.select().from(clanMembers).where(eq(clanMembers.userId, userId));
   return m ?? null;
+}
+
+/**
+ * Comptes liés (§25.3.1) : si plusieurs comptes d'un même groupe sont dans le clan, seul celui
+ * entré le premier compte pour le coffre et les objectifs collectifs.
+ */
+async function countsForClan(db: Exec, clanId: number, userId: number) {
+  const group = await groupIds(db, userId);
+  if (group.length < 2) return true;
+  const rows = await db
+    .select({ userId: clanMembers.userId, joinedAt: clanMembers.joinedAt })
+    .from(clanMembers)
+    .where(and(eq(clanMembers.clanId, clanId), inArray(clanMembers.userId, group)));
+  return clanCountingMember(rows) === userId;
 }
 
 async function clanByTag(db: Exec, tag: string) {
@@ -711,6 +727,7 @@ export async function trackClan(
   if (!cfg || !events.length) return;
   const m = await membership(tx, userId);
   if (!m) return;
+  if (!(await countsForClan(tx, m.clanId, userId))) return;
   const week = parisWeekKey(now);
   const objectives = await ensureObjectives(tx, cfg, m.clanId, week);
   let points = 0;
@@ -751,6 +768,7 @@ export async function openChest(
   const cfg = await config(settings);
   const m = await membership(db, userId);
   if (!m) throw new ApiError(404, 'no_clan');
+  if (!(await countsForClan(db, m.clanId, userId))) throw new ApiError(409, 'linked_clan');
   const status = await chestStatus(db, cfg, m.clanId, userId, now);
   if (!status.canOpen || !status.tier) throw new ApiError(409, `chest_${status.reason}`);
   const tier = status.tier;

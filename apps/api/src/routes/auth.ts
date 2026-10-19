@@ -159,13 +159,19 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       const { email, password } = parsed.data;
 
       const [user] = await db
-        .select({ id: users.id, username: users.username, passwordHash: users.passwordHash })
+        .select({
+          id: users.id,
+          username: users.username,
+          passwordHash: users.passwordHash,
+          bannedAt: users.bannedAt,
+        })
         .from(users)
         .where(sql`lower(${users.email}) = ${email}`);
       const ok = user
         ? await verifyPassword(user.passwordHash, password)
         : await verifyAgainstDummy(password);
       if (!user || !ok) return reply.code(401).send({ error: 'invalid_credentials' });
+      if (user.bannedAt) return reply.code(403).send({ error: 'account_banned' });
 
       const session = await createSession(db, user.id);
       setSessionCookie(reply, session.token, session.expiresAt);

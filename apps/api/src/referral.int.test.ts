@@ -106,7 +106,7 @@ describe.skipIf(!url)('Parrainage (intégration, FEATURE_REFERRAL)', () => {
   beforeEach(async () => {
     await settleAchievements();
     await db.execute(
-      sql`truncate users, feature_flags, clans, economy_config, moderation_log restart identity cascade`,
+      sql`truncate users, feature_flags, clans, economy_config, moderation_log, discord_accounts restart identity cascade`,
     );
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true), ('FEATURE_REFERRAL', true), ('FEATURE_TRADES', true)`,
@@ -272,6 +272,25 @@ describe.skipIf(!url)('Parrainage (intégration, FEATURE_REFERRAL)', () => {
       'referral:tier:2:badge',
       'referral:tier:2:title',
     ]);
+  });
+
+  it('comptes liés : pas de parrainage entre eux, même lié après coup', async () => {
+    const a = await player('Alice', { ageDays: 60 });
+    const code = (await call(a.cookie, 'GET', '/referral')).json().code;
+    const b = await player('Bruno', { ageDays: 3 });
+    const c = await player('Chloe', { ageDays: 3 });
+    await db.execute(sql`insert into discord_accounts (discord_id, username) values ('9', 'x')`);
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary)
+      values ('9', ${a.id}, true), ('9', ${b.id}, false)
+    `);
+    expect((await call(b.cookie, 'POST', '/referral', { code })).json().error).toBe(
+      'linked_referral',
+    );
+    // Chloé est parrainée, puis liée au même Discord : refusé par le job.
+    expect((await call(c.cookie, 'POST', '/referral', { code })).statusCode).toBe(200);
+    await db.execute(sql`insert into discord_links (discord_id, user_id) values ('9', ${c.id})`);
+    expect(await runReferrals(db, settings, now)).toMatchObject({ rejected: 1 });
   });
 
   it('anti-abus : même appareil refusé, même adresse au-delà de 3 en revue, pas d’échange 30 jours', async () => {

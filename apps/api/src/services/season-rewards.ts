@@ -1,7 +1,14 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { seasonTierClaims, userSeasons, type Db } from '@pixpedia/db';
-import { isParticipant, reachedTiers, seasonTitle, type EconomyConfig } from '@pixpedia/shared';
+import {
+  isParticipant,
+  isRankedAccount,
+  reachedTiers,
+  seasonTitle,
+  type EconomyConfig,
+} from '@pixpedia/shared';
 import { onFactionSetComplete } from './factions';
+import { discordOf } from './linked-accounts';
 import { checkSeasonCompletion, lockUserSeason, type SeasonContext } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -129,6 +136,9 @@ export async function checkParticipation(
   const row = await lockUserSeason(tx, userId, ctx.season.id);
   if (row.participantNumber !== null) return row.participantNumber;
   if (!isParticipant(row, ctx.eco['season.participation'])) return null;
+  // Récompenses par personne (carte de saison numérotée, thème) : au compte principal d'un
+  // groupe de comptes liés seulement (§25.3.1).
+  if (!isRankedAccount(await discordOf(tx, userId))) return null;
   // Un numéro par ordre d'arrivée : les arrivées simultanées passent l'une après l'autre.
   await tx.execute(sql`select pg_advisory_xact_lock(4242, ${ctx.season.id})`);
   const { rows } = await tx.execute<{ n: number }>(sql`

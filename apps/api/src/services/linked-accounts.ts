@@ -354,3 +354,49 @@ export async function notBanned(db: Exec, ids: number[]) {
     .where(and(inArray(users.id, ids), sql`${users.bannedAt} is null`));
   return rows.map((r) => r.id);
 }
+
+/**
+ * Sanction grave (triche, mule) : bannit le compte et **tout son groupe** de comptes liés,
+ * coupe leurs sessions et les retire des classements. Journalisée dans `moderation_log`.
+ * Renvoie les comptes bannis.
+ */
+export async function sanctionGroup(
+  db: Db,
+  adminId: number,
+  userId: number,
+  reason: string,
+  now: Date,
+) {
+  const ids = await groupIds(db, userId);
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ bannedAt: now, banReason: reason, sanctionedAt: now })
+      .where(and(inArray(users.id, ids), sql`${users.bannedAt} is null`));
+    await tx.execute(sql`delete from sessions where user_id = any(${sql.param(ids)}::int[])`);
+    await tx.execute(sql`
+      insert into moderation_log (admin_id, action, details, created_at)
+      values (${adminId}, 'group_ban', ${JSON.stringify({ userId, ids, reason })}::jsonb, ${now})
+    `);
+  });
+  return ids;
+}
+
+/** Levée de la sanction pour tout le groupe (le retrait du classement de la saison reste). */
+export async function liftGroupSanction(
+  db: Db,
+  adminId: number,
+  userId: number,
+  reason: string,
+  now: Date,
+) {
+  const ids = await groupIds(db, userId);
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ bannedAt: null, banReason: null }).where(inArray(users.id, ids));
+    await tx.execute(sql`
+      insert into moderation_log (admin_id, action, details, created_at)
+      values (${adminId}, 'group_unban', ${JSON.stringify({ userId, ids, reason })}::jsonb, ${now})
+    `);
+  });
+  return ids;
+}

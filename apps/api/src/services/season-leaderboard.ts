@@ -33,7 +33,9 @@ export async function seasonLeaderboard(
     starts_at: Date;
   }>(sql`
     select us.user_id, u.username, us.completed_at, us.tier, u.created_at,
-           u.email_verified_at is not null as verified, u.sanctioned_at is not null as sanctioned,
+           u.email_verified_at is not null as verified, -- Retirés du classement : sanctionnés, bannis, et comptes liés autres que le principal (§25.3.1).
+           (u.sanctioned_at is not null or u.banned_at is not null
+            or exists (select 1 from discord_links l where l.user_id = u.id and not l.is_primary)) as sanctioned,
            s.starts_at
     from user_seasons us join users u on u.id = us.user_id join seasons s on s.id = us.season_id
     where us.season_id = ${seasonId} and us.completed_at is not null

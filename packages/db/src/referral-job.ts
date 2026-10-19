@@ -52,12 +52,15 @@ async function validatePending(
     signed_up: Date;
     email_ok: boolean;
     shared_device: boolean;
+    linked: boolean;
     same_ip: number;
   }>(sql`
     select r.id, r.referrer_id, r.referee_id, r.status, r.reason, r.created_at, u.created_at as signed_up,
       u.email_verified_at is not null as email_ok,
       exists (select 1 from user_devices a join user_devices b on a.fingerprint = b.fingerprint
               where a.user_id = r.referrer_id and b.user_id = r.referee_id) as shared_device,
+      exists (select 1 from discord_links a join discord_links b on a.discord_id = b.discord_id
+              where a.user_id = r.referrer_id and b.user_id = r.referee_id) as linked,
       (select count(*)::int from referrals r2 join users u2 on u2.id = r2.referee_id
          where r2.referrer_id = r.referrer_id and u2.signup_ip_hash is not null
            and u2.signup_ip_hash = u.signup_ip_hash) as same_ip
@@ -65,6 +68,17 @@ async function validatePending(
     where r.status = 'pending'
   `);
   for (const r of rows) {
+    // Comptes liés au même Discord, même après coup (§25.3.1) : refusé.
+    if (r.linked) {
+      out.rejected++;
+      if (!dry) {
+        await db
+          .update(referrals)
+          .set({ status: 'rejected', reason: 'linked' })
+          .where(eq(referrals.id, r.id));
+      }
+      continue;
+    }
     // Revu par un admin : on ne repose pas la question de l'adresse (le même appareil reste refusé).
     const risk = referralRisk(cfg, r.shared_device, r.reason === 'reviewed' ? 0 : r.same_ip);
     if (risk !== 'ok') {

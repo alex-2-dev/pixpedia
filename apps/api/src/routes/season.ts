@@ -535,6 +535,18 @@ export const seasonRoutes: FastifyPluginAsync<{
         and(eq(seasonFactions.seasonId, ctx.season.id), eq(seasonFactions.slug, body.data.slug)),
       );
     if (!faction) return reply.code(404).send({ error: 'unknown_faction' });
+    // Comptes liés : la faction déjà choisie par un autre compte du groupe s'impose.
+    const groupFaction = await userFaction(db, req.user!.id, ctx.season.id);
+    if (groupFaction && groupFaction !== faction.slug) {
+      const [own] = await db
+        .select({ slug: userFactions.factionSlug })
+        .from(userFactions)
+        .where(
+          and(eq(userFactions.userId, req.user!.id), eq(userFactions.seasonId, ctx.season.id)),
+        );
+      if (own) return reply.code(409).send({ error: 'faction_locked' });
+      return reply.code(409).send({ error: 'linked_faction', faction: groupFaction });
+    }
     const inserted = await db
       .insert(userFactions)
       .values({

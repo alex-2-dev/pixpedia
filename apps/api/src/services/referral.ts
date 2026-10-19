@@ -4,6 +4,7 @@ import { referrals, userDevices, users, type Db, type Settings } from '@pixpedia
 import { REFERRAL_CODE_RE, makeReferralCode } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { isBlocked, notify } from './community';
+import { areLinked } from './linked-accounts';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
@@ -83,6 +84,8 @@ export async function attachReferral(
     throw new ApiError(409, 'referral_too_late');
   }
   if (await isBlocked(db, referrer.id, refereeId)) throw new ApiError(404, 'referral_invalid');
+  // Comptes liés au même Discord : pas de parrainage entre eux (§25.3.1).
+  if (await areLinked(db, referrer.id, refereeId)) throw new ApiError(409, 'linked_referral');
   // Pas de parrainage croisé (A parraine B qui parraine A).
   const [cross] = await db
     .select({ id: referrals.id })

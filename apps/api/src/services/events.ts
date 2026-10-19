@@ -12,10 +12,11 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import { type EventStatus } from '@pixpedia/shared';
+import { groupPick, isRankedAccount, type EventStatus } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { notify } from './community';
 import { configOf, findEvent, logEvent, type EventRow } from './event-planner';
+import { discordOf, groupIds } from './linked-accounts';
 import { addSeasonXp, seasonContext } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -217,14 +218,35 @@ export async function predict(
       .for('share');
     if (!m) throw new ApiError(404, 'match_not_found');
     if (m.status !== 'scheduled' || m.startsAt <= now) throw new ApiError(409, 'match_locked');
-    await tx
-      .insert(eventPredictions)
-      .values({ matchId, userId, pick, createdAt: now })
-      .onConflictDoUpdate({
-        target: [eventPredictions.matchId, eventPredictions.userId],
-        set: { pick, createdAt: now },
-      });
-    await joinEvent(tx, e.id, userId, now);
+    // Comptes liés (§25.3.1) : une seule réponse par match pour le groupe. Le premier pronostic
+    // fixe celui des autres comptes ; un compte qui a déjà pronostiqué change celui du groupe.
+    const group = await groupIds(tx, userId);
+    const { rows: picks } = await tx.execute<{ user_id: number; pick: 'a' | 'b' }>(sql`
+      select user_id, pick from event_predictions
+      where match_id = ${matchId} and user_id = any(${sql.param(group)}::int[])
+      order by created_at, user_id
+    `);
+    if (!picks.some((p) => p.user_id === userId)) {
+      const r = groupPick(
+        picks.map((p) => p.pick),
+        pick,
+      );
+      if (!r.ok) throw new ApiError(409, 'linked_prediction', { pick: r.pick });
+    }
+    const { rows: members } = await tx.execute<{ id: number }>(sql`
+      select id from users where id = any(${sql.param(group)}::int[]) and banned_at is null
+        and (id = ${userId} or created_at <= ${new Date(now.getTime() - cfg.economy.accountAgeDays * 86_400_000)})
+    `);
+    for (const { id } of members) {
+      await tx
+        .insert(eventPredictions)
+        .values({ matchId, userId: id, pick, createdAt: now })
+        .onConflictDoUpdate({
+          target: [eventPredictions.matchId, eventPredictions.userId],
+          set: { pick, createdAt: now },
+        });
+      await joinEvent(tx, e.id, id, now);
+    }
   });
 }
 
@@ -296,7 +318,9 @@ async function rewardMatch(db: Db, settings: Settings, e: EventRow, matchId: num
       const cards = await grantEventPack(tx, e.id, userId, cfg.economy.packSize, now);
       await addSeasonXp(tx, userId, season, cfg.economy.xpPerCorrect, now);
       let coins = 0;
-      if (m.outsider === m.winner && cfg.economy.outsiderCoins > 0) {
+      // Bonus outsider : au compte principal seulement pour un groupe de comptes liés.
+      const ranked = isRankedAccount(await discordOf(tx, userId));
+      if (ranked && m.outsider === m.winner && cfg.economy.outsiderCoins > 0) {
         const [u] = await tx
           .select({ createdAt: users.createdAt })
           .from(users)
