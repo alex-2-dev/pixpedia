@@ -14,7 +14,6 @@ import {
   type Summary,
 } from './legacy/Backoffice';
 import { EventsTab } from './legacy/EventsTab';
-import { LinksTab } from './legacy/LinksTab';
 import { SeasonsTab } from './legacy/SeasonsTab';
 import { SettingsTab } from './legacy/SettingsTab';
 import { TranslationsTab } from './legacy/TranslationsTab';
@@ -102,12 +101,6 @@ export function EconomyPage() {
     </section>
   );
 }
-
-export const DiscordPage = () => (
-  <section className="admin admin-page">
-    <LinksTab />
-  </section>
-);
 
 export function BetaPage() {
   const { can } = useSession();

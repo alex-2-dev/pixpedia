@@ -6,13 +6,13 @@ import '@web/styles.css';
 import './admin.css';
 import { DialogsProvider } from './components/Dialogs';
 import { NAV, Shell } from './components/Shell';
+import { DiscordPage } from './pages/Discord';
 import { Home } from './pages/Home';
 import { PlayerSheet, PlayersPage } from './pages/Players';
 import {
   BetaPage,
   CataloguePage,
   ConfigPage,
-  DiscordPage,
   EconomyPage,
   EventsPage,
   JournalPage,

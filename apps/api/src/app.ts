@@ -28,6 +28,7 @@ import { adminEventRoutes } from './routes/admin-events';
 import { eventRoutes } from './routes/events';
 import { adminGuardPlugin } from './auth/admin';
 import { adminAuthRoutes } from './routes/admin-auth';
+import { adminDiscordRoutes } from './routes/admin-discord';
 import { adminHomeRoutes } from './routes/admin-home';
 import { adminPlayerRoutes } from './routes/admin-players';
 import { adminLinksRoutes } from './routes/admin-links';
@@ -41,6 +42,7 @@ import { referralRoutes } from './routes/referral';
 import { achievementRoutes } from './routes/achievements';
 import { dropsStreamRoutes } from './routes/drops-stream';
 import { oauthRoutes } from './routes/oauth';
+import { botControlFromEnv, type BotControlConfig } from './services/bot-control';
 import { fakeOAuth, oauthCredentialsFromEnv, type OAuthConfig } from './services/oauth';
 import { communityRoutes } from './routes/community';
 import { duelRoutes } from './routes/duel';
@@ -74,6 +76,8 @@ export interface AppDeps {
   dropsPollMs?: number;
   /** Identifiants OAuth Discord et Twitch (tests : `fetch` simulé). Défaut : l'environnement. */
   oauth?: Pick<OAuthConfig, 'credentials' | 'fetch'>;
+  /** API de contrôle du bot (dashboard admin). Défaut : l'environnement (`BOT_CONTROL_URL`). */
+  botControl?: BotControlConfig;
   /** API interne du bot Discord (jeton, adresses autorisées, rendu). Défaut : l'environnement. */
   internal?: InternalConfig;
 }
@@ -192,6 +196,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   });
   await app.register(adminHomeRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
   await app.register(adminPlayerRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
+  await app.register(adminDiscordRoutes, {
+    db: deps.db,
+    bot: deps.botControl ?? botControlFromEnv(process.env),
+    now: deps.now ?? (() => new Date()),
+  });
   await app.register(adminLinksRoutes, {
     db: deps.db,
     settings,

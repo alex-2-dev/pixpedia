@@ -188,3 +188,75 @@ for (const vp of [VIEWPORTS[0], VIEWPORTS[2]]) {
     await ctx.close();
   });
 }
+
+test('Discord : aperçu puis application de la création du serveur (bot simulé)', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[0] });
+  const page = await ctx.newPage();
+  const admin = await staffAccount(page, 'admin');
+  await staffSession(pool, ctx, admin.userId);
+  // Bot simulé : son API de contrôle répond par l'intermédiaire de l'API admin.
+  const modes: string[] = [];
+  await page.route('**/api/admin/discord/bot', (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        online: true,
+        latencyMs: 38,
+        guild: 'Pixpedia (test)',
+        lastErrors: [],
+      },
+    }),
+  );
+  await page.route('**/api/admin/discord/setup', async (route) => {
+    const { mode } = route.request().postDataJSON() as { mode: string };
+    modes.push(mode);
+    await route.fulfill({
+      json: {
+        summary: mode === 'apply' ? '9 créés, 2 laissés tels quels' : '9 à créer, 2 déjà là',
+        changes: [
+          { kind: 'role', name: 'Joueur vérifié', action: 'create' },
+          { kind: 'role', name: 'Testeur S0', action: 'create' },
+          { kind: 'category', name: '📌 Bienvenue', action: 'keep' },
+          { kind: 'channel', name: '#règles', action: 'keep' },
+          { kind: 'channel', name: '#drops', action: 'create' },
+          {
+            kind: 'channel',
+            name: '#hall-of-fame',
+            action: 'create',
+            detail: 'écrit par le bot seulement',
+          },
+          { kind: 'channel', name: '#bugs', action: 'create', detail: 'forum, 7 tags' },
+          { kind: 'permission', name: '🧪 Bêta', action: 'create', detail: 'Testeur S0 seulement' },
+          {
+            kind: 'message',
+            name: 'Pixpedia ne te demandera jamais ton mot de passe',
+            action: 'create',
+          },
+          { kind: 'automod', name: 'Liens hors salons autorisés', action: 'create' },
+          { kind: 'automod', name: 'Mentions de masse', action: 'create' },
+        ],
+      },
+    });
+  });
+  await page.goto(`${ADMIN}discord?onglet=serveur`);
+  await expect(page.getByTestId('bot-state')).toContainText('Bot en ligne');
+  await page.getByRole('button', { name: 'Aperçu' }).click();
+  await expect(page.getByTestId('setup-changes').locator('tbody tr')).toHaveCount(11);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/admin-discord-setup-desktop.png', fullPage: true });
+  await page.getByRole('button', { name: 'Appliquer' }).click();
+  await page.getByTestId('confirm-ok').click();
+  await expect(page.getByTestId('discord-setup')).toContainText('Appliqué : 9 créés');
+  expect(modes).toEqual(['preview', 'apply']);
+
+  // Annonce : aperçu en direct.
+  await page.getByRole('button', { name: 'Annonces' }).click();
+  await page.getByLabel('Titre').fill('La saison 1 arrive');
+  await page.getByLabel('Message').fill('Rendez-vous lundi à 18 h pour PRESS START.');
+  await expect(page.getByTestId('announce-preview')).toContainText('La saison 1 arrive');
+  await page.screenshot({ path: 'captures/admin-discord-announce-desktop.png', fullPage: true });
+  await ctx.close();
+});

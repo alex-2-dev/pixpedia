@@ -17,6 +17,8 @@ export const BOT_EVENTS = [
   'rank_changed',
   'primary_changed',
   'sanction_applied',
+  /** Annonce rédigée dans le dashboard (#annonces), envoyée à son heure. */
+  'announcement',
 ] as const;
 export type BotEvent = (typeof BOT_EVENTS)[number];
 
@@ -53,10 +55,13 @@ export async function enqueueBotEvent(
   payload: Record<string, unknown>,
   now: Date,
   dedupeKey?: string,
+  /** Envoi programmé (annonces) : l'événement part à cette heure, pas avant. */
+  at?: Date,
 ) {
+  const when = at && at > now ? at : now;
   await db.execute(sql`
     insert into bot_webhooks (event, payload, created_at, next_at, dedupe_key)
-    values (${event}, ${JSON.stringify(payload)}::jsonb, ${now}, ${now}, ${dedupeKey ?? null})
+    values (${event}, ${JSON.stringify(payload)}::jsonb, ${when}, ${when}, ${dedupeKey ?? null})
     on conflict (dedupe_key) do nothing
   `);
 }
