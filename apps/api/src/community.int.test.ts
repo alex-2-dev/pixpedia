@@ -15,6 +15,7 @@ import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/share
 import sharp from 'sharp';
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
+import { staffCookie } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -413,7 +414,8 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
     // Validation par un admin : publique.
     const admin = await player('Admin');
     await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
-    expect((await call(a.cookie, 'GET', '/admin/avatars')).statusCode).toBe(403);
+    admin.cookie = `${admin.cookie}; ${await staffCookie(db, admin.id)}`;
+    expect((await call(a.cookie, 'GET', '/admin/avatars')).statusCode).toBe(401);
     const pending = (await call(admin.cookie, 'GET', '/admin/avatars')).json().avatars;
     expect(pending).toMatchObject([{ id, username: 'Alice' }]);
     await call(admin.cookie, 'POST', `/admin/avatars/${id}`, { approve: true });

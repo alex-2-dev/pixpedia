@@ -286,6 +286,8 @@ export const moderationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db
       from moderation_log l
       left join games g on g.id = l.game_id
       left join users u on u.id = l.admin_id
+      -- Actions métier ; le journal complet (requêtes, connexions) est sur /admin/journal.
+      where l.action <> 'admin_request' and l.action not like 'admin\_%'
       order by l.created_at desc, l.id desc
       limit 200
     `);

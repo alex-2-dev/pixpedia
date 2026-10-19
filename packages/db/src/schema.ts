@@ -343,9 +343,17 @@ export const moderationLog = pgTable(
     action: text('action').notNull(),
     gameId: integer('game_id'),
     details: jsonb('details'),
+    /** Dashboard admin (partie B) : rôle de l'auteur, cible et adresse (empreinte). */
+    actorRole: text('actor_role'),
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    ipHash: text('ip_hash'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
-  (t) => [index('moderation_log_created_idx').on(t.createdAt.desc())],
+  (t) => [
+    index('moderation_log_created_idx').on(t.createdAt.desc()),
+    index('moderation_log_admin_idx').on(t.adminId),
+  ],
 );
 
 /* ---------- Bêta fermée (phase 7) ---------- */
@@ -692,7 +700,7 @@ export const users = pgTable(
   (t) => [
     uniqueIndex('users_username_lower_idx').on(sql`lower(${t.username})`),
     uniqueIndex('users_email_lower_idx').on(sql`lower(${t.email})`),
-    check('users_role_check', sql`${t.role} in ('player', 'admin')`),
+    check('users_role_check', sql`${t.role} in ('player', 'readonly', 'moderator', 'admin')`),
     check(
       'users_currencies_check',
       sql`${t.shards} >= 0 and ${t.coins} >= 0 and ${t.boundShards} >= 0`,
@@ -2485,4 +2493,52 @@ export const gameTranslations = pgTable(
       sql`${t.source} in ('libretranslate', 'deepl', 'claude', 'manual')`,
     ),
   ],
+);
+
+/* ---------- Dashboard admin (partie B) ---------- */
+
+/**
+ * Sessions du dashboard admin : à part de la session de jeu (cookie `pixpedia_admin`), 8 h,
+ * valides seulement après la double authentification (`verified_at`). `reauth_at` : dernier
+ * code saisi, exigé de moins de 5 minutes pour les actions sensibles.
+ */
+export const adminSessions = pgTable(
+  'admin_sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    verifiedAt: timestamptz('verified_at'),
+    reauthAt: timestamptz('reauth_at'),
+    ipHash: text('ip_hash'),
+  },
+  (t) => [index('admin_sessions_user_idx').on(t.userId)],
+);
+
+/** Double authentification (TOTP) : secret chiffré (AES-256-GCM, `ADMIN_TOTP_KEY`). */
+export const staffTotp = pgTable('staff_totp', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  secretEnc: text('secret_enc').notNull(),
+  confirmedAt: timestamptz('confirmed_at'),
+  /** Dernier pas de 30 s accepté : un code ne sert qu'une fois. */
+  lastStep: bigint('last_step', { mode: 'number' }),
+});
+
+/** Codes de secours (10, à usage unique, hachés). */
+export const staffRecoveryCodes = pgTable(
+  'staff_recovery_codes',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    usedAt: timestamptz('used_at'),
+  },
+  (t) => [index('staff_recovery_codes_user_idx').on(t.userId)],
 );

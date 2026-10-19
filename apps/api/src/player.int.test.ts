@@ -16,6 +16,7 @@ import {
 import { DEFAULT_PACK_ODDS, DEFAULT_RARITY_PARAMS, type Rarity } from '@pixpedia/shared';
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
+import { staffCookieByName } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 const MIN = 60_000;
@@ -781,7 +782,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
     const admin = async () => {
       const cookie = await register({ ...account, username: 'Modo', email: 'modo@hyrule.fr' });
       await db.execute(sql`update users set role = 'admin' where username = 'Modo'`);
-      return cookie;
+      return `${cookie}; ${await staffCookieByName(db, 'Modo')}`;
     };
 
     it('signalement : un par joueur, quarantaine automatique au 3e, plus jamais tiré', async () => {
@@ -825,7 +826,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       await report(player, game_id, 'cover');
       expect(
         (await app.inject({ url: '/admin/reports', headers: { cookie: player } })).statusCode,
-      ).toBe(403);
+      ).toBe(401);
       const modo = await admin();
       const listed = (
         await app.inject({ url: '/admin/reports', headers: { cookie: modo } })
@@ -930,7 +931,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
     const admin = async () => {
       const cookie = await register({ ...account, username: 'Modo', email: 'modo@hyrule.fr' });
       await db.execute(sql`update users set role = 'admin' where username = 'Modo'`);
-      return cookie;
+      return `${cookie}; ${await staffCookieByName(db, 'Modo')}`;
     };
 
     it('inscription sur code d’invitation : un usage, insensible à la casse, expiration', async () => {
@@ -1007,7 +1008,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       const modo = await admin();
       expect(
         (await app.inject({ url: '/admin/feedback', headers: { cookie: player } })).statusCode,
-      ).toBe(403);
+      ).toBe(401);
       const list = (await app.inject({ url: '/admin/feedback', headers: { cookie: modo } })).json();
       expect(list.feedback).toEqual([
         expect.objectContaining({

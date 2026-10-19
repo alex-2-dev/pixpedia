@@ -7,6 +7,7 @@ import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
 import type { Mail, Mailer } from './services/mailer';
 import { requireFlag } from './routes/settings';
+import { staffCookieByName } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -81,7 +82,8 @@ describe.skipIf(!url)('Socle : feature flags et économie (intégration)', () =>
     expect(res.statusCode).toBe(201);
     if (admin) await db.execute(sql`update users set role = 'admin' where username = ${username}`);
     const cookie = res.cookies.find((c) => c.name === 'pixpedia_session')!;
-    return `${cookie.name}=${cookie.value}`;
+    const staff = admin ? `; ${await staffCookieByName(db, username)}` : '';
+    return `${cookie.name}=${cookie.value}${staff}`;
   }
 
   it('tous les drapeaux sont coupés par défaut', async () => {
@@ -105,7 +107,7 @@ describe.skipIf(!url)('Socle : feature flags et économie (intégration)', () =>
       headers: { cookie: player },
       payload: { enabled: true },
     });
-    expect(denied.statusCode).toBe(403);
+    expect(denied.statusCode).toBe(401);
 
     const put = await app.inject({
       method: 'PUT',
@@ -124,7 +126,9 @@ describe.skipIf(!url)('Socle : feature flags et économie (intégration)', () =>
     const seasons = list.json().flags.find((f: { key: string }) => f.key === 'FEATURE_SEASONS');
     expect(seasons).toMatchObject({ enabled: true, updatedBy: 'Modo' });
 
-    const log = await db.execute(sql`select action, details from moderation_log`);
+    const log = await db.execute(
+      sql`select action, details from moderation_log where action <> 'admin_request'`,
+    );
     expect(log.rows).toEqual([
       { action: 'flag', details: { key: 'FEATURE_SEASONS', enabled: true } },
     ]);

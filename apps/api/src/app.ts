@@ -26,6 +26,9 @@ import { tradeRoutes } from './routes/trades';
 import { marketRoutes } from './routes/market';
 import { adminEventRoutes } from './routes/admin-events';
 import { eventRoutes } from './routes/events';
+import { adminGuardPlugin } from './auth/admin';
+import { adminAuthRoutes } from './routes/admin-auth';
+import { adminHomeRoutes } from './routes/admin-home';
 import { adminLinksRoutes } from './routes/admin-links';
 import {
   internalConfigFromEnv,
@@ -79,11 +82,19 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   const settings = deps.settings ?? createSettings(deps.db);
   await app.register(cors, { origin: deps.corsOrigins ?? false, credentials: true });
   await app.register(cookie);
+  // Liste des routes (test : toute route /admin/* a une permission et refuse sans session).
+  const routeList: { method: string; url: string }[] = [];
+  app.decorate('routeList', routeList);
+  app.addHook('onRoute', (r) => {
+    for (const m of [r.method].flat()) routeList.push({ method: m, url: r.url });
+  });
   // Sans le plugin (tests), les limites déclarées par les routes sont simplement ignorées.
   if (deps.rateLimit !== false) {
     await app.register(rateLimit, { global: false, enableDraftSpec: true, keyGenerator: clientIp });
   }
   await app.register(authPlugin, { db: deps.db });
+  // Dashboard admin : session à part, double authentification, droits par rôle, journal.
+  await app.register(adminGuardPlugin, { db: deps.db, now: deps.now ?? (() => new Date()) });
 
   app.get('/health', async (_req, reply) => {
     try {
@@ -172,6 +183,13 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     pack: deps.pack ?? { max: PACK_MAX, regenMs: PACK_REGEN_MINUTES * 60_000 },
     now: deps.now ?? (() => new Date()),
   });
+  await app.register(adminAuthRoutes, {
+    db: deps.db,
+    cookieSecure: deps.cookieSecure ?? true,
+    cookiePath: deps.cookiePath ?? '/',
+    now: deps.now ?? (() => new Date()),
+  });
+  await app.register(adminHomeRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
   await app.register(adminLinksRoutes, {
     db: deps.db,
     settings,

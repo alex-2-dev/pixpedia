@@ -25,6 +25,7 @@ import {
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
 import { runReferrals } from '@pixpedia/db';
+import { staffCookie } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -305,6 +306,7 @@ describe.skipIf(!url)('Parrainage (intégration, FEATURE_REFERRAL)', () => {
     expect(r).toMatchObject({ rejected: 1, review: 4 });
     const admin = await player('Admin');
     await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
+    admin.cookie = `${admin.cookie}; ${await staffCookie(db, admin.id)}`;
     const review = (await call(admin.cookie, 'GET', '/admin/referrals')).json().review;
     expect(review.map((x: { referee: string }) => x.referee).sort()).toEqual([
       'Coloc1',

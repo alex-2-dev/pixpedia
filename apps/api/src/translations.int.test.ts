@@ -15,6 +15,7 @@ import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/share
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
 import { protectNames, translateGames } from '@pixpedia/db';
+import { staffCookie } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -170,6 +171,7 @@ describe.skipIf(!url)('Traductions (intégration)', () => {
     // Correction manuelle : jamais écrasée ; si l'anglais change, elle est « à revoir ».
     const admin = await player('Admin');
     await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
+    admin.cookie = `${admin.cookie}; ${await staffCookie(db, admin.id)}`;
     expect(
       (
         await call(admin.cookie, 'PUT', '/admin/translations/501', {

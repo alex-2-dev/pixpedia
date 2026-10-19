@@ -16,6 +16,7 @@ import {
 } from '@pixpedia/db';
 import { DEFAULT_RARITY_PARAMS, RARITY_KEYS } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { staffCookieByName } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -133,7 +134,7 @@ describe.skipIf(!url)('Planificateur de saisons (intégration)', () => {
     expect(res.statusCode).toBe(201);
     await db.execute(sql`update users set role = 'admin' where username = ${name}`);
     const c = res.cookies.find((x) => x.name === 'pixpedia_session')!;
-    return `${c.name}=${c.value}`;
+    return `${c.name}=${c.value}; ${await staffCookieByName(db, name)}`;
   }
 
   const call = (
@@ -188,7 +189,7 @@ describe.skipIf(!url)('Planificateur de saisons (intégration)', () => {
       sql`update feature_flags set enabled = true where key = 'FEATURE_SEASON_PLANNER'`,
     );
     await db.execute(sql`update users set role = 'player'`);
-    expect((await call(a, 'GET', '/admin/seasons')).statusCode).toBe(403);
+    expect((await call(a, 'GET', '/admin/seasons')).statusCode).toBe(401);
   });
 
   it('brouillon copié de S0, set par faction, liste de contrôle, 2 admins, programmée', async () => {

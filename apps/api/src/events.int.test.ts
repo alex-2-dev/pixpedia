@@ -16,6 +16,7 @@ import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/share
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
 import { runEventLifecycle } from '@pixpedia/db';
+import { staffCookie } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -146,7 +147,7 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
   const admin = async (name: string) => {
     const p = await player(name);
     await db.execute(sql`update users set role = 'admin' where id = ${p.id}`);
-    return p;
+    return { ...p, cookie: `${p.cookie}; ${await staffCookie(db, p.id)}` };
   };
   const at = (s: string) => new Date(s).toISOString();
   /** Un événement esport complet : 2 matchs, 2 collections de 2 équipes avec visuel, annonces. */
@@ -209,7 +210,7 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
 
   it('planificateur : réservé aux admins, même lot fermé', async () => {
     const p = await player('Alice');
-    expect((await call(p.cookie, 'GET', '/admin/events')).statusCode).toBe(403);
+    expect((await call(p.cookie, 'GET', '/admin/events')).statusCode).toBe(401);
     await db.execute(sql`update feature_flags set enabled = false where key = 'FEATURE_EVENTS'`);
     const a = await admin('Admin');
     expect((await call(a.cookie, 'GET', '/admin/events')).statusCode).toBe(200);

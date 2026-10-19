@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { currencyLedger, moderationLog, users, type Db, type Settings } from '@pixpedia/db';
 import { eq, sql } from 'drizzle-orm';
 import { RARITY_KEYS } from '@pixpedia/shared';
-import { requireAdmin, requireUser } from '../auth/plugin';
+import { requireGameAdmin, requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import { tradeableOf } from '../services/trades';
 import {
@@ -116,7 +116,7 @@ export const marketRoutes: FastifyPluginAsync<{
    * Achat de coins en **mode test** : réservé aux admins, gratuit, inscrit au journal des coins
    * et au journal de modération. Le vrai paiement (Stripe, France) remplacera cette route.
    */
-  app.post('/coins/buy', { preHandler: [requireAdmin, ...guard] }, async (req, reply) => {
+  app.post('/coins/buy', { preHandler: [requireGameAdmin, ...guard] }, async (req, reply) => {
     const body = z
       .object({ offerId: z.string().max(20) })
       .strict()
