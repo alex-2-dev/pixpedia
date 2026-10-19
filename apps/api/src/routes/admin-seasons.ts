@@ -2,6 +2,8 @@ import { eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  betaReset,
+  BetaResetError,
   seasonAnnouncements,
   seasonApprovals,
   seasonFactions,
@@ -564,6 +566,60 @@ export const adminSeasonRoutes: FastifyPluginAsync<{
       };
     } catch (err) {
       return fail(reply, err);
+    }
+  });
+
+  /* ---------- Remise à zéro de la bêta (§26.13), une seule fois, avant la saison qui l'exige ---------- */
+
+  const keepS0 = process.env.BETA_RESET_KEEP_S0_COSMETICS !== 'false';
+  const resetFail = (reply: FastifyReply, err: unknown) => {
+    if (err instanceof BetaResetError)
+      return reply.code(409).send({ error: 'beta_reset_unavailable', detail: err.message });
+    throw err;
+  };
+
+  /** Aperçu : ce qui sera remis à zéro, compte par compte (même lot planificateur coupé). */
+  app.get('/admin/seasons/:code/beta-reset', { preHandler: requireAdmin }, async (req, reply) => {
+    try {
+      const r = await betaReset(db, {
+        now: now(),
+        dryRun: true,
+        keepS0Cosmetics: keepS0,
+        adminId: req.user!.id,
+      });
+      if (r.season !== codeOf(req))
+        return reply.code(409).send({ error: 'beta_reset_unavailable' });
+      return { ...r, keepS0Cosmetics: keepS0 };
+    } catch (err) {
+      return resetFail(reply, err);
+    }
+  });
+
+  /** Remise à zéro réelle : code récent exigé (hook) et phrase de confirmation recopiée. */
+  app.post('/admin/seasons/:code/beta-reset', { preHandler: requireAdmin }, async (req, reply) => {
+    const body = z
+      .object({ confirm: z.literal('REMISE A ZERO') })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'confirm_required' });
+    try {
+      const preview = await betaReset(db, {
+        now: now(),
+        dryRun: true,
+        keepS0Cosmetics: keepS0,
+        adminId: req.user!.id,
+      });
+      if (preview.season !== codeOf(req))
+        return reply.code(409).send({ error: 'beta_reset_unavailable' });
+      const r = await betaReset(db, {
+        now: now(),
+        dryRun: false,
+        keepS0Cosmetics: keepS0,
+        adminId: req.user!.id,
+      });
+      return { season: r.season, totals: r.totals, applied: r.applied };
+    } catch (err) {
+      return resetFail(reply, err);
     }
   });
 

@@ -68,6 +68,14 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
               {n.payload.coins ? ` et ${n.payload.coins} coins` : ''} !
             </>
           ))}
+        {n.kind === 'beta_reset_soon' && (
+          <>
+            Fin de la bêta le{' '}
+            {n.payload.date ? new Date(n.payload.date).toLocaleDateString('fr-FR') : 'bientôt'} : ta
+            progression sera remise à zéro pour le lancement. Ta carte, ton titre et ton thème de
+            testeur restent.
+          </>
+        )}
         {n.kind === 'event_rewards' && (
           <>Fin de {n.payload.event} : tes récompenses sont dans ton profil.</>
         )}

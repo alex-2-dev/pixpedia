@@ -1,4 +1,4 @@
-import { translateGames } from '@pixpedia/db';
+import { betaReset, translateGames } from '@pixpedia/db';
 import { parseArgs } from 'node:util';
 import { desc, sql } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
@@ -54,6 +54,8 @@ const USAGE = `Usage : cli <commande> [options]
   grant coins <pseudo> --count 500
                                 Crédite des coins de test du marché (inscrit au journal)
   reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
+  beta-reset [--dry-run] [--confirm "REMISE A ZERO"]
+                                Remise à zéro de la bêta (une fois, avant S1). Sauvegarde d'abord !
   translate [--limit 500] [--all] [--concurrency 3] [--dry-run]
                                 Traduit les descriptions en français (LibreTranslate, LIBRETRANSLATE_URL)
   clan list                     Liste les clans (tag, nom, membres)
@@ -92,6 +94,7 @@ async function main(): Promise<void> {
       remove: { type: 'boolean', default: false },
       types: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
+      confirm: { type: 'string' },
       name: { type: 'string' },
       number: { type: 'string' },
       starts: { type: 'string' },
@@ -419,6 +422,33 @@ async function main(): Promise<void> {
           return rows[0]!;
         });
         log(`${done.username} : tutoriel du duel remis à zéro.`);
+        break;
+      }
+      case 'beta-reset': {
+        const dryRun = values['dry-run'];
+        if (!dryRun && values.confirm !== 'REMISE A ZERO') {
+          throw new Error(
+            'Remise à zéro réelle : sauvegarde la base, puis relance avec --confirm "REMISE A ZERO" (ou --dry-run pour voir).',
+          );
+        }
+        const r = await betaReset(db, {
+          now: new Date(),
+          dryRun,
+          keepS0Cosmetics: process.env.BETA_RESET_KEEP_S0_COSMETICS !== 'false',
+          adminId: null,
+        });
+        for (const a of r.accounts) {
+          log(
+            `${a.username.padEnd(20)} ${a.copies} exemplaires, ${a.shards} éclats, ${a.boundShards} liés, ` +
+              `${a.coins} coins, ${a.packs} packs, ${a.seasonXp} XP, ${a.achievements} succès, Elo ${a.elo ?? '—'}`,
+          );
+        }
+        log(
+          `${dryRun ? 'À remettre à zéro' : 'Remis à zéro'} avant ${r.season} : ` +
+            Object.entries(r.totals)
+              .map(([k, v]) => `${k} ${v}`)
+              .join(', '),
+        );
         break;
       }
       case 'admin': {

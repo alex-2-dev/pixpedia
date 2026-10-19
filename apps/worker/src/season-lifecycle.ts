@@ -214,7 +214,54 @@ export async function runSeasonLifecycle(
   }
   report.announcements = await sendDueAnnouncements(db, now, opts);
   if (await enqueueSeasonCountdown(db, now, opts.dryRun)) report.countdown = 'queued';
+  const warned = await warnBetaReset(db, now, opts.dryRun);
+  if (warned) report.betaResetWarned = warned;
   return report;
+}
+
+/**
+ * Message aux joueurs à J−7 de la saison qui exige la remise à zéro de la bêta (§26.13) :
+ * notification à chaque compte non banni et annonce Discord, une seule fois (journal).
+ */
+export async function warnBetaReset(db: Db, now: Date, dryRun = false): Promise<number> {
+  const { rows } = await db.execute<{ id: number; code: string; starts_at: Date }>(sql`
+    select id, code, starts_at from seasons
+    where requires_beta_reset and beta_reset_at is null
+      and starts_at > ${now} and starts_at <= ${addParisDays(now, 7)}
+      and not exists (
+        select 1 from moderation_log l where l.action = 'beta_reset_warned' and l.target_id = seasons.code
+      )
+    order by starts_at limit 1
+  `);
+  const s = rows[0];
+  if (!s || dryRun) return 0;
+  const date = new Date(s.starts_at).toISOString();
+  return db.transaction(async (tx) => {
+    const { rowCount } = await tx.execute(sql`
+      insert into notifications (user_id, kind, payload, created_at)
+      select id, 'beta_reset_soon', ${JSON.stringify({ season: s.code, date })}::jsonb, ${now.toISOString()}::timestamptz
+      from users where banned_at is null
+    `);
+    await enqueueBotEvent(
+      tx,
+      'announcement',
+      {
+        title: 'Fin de la bêta dans 7 jours',
+        body: `Le ${new Date(date).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}, la progression de tous les comptes est remise à zéro pour le lancement de ${s.code}. Ton compte, tes amis, ton clan et tes récompenses de testeur (carte, titre, thème) restent.`,
+        by: 'Pixpedia',
+      },
+      now,
+      `beta_reset_warned:${s.code}`,
+    );
+    await tx.insert(moderationLog).values({
+      adminId: null,
+      action: 'beta_reset_warned',
+      targetType: 'season',
+      targetId: s.code,
+      details: { notified: rowCount ?? 0 },
+    });
+    return rowCount ?? 0;
+  });
 }
 
 /**

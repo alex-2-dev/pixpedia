@@ -643,7 +643,8 @@ export interface NotificationItem {
     | 'event_result'
     | 'event_rewards'
     | 'referral'
-    | 'reaction';
+    | 'reaction'
+    | 'beta_reset_soon';
   payload: {
     from?: string;
     challengeId?: number;
@@ -654,6 +655,7 @@ export interface NotificationItem {
     shards?: number;
     coins?: number;
     event?: string;
+    date?: string;
     code?: string;
     match?: string;
     cards?: string[];

@@ -7,7 +7,14 @@ import { Feedback, Quarantine, Reports, Review, type Summary } from './legacy/Ba
 import { EventsTab } from './legacy/EventsTab';
 import { SeasonsTab } from './legacy/SeasonsTab';
 import { SettingsTab } from './legacy/SettingsTab';
-import { BetaCodes, BetaWaitlist, Blocklist, JournalSearch, SiteConfigPanel } from './Site';
+import {
+  BetaCodes,
+  BetaResetPanel,
+  BetaWaitlist,
+  Blocklist,
+  JournalSearch,
+  SiteConfigPanel,
+} from './Site';
 
 /**
  * Pages du dashboard qui reprennent les onglets du back-office d'avant, sans perte de fonction.
@@ -63,6 +70,7 @@ export function ModerationPage() {
 export const SeasonsPage = () => (
   <section className="admin admin-page">
     <h1>Saisons</h1>
+    <BetaResetPanel />
     <SeasonsTab />
   </section>
 );

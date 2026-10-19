@@ -22,6 +22,7 @@
     "worker:series": "pnpm --filter @pixpedia/worker cli series",
     "worker:shop": "pnpm --filter @pixpedia/worker cli shop",
     "worker:admin": "pnpm --filter @pixpedia/worker cli admin",
+    "admin:beta-reset": "pnpm --filter @pixpedia/worker cli beta-reset",
     "worker:flag": "pnpm --filter @pixpedia/worker cli flag",
     "worker:season": "pnpm --filter @pixpedia/worker cli season",
     "worker:reclassify": "pnpm --filter @pixpedia/worker cli reclassify",

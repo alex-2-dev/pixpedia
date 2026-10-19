@@ -663,3 +663,101 @@ export function Blocklist() {
     </>
   );
 }
+
+/* ---------- Saisons : remise à zéro de la bêta (§26.13) ---------- */
+
+interface ResetPreview {
+  season: string;
+  keepS0Cosmetics: boolean;
+  totals: Record<string, number>;
+  accounts: { userId: number; username: string; copies: number; shards: number; packs: number }[];
+}
+
+/**
+ * Étape « Remise à zéro bêta » entre S0 et S1 : aperçu compte par compte, puis remise à zéro
+ * (admins, code récent, phrase à recopier). S1 ne démarre pas tant qu'elle n'est pas faite.
+ */
+export function BetaResetPanel() {
+  const { can } = useSession();
+  const { confirm } = useDialogs();
+  const [code, setCode] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ResetPreview | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ seasons: { code: string; requiresBetaReset: boolean; betaResetAt: string | null }[] }>(
+      '/admin/seasons',
+    ).then(
+      (t) => setCode(t.seasons.find((s) => s.requiresBetaReset && !s.betaResetAt)?.code ?? null),
+      () => undefined,
+    );
+  }, []);
+  if (!code || !can('seasons.write')) return null;
+  const look = () =>
+    api<ResetPreview>(`/admin/seasons/${code}/beta-reset`).then(setPreview, (e) =>
+      setError(errorMessage(e)),
+    );
+  const run = async () => {
+    if (!preview) return;
+    const t = preview.totals;
+    if (
+      !(await confirm({
+        title: 'Remise à zéro de la bêta',
+        summary: `${t.accounts} comptes : ${t.copies} exemplaires, ${t.shards} éclats, ${t.packs} packs, ${t.achievements} succès effacés. Le jeu passe en maintenance pendant l’opération. Sauvegarde de la base faite ?`,
+        typeToConfirm: 'REMISE A ZERO',
+        confirmLabel: 'Tout remettre à zéro',
+        danger: true,
+      }))
+    )
+      return;
+    try {
+      await api(`/admin/seasons/${code}/beta-reset`, {
+        method: 'POST',
+        body: { confirm: 'REMISE A ZERO' },
+      });
+      setMsg(`Remise à zéro faite : ${code} peut démarrer.`);
+      setCode(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  return (
+    <div className="panel admin-action" data-testid="beta-reset">
+      <h2>Remise à zéro de la bêta avant {code}</h2>
+      <p className="muted small">
+        Une seule fois, entre la fin de S0 et le début de {code} : collection, monnaies, packs,
+        passe, missions, succès, Elo et decks repartent de zéro. Comptes, amis, Discord, clans et
+        sanctions restent
+        {preview?.keepS0Cosmetics === false
+          ? '.'
+          : ', ainsi que la carte, le titre et le thème de testeur.'}{' '}
+        Fais une sauvegarde de la base avant.
+      </p>
+      {!preview ? (
+        <button type="button" className="btn btn-small btn-ghost" onClick={() => void look()}>
+          Voir ce qui sera remis à zéro
+        </button>
+      ) : (
+        <>
+          <DataTable
+            testId="beta-reset-accounts"
+            columns={[
+              { key: 'username', label: 'Compte', sortable: true },
+              { key: 'copies', label: 'Exemplaires', sortable: true },
+              { key: 'shards', label: 'Éclats', sortable: true },
+              { key: 'packs', label: 'Packs', sortable: true },
+            ]}
+            rows={preview.accounts}
+            rowKey={(r) => r.userId}
+            pageSize={20}
+          />
+          <button type="button" className="btn btn-small btn-danger" onClick={() => void run()}>
+            Remettre à zéro…
+          </button>
+        </>
+      )}
+      {msg && <p className="success">{msg}</p>}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}

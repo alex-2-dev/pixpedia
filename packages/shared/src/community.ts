@@ -169,6 +169,7 @@ export const NOTIFICATION_KINDS = [
   'event_result',
   'referral',
   'reaction',
+  'beta_reset_soon',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

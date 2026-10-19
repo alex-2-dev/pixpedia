@@ -7,6 +7,7 @@ import {
   adminNotify,
   computeSeasonAwards,
   enqueueSeasonCountdown,
+  warnBetaReset,
   grantSeasonAwards,
   runSeasonLifecycle,
 } from './season-lifecycle';
@@ -380,5 +381,47 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]!.event).toBe('season_countdown');
     expect(rows[0]!.payload.daysLeft).toBeGreaterThan(30);
+  });
+
+  it('remise à zéro de la bêta : message à J−7, une seule fois', async () => {
+    await db.execute(
+      sql`truncate seasons, bot_webhooks, notifications, moderation_log restart identity cascade`,
+    );
+    await db.execute(sql`truncate users restart identity cascade`);
+    await db.insert(users).values([
+      {
+        username: 'a',
+        email: 'a@t.fr',
+        passwordHash: 'x',
+        countryCode: 'FR',
+        ageConfirmedAt: new Date(),
+      },
+      {
+        username: 'b',
+        email: 'b@t.fr',
+        passwordHash: 'x',
+        countryCode: 'FR',
+        ageConfirmedAt: new Date(),
+        bannedAt: new Date(),
+      },
+    ]);
+    await db.insert(seasons).values({
+      code: 'S1',
+      number: 1,
+      name: 'Lancement',
+      themeSlug: 's1-theme',
+      startsAt: new Date('2026-11-16T23:00:00Z'),
+      playEndsAt: new Date('2027-02-07T23:00:00Z'),
+      status: 'scheduled',
+      requiresBetaReset: true,
+    });
+    // J−8 : rien ; J−6 : une notification par compte non banni, une annonce ; puis plus rien.
+    expect(await warnBetaReset(db, new Date('2026-11-08T22:00:00Z'))).toBe(0);
+    expect(await warnBetaReset(db, new Date('2026-11-10T10:00:00Z'))).toBe(1);
+    expect(await warnBetaReset(db, new Date('2026-11-11T10:00:00Z'))).toBe(0);
+    const { rows } = await db.execute(sql`select kind from notifications`);
+    expect(rows).toEqual([{ kind: 'beta_reset_soon' }]);
+    const { rows: hooks } = await db.execute(sql`select event from bot_webhooks`);
+    expect(hooks).toEqual([{ event: 'announcement' }]);
   });
 });
