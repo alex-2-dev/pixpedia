@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, createSettings, type Db } from '@pixpedia/db';
+import { createDb, createSettings, games, type Db } from '@pixpedia/db';
 import { buildApp } from './app';
 import { staffCookie } from './test-staff';
 
@@ -149,6 +149,29 @@ describe.skipIf(!url)(
       const stats = (await call('GET', '/admin/stats/daily?days=7')).json();
       expect(stats.metrics.retention_d1).toBe('Rétention J1 (%)');
       expect(stats.points.some((p: { metric: string }) => p.metric === 'new_accounts')).toBe(true);
+    });
+
+    it('liste noire et jaquettes neutres : liste, sortie vers la quarantaine', async () => {
+      await db.execute(
+        sql`truncate games, blocked_games, game_moderation restart identity cascade`,
+      );
+      await db.insert(games).values([
+        { id: 1, name: 'Jeu exclu', slug: 'jeu-exclu', status: 'eligible' },
+        { id: 2, name: 'Jaquette', slug: 'jaquette', status: 'eligible' },
+      ]);
+      const decide = (id: number, action: string) =>
+        call('POST', `/admin/games/${id}/decision`, { action, reason: 'test' });
+      expect((await decide(1, 'exclude')).json().status).toBe('excluded');
+      expect((await decide(2, 'hide_cover')).json().coverHidden).toBe(true);
+      const list = (await call('GET', '/admin/moderation/blocklist')).json();
+      expect(list.blocked.map((r: { name: string }) => r.name)).toEqual(['Jeu exclu']);
+      expect(list.covers.map((r: { name: string }) => r.name)).toEqual(['Jaquette']);
+      // Retirée de la liste noire, le jeu n'est pas tiré pour autant : quarantaine.
+      expect((await decide(1, 'unblock')).json().status).toBe('quarantine');
+      expect((await decide(2, 'show_cover')).json().coverHidden).toBe(false);
+      const after = (await call('GET', '/admin/moderation/blocklist')).json();
+      expect(after.blocked).toEqual([]);
+      expect(after.covers).toEqual([]);
     });
   },
 );

@@ -1,3 +1,4 @@
+import { MaintenanceBanner } from './MaintenanceBanner';
 import { setSoundEnabled, setSoundVolume } from '../sound/sfx';
 import { HofBanner } from './HofBanner';
 import { useHofStream } from './useHofStream';
@@ -412,6 +413,7 @@ export function Layout() {
       )}
       {sidebar}
       <SwitchedBanner />
+      <MaintenanceBanner />
       {hof.drop && <HofBanner key={hof.drop.id} drop={hof.drop} onDismiss={hof.dismiss} />}
       <div className="shell-main">
         <main className="content">

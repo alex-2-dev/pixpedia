@@ -5163,3 +5163,15 @@ button.duel-tile:disabled {
   background: var(--stone);
   white-space: pre-wrap;
 }
+
+/* Message de maintenance (dashboard, page Configuration). */
+.maintenance-banner {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 800;
+  padding: 8px 16px;
+  background: var(--danger);
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 4px 0 0 var(--hard);
+}

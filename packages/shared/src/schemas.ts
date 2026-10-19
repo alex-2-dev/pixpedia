@@ -248,6 +248,7 @@ export const MODERATION_ACTIONS = [
   'approve',
   'quarantine',
   'exclude',
+  'unblock',
   'hide_cover',
   'show_cover',
   'dismiss',

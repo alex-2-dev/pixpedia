@@ -3,18 +3,11 @@ import { api } from '../api';
 import { Tabs } from '../components/Tabs';
 import { useSession } from '../session';
 import { AvatarsTab } from './legacy/AvatarsTab';
-import {
-  Feedback,
-  Invites,
-  Log,
-  Quarantine,
-  Reports,
-  Review,
-  type Summary,
-} from './legacy/Backoffice';
+import { Feedback, Quarantine, Reports, Review, type Summary } from './legacy/Backoffice';
 import { EventsTab } from './legacy/EventsTab';
 import { SeasonsTab } from './legacy/SeasonsTab';
 import { SettingsTab } from './legacy/SettingsTab';
+import { BetaCodes, BetaWaitlist, Blocklist, JournalSearch, SiteConfigPanel } from './Site';
 
 /**
  * Pages du dashboard qui reprennent les onglets du back-office d'avant, sans perte de fonction.
@@ -56,6 +49,11 @@ export function ModerationPage() {
             badge: summary?.pendingAvatars,
             render: () => <AvatarsTab refresh={refresh} />,
           },
+          {
+            key: 'liste-noire',
+            label: 'Liste noire et jaquettes',
+            render: () => <Blocklist />,
+          },
         ]}
       />
     </section>
@@ -84,7 +82,8 @@ export function BetaPage() {
       <Tabs
         label="Bêta"
         tabs={[
-          { key: 'invitations', label: 'Codes d’invitation', render: () => <Invites /> },
+          { key: 'invitations', label: 'Codes d’invitation', render: () => <BetaCodes /> },
+          { key: 'attente', label: 'Liste d’attente', render: () => <BetaWaitlist /> },
           { key: 'retours', label: 'Retours des testeurs', render: () => <Feedback /> },
         ].filter(() => can('beta.read'))}
       />
@@ -95,6 +94,8 @@ export function BetaPage() {
 export const ConfigPage = () => (
   <section className="admin admin-page">
     <h1>Configuration</h1>
+    <SiteConfigPanel />
+    <h2>Lots et tâches planifiées</h2>
     <SettingsTab />
   </section>
 );
@@ -102,6 +103,6 @@ export const ConfigPage = () => (
 export const JournalPage = () => (
   <section className="admin admin-page">
     <h1>Journal</h1>
-    <Log />
+    <JournalSearch />
   </section>
 );

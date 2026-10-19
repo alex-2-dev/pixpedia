@@ -20,6 +20,7 @@ import {
   SeasonsPage,
 } from './pages/Sections';
 import { Login } from './pages/Login';
+import { StatsPage } from './pages/Stats';
 import { SessionProvider, useSession } from './session';
 
 /** Page pas encore migrée (étapes suivantes de la partie B). */
@@ -53,6 +54,7 @@ function App() {
     '/duel': <DuelPage />,
     '/discord': <DiscordPage />,
     '/beta': <BetaPage />,
+    '/statistiques': <StatsPage />,
     '/configuration': <ConfigPage />,
     '/journal': <JournalPage />,
   };

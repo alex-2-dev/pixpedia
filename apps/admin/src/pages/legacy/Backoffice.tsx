@@ -41,6 +41,7 @@ const ACTION_LABEL: Record<
   approve: 'Valider',
   quarantine: 'Quarantaine',
   exclude: 'Exclure',
+  unblock: 'Retirer de la liste noire',
   hide_cover: 'Masquer la jaquette',
   show_cover: 'Remettre la jaquette',
   dismiss: 'Rejeter les signalements',

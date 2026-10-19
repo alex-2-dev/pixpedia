@@ -37,6 +37,7 @@ const MESSAGES: Record<string, string> = {
   rate_limited: 'Trop de tentatives, réessaie dans un moment.',
   network: 'Le serveur ne répond pas. Vérifie ta connexion.',
   invalid_invite: 'Code d’invitation invalide, déjà utilisé ou expiré.',
+  beta_full: 'La bêta est complète pour l’instant. Inscris-toi sur la liste d’attente.',
   wrong_password: 'Mot de passe incorrect.',
   forbidden: 'Accès réservé.',
   already_verified: 'Ton adresse email est déjà confirmée.',

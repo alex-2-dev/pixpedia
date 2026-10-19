@@ -212,6 +212,21 @@ export const moderationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db
     }
   });
 
+  /** Liste noire (`blocked_games`) et jaquettes neutres (`cover_hidden`). */
+  app.get('/admin/moderation/blocklist', { preHandler: requireAdmin }, async () => {
+    const { rows: blocked } = await db.execute<Record<string, unknown>>(sql`
+      select b.game_id, g.name, b.reason, b.created_at, u.username as created_by
+      from blocked_games b join games g on g.id = b.game_id left join users u on u.id = b.created_by
+      order by b.created_at desc limit 1000
+    `);
+    const { rows: covers } = await db.execute<Record<string, unknown>>(sql`
+      select m.game_id, g.name, m.reason, m.decided_at, u.username as decided_by
+      from game_moderation m join games g on g.id = m.game_id left join users u on u.id = m.decided_by
+      where m.cover_hidden order by m.decided_at desc limit 1000
+    `);
+    return { blocked, covers };
+  });
+
   /** Revue initiale : cartes Boss et plus de la série en cours, non revues d'abord. */
   app.get('/admin/review', { preHandler: requireAdmin }, async (req, reply) => {
     const q = pageQuery.safeParse(req.query);

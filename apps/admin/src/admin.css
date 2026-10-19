@@ -465,3 +465,68 @@ html[data-admin] body {
   padding: 6px 0;
   border-bottom: 1px solid var(--shadow);
 }
+
+/* Statistiques (§26.12) : petites courbes SVG, bande = cible. */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+}
+.stat-chart {
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--stone, #1e1828);
+  border: 2px solid var(--shadow, #2e2639);
+  min-width: 0;
+}
+.stat-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.stat-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.stat-target {
+  fill: rgba(63, 178, 127, 0.15);
+}
+.stat-line {
+  fill: none;
+  stroke: var(--rune, #4fe3d1);
+  stroke-width: 2;
+}
+.stat-dot {
+  fill: var(--rune, #4fe3d1);
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.admin-grid > p {
+  grid-column: 1 / -1;
+}
+.admin-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem;
+}
+.admin-dl dd {
+  margin: 0;
+}
+.admin-filters {
+  flex-wrap: wrap;
+  align-items: end;
+}
+.admin-json {
+  display: inline-block;
+  max-width: 28rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -323,3 +323,82 @@ test('catalogue, économie (diff avant enregistrement), duel', async ({ browser 
   }
   await ctx.close();
 });
+
+test('bêta, configuration (bandeau du jeu), statistiques, journal', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[0] });
+  const page = await ctx.newPage();
+  const admin = await staffAccount(page, 'admin');
+  await staffSession(pool, ctx, admin.userId);
+  const email = `attente_${randomUUID().slice(0, 8)}@example.fr`;
+  const note = `e2e ${randomUUID().slice(0, 6)}`;
+  try {
+    // Liste d'attente depuis la page d'inscription du jeu (pas de code dans l'adresse).
+    const game = await ctx.newPage();
+    await game.goto('http://localhost:5186/inscription');
+    const wait = game.getByTestId('waitlist');
+    if (await wait.isVisible().catch(() => false)) {
+      await wait.getByLabel('Email').fill(email);
+      await wait.getByRole('button').click();
+      await expect(game.getByTestId('waitlist-done')).toBeVisible();
+    } else {
+      // Dev en inscription libre : même route que le formulaire.
+      expect(
+        (
+          await game.request.post('http://localhost:5186/api/beta/waitlist', { data: { email } })
+        ).ok(),
+      ).toBe(true);
+    }
+
+    await page.goto(`${ADMIN}beta`);
+    await page.getByLabel('Pour qui').fill(note);
+    await page.getByRole('button', { name: 'Créer un code' }).click();
+    const row = page.getByTestId('beta-codes').locator('tr', { hasText: note });
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Désactiver' }).click();
+    await page.getByTestId('confirm-ok').click();
+    await expect(row).toContainText('désactivé');
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: 'captures/admin-beta-desktop.png', fullPage: true });
+    await page.getByRole('button', { name: 'Liste d’attente' }).click();
+    const waitRow = page.getByTestId('beta-waitlist').locator('tr', { hasText: email });
+    await waitRow.getByRole('button', { name: 'Inviter' }).click();
+    await expect(waitRow.locator('code')).toContainText('PIX-');
+
+    await page.goto(`${ADMIN}configuration`);
+    const cfg = page.getByTestId('site-config');
+    await cfg.getByLabel('Afficher le bandeau').check();
+    await cfg.getByLabel('Message de maintenance').fill('Maintenance e2e ce soir.');
+    await cfg.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(cfg.getByText('Message de maintenance enregistré.')).toBeVisible();
+    await page.screenshot({ path: 'captures/admin-config-desktop.png', fullPage: true });
+    await game.goto('http://localhost:5186/');
+    await expect(game.getByTestId('maintenance-banner')).toHaveText('Maintenance e2e ce soir.');
+    await game.screenshot({ path: 'captures/game-maintenance-desktop.png' });
+
+    await page.goto(`${ADMIN}statistiques`);
+    await expect(page.getByTestId('stats-page').locator('figure').first()).toBeVisible();
+    await page.getByRole('button', { name: '7 jours' }).click();
+    await page.screenshot({ path: 'captures/admin-stats-desktop.png', fullPage: true });
+
+    await page.goto(`${ADMIN}journal`);
+    await page.getByLabel('Auteur').fill(admin.username);
+    await page.getByRole('button', { name: 'Filtrer' }).click();
+    await expect(page.getByTestId('journal').locator('tbody tr').first()).toContainText(
+      admin.username,
+    );
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CSV' }).click();
+    expect((await dl).suggestedFilename()).toBe('journal.csv');
+    await page.screenshot({ path: 'captures/admin-journal-desktop.png', fullPage: true });
+  } finally {
+    // La base de dev revient comme avant.
+    await pool.query(`delete from site_settings where key = 'maintenance'`);
+    await pool.query(`delete from invite_codes where note = $1 or note like $2`, [
+      note,
+      `%${email}`,
+    ]);
+    await pool.query(`delete from beta_waitlist where email = $1`, [email]);
+    await ctx.close();
+  }
+});

@@ -88,6 +88,10 @@ export function Privacy() {
           sans ton accord.
         </li>
         <li>
+          Liste d’attente de la bêta : ton email seulement, pour t’envoyer un code d’invitation. Il
+          est effacé à la fin de la bêta.
+        </li>
+        <li>
           En jouant : ta collection, tes ouvertures de packs, tes éclats, tes succès, tes pronostics
           et ta participation aux événements (cartes d’équipe, contribution aux objectifs),
           l’historique de tes échanges et de tes ventes et achats au marché (cartes, prix, joueur),

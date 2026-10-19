@@ -72,6 +72,17 @@ export async function applyDecision(
           .where(eq(games.id, gameId));
         reportStatus = 'accepted';
         break;
+      case 'unblock':
+        // Sortie de la liste noire : le jeu repasse en quarantaine (jamais tiré sans validation).
+        await tx.delete(blockedGames).where(eq(blockedGames.gameId, gameId));
+        await upsert({ decision: 'quarantine' });
+        if (game.status === 'excluded') {
+          await tx
+            .update(games)
+            .set({ status: 'quarantine', statusReason: 'moderation:manual', isDrawable: false })
+            .where(eq(games.id, gameId));
+        }
+        break;
       case 'hide_cover':
         await upsert({ coverHidden: true });
         reportStatus = 'accepted';

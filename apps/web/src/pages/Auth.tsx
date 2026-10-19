@@ -117,6 +117,49 @@ export function Login() {
   );
 }
 
+/** Bêta fermée sans code : inscription sur la liste d'attente (email seulement). */
+function Waitlist() {
+  const [email, setEmail] = useState('');
+  const [done, setDone] = useState(false);
+  const { error, pending, submit } = useSubmit(async () => {
+    await api('/beta/waitlist', { method: 'POST', body: { email } });
+    setDone(true);
+  });
+  if (done)
+    return (
+      <p className="panel success" role="status" data-testid="waitlist-done">
+        C’est noté : on t’écrit dès qu’une place se libère.
+      </p>
+    );
+  return (
+    <form className="panel form" onSubmit={submit} data-testid="waitlist">
+      <h2>Pas encore de code ?</h2>
+      <p className="muted small">
+        Laisse ton email : on t’envoie un code d’invitation dès qu’une place se libère.
+      </p>
+      <label>
+        Email
+        <input
+          type="email"
+          autoComplete="email"
+          required
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn btn-ghost" disabled={pending}>
+        M’inscrire sur la liste d’attente
+      </button>
+    </form>
+  );
+}
+
 export function Register() {
   const { refresh } = useSession();
   const navigate = useNavigate();
@@ -164,114 +207,117 @@ export function Register() {
     navigate('/');
   });
   return (
-    <form className="panel form" onSubmit={submit}>
-      <h1>Créer un compte</h1>
-      {inviteOnly && (
+    <>
+      <form className="panel form" onSubmit={submit}>
+        <h1>Créer un compte</h1>
+        {inviteOnly && (
+          <label>
+            Code d’invitation <span className="muted small">(bêta fermée)</span>
+            <input
+              required
+              autoComplete="off"
+              placeholder="PIX-XXXX-XXXX"
+              value={form.inviteCode}
+              onChange={set('inviteCode')}
+            />
+          </label>
+        )}
+        {referral && (
+          <label>
+            Code de parrainage <span className="muted small">(facultatif)</span>
+            <input
+              autoComplete="off"
+              maxLength={12}
+              value={form.referralCode}
+              onChange={set('referralCode')}
+              data-testid="register-referral"
+            />
+          </label>
+        )}
         <label>
-          Code d’invitation <span className="muted small">(bêta fermée)</span>
+          Pseudo
           <input
+            autoComplete="username"
             required
-            autoComplete="off"
-            placeholder="PIX-XXXX-XXXX"
-            value={form.inviteCode}
-            onChange={set('inviteCode')}
+            minLength={3}
+            maxLength={20}
+            pattern="[A-Za-z0-9_\-]{3,20}"
+            title="3 à 20 caractères : lettres, chiffres, _ et -"
+            value={form.username}
+            onChange={set('username')}
           />
         </label>
-      )}
-      {referral && (
         <label>
-          Code de parrainage <span className="muted small">(facultatif)</span>
+          Email
           <input
-            autoComplete="off"
-            maxLength={12}
-            value={form.referralCode}
-            onChange={set('referralCode')}
-            data-testid="register-referral"
+            type="email"
+            autoComplete="email"
+            required
+            value={form.email}
+            onChange={set('email')}
           />
         </label>
-      )}
-      <label>
-        Pseudo
-        <input
-          autoComplete="username"
-          required
-          minLength={3}
-          maxLength={20}
-          pattern="[A-Za-z0-9_\-]{3,20}"
-          title="3 à 20 caractères : lettres, chiffres, _ et -"
-          value={form.username}
-          onChange={set('username')}
-        />
-      </label>
-      <label>
-        Email
-        <input
-          type="email"
-          autoComplete="email"
-          required
-          value={form.email}
-          onChange={set('email')}
-        />
-      </label>
-      <label>
-        Mot de passe <span className="muted small">(10 caractères minimum)</span>
-        <input
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={10}
-          value={form.password}
-          onChange={set('password')}
-        />
-      </label>
-      <label>
-        Pays
-        <select value={form.countryCode} onChange={set('countryCode')}>
-          {COUNTRIES.map(([code, name]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          required
-          checked={form.ageConfirmed}
-          onChange={set('ageConfirmed')}
-        />
-        J’ai 15 ans ou plus
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          required
-          checked={form.termsAccepted}
-          onChange={set('termsAccepted')}
-        />
-        <span>
-          J’accepte les{' '}
-          <Link to="/cgu" target="_blank">
-            conditions d’utilisation
-          </Link>{' '}
-          et la{' '}
-          <Link to="/confidentialite" target="_blank">
-            politique de confidentialité
-          </Link>
-        </span>
-      </label>
-      {error && (
-        <p className="error" role="alert">
-          {error}
+        <label>
+          Mot de passe <span className="muted small">(10 caractères minimum)</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={10}
+            value={form.password}
+            onChange={set('password')}
+          />
+        </label>
+        <label>
+          Pays
+          <select value={form.countryCode} onChange={set('countryCode')}>
+            {COUNTRIES.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            required
+            checked={form.ageConfirmed}
+            onChange={set('ageConfirmed')}
+          />
+          J’ai 15 ans ou plus
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            required
+            checked={form.termsAccepted}
+            onChange={set('termsAccepted')}
+          />
+          <span>
+            J’accepte les{' '}
+            <Link to="/cgu" target="_blank">
+              conditions d’utilisation
+            </Link>{' '}
+            et la{' '}
+            <Link to="/confidentialite" target="_blank">
+              politique de confidentialité
+            </Link>
+          </span>
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn" disabled={pending}>
+          {pending ? 'Création…' : 'Créer mon compte'}
+        </button>
+        <p className="muted small">
+          Déjà un compte ? <Link to="/connexion">Se connecter</Link>
         </p>
-      )}
-      <button type="submit" className="btn" disabled={pending}>
-        {pending ? 'Création…' : 'Créer mon compte'}
-      </button>
-      <p className="muted small">
-        Déjà un compte ? <Link to="/connexion">Se connecter</Link>
-      </p>
-    </form>
+      </form>
+      {inviteOnly && !params.get('invitation') && <Waitlist />}
+    </>
   );
 }
