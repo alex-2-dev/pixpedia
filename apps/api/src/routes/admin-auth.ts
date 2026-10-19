@@ -8,6 +8,7 @@ import {
   ADMIN_COOKIE,
   adminCookiePath,
   clientAddress,
+  closeOtherSessions,
   createAdminSession,
   findAdminSession,
   ipHash,
@@ -124,7 +125,8 @@ export const adminAuthRoutes: FastifyPluginAsync<{
       return reply.code(401).send({ error: 'invalid_credentials' });
     }
     const s = await createAdminSession(db, u.id, clientAddress(req), now());
-    setCookie(reply, s.token, s.expiresAt);
+    // Le cookie peut vivre 8 h ; la session en base n'en vaut que 10 minutes avant le code.
+    setCookie(reply, s.token, new Date(now().getTime() + 8 * 3_600_000));
     const t = await totpOf(u.id);
     return { username: u.username, role: u.role, needsEnroll: !t?.confirmedAt };
   });
@@ -193,6 +195,8 @@ export const adminAuthRoutes: FastifyPluginAsync<{
         .values(codes.map((c) => ({ userId: s.userId, codeHash: hashRecoveryCode(c) })));
     });
     await markVerified(db, s.tokenHash, now());
+    // Nouvel appareil de double authentification : les autres sessions sont fermées.
+    await closeOtherSessions(db, s.userId, s.tokenHash);
     await log(s.userId, 'admin_totp_enrolled', req);
     // Montrés une seule fois.
     return { ok: true, recoveryCodes: codes };

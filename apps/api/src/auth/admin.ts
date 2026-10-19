@@ -3,6 +3,7 @@ import { BlockList, isIPv4 } from 'node:net';
 import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
+import { trustedClientIp } from '../client-ip';
 import { adminSessions, users, type Db } from '@pixpedia/db';
 import {
   ADMIN_SESSION_HOURS,
@@ -48,15 +49,21 @@ export const ipHash = (ip: string) =>
     .digest('hex')
     .slice(0, 24);
 
-/** Adresse du client : derrière Cloudflare (le Nginx n'accepte que lui), sinon la connexion. */
-export const clientAddress = (req: FastifyRequest) =>
-  (req.headers['cf-connecting-ip'] as string | undefined)?.trim() || req.ip;
+/** Adresse du client : l'en-tête de Cloudflare seulement s'il vient de notre Nginx. */
+export const clientAddress = (req: FastifyRequest) => trustedClientIp(req);
 
 export const adminCookiePath = (cookiePath: string) => `${cookiePath.replace(/\/$/, '')}/api/admin`;
 
+/** Session pas encore passée par la double authentification : 10 minutes. */
+export const UNVERIFIED_MINUTES = 10;
+
 export async function createAdminSession(db: Db, userId: number, ip: string, now: Date) {
   const token = randomBytes(32).toString('base64url');
-  const expiresAt = new Date(now.getTime() + ADMIN_SESSION_HOURS * 3_600_000);
+  // Les sessions non vérifiées d'avant ne servent plus (une seule tentative en cours).
+  await db
+    .delete(adminSessions)
+    .where(and(eq(adminSessions.userId, userId), isNull(adminSessions.verifiedAt)));
+  const expiresAt = new Date(now.getTime() + UNVERIFIED_MINUTES * 60_000);
   await db.insert(adminSessions).values({
     tokenHash: hash(token),
     userId,
@@ -93,11 +100,27 @@ export async function findAdminSession(db: Db, token: string | undefined, now: D
   return row;
 }
 
+/** Double authentification réussie : la session vaut 8 h à partir de maintenant. */
 export async function markVerified(db: Db, tokenHash: string, now: Date) {
   await db
     .update(adminSessions)
-    .set({ verifiedAt: now, reauthAt: now })
-    .where(eq(adminSessions.tokenHash, tokenHash));
+    .set({
+      verifiedAt: now,
+      reauthAt: now,
+      expiresAt: new Date(now.getTime() + ADMIN_SESSION_HOURS * 3_600_000),
+    })
+    .where(and(eq(adminSessions.tokenHash, tokenHash), isNull(adminSessions.verifiedAt)));
+}
+
+/** Toutes les autres sessions du compte sont fermées (enrôlement, changement de rôle). */
+export async function closeOtherSessions(db: Db, userId: number, keepHash: string | null) {
+  await db
+    .delete(adminSessions)
+    .where(
+      keepHash
+        ? and(eq(adminSessions.userId, userId), sql`${adminSessions.tokenHash} <> ${keepHash}`)
+        : eq(adminSessions.userId, userId),
+    );
 }
 
 export async function markReauth(db: Db, tokenHash: string, now: Date) {

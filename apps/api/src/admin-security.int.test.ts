@@ -189,6 +189,42 @@ describe.skipIf(!url)('Dashboard admin : sécurité (intégration)', () => {
     ]);
   });
 
+  it('session non vérifiée : 10 minutes, une seule à la fois ; l’enrôlement ferme les autres', async () => {
+    const a = await player('Alice', 'admin');
+    const login = async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/admin/auth/login',
+        payload: { email: a.email, password: 'mot-de-passe-solide' },
+      });
+      return `pixpedia_admin=${res.cookies.find((x) => x.name === 'pixpedia_admin')!.value}`;
+    };
+    const first = await login();
+    const second = await login();
+    const start = (cookie: string) =>
+      app.inject({ method: 'POST', url: '/admin/auth/enroll/start', headers: { cookie } });
+    // La première tentative est remplacée par la seconde.
+    expect((await start(first)).statusCode).toBe(401);
+    now = new Date(now.getTime() + 11 * 60_000);
+    expect((await start(second)).statusCode).toBe(401);
+    // Une session vérifiée ailleurs est fermée quand un nouvel appareil est enrôlé.
+    const other = await staffCookie(db, a.id);
+    const third = await login();
+    const s = (await start(third)).json();
+    await app.inject({
+      method: 'POST',
+      url: '/admin/auth/enroll/confirm',
+      headers: { cookie: third },
+      payload: { code: totpCode(s.secret, totpStep(now)) },
+    });
+    expect(
+      (await app.inject({ url: '/admin/summary', headers: { cookie: other } })).statusCode,
+    ).toBe(401);
+    expect(
+      (await app.inject({ url: '/admin/summary', headers: { cookie: third } })).statusCode,
+    ).toBe(200);
+  });
+
   it('droits par rôle, code récent pour les actions sensibles, journal de chaque modification', async () => {
     const m = await player('Modo', 'moderator');
     const modo = await staffCookie(db, m.id);
