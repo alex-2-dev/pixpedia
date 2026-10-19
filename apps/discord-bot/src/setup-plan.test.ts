@@ -72,8 +72,10 @@ describe('/setup-serveur (plan)', () => {
 
   it('permissions : Bienvenue visible de tous, Bêta du rôle Testeur seulement', () => {
     expect(expectedOverwrites('everyone', true)).toBe(
-      'everyone:view,everyone:noSend,bot:send,staff:send',
+      'everyone:view,everyone:noSend,bot:view,bot:send,staff:view,staff:send',
     );
+    // Salon réservé au Staff : un seul réglage pour le rôle.
+    expect(expectedOverwrites('role:staff', false)).toBe('everyone:hide,staff:view');
     expect(expectedOverwrites('role:tester_s0', false)).toBe(
       'everyone:hide,tester_s0:view,staff:view',
     );

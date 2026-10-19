@@ -127,8 +127,13 @@ function overwrites(
   const role = (key: string) =>
     guild.roles.cache.find((r) => r.name === layout.roles.find((x) => x.key === key)?.name);
   const out: OverwriteResolvable[] = [];
-  const allow = (r: Role | undefined, ...perms: PermissionResolvable[]) =>
-    r && out.push({ id: r.id, type: OverwriteType.Role, allow: perms });
+  // Un seul réglage par rôle : les droits d'un même rôle sont regroupés.
+  const allow = (r: Role | undefined, ...perms: PermissionResolvable[]) => {
+    if (!r) return;
+    const cur = out.find((o) => o.id === r.id) as { allow?: PermissionResolvable[] } | undefined;
+    if (cur) cur.allow = [...new Set([...((cur.allow as PermissionResolvable[]) ?? []), ...perms])];
+    else out.push({ id: r.id, type: OverwriteType.Role, allow: perms });
+  };
   if (visibility === 'everyone') {
     out.push({ id: guild.id, type: OverwriteType.Role, allow: [PermissionFlagsBits.ViewChannel] });
   } else if (visibility === 'members') {
@@ -319,7 +324,8 @@ export async function applySetup(
     {
       name: AUTOMOD_RULES[2]!,
       triggerType: AutoModerationRuleTriggerType.Keyword,
-      triggerMetadata: { regexPatterns: ['https?://(?!(www\\.)?alex2-server\\.fr)\\S+'] },
+      // Pas de « (?!…) » : le moteur de Discord (Rust) ne le gère pas. Le site passe par allowList.
+      triggerMetadata: { regexPatterns: ['https?://\\S+'], allowList: ['*alex2-server.fr*'] },
       exemptChannels: linkChannels,
     },
     {
@@ -338,7 +344,9 @@ export async function applySetup(
         enabled: true,
         exemptRoles: staff,
       })
-      .catch(() => undefined);
+      .catch((err: unknown) =>
+        console.error(`[setup] AutoMod « ${r.name} » refusée :`, (err as Error).message),
+      );
   }
   return { changes: plan, summary: summarize(plan, true) };
 }

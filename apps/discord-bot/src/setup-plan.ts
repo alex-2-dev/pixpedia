@@ -37,7 +37,9 @@ export function expectedOverwrites(visibility: string, readOnly: boolean): strin
       : visibility === 'members'
         ? 'everyone:hide,member:view'
         : `everyone:hide,${visibility.slice('role:'.length)}:view,staff:view`;
-  return readOnly ? `${view},everyone:noSend,bot:send,staff:send` : view;
+  const all = readOnly ? `${view},everyone:noSend,bot:view,bot:send,staff:view,staff:send` : view;
+  // Un rôle n'a qu'un réglage par salon : pas de doublon (ex. visibilité `role:staff`).
+  return [...new Set(all.split(','))].join(',');
 }
 
 export const AUTOMOD_RULES = [
@@ -48,8 +50,11 @@ export const AUTOMOD_RULES = [
 ];
 const norm = (c: string | null | undefined) => (c ?? '').toLowerCase();
 /** Permissions comparées sans tenir compte de l'ordre. */
-const sameOver = (a: string, b: string) =>
-  a.split(',').filter(Boolean).sort().join(',') === b.split(',').filter(Boolean).sort().join(',');
+const overSet = (x: string) => [...new Set(x.split(',').filter(Boolean))].sort().join(',');
+const sameOver = (a: string, b: string) => overSet(a) === overSet(b);
+/** Serveur sans « Communauté » : annonces et forums restent des salons texte (pas un écart). */
+const sameType = (cur: string, want: string) =>
+  cur === want || (cur === 'text' && (want === 'announcement' || want === 'forum'));
 
 export function planSetup(
   layout: Layout,
@@ -95,7 +100,7 @@ export function planSetup(
       }
       const diffs: string[] = [];
       if (cur.parent !== c.name) diffs.push('catégorie');
-      if (cur.type !== type) diffs.push('type');
+      if (!sameType(cur.type, type)) diffs.push('type');
       if ((cur.slowmode ?? 0) !== (ch.slowmode ?? 0)) diffs.push('mode lent');
       if (!sameOver(cur.overwrites, over)) diffs.push('permissions');
       if (ch.tags && (cur.tags ?? []).join('|') !== ch.tags.join('|')) diffs.push('tags');
