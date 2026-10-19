@@ -15,7 +15,6 @@ import {
 } from './legacy/Backoffice';
 import { EventsTab } from './legacy/EventsTab';
 import { LinksTab } from './legacy/LinksTab';
-import { ReferralsTab } from './legacy/ReferralsTab';
 import { SeasonsTab } from './legacy/SeasonsTab';
 import { SettingsTab } from './legacy/SettingsTab';
 import { TranslationsTab } from './legacy/TranslationsTab';
@@ -60,20 +59,6 @@ export function ModerationPage() {
             badge: summary?.pendingAvatars,
             render: () => <AvatarsTab refresh={refresh} />,
           },
-        ]}
-      />
-    </section>
-  );
-}
-
-export function PlayersPage() {
-  return (
-    <section className="admin admin-page">
-      <h1>Joueurs</h1>
-      <Tabs
-        label="Joueurs"
-        tabs={[
-          { key: 'parrainages', label: 'Parrainages à vérifier', render: () => <ReferralsTab /> },
         ]}
       />
     </section>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api';
+import { useDialogs } from '../../components/Dialogs';
 
 interface Found {
   id: number;
@@ -71,7 +72,11 @@ const when = (iso: string | null) =>
  * obligatoire), état du bot et messages Discord programmés.
  */
 export function LinksTab() {
-  const [q, setQ] = useState('');
+  const { confirm } = useDialogs();
+  // Recherche venue d'une autre page (fiche joueur : `?recherche=<Discord ID>`).
+  const [q, setQ] = useState(
+    () => new URLSearchParams(window.location.search).get('recherche') ?? '',
+  );
   const [found, setFound] = useState<Found[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [reason, setReason] = useState('');
@@ -85,20 +90,27 @@ export function LinksTab() {
   const open = useCallback((id: number) => {
     api<Detail>(`/admin/links/user/${id}`).then(setDetail, (e) => setError(errorMessage(e)));
   }, []);
-  const search = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!q.trim()) return;
-    api<{ users: Found[] }>(`/admin/links/search?q=${encodeURIComponent(q.trim())}`).then(
+  const runSearch = useCallback((term: string) => {
+    if (!term.trim()) return;
+    api<{ users: Found[] }>(`/admin/links/search?q=${encodeURIComponent(term.trim())}`).then(
       (r) => setFound(r.users),
       (err) => setError(errorMessage(err)),
     );
+  }, []);
+  useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get('recherche');
+    if (initial) runSearch(initial);
+  }, [runSearch]);
+  const search = (e: React.FormEvent) => {
+    e.preventDefault();
+    runSearch(q);
   };
-  const act = (label: string, path: string, body: object, confirmText?: string) => {
+  const act = async (label: string, path: string, body: object, confirmText?: string) => {
     if (reason.trim().length < 3) {
       setError('Indique une raison (3 caractères au moins) : elle va au journal.');
       return;
     }
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (confirmText && !(await confirm({ title: 'Confirmer', summary: confirmText }))) return;
     setError(null);
     api(path, { method: 'POST', body: { ...body, reason: reason.trim() } }).then(
       () => {
@@ -332,12 +344,25 @@ export function LinksTab() {
                 type="button"
                 className="btn btn-danger btn-small"
                 data-testid="sanction-group"
-                onClick={() => {
-                  const typed = window.prompt(
-                    `Bannir ${detail.user.username} et tous ses comptes liés. Tape « ${detail.user.username} » pour confirmer.`,
-                  );
-                  if (typed !== detail.user.username) return;
-                  act('Groupe sanctionné', '/admin/links/sanction', { userId: detail.user.id });
+                onClick={async () => {
+                  if (reason.trim().length < 3) {
+                    setError('Indique une raison (3 caractères au moins) : elle va au journal.');
+                    return;
+                  }
+                  const members = detail.discord?.members.map((m) => m.username) ?? [
+                    detail.user.username,
+                  ];
+                  const ok = await confirm({
+                    title: 'Sanctionner tout le groupe',
+                    summary: `Bannissement de ${members.join(', ')} : connexion refusée, sessions coupées, retrait des classements. Raison : « ${reason.trim()} ».`,
+                    typeToConfirm: detail.user.username,
+                    confirmLabel: 'Bannir le groupe',
+                    danger: true,
+                  });
+                  if (ok)
+                    void act('Groupe sanctionné', '/admin/links/sanction', {
+                      userId: detail.user.id,
+                    });
                 }}
               >
                 Sanctionner tout le groupe

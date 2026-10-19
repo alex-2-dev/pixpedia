@@ -2542,3 +2542,26 @@ export const staffRecoveryCodes = pgTable(
   },
   (t) => [index('staff_recovery_codes_user_idx').on(t.userId)],
 );
+
+/**
+ * Connexions au jeu (fiche joueur du dashboard), gardées 30 jours : moyen, empreinte de
+ * l'adresse (jamais l'adresse), navigateur abrégé.
+ */
+export const loginEvents = pgTable(
+  'login_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** password | discord | twitch | switch */
+    method: text('method').notNull(),
+    ipHash: text('ip_hash'),
+    userAgent: text('user_agent'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('login_events_user_idx').on(t.userId, t.createdAt.desc()),
+    index('login_events_created_idx').on(t.createdAt),
+  ],
+);

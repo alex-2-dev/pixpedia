@@ -7,6 +7,7 @@ import './admin.css';
 import { DialogsProvider } from './components/Dialogs';
 import { NAV, Shell } from './components/Shell';
 import { Home } from './pages/Home';
+import { PlayerSheet, PlayersPage } from './pages/Players';
 import {
   BetaPage,
   CataloguePage,
@@ -16,7 +17,6 @@ import {
   EventsPage,
   JournalPage,
   ModerationPage,
-  PlayersPage,
   SeasonsPage,
 } from './pages/Sections';
 import { Login } from './pages/Login';
@@ -68,6 +68,14 @@ function App() {
             }
           />
         ))}
+        <Route
+          path="joueurs/:id"
+          element={
+            <Guard permission="players.read">
+              <PlayerSheet />
+            </Guard>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

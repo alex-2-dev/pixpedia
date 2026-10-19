@@ -12,6 +12,7 @@ import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { sendVerificationEmail, verifyEmailToken } from '../services/email-verification';
 import type { Mailer } from '../services/mailer';
+import { recordLogin } from '../services/login-events';
 
 const verifyBody = z.object({ token: z.string().min(20).max(100) }).strict();
 
@@ -176,6 +177,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       const session = await createSession(db, user.id);
       setSessionCookie(reply, session.token, session.expiresAt);
       await recordDevice(db, user.id, parsed.data.device, gameNow());
+      await recordLogin(db, req, user.id, 'password', gameNow());
       return { user: { id: user.id, username: user.username } };
     },
   );

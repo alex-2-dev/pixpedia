@@ -318,3 +318,49 @@ html[data-admin] body {
     display: none;
   }
 }
+
+/* Fiche joueur */
+.sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--ash);
+  font-family: Silkscreen, monospace;
+  font-size: 11px;
+}
+.facts dd {
+  margin: 0;
+}
+.fact-row {
+  display: contents;
+}
+.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.actions-grid {
+  display: grid;
+  gap: 10px;
+}
+.admin-page .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.admin-page .row-actions .input {
+  max-width: 260px;
+}
+.admin-page .panel {
+  margin-bottom: 12px;
+}

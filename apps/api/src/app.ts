@@ -29,6 +29,7 @@ import { eventRoutes } from './routes/events';
 import { adminGuardPlugin } from './auth/admin';
 import { adminAuthRoutes } from './routes/admin-auth';
 import { adminHomeRoutes } from './routes/admin-home';
+import { adminPlayerRoutes } from './routes/admin-players';
 import { adminLinksRoutes } from './routes/admin-links';
 import {
   internalConfigFromEnv,
@@ -190,6 +191,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
   });
   await app.register(adminHomeRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
+  await app.register(adminPlayerRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
   await app.register(adminLinksRoutes, {
     db: deps.db,
     settings,

@@ -179,7 +179,8 @@ export async function enqueueMatchSoon(db: Db, now: Date, minutes = 30) {
 
 /**
  * Ménage (politique de confidentialité : journaux 30 jours au plus) : appels du bot et
- * webhooks de plus de 30 jours, délais de déliaison terminés depuis plus d'un jour.
+ * webhooks et connexions de plus de 30 jours, délais de déliaison terminés depuis plus d'un
+ * jour, sessions du dashboard expirées.
  */
 export async function pruneBotData(db: Db, now: Date, cooldownDays = 30) {
   const month = new Date(now.getTime() - 30 * 86_400_000);
@@ -187,4 +188,7 @@ export async function pruneBotData(db: Db, now: Date, cooldownDays = 30) {
   await db.execute(sql`delete from bot_commands_log where created_at < ${month}`);
   await db.execute(sql`delete from bot_webhooks where created_at < ${month}`);
   await db.execute(sql`delete from link_cooldowns where unlinked_at < ${cooldown}`);
+  await db.execute(sql`delete from login_events where created_at < ${month}`);
+  // Sessions du dashboard expirées.
+  await db.execute(sql`delete from admin_sessions where expires_at < ${now}`);
 }

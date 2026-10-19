@@ -13,6 +13,7 @@ import {
   type OAuthConfig,
 } from '../services/oauth';
 import { requireFlag } from './settings';
+import { recordLogin } from '../services/login-events';
 
 const providerParams = z.object({ provider: z.enum(OAUTH_PROVIDERS) });
 const STATE_COOKIE = 'pixpedia_oauth_state';
@@ -146,6 +147,7 @@ export const oauthRoutes: FastifyPluginAsync<{
         );
         if (done.mode === 'link') return reply.redirect(linkPage(p.data.provider));
         const session = await createSession(db, done.userId);
+        await recordLogin(db, req, done.userId, p.data.provider, now());
         reply.setCookie(SESSION_COOKIE, session.token, {
           httpOnly: true,
           secure: cookieSecure,

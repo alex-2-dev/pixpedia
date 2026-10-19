@@ -16,6 +16,7 @@ import {
   setPrimary,
 } from '../services/linked-accounts';
 import { requireFlag } from './settings';
+import { recordLogin } from '../services/login-events';
 
 /**
  * « Mes comptes liés » et sélecteur de compte (§25.3.1, `FEATURE_LINKED_ACCOUNTS`) : groupe
@@ -92,7 +93,7 @@ export const linkedAccountsRoutes: FastifyPluginAsync<{
         path: cookiePath,
         expires: session.expiresAt,
       });
-      req.log.info({ from: req.user!.id, to: target }, 'changement de compte lié');
+      await recordLogin(db, req, target, 'switch', now());
       return { ok: true, userId: target };
     },
   );

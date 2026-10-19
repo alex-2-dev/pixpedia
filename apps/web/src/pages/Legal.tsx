@@ -125,6 +125,12 @@ export function Privacy() {
           Discord ne lit que ce qu’il affiche, et ses appels sont journalisés.
         </li>
         <li>
+          Tes connexions des 30 derniers jours : date, moyen (mot de passe, Discord, Twitch,
+          changement de compte), navigateur abrégé (« Firefox · Android ») et une empreinte de ton
+          adresse IP (jamais l’adresse elle-même). Elles servent à repérer un compte piraté ou
+          partagé, puis sont effacées.
+        </li>
+        <li>
           Si tu nous écris : tes signalements et tes avis, avec la page concernée et le type de
           navigateur (pour reproduire un bug).
         </li>

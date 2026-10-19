@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { createDb } from '../packages/db/src/index';
 import { totpCode, totpStep } from '../apps/api/src/auth/totp';
+import { staffSession } from './staff';
 
 /**
  * Dashboard admin (partie B, http://localhost:5187/admin/ en dev) : connexion avec la double
@@ -117,6 +118,73 @@ for (const vp of VIEWPORTS.slice(1)) {
     await expect(page.getByRole('link', { name: 'Économie' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Modération' })).toBeVisible();
     await page.screenshot({ path: `captures/admin-menu-${vp.name}.png` });
+    await ctx.close();
+  });
+}
+
+for (const vp of [VIEWPORTS[0], VIEWPORTS[2]]) {
+  test(`joueurs (${vp.name}) : fiche, bannir un compte, sanctionner un groupe`, async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const ctx = await browser.newContext({ viewport: vp });
+    const page = await ctx.newPage();
+    const admin = await staffAccount(page, 'admin');
+    await staffSession(pool, ctx, admin.userId);
+    const a = await staffAccount(page, 'player');
+    const b = await staffAccount(page, 'player');
+    const discordId = String(Date.now());
+    await pool.query(`insert into discord_accounts (discord_id, username) values ($1, 'dc_e2e')`, [
+      discordId,
+    ]);
+    await pool.query(
+      `insert into discord_links (discord_id, user_id, is_primary) values ($1, $2, true), ($1, $3, false)`,
+      [discordId, a.userId, b.userId],
+    );
+    try {
+      await page.goto(`${ADMIN}joueurs?recherche=${a.username}`);
+      await page.getByRole('link', { name: a.username }).click();
+      const sheet = page.getByTestId('player-sheet');
+      await expect(sheet).toContainText('Comptes liés');
+      await expect(sheet).toContainText(b.username);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `captures/admin-player-${vp.name}.png`, fullPage: true });
+      if (vp.name === 'mobile') {
+        // Mobile : lecture seule, pas de bouton d'action.
+        await expect(page.getByTestId('player-ban')).toBeHidden();
+        return;
+      }
+      // Bannir un compte : raison, puis le pseudo à recopier.
+      await page.getByTestId('player-reason').fill('test de bannissement');
+      await page.getByTestId('player-ban').click();
+      await expect(page.getByTestId('confirm-ok')).toBeDisabled();
+      await page.getByTestId('confirm-type').fill(b.username);
+      await expect(page.getByTestId('confirm-ok')).toBeDisabled();
+      await page.getByTestId('confirm-type').fill(a.username);
+      await page.screenshot({ path: `captures/admin-confirm-${vp.name}.png` });
+      await page.getByTestId('confirm-ok').click();
+      await expect(sheet).toContainText('banni');
+      await page.getByTestId('player-reason').fill('erreur de test');
+      await page.getByRole('button', { name: 'Débannir' }).click();
+      await expect(page.getByRole('button', { name: 'Bannir ce compte' })).toBeVisible();
+
+      // Sanction du groupe depuis la page Discord et Twitch.
+      await page.getByRole('link', { name: /Actions sur le groupe/ }).click();
+      await page.getByRole('button', { name: a.username }).click();
+      const detail = page.getByTestId('admin-links-detail');
+      await detail.getByLabel('Raison (obligatoire, au journal)').fill('mule avérée (test)');
+      await page.getByTestId('sanction-group').click();
+      await page.getByTestId('confirm-type').fill(a.username);
+      await page.getByTestId('confirm-ok').click();
+      await expect(detail).toContainText('Banni le');
+      const { rows } = await pool.query<{ n: number }>(
+        `select count(*)::int as n from users where id = any($1) and banned_at is not null`,
+        [[a.userId, b.userId]],
+      );
+      expect(rows[0]!.n).toBe(2);
+    } finally {
+      await pool.query(`delete from discord_accounts where discord_id = $1`, [discordId]);
+    }
     await ctx.close();
   });
 }
