@@ -1,6 +1,6 @@
 import { createGameApi } from './api';
 import { PixpediaBot, recordError, toMessage } from './bot';
-import { DropFeedLimiter } from './events';
+import { DropFeedLimiter, parseDropFeed } from './events';
 import { createHttpServer } from './http';
 import { loadLayout } from './layout';
 
@@ -8,7 +8,7 @@ import { loadLayout } from './layout';
  * Bot Discord Pixpedia (partie C). Variables (`.env.prod`) :
  * DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, DISCORD_BOT_ADMIN_IDS (liste séparée par des virgules),
  * PIXPEDIA_API_URL (http://api:3014), DISCORD_BOT_TOKEN_INTERNAL, DISCORD_BOT_WEBHOOK_SECRET,
- * PUBLIC_URL, BOT_PORT (3200), DROP_FEED_PER_MINUTE (6).
+ * PUBLIC_URL, BOT_PORT (3200), DROP_FEED_PER_MINUTE (6), DROP_FEED (hof,final,fullart,set).
  */
 const env = process.env;
 const need = (k: string) => {
@@ -58,6 +58,7 @@ const server = createHttpServer(
     },
     syncRoles: (id) => bot.syncRoles(id),
     announce: (title, body, by) => bot.announce(title, body, by),
+    dropKinds: parseDropFeed(env.DROP_FEED),
     log: (text) => bot.log(text),
   },
   {

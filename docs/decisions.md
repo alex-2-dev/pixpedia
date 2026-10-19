@@ -2,6 +2,16 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-19 — Dashboard admin terminé (partie B) et fil complet du bot
+
+- Pages finies : **Statistiques** (§26.12, 7/30/90 jours, courbes SVG faites main avec la bande de cible), **Configuration** (message de maintenance affiché en bandeau par le jeu, version en ligne, recalcul des stats, lots et tâches), **Journal** (filtres auteur, action, cible, dates ; export CSV qui redemande le code), **Bêta** (comptes créés par code, désactivation, plafond de comptes, liste d'attente avec un code à usage unique par personne), **Modération** : liste noire et jaquettes neutres.
+- Sortir un jeu de la liste noire le remet en **quarantaine**, jamais directement dans les tirages (action `unblock`).
+- Liste d'attente : formulaire sous l'inscription quand la bêta est sur invitation et sans code ; ajoutée à la politique de confidentialité (email effacé à la fin de la bêta).
+- « Pseudos signalés » pas fait : il n'existe pas de signalement de pseudo côté jeu (renommage possible depuis la fiche joueur).
+- **Fil des drops du bot** : Hall of Fame, Boss final, Full art et set terminé (événements `card_drop`, `set_completed`), réglable par `DROP_FEED` (ex. `hof,final`) en plus de la limite par minute.
+- **Compte à rebours** de la saison dans #saison le lundi à 10 h (`season_countdown`, une fois par semaine, sauf semaine de lancement et 3 derniers jours).
+- Bot branché (`DISCORD_BOT_WEBHOOK_URL` et secret) : les annonces des planificateurs de saisons et d'événements passent par lui (#annonces, #événements) et le job `discord-drops` s'arrête (pas de doublon). Sinon, anciens webhooks Discord.
+
 ## 2026-10-19 — Bot Discord (partie C)
 
 - **Dashboard admin mis en pause** (demande d'Alexis) pour faire le bot d'abord. Fait côté dashboard : sécurité (TOTP, rôles, journal), app `apps/admin`, onglets migrés et `/admin` retiré du jeu, Joueurs, Discord, Catalogue, Économie, Duel, API Bêta/Statistiques/Configuration/Journal. Reste : pages Bêta, Statistiques, Configuration et Journal, puis la mise en ligne (migrations 0055 à 0058).

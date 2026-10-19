@@ -1,5 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
+  botConfigured,
   createMailer,
   enqueueBotEvent,
   moderationLog,
@@ -17,6 +18,9 @@ import {
   NOT_READY_CRITICAL_DAYS,
   addParisDays,
   leaderboardEligible,
+  parisDaysBetween,
+  parisParts,
+  parisWeekKey,
   needsExtension,
   rankFinishers,
   rankReward,
@@ -209,7 +213,35 @@ export async function runSeasonLifecycle(
     }
   }
   report.announcements = await sendDueAnnouncements(db, now, opts);
+  if (await enqueueSeasonCountdown(db, now, opts.dryRun)) report.countdown = 'queued';
   return report;
+}
+
+/**
+ * Compte à rebours hebdomadaire dans #saison (bot) : le lundi à partir de 10 h, une fois par
+ * semaine, sauf la semaine du lancement et les 3 derniers jours (annonces dédiées).
+ */
+export async function enqueueSeasonCountdown(db: Db, now: Date, dryRun = false) {
+  const p = parisParts(now);
+  if (p.weekday !== 1 || p.hour < 10) return false;
+  const [s] = await db
+    .select()
+    .from(seasons)
+    .where(eq(seasons.status, 'active'))
+    .orderBy(seasons.startsAt)
+    .limit(1);
+  if (!s?.playEndsAt || s.playEndsAt <= now) return false;
+  const daysLeft = parisDaysBetween(now, s.playEndsAt);
+  if (daysLeft <= 3 || parisDaysBetween(s.startsAt, now) < 3) return false;
+  if (dryRun) return true;
+  await enqueueBotEvent(
+    db,
+    'season_countdown',
+    { code: s.code, name: s.name, playEndsAt: s.playEndsAt, daysLeft },
+    now,
+    `season_countdown:${s.code}:${parisWeekKey(now)}`,
+  );
+  return true;
 }
 
 /**
@@ -270,6 +302,24 @@ export async function sendDueAnnouncements(
   `);
   const url = process.env.DISCORD_ANNOUNCE_WEBHOOK;
   if (!rows.length) return 0;
+  // Bot branché : l'annonce part par lui (#annonces), dans la même transaction que `sent_at`.
+  if (botConfigured() && !opts.dryRun) {
+    for (const a of rows) {
+      await db.transaction(async (tx) => {
+        await enqueueBotEvent(
+          tx,
+          'announcement',
+          { title: a.title, body: a.body, by: 'Pixpedia' },
+          now,
+          `season_announcement:${a.season_id}:${a.kind}`,
+        );
+        await tx.execute(sql`
+          update season_announcements set sent_at = ${now} where season_id = ${a.season_id} and kind = ${a.kind}
+        `);
+      });
+    }
+    return rows.length;
+  }
   if (!url || opts.dryRun) {
     opts.log(
       `[saisons] ${rows.length} annonce(s) due(s)${url ? '' : ', en attente du webhook Discord'}.`,

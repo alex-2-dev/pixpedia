@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Db } from '@pixpedia/db';
+import { botConfigured, type Db } from '@pixpedia/db';
 
 /** Au plus 10 annonces par passage (limite des webhooks Discord : 30 par minute). */
 const BATCH = 10;
@@ -16,7 +16,8 @@ export async function announceDrops(
   opts: { dryRun?: boolean; fetch?: typeof fetch; now?: Date } = {},
 ) {
   const url = env.DISCORD_DROPS_WEBHOOK;
-  if (!url) return 'skipped' as const;
+  // Bot branché : il annonce lui-même les drops (webhooks signés), pas de doublon ici.
+  if (!url || botConfigured(env)) return 'skipped' as const;
   const now = opts.now ?? new Date();
   const { rows } = await db.execute<{
     id: number;

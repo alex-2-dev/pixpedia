@@ -9,7 +9,7 @@ import {
   type BotReply,
   type Ctx,
 } from './commands';
-import { DropFeedLimiter, handleEvent, type EventTarget } from './events';
+import { DropFeedLimiter, handleEvent, parseDropFeed, type EventTarget } from './events';
 import { createHttpServer } from './http';
 import { signPayload } from './signature';
 
@@ -193,6 +193,73 @@ describe('automatismes', () => {
     expect(t.posts[0]!.reply.content).toContain('<@42> (Alice)');
     expect(t.posts[0]!.reply.file?.name).toBe('hall-of-fame.png');
     expect(await handleEvent(t, e, feed)).toBe('limite du fil des drops');
+  });
+  it('Boss final, Full art, set terminé, compte à rebours ; fil réglable par DROP_FEED', async () => {
+    const t = target();
+    const feed = new DropFeedLimiter(10);
+    const ev = (id: number, event: string, data: Record<string, unknown>) =>
+      handleEvent(t, { id, event, createdAt: '', data }, feed);
+    await ev(1, 'card_drop', {
+      userId: 1,
+      cardId: 7,
+      copyId: 99,
+      rarity: 'final',
+      finish: 'normal',
+    });
+    await ev(2, 'card_drop', { userId: 1, cardId: 8, rarity: 'combo', finish: 'fullart' });
+    await ev(3, 'set_completed', {
+      userId: 1,
+      setId: 3,
+      name: 'Nintendo 64',
+      type: 'platform',
+      key: 'n64',
+    });
+    await ev(4, 'season_countdown', {
+      code: 'S1',
+      name: 'PRESS START',
+      daysLeft: 21,
+      playEndsAt: '2026-11-20T23:00:00Z',
+    });
+    expect(t.posts.map((p) => p.channel)).toEqual(['drops', 'drops', 'drops', 'saison']);
+    expect(t.posts[0]!.reply.content).toContain('**Boss final**');
+    expect(t.posts[0]!.reply.file?.name).toBe('drop.png');
+    expect(t.posts[1]!.reply.content).toContain('Full art');
+    expect(t.posts[2]!.reply.buttons?.[0]).toMatchObject({
+      url: 'https://jeu.test/pixpedia/sets/platform/n64',
+    });
+    expect(t.posts[3]!.reply.embed?.title).toContain('J−21');
+
+    expect([...parseDropFeed(undefined)]).toEqual(['hof', 'final', 'fullart', 'set']);
+    const only = target();
+    only.dropKinds = parseDropFeed('hof, final, inconnu');
+    expect(
+      await handleEvent(
+        only,
+        {
+          id: 5,
+          event: 'card_drop',
+          createdAt: '',
+          data: { userId: 1, cardId: 8, rarity: 'combo', finish: 'fullart' },
+        },
+        feed,
+      ),
+    ).toBe('fil des drops : type coupé');
+    expect(only.posts).toEqual([]);
+  });
+  it('annonce d’un événement : dans son salon', async () => {
+    const t = target();
+    await handleEvent(
+      t,
+      {
+        id: 6,
+        event: 'announcement',
+        createdAt: '',
+        data: { title: 'WORLDS', body: 'Ça commence', channel: 'événements' },
+      },
+      new DropFeedLimiter(5),
+    );
+    expect(t.posts[0]!.channel).toBe('événements');
+    expect(t.announce).not.toHaveBeenCalled();
   });
   it('profil privé : annonce sans nom', async () => {
     const t = target();

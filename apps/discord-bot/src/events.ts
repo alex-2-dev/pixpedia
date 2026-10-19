@@ -13,6 +13,20 @@ export interface EventTarget {
   syncRoles(discordId: string): Promise<boolean>;
   announce(title: string, body: string, by: string): Promise<void>;
   log(text: string): Promise<void>;
+  /** Fil des drops : types annoncés (`DROP_FEED`, défaut : tous). */
+  dropKinds?: ReadonlySet<DropKind>;
+}
+
+export const DROP_KINDS = ['hof', 'final', 'fullart', 'set'] as const;
+export type DropKind = (typeof DROP_KINDS)[number];
+
+/** `DROP_FEED=hof,final` → types annoncés ; vide ou absent → tous. */
+export function parseDropFeed(value: string | undefined): ReadonlySet<DropKind> {
+  const list = (value ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x): x is DropKind => (DROP_KINDS as readonly string[]).includes(x));
+  return new Set(list.length ? list : DROP_KINDS);
 }
 
 export interface GameEvent {
@@ -44,32 +58,90 @@ export async function handleEvent(
   feed: DropFeedLimiter,
 ): Promise<string> {
   const d = e.data;
+  const wants = (k: DropKind) => !t.dropKinds || t.dropKinds.has(k);
+  // Profil privé : le tirage est annoncé sans nom.
+  const who = async (userId: number) => {
+    const [profile, link] = await Promise.all([
+      t.api.profile(userId).catch(() => null),
+      t.api.discordOfUser(userId).catch(() => ({ discordId: null })),
+    ]);
+    return profile?.public
+      ? link.discordId
+        ? `<@${link.discordId}> (${profile.username})`
+        : `**${profile.username}**`
+      : 'Un joueur';
+  };
+  const withImage = async (reply: BotReply, copyId: unknown, name: string) => {
+    if (typeof copyId === 'number') {
+      try {
+        reply.file = { name, data: await t.api.cardPng(copyId) };
+      } catch {
+        // Sans image : le lien suffit.
+      }
+    }
+    return reply;
+  };
   switch (e.event) {
-    case 'card_drop_hof': {
+    case 'card_drop': {
+      const kind: DropKind = d.rarity === 'final' ? 'final' : 'fullart';
+      if (!wants(kind)) return 'fil des drops : type coupé';
       if (!feed.allow()) return 'limite du fil des drops';
-      const userId = Number(d.userId);
-      const [profile, link] = await Promise.all([
-        t.api.profile(userId).catch(() => null),
-        t.api.discordOfUser(userId).catch(() => ({ discordId: null })),
-      ]);
-      // Profil privé : le tirage est annoncé sans nom.
-      const who = profile?.public
-        ? link.discordId
-          ? `<@${link.discordId}> (${profile.username})`
-          : `**${profile.username}**`
-        : 'Un joueur';
+      const label =
+        d.rarity === 'final' && d.finish === 'fullart'
+          ? '**Boss final** en **Full art**'
+          : d.rarity === 'final'
+            ? '**Boss final**'
+            : 'une carte **Full art**';
+      const reply = await withImage(
+        {
+          content: `🔥 ${await who(Number(d.userId))} vient de tirer ${label} !`,
+          buttons: [{ label: 'Voir la carte', url: url(t, `/carte/${Number(d.cardId)}`) }],
+          ephemeral: false,
+        },
+        d.copyId,
+        'drop.png',
+      );
+      await t.post('drops', reply);
+      return 'annoncé';
+    }
+    case 'set_completed': {
+      if (!wants('set')) return 'fil des drops : type coupé';
+      if (!feed.allow()) return 'limite du fil des drops';
+      await t.post('drops', {
+        content: `📚 ${await who(Number(d.userId))} a terminé le set **${String(d.name)}** !`,
+        buttons: [
+          {
+            label: 'Voir le set',
+            url: url(
+              t,
+              `/sets/${encodeURIComponent(String(d.type))}/${encodeURIComponent(String(d.key))}`,
+            ),
+          },
+        ],
+        ephemeral: false,
+      });
+      return 'annoncé';
+    }
+    case 'season_countdown':
+      await t.post('saison', {
+        embed: {
+          title: `⏳ Saison ${String(d.code)} « ${String(d.name)} » : J−${Number(d.daysLeft)}`,
+          description: `Fin des packs de saison : ${ts(d.playEndsAt)}. Ouvre tes packs, avance le set et le passe.`,
+          color: 0x4fe3d1,
+        },
+        buttons: [{ label: 'Page Saison', url: url(t, '/saison') }],
+        ephemeral: false,
+      });
+      return 'annoncé';
+    case 'card_drop_hof': {
+      if (!wants('hof')) return 'fil des drops : type coupé';
+      if (!feed.allow()) return 'limite du fil des drops';
       const reply: BotReply = {
-        content: `🏆 ${who} vient de tirer un **Hall of Fame** !`,
+        content: `🏆 ${await who(Number(d.userId))} vient de tirer un **Hall of Fame** !`,
         buttons: [{ label: 'Voir la carte', url: url(t, `/carte/${Number(d.cardId)}`) }],
         ephemeral: false,
       };
-      if (typeof d.copyId === 'number') {
-        try {
-          reply.file = { name: 'hall-of-fame.png', data: await t.api.cardPng(d.copyId) };
-        } catch {
-          // Sans image : le lien suffit.
-        }
-      }
+      await withImage(reply, d.copyId, 'hall-of-fame.png');
       await t.post('drops', reply);
       await t.post('hall-of-fame', reply);
       return 'annoncé';
@@ -122,6 +194,14 @@ export async function handleEvent(
       );
       return 'rôles';
     case 'announcement':
+      // Annonce d'un événement (planificateur) : dans son salon, sinon #annonces.
+      if (typeof d.channel === 'string') {
+        await t.post(d.channel, {
+          embed: { title: String(d.title), description: String(d.body), color: 0x3d8bff },
+          ephemeral: false,
+        });
+        return 'annoncé';
+      }
       await t.announce(String(d.title), String(d.body), String(d.by ?? 'Pixpedia'));
       return 'annoncé';
     default:

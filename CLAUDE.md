@@ -61,7 +61,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Exclusion du contenu sexuel (spec §4) : `eligible` / `quarantine` / `excluded`, en cas de doute quarantaine.
   **Modération** (phase 6) : signalements (`reports`, quarantaine auto au 3e), décisions gardées aux réimports
   (`game_moderation` lu par `classifyGame`, exclusion via `blocked_games`), effet immédiat (le tirage saute les jeux non
-  éligibles). Back-office `/admin` (rôle donné par `pnpm worker:admin <pseudo>`), journal `moderation_log`.
+  éligibles). Liste noire et jaquettes neutres dans le dashboard (sortie de liste noire = quarantaine), journal `moderation_log`.
 
 ## Lots avant la bêta (règles communes)
 
@@ -164,13 +164,20 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `pnpm discord:setup [--dry-run] [--prune]`. Commandes en données (`commands.ts`, réponses `BotReply`, testables sans
   Discord), automatismes sur les webhooks signés (`events.ts`), serveur HTTP `/webhooks` + `/control/*` (`http.ts`).
   Rôles calculés par l'API (shared `discord-roles.ts`), seuls les rôles `managed` du fichier sont touchés. En prod :
-  service `discord-bot` du profil `bot`.
+  service `discord-bot` du profil `bot`. Fil des drops : `card_drop_hof`, `card_drop` (Boss final, Full art),
+  `set_completed`, réglé par `DROP_FEED` ; compte à rebours `season_countdown` le lundi. Bot branché
+  (`botConfigured`) : annonces des planificateurs par lui, job `discord-drops` coupé.
+- **Dashboard admin** (partie B, `apps/admin`, https://alex2-server.fr/pixpedia/admin/, dev port 5187) : session à part
+  (cookie `pixpedia_admin`, `admin_sessions`), TOTP obligatoire (`ADMIN_TOTP_KEY`), rôles `readonly`/`moderator`/`admin`
+  (shared `admin-permissions.ts`, refus par défaut : toute nouvelle route `/admin/*` doit avoir sa permission),
+  ré-authentification pour les actions sensibles, chaque requête qui modifie notée dans `moderation_log`. La session
+  joueur ne donne plus accès à `/admin/*`. Rôle : fiche joueur dans le dashboard, ou `pnpm worker:admin <pseudo>`.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 
 ## Bêta fermée (phase 7)
 
-- Prod en `REGISTRATION_MODE=invite` : codes d'invitation créés dans le back-office (`/admin`, onglet Invitations).
+- Prod en `REGISTRATION_MODE=invite` : codes d'invitation, plafond de comptes et liste d'attente dans le dashboard (page Bêta). Bandeau de maintenance : page Configuration (`/site/notice`).
 - Pages légales `/mentions-legales`, `/confidentialite`, `/cgu` : toute nouvelle donnée collectée doit y être ajoutée.
 - La politique de confidentialité promet : sauvegardes 14 jours (`/usr/local/bin/dump-all-db.sh`), journaux 30 jours au plus.
 

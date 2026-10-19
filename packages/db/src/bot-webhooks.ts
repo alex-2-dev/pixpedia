@@ -11,6 +11,12 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
  */
 export const BOT_EVENTS = [
   'card_drop_hof',
+  /** Boss final ou Full art révélé (le fil des drops du bot choisit lesquels annoncer). */
+  'card_drop',
+  /** Set du classeur terminé. */
+  'set_completed',
+  /** Compte à rebours hebdomadaire de la saison en cours (#saison). */
+  'season_countdown',
   'season_started',
   'season_ending',
   'match_soon',
@@ -65,6 +71,10 @@ export async function enqueueBotEvent(
     on conflict (dedupe_key) do nothing
   `);
 }
+
+/** Bot Discord branché (`DISCORD_BOT_WEBHOOK_URL`) : les annonces passent par lui, plus par les webhooks Discord. */
+export const botConfigured = (env: NodeJS.ProcessEnv = process.env) =>
+  !!env.DISCORD_BOT_WEBHOOK_URL && !!env.DISCORD_BOT_WEBHOOK_SECRET;
 
 /** Au-delà, un webhook reste en échec (visible dans le back-office) et n'est plus réessayé. */
 export const BOT_WEBHOOK_MAX_ATTEMPTS = 12;

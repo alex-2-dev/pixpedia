@@ -385,12 +385,10 @@ export async function autocomplete(ctx: Ctx, discordId: string, command: string,
   }
   if (command === 'carte' && value.trim().length >= 2) {
     const { cards } = await ctx.api.cardSearch(value.trim(), null).catch(() => ({ cards: [] }));
-    return cards
-      .slice(0, 25)
-      .map((c) => ({
-        name: `${c.name} (${RARITY_NAME[c.rarity] ?? c.rarity})`.slice(0, 100),
-        value: String(c.cardId),
-      }));
+    return cards.slice(0, 25).map((c) => ({
+      name: `${c.name} (${RARITY_NAME[c.rarity] ?? c.rarity})`.slice(0, 100),
+      value: String(c.cardId),
+    }));
   }
   return [];
 }

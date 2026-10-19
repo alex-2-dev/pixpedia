@@ -6,6 +6,7 @@ import { createDb, createSettings, seasons, users, type Db } from '@pixpedia/db'
 import {
   adminNotify,
   computeSeasonAwards,
+  enqueueSeasonCountdown,
   grantSeasonAwards,
   runSeasonLifecycle,
 } from './season-lifecycle';
@@ -354,5 +355,30 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
     // Bronze : pas de palier récompensé ; placement pas fini : rien.
     expect(of(bronze!)).toEqual([]);
     expect(of(newbie!)).toEqual([]);
+  });
+
+  it('compte à rebours : le lundi après 10 h, une fois par semaine', async () => {
+    await db.execute(sql`truncate seasons, bot_webhooks restart identity cascade`);
+    await db.insert(seasons).values({
+      code: 'S8',
+      number: 8,
+      name: 'Compte',
+      themeSlug: 's8-theme',
+      startsAt: new Date('2026-10-01T00:00:00Z'),
+      playEndsAt: new Date('2026-11-20T23:00:00Z'),
+      endsAt: new Date('2026-11-27T23:00:00Z'),
+      status: 'active',
+    });
+    // Lundi 19/10 à 9 h (Paris) : trop tôt ; mardi : pas le bon jour.
+    expect(await enqueueSeasonCountdown(db, new Date('2026-10-19T07:00:00Z'))).toBe(false);
+    expect(await enqueueSeasonCountdown(db, new Date('2026-10-20T10:00:00Z'))).toBe(false);
+    expect(await enqueueSeasonCountdown(db, new Date('2026-10-19T08:30:00Z'))).toBe(true);
+    expect(await enqueueSeasonCountdown(db, new Date('2026-10-19T12:00:00Z'))).toBe(true);
+    const { rows } = await db.execute<{ event: string; payload: { daysLeft: number } }>(
+      sql`select event, payload from bot_webhooks`,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.event).toBe('season_countdown');
+    expect(rows[0]!.payload.daysLeft).toBeGreaterThan(30);
   });
 });

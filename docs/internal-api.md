@@ -77,11 +77,15 @@ Envoi et nouvelles tentatives :
 | Événement | `data` | Quand |
 |---|---|---|
 | `card_drop_hof` | `{ userId, cardId, copyId }` | Révélation d'un Hall of Fame |
+| `card_drop` | `{ userId, cardId, copyId, rarity, finish }` | Révélation d'un Boss final ou d'un Full art |
+| `set_completed` | `{ userId, setId, name, type, key }` | Set du classeur terminé |
+| `season_countdown` | `{ code, name, playEndsAt, daysLeft }` | Lundi 10 h, une fois par semaine |
 | `season_started` | `{ code, name, startsAt, playEndsAt }` | Début d'une saison |
 | `season_ending` | `{ code, name, playEndsAt, endsAt }` | 3 jours avant la fin des packs |
 | `match_soon` | `{ event, eventName, matchId, phase, teamA, teamB, startsAt }` | 30 minutes avant un match |
 | `rank_changed` | `{ userId, from, to }` | Rang de duel changé (compte lié) |
 | `primary_changed` | `{ discordId, userId, previous }` | Nouveau compte principal |
+| `announcement` | `{ title, body, by, channel? }` | Annonce du dashboard ou des planificateurs (`channel` : salon, sinon #annonces) |
 | `sanction_applied` | `{ userIds, discordId, reason, lifted }` | Bannissement d'un groupe, ou levée (`lifted: true`) |
 
 ## Service de rendu

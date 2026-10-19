@@ -8,6 +8,7 @@ import {
   type EventType,
 } from '@pixpedia/shared';
 import type { Db } from './client';
+import { botConfigured, enqueueBotEvent } from './bot-webhooks';
 import {
   eventAnnouncements,
   eventParticipants,
@@ -132,7 +133,25 @@ export async function runEventLifecycle(
   `);
   const url = opts.webhook ?? process.env.DISCORD_ANNOUNCE_WEBHOOK;
   let sent = 0;
-  if (due.rows.length && url && !opts.dryRun) {
+  // Bot branché (et pas de webhook imposé) : l'annonce part par lui, dans #événements.
+  if (due.rows.length && !opts.webhook && botConfigured() && !opts.dryRun) {
+    for (const a of due.rows) {
+      await db.transaction(async (tx) => {
+        await enqueueBotEvent(
+          tx,
+          'announcement',
+          { title: a.code, body: a.text, by: 'Pixpedia', channel: 'événements' },
+          now,
+          `event_announcement:${a.id}`,
+        );
+        await tx
+          .update(eventAnnouncements)
+          .set({ sentAt: now })
+          .where(eq(eventAnnouncements.id, a.id));
+      });
+      sent++;
+    }
+  } else if (due.rows.length && url && !opts.dryRun) {
     const fetcher = opts.fetch ?? fetch;
     for (const a of due.rows) {
       const res = await fetcher(url, {

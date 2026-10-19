@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { activity, activityReactions, type Db } from '@pixpedia/db';
+import { activity, activityReactions, enqueueBotEvent, type Db } from '@pixpedia/db';
 import {
   FEED_SCOPES,
   GLOBAL_FEED_KINDS,
@@ -51,6 +51,25 @@ export async function recordReveal(
         c.cardId,
       );
     }
+    // Fil des drops du bot (#drops) : Boss final et Full art (le Hall of Fame a son propre événement).
+    if (c.rarity !== 'hof' && (c.rarity === 'final' || c.finish === 'fullart')) {
+      const { rows: copy } = await tx.execute<{ id: number }>(sql`
+        select id from user_cards where user_id = ${userId} and card_id = ${c.cardId}
+        order by (season_id is null) desc, id desc limit 1
+      `);
+      await enqueueBotEvent(
+        tx,
+        'card_drop',
+        {
+          userId,
+          cardId: c.cardId,
+          copyId: copy[0] ? Number(copy[0].id) : null,
+          rarity: c.rarity,
+          finish: c.finish,
+        },
+        now,
+      );
+    }
   }
   const fresh = cards.filter((c) => c.isNew && !c.seasonId).map((c) => c.cardId);
   if (!fresh.length) return;
@@ -77,6 +96,12 @@ export async function recordReveal(
       userId,
       'set_complete',
       { setId: String(s.id), name: s.name, type: s.type, key: s.key },
+      now,
+    );
+    await enqueueBotEvent(
+      tx,
+      'set_completed',
+      { userId, setId: s.id, name: s.name, type: s.type, key: s.key },
       now,
     );
   }
