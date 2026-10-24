@@ -194,6 +194,27 @@ describe.skipIf(!url)('Traductions (intégration)', () => {
     expect((await call(p.cookie, 'GET', '/cards/1')).json().summaryLang).toBe('en');
   });
 
+  it('bouton « relancer » : une demande au worker, jamais deux en même temps', async () => {
+    await db.execute(sql`truncate admin_job_requests restart identity`);
+    const admin = await player('Relance');
+    await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
+    const cookie = await staffCookie(db, admin.id);
+    const first = await call(cookie, 'POST', '/admin/translations/run');
+    expect(first.json()).toEqual({ id: 1 });
+    expect((await call(cookie, 'POST', '/admin/translations/run')).json()).toEqual({
+      error: 'translation_running',
+    });
+    const runs = (await call(cookie, 'GET', '/admin/translations/runs')).json();
+    expect(runs.requests).toMatchObject([
+      { kind: 'job', params: { name: 'translate' }, status: 'pending', by: 'Relance' },
+    ]);
+    // Une fois finie, on peut relancer.
+    await db.execute(sql`update admin_job_requests set status = 'done'`);
+    expect((await call(cookie, 'POST', '/admin/translations/run')).statusCode).toBe(200);
+    // Session joueur seule : refusé.
+    expect((await call(admin.cookie, 'POST', '/admin/translations/run')).statusCode).toBe(401);
+  });
+
   it('noms protégés : plusieurs occurrences, les plus longs d’abord', () => {
     const p = protectNames('Fallout 3 follows Fallout. Fallout 3 rocks.', ['Fallout', 'Fallout 3']);
     expect(p.text).toBe('ZQX0Q follows ZQX1Q. ZQX0Q rocks.');

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { summaryHash, type Db } from '@pixpedia/db';
 import { requireAdmin } from '../auth/plugin';
 import { nameMatches } from '../games';
+import { listJobRequests, requestJob } from './admin-catalogue';
 import { sendInvalid } from '../errors';
 
 /**
@@ -11,6 +12,31 @@ import { sendInvalid } from '../errors';
  * manuelle (jamais écrasée ensuite), liste des corrections « à revoir » (anglais changé).
  */
 export const translationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
+  const translateRuns = async () =>
+    (await listJobRequests(db, ['job'], 50))
+      .filter((r) => r.params.name === 'translate')
+      .slice(0, 10);
+
+  /** Relancer les traductions tout de suite (job `translate` du worker, comme la nuit). */
+  app.post('/admin/translations/run', { preHandler: requireAdmin }, async (req, reply) => {
+    const busy = (await translateRuns()).some(
+      (r) => r.status === 'pending' || r.status === 'running',
+    );
+    if (busy) return reply.code(409).send({ error: 'translation_running' });
+    const id = await requestJob(
+      db,
+      'job',
+      { name: 'translate' },
+      (req.staff ?? req.user)!.id,
+      new Date(),
+    );
+    return { id };
+  });
+
+  app.get('/admin/translations/runs', { preHandler: requireAdmin }, async () => ({
+    requests: await translateRuns(),
+  }));
+
   app.get('/admin/translations', { preHandler: requireAdmin }, async (req, reply) => {
     const q = z
       .object({ q: z.string().max(80).default(''), review: z.coerce.boolean().default(false) })

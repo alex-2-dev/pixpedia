@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   reauth_required: 'Action sensible : saisis un nouveau code.',
   totp_invalid: 'Code incorrect ou déjà utilisé.',
   totp_already_enrolled: 'La double authentification est déjà active.',
+  translation_running: 'Une traduction est déjà en cours : attends qu’elle finisse.',
   invalid_credentials: 'Email ou mot de passe incorrect, ou compte sans accès au dashboard.',
   rate_limited: 'Trop de tentatives : attends une minute.',
 };

@@ -1,3 +1,4 @@
+import { JobRequests } from '../../components/JobRequests';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { SearchField } from '@web/components/ListControls';
@@ -111,6 +112,38 @@ function TranslationProgress() {
  * Traductions des descriptions (lot 9, §24.4) : anglais et français côte à côte, correction
  * manuelle (jamais écrasée ensuite par la traduction automatique), corrections à revoir.
  */
+/** Relance tout de suite le job de la nuit (cartes de la série, puis le reste du catalogue). */
+function RunTranslations() {
+  const [reloadKey, setReloadKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="panel" data-testid="translations-run">
+      <div className="row-actions">
+        <button
+          type="button"
+          className="btn btn-small admin-action"
+          onClick={() =>
+            api('/admin/translations/run', { method: 'POST' }).then(
+              () => {
+                setError(null);
+                setReloadKey((k) => k + 1);
+              },
+              (err) => setError(errorMessage(err)),
+            )
+          }
+        >
+          Relancer les traductions maintenant
+        </button>
+        <span className="muted small">
+          Même travail que la nuit : cartes de la série d’abord, puis le reste du catalogue.
+        </span>
+      </div>
+      {error && <p className="error">{error}</p>}
+      <JobRequests path="/admin/translations/runs" reloadKey={reloadKey} />
+    </div>
+  );
+}
+
 export function TranslationsTab() {
   const [q, setQ] = useState('');
   const [review, setReview] = useState(false);
@@ -139,6 +172,7 @@ export function TranslationsTab() {
     <section className="panel" data-testid="admin-translations">
       <h2>Traductions</h2>
       <TranslationProgress />
+      <RunTranslations />
       {data && (
         <p className="muted small">
           {data.stats.done.toLocaleString('fr-FR')} descriptions en français · {data.stats.manual}{' '}
