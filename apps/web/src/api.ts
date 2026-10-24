@@ -793,6 +793,8 @@ export type TradeCard = CardView & {
   combat: boolean;
   available?: number;
   marked?: boolean;
+  /** Exemplaires classiques de cette carte que le joueur possède. */
+  owned?: number;
 };
 export interface TradeView {
   id: number;

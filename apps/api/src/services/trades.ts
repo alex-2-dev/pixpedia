@@ -89,7 +89,13 @@ function checkCopies(rows: CopyRow[], ids: number[], owner: number) {
 }
 
 /** Doublons échangeables d'un joueur, avec leur vue de carte (pickers « Je donne / Je reçois »). */
-export async function tradeableOf(db: Db, ownerId: number, viewerLooks: number) {
+export async function tradeableOf(
+  db: Db,
+  ownerId: number,
+  viewerLooks: number,
+  /** Joueur qui regarde : « tu en as N » sur la fiche en grand. */
+  viewerId = viewerLooks,
+) {
   const { rows } = await db.execute<CopyRow>(sql`
     select uc.id, uc.user_id, uc.card_id, uc.finish, uc.combat, uc.quantity, uc.locked_quantity,
            uc.for_trade, uc.is_bound, uc.forged, uc.season_id, uc.event_id, c.rarity
@@ -99,11 +105,10 @@ export async function tradeableOf(db: Db, ownerId: number, viewerLooks: number) 
     order by array_position(array['hof','final','boss','combo','bonus','starter'], c.rarity), uc.card_id
   `);
   const list = rows.map((r) => ({ ...r, id: Number(r.id) })).filter((r) => tradeable(r) > 0);
-  const views = await applyLooks(
-    db,
-    viewerLooks,
-    await loadCardViews(db, [...new Set(list.map((r) => r.card_id))]),
-  );
+  const ids = [...new Set(list.map((r) => r.card_id))];
+  const views = await applyLooks(db, viewerLooks, await loadCardViews(db, ids));
+  // Combien le joueur qui regarde en possède déjà (fiche en grand).
+  const owned = await ownedCounts(db, viewerId, ids);
   return list.flatMap((r) => {
     const v = views.get(r.card_id);
     return v
@@ -115,6 +120,7 @@ export async function tradeableOf(db: Db, ownerId: number, viewerLooks: number) 
             combat: r.combat,
             available: tradeable(r),
             marked: r.for_trade > 0,
+            owned: owned.get(r.card_id) ?? 0,
           },
         ]
       : [];
@@ -345,13 +351,17 @@ export async function listTrades(db: Db, settings: Settings, userId: number, now
         .where(sql`${tradeItems.tradeId} = any(${sql.param(ids)}::int[])`)
         .orderBy(tradeItems.side, tradeItems.idx)
     : [];
-  const views = await loadCardViews(db, [...new Set(items.map((i) => i.cardId))]);
+  const cardIds = [...new Set(items.map((i) => i.cardId))];
+  const views = await loadCardViews(db, cardIds);
+  // Exemplaires classiques que le joueur possède de chaque carte (fiche en grand, retours B5).
+  const owned = await ownedCounts(db, userId, cardIds);
   const view = (r: (typeof rows)[number]) => {
     const mine = items.filter((i) => i.tradeId === r.id);
     const card = (i: (typeof items)[number]) => ({
       ...views.get(i.cardId)!,
       finish: i.finish,
       combat: i.combat,
+      owned: owned.get(i.cardId) ?? 0,
     });
     return {
       id: r.id,
@@ -375,4 +385,15 @@ export async function listTrades(db: Db, settings: Settings, userId: number, now
       .slice(0, 20)
       .map(view),
   };
+}
+
+/** Exemplaires classiques possédés par le joueur, par carte. */
+export async function ownedCounts(db: Db, userId: number, cardIds: number[]) {
+  if (!cardIds.length) return new Map<number, number>();
+  const { rows } = await db.execute<{ card_id: number; n: number }>(sql`
+    select card_id, sum(quantity)::int as n from user_cards
+    where user_id = ${userId} and season_id is null and card_id = any(${sql.param(cardIds)}::int[])
+    group by card_id
+  `);
+  return new Map(rows.map((r) => [Number(r.card_id), Number(r.n)]));
 }

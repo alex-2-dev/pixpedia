@@ -50,7 +50,10 @@ export const tradeRoutes: FastifyPluginAsync<{
     if (profileVisibility(prof.privacy, relation) !== 'full') {
       return reply.code(404).send({ error: 'player_not_found' });
     }
-    return { username: owner.username, cards: await tradeableOf(db, owner.id, owner.id) };
+    return {
+      username: owner.username,
+      cards: await tradeableOf(db, owner.id, owner.id, req.user!.id),
+    };
   });
 
   app.post(

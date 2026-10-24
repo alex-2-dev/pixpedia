@@ -4,7 +4,10 @@ import { tradeIssues, type Rarity } from '@pixpedia/shared';
 import { api, errorMessage, type TradeCard, type TradeView, type TradesView } from '../../api';
 import { toCardData } from '../../card/adapt';
 import { Card } from '../../card/Card';
+import { CardGrid } from '../../components/CardGrid';
+import { CardZoom } from '../../components/CardZoom';
 import { CommunityNav } from '../../components/community/CommunityNav';
+import { useGridCardWidth } from '../../useCardWidth';
 import { PlayerLink } from '../../components/community/PlayerLink';
 
 const STATUS_TEXT: Record<TradeView['status'], string> = {
@@ -21,16 +24,24 @@ const left = (s: string) => {
   return h >= 1 ? `encore ${h} h` : 'expire bientôt';
 };
 
-/** Rangée de petites cartes (un exemplaire chacune). */
+/**
+ * Cartes d'une offre, à la taille du classeur (retours B5) ; un clic ou un appui ouvre la carte
+ * en grand.
+ */
 function Cards({ cards, testId }: { cards: TradeCard[]; testId?: string }) {
+  const width = useGridCardWidth(150);
+  const [zoom, setZoom] = useState<TradeCard | null>(null);
   return (
-    <ul className="trade-cards" data-testid={testId}>
-      {cards.map((c, i) => (
-        <li key={`${c.cardId}-${i}`}>
-          <Card data={toCardData(c)} width={72} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <CardGrid width={width} className="trade-cards" testId={testId}>
+        {cards.map((c, i) => (
+          <li key={`${c.cardId}-${i}`} className="card-cell">
+            <Card data={toCardData(c)} width={width} onActivate={() => setZoom(c)} />
+          </li>
+        ))}
+      </CardGrid>
+      {zoom && <CardZoom card={zoom} onClose={() => setZoom(null)} />}
+    </>
   );
 }
 
@@ -177,24 +188,37 @@ function Picker({
   onPick: (c: TradeCard) => void;
   testId: string;
 }) {
+  const width = useGridCardWidth(150);
+  const [zoom, setZoom] = useState<TradeCard | null>(null);
   if (!cards.length) return <p className="muted small">Aucun doublon échangeable.</p>;
   return (
-    <ul className="showcase-results" data-testid={testId}>
-      {cards.map((c) => {
-        const n = picked.filter((id) => id === c.copyId).length;
-        return (
-          <li key={c.copyId}>
-            <div className="showcase-result trade-pick" aria-pressed={n > 0}>
-              <Card data={toCardData(c)} width={88} onActivate={() => onPick(c)} />
-              <span className="px-label muted">
-                {n > 0 ? `${n} / ` : ''}×{c.available}
-                {c.marked ? ' · à l’échange' : ''}
-              </span>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <CardGrid width={width} className="trade-picker" testId={testId}>
+        {cards.map((c) => {
+          const n = picked.filter((id) => id === c.copyId).length;
+          return (
+            <li key={c.copyId} className="card-cell">
+              <div className="showcase-result trade-pick" aria-pressed={n > 0}>
+                <Card data={toCardData(c)} width={width} onActivate={() => onPick(c)} />
+                <span className="px-label muted">
+                  {n > 0 ? `${n} / ` : ''}×{c.available}
+                  {c.marked ? ' · à l’échange' : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn-link small"
+                  onClick={() => setZoom(c)}
+                  data-testid="trade-zoom"
+                >
+                  Voir en grand
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </CardGrid>
+      {zoom && <CardZoom card={zoom} onClose={() => setZoom(null)} />}
+    </>
   );
 }
 

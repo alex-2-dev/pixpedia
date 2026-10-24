@@ -81,6 +81,17 @@ for (const vp of VIEWPORTS) {
     await b.goto('/echanges');
     const incoming = b.getByTestId('trades-incoming').locator('li.trade');
     await expect(incoming).toContainText(alice);
+    // Cartes à la taille du classeur ; un appui ouvre la carte en grand (retours B5).
+    const shown = incoming.locator('.trade-cards .pxcard').first();
+    const box = await shown.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(vp.width < 640 ? 90 : 140);
+    await shown.click();
+    const zoom = b.getByTestId('card-zoom');
+    await expect(zoom).toContainText('Rareté');
+    await expect(zoom).toContainText('Édition');
+    await expect(zoom).toContainText('Dans ton classeur');
+    await b.screenshot({ path: `captures/trade-zoom-${vp.name}.png` });
+    await zoom.getByRole('button', { name: 'Fermer' }).click();
     await b.evaluate(() => document.fonts.ready);
     await b.screenshot({ path: `captures/trades-${vp.name}.png`, fullPage: true });
     await incoming.getByTestId('trade-accept').click();
