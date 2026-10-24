@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { syncRuns, type Db } from '@pixpedia/db';
+import { series, syncRuns, type Db } from '@pixpedia/db';
 import { IMPORTED_GAME_TYPES, classifyGame } from '@pixpedia/shared';
 import type { IgdbClient } from './igdb/client';
 import { GAME_FIELDS, type IgdbGame, type IgdbTimeToBeat } from './igdb/types';
@@ -159,7 +159,13 @@ export async function runImport(db: Db, igdb: IgdbClient, opts: RunOptions): Pro
     }
 
     report.reclassified = await reclassifyFromDb(db, refs);
-    if (opts.seriesCode) report.series = await printSeries(db, opts.seriesCode, opts.log);
+    if (opts.seriesCode) {
+      // Série figée (début de S1) : le catalogue se met à jour, jamais les cartes.
+      const [current] = await db.select().from(series).where(eq(series.code, opts.seriesCode));
+      if (current?.releasedAt)
+        opts.log(`[import] série ${opts.seriesCode} figée : pas de recalcul.`);
+      else report.series = await printSeries(db, opts.seriesCode, opts.log);
+    }
   } catch (err) {
     report.durationMs = Date.now() - started;
     report.igdb = { ...igdb.stats };

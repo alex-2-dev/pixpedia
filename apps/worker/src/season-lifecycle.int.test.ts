@@ -8,6 +8,7 @@ import {
   computeSeasonAwards,
   enqueueSeasonCountdown,
   warnBetaReset,
+  freezeCurrentSeries,
   grantSeasonAwards,
   runSeasonLifecycle,
 } from './season-lifecycle';
@@ -423,5 +424,19 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
     expect(rows).toEqual([{ kind: 'beta_reset_soon' }]);
     const { rows: hooks } = await db.execute(sql`select event from bot_webhooks`);
     expect(hooks).toEqual([{ event: 'announcement' }]);
+  });
+
+  it('gel de la série : une seule fois, journalisé', async () => {
+    await db.execute(sql`truncate series, moderation_log restart identity cascade`);
+    await db.execute(
+      sql`insert into series (code, name, rarity_params) values ('S0', 'Test', '{}')`,
+    );
+    const now = new Date('2026-11-16T23:00:00Z');
+    expect(await freezeCurrentSeries(db, now, 'S1')).toBe('S0');
+    expect(await freezeCurrentSeries(db, now, 'S1')).toBeNull();
+    const { rows } = await db.execute(sql`select released_at is not null as frozen from series`);
+    expect(rows).toEqual([{ frozen: true }]);
+    const { rows: log } = await db.execute(sql`select action, target_id from moderation_log`);
+    expect(log).toEqual([{ action: 'series_frozen', target_id: 'S0' }]);
   });
 });

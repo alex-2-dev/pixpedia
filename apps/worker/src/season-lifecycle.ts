@@ -113,6 +113,11 @@ export async function runSeasonLifecycle(
         if (!opts.dryRun) {
           await db.update(seasons).set({ status: 'active' }).where(eq(seasons.id, s.id));
           await notify(`Saison ${s.code} « ${s.name} » lancée.`);
+          // Rareté figée par série au début de la S1 (et des suivantes) : la S0 reste un brouillon.
+          if (s.number >= 1) {
+            const frozen = await freezeCurrentSeries(db, now, s.code);
+            if (frozen) await notify(`Série ${frozen} figée : raretés et stats définitives.`);
+          }
           await enqueueBotEvent(
             db,
             'season_started',
@@ -217,6 +222,29 @@ export async function runSeasonLifecycle(
   const warned = await warnBetaReset(db, now, opts.dryRun);
   if (warned) report.betaResetWarned = warned;
   return report;
+}
+
+/**
+ * Gel de la série en cours (`series.released_at`) : plus aucun recalcul de rareté ni de stats.
+ * Idempotent ; renvoie le code de la série figée, `null` si elle l'était déjà.
+ */
+export async function freezeCurrentSeries(db: Db, now: Date, seasonCode: string) {
+  const { rows } = await db.execute<{ code: string }>(sql`
+    update series set released_at = ${now.toISOString()}::timestamptz
+    where id = (select id from series order by id desc limit 1) and released_at is null
+    returning code
+  `);
+  const code = rows[0]?.code ?? null;
+  if (code) {
+    await db.insert(moderationLog).values({
+      adminId: null,
+      action: 'series_frozen',
+      targetType: 'series',
+      targetId: code,
+      details: { season: seasonCode },
+    });
+  }
+  return code;
 }
 
 /**
