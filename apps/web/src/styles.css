@@ -4056,12 +4056,16 @@ button.duel-tile:disabled {
   gap: 16px;
 }
 .profile-id {
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
 }
+/* Pseudo sur une ligne, « … » s'il est trop long : jamais coupé lettre par lettre. */
 .profile-id h1 {
   margin: 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: normal;
 }
 .profile-title {
   margin: 4px 0;
@@ -5254,4 +5258,52 @@ button.duel-tile:disabled {
 .duel-log ul {
   margin: 0;
   padding-left: 18px;
+}
+
+/* Un pseudo long ne doit jamais élargir la page : les blocs du profil peuvent rétrécir. */
+.profile > *,
+.profile-edit > * {
+  min-width: 0;
+}
+.profile-head {
+  max-width: 100%;
+}
+
+/* Profil sur mobile (retours de test B1) : en colonne, boutons en grille de 2 sur toute la largeur. */
+@media (max-width: 640px) {
+  .profile-head {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .profile-id {
+    flex: none;
+    width: 100%;
+  }
+  .profile-id .profile-clan {
+    justify-content: center;
+  }
+  .profile-self {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+  .profile-self > .px-label {
+    grid-column: 1 / -1;
+  }
+  .profile-self .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Déconnexion en bas des Paramètres (retours B1) : discrète, rouge. */
+.settings-logout {
+  display: flex;
+  justify-content: center;
+  padding-block: 24px 8px;
+}
+.settings-logout .btn-link.danger {
+  color: var(--danger);
 }

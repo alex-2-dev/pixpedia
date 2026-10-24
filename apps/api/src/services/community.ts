@@ -16,7 +16,7 @@ import {
   earnedTitles,
   profileVisibility,
   rankOf,
-  cosmeticLabel,
+  cosmeticName,
   type AvatarSource,
   type NotificationKind,
   type ProfilePrivacy,
@@ -167,7 +167,7 @@ export async function profileOptions(db: Db, userId: number) {
       .filter((r) => r.kind === kind)
       .map((r) => ({
         ref: r.cosmetic_ref,
-        label: cosmeticLabel(r.cosmetic_ref) ?? r.cosmetic_ref,
+        label: cosmeticName(r.cosmetic_ref, r.kind),
       }));
   return {
     stats: s,

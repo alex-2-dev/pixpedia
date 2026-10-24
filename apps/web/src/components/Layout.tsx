@@ -5,7 +5,7 @@ import { useHofStream } from './useHofStream';
 import { useOAuthProviders } from './community/oauth';
 import { NotificationBell } from './community/NotificationBell';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
 import { api } from '../api';
 import { Logo, Px, Wordmark, type PxName } from '../card/pixel';
@@ -132,9 +132,8 @@ function useMode(): Mode {
 
 /** Stock, prochain pack, éclats et pseudo, en bas du menu. */
 function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean }) {
-  const { me, logout } = useSession();
+  const { me } = useSession();
   const { remaining, pulse } = usePackClock();
-  const navigate = useNavigate();
   if (me === undefined) return null;
   if (!me) {
     return (
@@ -173,16 +172,6 @@ function Account({ collapsed, drawer }: { collapsed: boolean; drawer: boolean })
       {!collapsed && (
         <span className="sb-user">
           <AccountSwitcher />
-          <button
-            type="button"
-            className="btn-link"
-            onClick={async () => {
-              await logout();
-              navigate('/');
-            }}
-          >
-            Déconnexion
-          </button>
         </span>
       )}
     </div>

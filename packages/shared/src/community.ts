@@ -92,7 +92,26 @@ const KIND_LABEL: Record<string, string> = {
   frame: 'Cadre',
   background: 'Fond',
   cardBack: 'Dos de carte',
+  reaction: 'Réaction',
+  seasonCard: 'Carte de saison',
+  seasonCardHolo: 'Carte de saison holo',
 };
+const TIER_LABEL: Record<string, string> = {
+  bronze: 'Bronze',
+  silver: 'Argent',
+  gold: 'Or',
+  goldFast: 'Or rapide',
+};
+const DUEL_LABEL: Record<string, string> = {
+  bronze: 'Bronze',
+  silver: 'Argent',
+  gold: 'Or',
+  platinum: 'Platine',
+  diamond: 'Diamant',
+  master: 'Maître',
+  legend: 'Légende',
+};
+const kindLabel = (k: string | undefined) => (k && KIND_LABEL[k]) || 'Cosmétique';
 const MONTHS = [
   'janvier',
   'février',
@@ -113,8 +132,25 @@ const MONTHS = [
  * (`clan:TAG:2026-10-19:badge`) ou du classement mensuel des clans (`clan:2026-10:title:1`).
  */
 export function cosmeticLabel(ref: string): string | null {
-  let m = /^(S\d+):(title|avatar|badge|frame):(\d+)$/.exec(ref);
-  if (m) return `${KIND_LABEL[m[2]!]} de la saison ${m[1]} (palier ${m[3]})`;
+  let m = /^(S\d+):(title|avatar|badge|frame|background|cardBack|reaction):(\d+)$/.exec(ref);
+  if (m) return `${kindLabel(m[2])} de la saison ${m[1]} (palier ${m[3]})`;
+  // Titre de saison : son texte est dans la référence.
+  m = /^S\d+:title:(.+)$/.exec(ref);
+  if (m) return m[1]!;
+  m = /^(S\d+):(bronze|silver|gold|goldFast):(\w+)$/.exec(ref);
+  if (m) return `${kindLabel(m[3])} ${TIER_LABEL[m[2]!]} du set ${m[1]}`;
+  m = /^(S\d+):seasonCard$/.exec(ref);
+  if (m) return `Carte de saison ${m[1]}`;
+  m = /^(S\d+):seasonCardHolo:(\d+)$/.exec(ref);
+  if (m) return `Carte de saison ${m[1]} holo n° ${m[2]}`;
+  m = /^(S\d+):duel:(\w+):(\w+)$/.exec(ref);
+  if (m) return `${kindLabel(m[3])} de duel ${DUEL_LABEL[m[2]!] ?? m[2]} (${m[1]})`;
+  m = /^(S\d+):rank:(\w+)$/.exec(ref);
+  if (m) return `${kindLabel(m[2])} du classement ${m[1]}`;
+  m = /^(S\d+):faction:([\w-]+):(\w+)$/.exec(ref);
+  if (m) return `${kindLabel(m[3])} du camp vainqueur (${m[1]})`;
+  m = /^event:([\w-]+):(\d+):(\w+)$/.exec(ref);
+  if (m) return `${kindLabel(m[3])} de l’événement ${m[1]}`;
   m = /^clan:([A-Z0-9]{3,4}):(\d{4})-(\d{2})-(\d{2}):(\w+)$/.exec(ref);
   if (m)
     return `${KIND_LABEL[m[5]!] ?? 'Cosmétique'} du coffre ${m[1]} (semaine du ${m[4]}/${m[3]})`;
@@ -131,6 +167,11 @@ export function cosmeticLabel(ref: string): string | null {
     return `${KIND_LABEL[m[3]!] ?? 'Cosmétique'} du classement des clans (${month}, ${m[4] === '1' ? '1er' : `${m[4]}e`})`;
   }
   return null;
+}
+
+/** Libellé toujours lisible : jamais la référence brute (`S0:bronze:badge`) à l'écran. */
+export function cosmeticName(ref: string, kind?: string): string {
+  return cosmeticLabel(ref) ?? kindLabel(kind ?? ref.split(':').at(-1));
 }
 
 export const profileUpdateSchema = z

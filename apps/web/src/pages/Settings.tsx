@@ -1,7 +1,8 @@
 import { play, setSoundEnabled } from '../sound/sfx';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useFeature } from '../flags';
 import { api, errorMessage } from '../api';
 import { useSession } from '../session';
@@ -210,7 +211,40 @@ export function Settings() {
         <ThemePicker />
       </section>
       <DeleteAccount />
+      <Logout />
     </>
+  );
+}
+
+/** Déconnexion : tout en bas des Paramètres, discrète, avec une confirmation (retours B1). */
+function Logout() {
+  const { logout } = useSession();
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <div className="settings-logout">
+      <button
+        type="button"
+        className="btn-link danger"
+        onClick={() => setConfirm(true)}
+        data-testid="logout"
+      >
+        Se déconnecter
+      </button>
+      {confirm && (
+        <ConfirmDialog
+          title="Se déconnecter ?"
+          confirmLabel="Se déconnecter"
+          onCancel={() => setConfirm(false)}
+          onConfirm={async () => {
+            await logout();
+            navigate('/');
+          }}
+        >
+          <p>Tu devras te reconnecter avec ton email et ton mot de passe.</p>
+        </ConfirmDialog>
+      )}
+    </div>
   );
 }
 
