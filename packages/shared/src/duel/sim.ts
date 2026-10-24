@@ -1,6 +1,13 @@
 import { FAMILY_KEYS, type Family } from '../constants';
 import { smartBot, type DuelBot } from './bots';
-import { newDuel, resolveTurn, type DuelCard, type DuelRules, type Side } from './engine';
+import {
+  DUEL_COST_MAX,
+  newDuel,
+  resolveTurn,
+  type DuelCard,
+  type DuelRules,
+  type Side,
+} from './engine';
 
 /**
  * Simulation d'équilibrage du duel (§23.0, « avant la mise en ligne ») : des milliers de duels
@@ -165,12 +172,13 @@ export const cardPower = (c: DuelCard) => c.atk + c.hp + c.def / 2 + c.spd / 3;
 
 /**
  * Corrections de coût (§23.1 : on équilibre par le coût, jamais par les stats) : dans chaque
- * rareté, les cartes au-dessus du centile `percentile` de force coûtent 1 de plus (`duel.costOverrides`).
+ * rareté, les cartes au-dessus du centile `percentile` de force coûtent 1 de plus (`duel.costOverrides`),
+ * sans jamais dépasser `DUEL_COST_MAX` (6).
  */
 export function suggestCostOverrides(
   cards: readonly DuelCard[],
   percentile: number,
-  maxCost = 10,
+  maxCost = DUEL_COST_MAX,
 ): Record<string, number> {
   const out: Record<string, number> = {};
   const byRarity = new Map<string, DuelCard[]>();
@@ -179,7 +187,8 @@ export function suggestCostOverrides(
     const sorted = list.map(cardPower).sort((a, b) => a - b);
     const cut = sorted[Math.min(sorted.length - 1, Math.floor(percentile * sorted.length))]!;
     for (const c of list) {
-      if (cardPower(c) >= cut) out[String(c.cardId)] = Math.min(maxCost, c.cost + 1);
+      // Jamais au-delà du coût maximal : une carte déjà au plafond n'a pas de correction.
+      if (cardPower(c) >= cut && c.cost < maxCost) out[String(c.cardId)] = c.cost + 1;
     }
   }
   return out;

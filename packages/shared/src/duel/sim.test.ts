@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FAMILY_KEYS, RARITY_KEYS } from '../constants';
+import { parseEconomyValue } from '../economy';
 import { seededRandom } from '../sim-economy';
 import { randomBot, smartBot } from './bots';
 import { DUEL_RULES_DEFAULTS as R, deckIssues, type DuelCard } from './engine';
@@ -73,6 +74,16 @@ describe('corrections de coût', () => {
     expect(n).toBeLessThan(POOL.length * 0.15);
     for (const [id, cost] of Object.entries(o)) {
       expect(cost).toBe(POOL.find((c) => c.cardId === Number(id))!.cost + 1);
+      expect(cost).toBeLessThanOrEqual(6);
     }
+    // Hall of Fame déjà à 6 : jamais de correction (retours de test A2, coûts à 7 en prod).
+    const hof = POOL.filter((c) => c.rarity === 'hof').map((c) => String(c.cardId));
+    expect(hof.length).toBeGreaterThan(0);
+    expect(hof.some((id) => id in o)).toBe(false);
+  });
+  it('réglages : un coût au-delà de 6 est refusé', () => {
+    expect(parseEconomyValue('duel.costOverrides', { '12': 7 }).ok).toBe(false);
+    expect(parseEconomyValue('duel.costOverrides', { '12': 6 }).ok).toBe(true);
+    expect(parseEconomyValue('duel.rules', { ...R, costs: { ...R.costs, hof: 7 } }).ok).toBe(false);
   });
 });

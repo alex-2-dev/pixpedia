@@ -12,6 +12,7 @@ import {
   type Settings,
 } from '@pixpedia/db';
 import {
+  DUEL_COST_MAX,
   TUTORIAL_BOT_CHOICES,
   TUTORIAL_PLAYER_CHOICES,
   TUTORIAL_RULES,
@@ -62,7 +63,8 @@ export type BotLevel = 'easy' | 'normal' | 'hard';
 
 /** Coût d'une carte en duel : celui de sa rareté, sauf correction de la saison. */
 export function duelCost(eco: EconomyConfig, cardId: number, rarity: keyof DuelRules['costs']) {
-  return eco['duel.costOverrides'][String(cardId)] ?? eco['duel.rules'].costs[rarity];
+  const cost = eco['duel.costOverrides'][String(cardId)] ?? eco['duel.rules'].costs[rarity];
+  return Math.min(DUEL_COST_MAX, Math.max(1, cost));
 }
 
 /** Cartes de duel (stats figées de la carte) pour une liste d'ids. */

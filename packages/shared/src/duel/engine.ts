@@ -85,6 +85,9 @@ export type DuelEvent =
   | { type: 'discard'; side: Side; reason: 'fatigue' | 'undefended'; uid: number }
   | { type: 'end'; winner: Side | null; reason: EndReason };
 
+/** Coût maximal d'une carte en duel (Hall of Fame), corrections comprises (§23.0). */
+export const DUEL_COST_MAX = 6;
+
 export const DUEL_RULES_DEFAULTS: DuelRules = {
   deckSize: 15,
   deckBudget: 40,

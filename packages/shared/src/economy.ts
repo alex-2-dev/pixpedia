@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { RARITY_KEYS, type Rarity } from './constants';
 import { DEFAULT_MISSION_POOL, MISSIONS_BY_CODE } from './missions';
-import { DUEL_RULES_DEFAULTS } from './duel/engine';
+import { DUEL_COST_MAX, DUEL_RULES_DEFAULTS } from './duel/engine';
 
 /**
  * Réglages d'équilibrage (spec §26.12) : jamais en dur dans le code. Table `economy_config`,
@@ -208,7 +208,7 @@ export const ECONOMY_SCHEMAS = {
       handSize: z.number().int().min(1).max(10),
       energyPerTurn: z.number().int().min(1).max(10),
       energyMax: z.number().int().min(1).max(30),
-      costs: perRarity(z.number().int().min(1).max(10)),
+      costs: perRarity(z.number().int().min(1).max(DUEL_COST_MAX)),
       familyBonus: z.number().min(0).max(1),
       minDamage: z.number().int().min(0).max(50),
       fatigueFromTurn: z.number().int().min(1).max(100),
@@ -275,7 +275,10 @@ export const ECONOMY_SCHEMAS = {
    * §23.1 : on équilibre par le coût, jamais par les stats. Coût d'une carte précise (id de
    * carte → coût), corrigé à la saison suivante si elle domine.
    */
-  'duel.costOverrides': z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(10)),
+  'duel.costOverrides': z.record(
+    z.string().regex(/^\d+$/),
+    z.number().int().min(1).max(DUEL_COST_MAX),
+  ),
   /** §26.3 quinquies : cible de la simulation (jour médian de fin du set / jours de jeu). */
   'planner.simulationTarget': z
     .object({

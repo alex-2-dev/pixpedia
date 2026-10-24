@@ -138,6 +138,59 @@ for (const vp of VIEWPORTS) {
   });
 }
 
+test('deck (retours A2) : toute la collection, coût croissant, filtres, budget, duel', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const userId = await player(page, baseURL!);
+  // Collection du testeur : beaucoup de cartes chères (Boss à Hall of Fame) en plus des Starter.
+  await pool.query(
+    `insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+     select $1, c.id, 'normal', false, 1 from cards c join games g on g.id = c.game_id
+     where c.series_id = (select max(id) from series) and g.is_known and g.status = 'eligible'
+       and c.rarity in ('combo', 'boss', 'final', 'hof')
+     order by c.id limit 120
+     on conflict do nothing`,
+    [userId],
+  );
+  await page.goto('/combat/deck/nouveau');
+  const pool_ = page.getByTestId('deck-pool');
+  const costs = async () =>
+    pool_.locator('.dt-cost').evaluateAll((els) => els.map((e) => Number(e.textContent)));
+  await expect(pool_.locator('button.duel-tile').first()).toBeVisible();
+  // Coût croissant, jamais au-delà de 6.
+  const first = await costs();
+  expect(first).toEqual([...first].sort((a, b) => a - b));
+  expect(Math.max(...first)).toBeLessThanOrEqual(6);
+  // Toute la collection : « Voir plus » montre les suivantes.
+  const before = first.length;
+  await page.getByTestId('deck-more').click();
+  expect((await costs()).length).toBeGreaterThan(before);
+  // Puce de coût : seulement les cartes à 1.
+  await page.getByRole('button', { name: '1', exact: true }).first().click();
+  expect(new Set(await costs())).toEqual(new Set([1]));
+  await page.getByRole('button', { name: '1', exact: true }).first().click();
+
+  // Deck : les cartes les moins chères d'abord, jusqu'à 15 ; budget en direct.
+  const tiles = pool_.locator('button.duel-tile:not([aria-disabled]):not([disabled])');
+  for (let i = 0; i < 15; i++) await tiles.first().click();
+  await expect(page.getByTestId('deck-summary')).toContainText('15 / 15 cartes');
+  await expect(page.getByTestId('deck-budget')).toContainText('Deck complet et dans le budget');
+  // Une carte de plus ne rentre pas : grisée, avec la raison.
+  await expect(pool_.locator('button.duel-tile[aria-disabled="true"]').first()).toHaveAttribute(
+    'title',
+    'Deck complet',
+  );
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/deck-builder-budget.png', fullPage: true });
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page).toHaveURL(/\/combat$/);
+  await page.getByTestId('bot-normal').click();
+  await expect(page).toHaveURL(/\/combat\/duel\/\d+/);
+  await expect(page.getByTestId('my-hand').locator('button.duel-tile')).toHaveCount(4);
+});
+
 test('fiche : un Hall of Fame en Édition Combat se choisit dans « Exemplaire »', async ({
   page,
   baseURL,

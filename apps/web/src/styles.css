@@ -5175,3 +5175,22 @@ button.duel-tile:disabled {
   text-align: center;
   box-shadow: 0 4px 0 0 var(--hard);
 }
+
+/* Constructeur de deck (retours de test A2) : jauge du budget, cartes qui ne rentrent plus. */
+.deck-budget {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 4px;
+}
+.deck-budget p {
+  margin: 0;
+}
+.duel-tile.is-blocked {
+  opacity: 0.4;
+  filter: grayscale(0.8);
+  cursor: not-allowed;
+}
+.deck-more {
+  display: block;
+  margin: 12px auto 0;
+}

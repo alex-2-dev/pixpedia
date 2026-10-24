@@ -14,6 +14,7 @@ export const DuelTile = memo(function DuelTile({
   size = 'hand',
   selected,
   disabled,
+  blocked,
   onSelect,
   testId,
 }: {
@@ -24,6 +25,8 @@ export const DuelTile = memo(function DuelTile({
   size?: 'hand' | 'field' | 'list';
   selected?: boolean;
   disabled?: boolean;
+  /** Raison pour laquelle la carte ne peut plus être choisie (grisée, raison au survol). */
+  blocked?: string | null;
   onSelect?: () => void;
   testId?: string;
 }) {
@@ -66,12 +69,14 @@ export const DuelTile = memo(function DuelTile({
   return onSelect ? (
     <button
       type="button"
-      className={`duel-tile dt-${size}${selected ? ' is-selected' : ''}`}
+      className={`duel-tile dt-${size}${selected ? ' is-selected' : ''}${blocked ? ' is-blocked' : ''}`}
       style={style}
       disabled={disabled}
+      aria-disabled={blocked ? true : undefined}
+      title={blocked ?? undefined}
       aria-pressed={selected}
-      aria-label={`${name}, coût ${card.cost}, ATK ${card.atk}, DEF ${card.def}, PV ${current}, VIT ${card.spd}`}
-      onClick={onSelect}
+      aria-label={`${name}, coût ${card.cost}, ATK ${card.atk}, DEF ${card.def}, PV ${current}, VIT ${card.spd}${blocked ? ` (${blocked})` : ''}`}
+      onClick={blocked ? undefined : onSelect}
       data-testid={testId}
     >
       {body}

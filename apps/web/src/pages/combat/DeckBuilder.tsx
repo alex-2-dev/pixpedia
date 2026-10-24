@@ -1,9 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { FAMILY_KEYS, FAMILY_LABELS, type DuelRules, type Family } from '@pixpedia/shared';
+import {
+  DUEL_COST_MAX,
+  FAMILY_KEYS,
+  FAMILY_LABELS,
+  RARITIES,
+  RARITY_KEYS,
+  budgetMessage,
+  cardBlockReason,
+  deckBudget,
+  type DuelRules,
+  type Family,
+  type Rarity,
+} from '@pixpedia/shared';
+import { ChipFilter } from '../../components/ListControls';
 import { ApiError, api, errorMessage } from '../../api';
 import { DuelTile } from './DuelTile';
 import type { DuelCollectionCard, DuelHub } from './types';
+
+const PAGE = 60;
 
 /** Recherche sans accents ni casse, mot par mot (comme le catalogue). */
 const fold = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -17,7 +32,9 @@ const nameMatchesText = (name: string, query: string) => {
 
 /**
  * Constructeur de deck (§23.0) : cartes de la collection classique avec leur coût de duel,
- * compteur 15 cartes et budget 40 en direct ; enregistré seulement s'il est réglementaire.
+ * compteur 15 cartes et budget 40 en direct, jauge et aide « il te reste X pour Y cartes » ; toute
+ * la collection (coût croissant, filtres coût, rareté, famille, recherche) ; cartes qui ne rentrent
+ * plus grisées avec la raison. Enregistré seulement s'il est réglementaire.
  */
 export function DeckBuilder() {
   const { id } = useParams();
@@ -29,6 +46,10 @@ export function DeckBuilder() {
   const [picked, setPicked] = useState<Map<number, number>>(new Map());
   const [search, setSearch] = useState('');
   const [family, setFamily] = useState<Family | ''>('');
+  const [costFilter, setCostFilter] = useState<string[]>([]);
+  const [rarityFilter, setRarityFilter] = useState<Rarity[]>([]);
+  // Toute la collection est accessible : 60 cartes à la fois, « Voir plus » pour la suite.
+  const [limit, setLimit] = useState(PAGE);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,8 +83,11 @@ export function DeckBuilder() {
       (cards ?? [])
         .filter((c) => !family || c.family === family)
         .filter((c) => !search || nameMatchesText(c.view.name, search))
-        .sort((a, b) => b.cost - a.cost || a.view.name.localeCompare(b.view.name)),
-    [cards, family, search],
+        .filter((c) => !costFilter.length || costFilter.includes(String(c.cost)))
+        .filter((c) => !rarityFilter.length || rarityFilter.includes(c.rarity))
+        // Coût croissant par défaut : les cartes qui rentrent dans le budget d'abord.
+        .sort((a, b) => a.cost - b.cost || a.view.name.localeCompare(b.view.name)),
+    [cards, family, search, costFilter, rarityFilter],
   );
   if (!rules || !cards) {
     return error ? (
@@ -85,7 +109,13 @@ export function DeckBuilder() {
     else next.set(cardId, n);
     setPicked(next);
   };
-  const valid = count === rules.deckSize && cost <= rules.deckBudget && name.trim();
+  const budget = deckBudget({ count, cost, deckSize: rules.deckSize, budget: rules.deckBudget });
+  // Coût le plus bas encore disponible : de quoi garder assez pour finir le deck.
+  const minCost = Math.min(
+    DUEL_COST_MAX,
+    ...cards.filter((c) => (picked.get(c.cardId) ?? 0) < maxOf(c)).map((c) => c.cost),
+  );
+  const valid = budget.valid && name.trim();
   const save = async () => {
     setBusy(true);
     try {
@@ -131,6 +161,19 @@ export function DeckBuilder() {
         <span className={`deck-count px-label${cost > rules.deckBudget ? ' is-over' : ''}`}>
           Coût {cost} / {rules.deckBudget}
         </span>
+        <div className="deck-budget" data-testid="deck-budget">
+          <div
+            className={`mission__bar${budget.valid ? ' is-ready' : ''}`}
+            role="progressbar"
+            aria-label="Budget du deck"
+            aria-valuemin={0}
+            aria-valuemax={rules.deckBudget}
+            aria-valuenow={Math.min(cost, rules.deckBudget)}
+          >
+            <span style={{ width: `${Math.min(100, (cost / rules.deckBudget) * 100)}%` }} />
+          </div>
+          <p className="muted small">{budgetMessage(budget)}</p>
+        </div>
         <button type="button" className="btn" disabled={!valid || busy} onClick={() => void save()}>
           Enregistrer
         </button>
@@ -169,6 +212,27 @@ export function DeckBuilder() {
         </section>
       )}
 
+      <div className="filters-chips">
+        <ChipFilter
+          label="Coût"
+          options={Array.from({ length: DUEL_COST_MAX }, (_, i) => ({
+            value: String(i + 1),
+            label: String(i + 1),
+          }))}
+          selected={costFilter}
+          onChange={(v) => (setCostFilter(v), setLimit(PAGE))}
+        />
+        <ChipFilter
+          label="Rareté"
+          options={RARITY_KEYS.map((r) => ({
+            value: r,
+            label: RARITIES[r].label,
+            color: RARITIES[r].color ?? '#FFD23F',
+          }))}
+          selected={rarityFilter}
+          onChange={(v) => (setRarityFilter(v), setLimit(PAGE))}
+        />
+      </div>
       <div className="filters">
         <input
           type="search"
@@ -194,8 +258,9 @@ export function DeckBuilder() {
         <p className="muted">Ta collection est vide : ouvre des packs pour construire un deck.</p>
       )}
       <ul className="deck-pool" data-testid="deck-pool">
-        {shown.slice(0, 200).map((c) => {
+        {shown.slice(0, limit).map((c) => {
           const n = picked.get(c.cardId) ?? 0;
+          const blocked = n >= maxOf(c) ? null : cardBlockReason(c.cost, budget, minCost);
           return (
             <li key={c.cardId}>
               <DuelTile
@@ -204,7 +269,8 @@ export function DeckBuilder() {
                 cover={c.view.coverUrl}
                 size="list"
                 selected={n > 0}
-                disabled={n >= maxOf(c) || count >= rules.deckSize}
+                disabled={n >= maxOf(c)}
+                blocked={blocked}
                 onSelect={() => add(c)}
               />
               {n > 0 && <span className="deck-badge px-label">×{n}</span>}
@@ -212,6 +278,19 @@ export function DeckBuilder() {
           );
         })}
       </ul>
+      <p className="muted small center">
+        {Math.min(limit, shown.length)} / {shown.length} carte{shown.length > 1 ? 's' : ''}
+      </p>
+      {shown.length > limit && (
+        <button
+          type="button"
+          className="btn btn-ghost deck-more"
+          onClick={() => setLimit((l) => l + PAGE)}
+          data-testid="deck-more"
+        >
+          Voir plus de cartes
+        </button>
+      )}
     </section>
   );
 }
