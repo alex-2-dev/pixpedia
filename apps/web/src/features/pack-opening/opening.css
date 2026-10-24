@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #120e1a;
+  background: var(--ink);
   overflow: hidden;
 }
 .op-stage {
@@ -21,8 +21,8 @@
   height: 844px;
   /* Pas de cadre : les rayons et halos débordent sur tout l'écran (.op-screen coupe aux bords). */
   overflow: visible;
-  background: #120e1a;
-  color: #eadfc8;
+  background: var(--ink);
+  color: var(--parch);
   font-family: 'Alegreya Sans', sans-serif;
   transform: scale(var(--op-scale, 1));
 }
@@ -40,7 +40,7 @@
 .op-kicker {
   font-family: Silkscreen, monospace;
   font-size: 10px;
-  color: #4fe3d1;
+  color: var(--rune);
   letter-spacing: 1px;
 }
 .op-headline {
@@ -65,8 +65,8 @@
   height: 52px;
   border: 0;
   border-radius: 10px;
-  background: #4fe3d1;
-  color: #120e1a;
+  background: var(--rune);
+  color: var(--ink);
   font-family: Cinzel, serif;
   font-weight: 700;
   font-size: 15px;
@@ -79,10 +79,10 @@
 }
 .op-btn-ghost {
   height: 44px;
-  border: 1px solid #2e2639;
+  border: 1px solid var(--shadow);
   border-radius: 10px;
   background: transparent;
-  color: #eadfc8;
+  color: var(--parch);
   font-family: 'Alegreya Sans', sans-serif;
   font-size: 15px;
   cursor: pointer;
@@ -90,7 +90,7 @@
 .op-hint {
   font-family: Silkscreen, monospace;
   font-size: 10px;
-  color: #a79db3;
+  color: var(--ash);
 }
 .op-close {
   position: absolute;
@@ -101,7 +101,7 @@
   height: 36px;
   border: 0;
   background: none;
-  color: #a79db3;
+  color: var(--ash);
   font-family: Silkscreen, monospace;
   font-size: 16px;
   cursor: pointer;
@@ -153,8 +153,8 @@
   min-width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: #4fe3d1;
-  color: #120e1a;
+  background: var(--rune);
+  color: var(--ink);
   font-family: Silkscreen, monospace;
   font-size: 11px;
   display: flex;
@@ -166,8 +166,8 @@
   width: 72px;
   height: 100px;
   border-radius: 8px;
-  background: #1e1828;
-  border: 2px solid #4fe3d1;
+  background: var(--stone);
+  border: 2px solid var(--rune);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -442,8 +442,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid #2e2639;
-  background: #1e1828;
+  border: 1px solid var(--shadow);
+  background: var(--stone);
   border-radius: 999px;
   padding: 5px 10px;
   font-family: Silkscreen, monospace;
@@ -543,8 +543,8 @@
   align-items: center;
   padding: max(24px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   overflow: hidden;
-  background: #120e1a;
-  color: #eadfc8;
+  background: var(--ink);
+  color: var(--parch);
   font-family: 'Alegreya Sans', sans-serif;
 }
 .op-recap-head {

@@ -27,11 +27,12 @@
 :root[data-ui-theme='press-start'] .btn {
   box-shadow: 0 0 8px rgba(57, 255, 106, 0.45);
 }
-/* Les cartes et leurs écrans gardent la DA Pixpedia, quel que soit le thème. */
+/*
+ * Les cartes gardent la DA Pixpedia, quel que soit le thème. Les écrans d'ouverture et de
+ * révélation suivent le thème (retours de test du 24/10) : seules les cartes en sont exclues.
+ */
 :root[data-ui-theme] .pxcard-box,
-:root[data-ui-theme] .season-event-card,
-:root[data-ui-theme] .op-screen,
-:root[data-ui-theme] .dp-stage {
+:root[data-ui-theme] .season-event-card {
   --ink: #120e1a;
   --stone: #1e1828;
   --shadow: #2e2639;

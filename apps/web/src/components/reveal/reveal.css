@@ -10,7 +10,7 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: #120e1a;
+  background: var(--ink);
   overflow: hidden;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -24,8 +24,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #120e1a;
-  color: #eadfc8;
+  background: var(--ink);
+  color: var(--parch);
   font-family: 'Alegreya Sans', sans-serif;
 }
 .dp-core {
@@ -79,7 +79,7 @@
   height: 52px;
   border: 0;
   border-radius: 10px;
-  color: #120e1a;
+  color: var(--ink);
   font-family: Cinzel, serif;
   font-weight: 700;
   font-size: 15px;
@@ -88,10 +88,10 @@
 }
 .dp-btn-ghost {
   height: 44px;
-  border: 1px solid #2e2639;
+  border: 1px solid var(--shadow);
   border-radius: 10px;
   background: transparent;
-  color: #eadfc8;
+  color: var(--parch);
   font-family: 'Alegreya Sans', sans-serif;
   font-size: 15px;
   cursor: pointer;

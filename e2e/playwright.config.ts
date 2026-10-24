@@ -41,7 +41,7 @@ export default defineConfig({
     {
       name: 'cards-webkit',
       testMatch:
-        /(card-layers|search|collection-views|season-version|season-rewards|season-planner|albums|duel|home-quick|community|trades|events|referral|linked-accounts)\.spec\.ts/,
+        /(card-layers|search|collection-views|season-version|season-rewards|season-planner|albums|duel|home-quick|community|trades|events|referral|linked-accounts|theme)\.spec\.ts/,
       use: { ...devices['iPhone 13'], browserName: 'webkit' },
     },
     {

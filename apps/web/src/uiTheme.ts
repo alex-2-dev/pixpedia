@@ -70,7 +70,8 @@ export function useUiTheme() {
       if (new URLSearchParams(window.location.search).has('apercu')) return Promise.resolve();
       return api<ThemesView>('/themes').then(
         (v) => {
-          if (!alive) return;
+          // Réponse incomplète : on garde le thème affiché (jamais de retour au thème de base).
+          if (!alive || !Array.isArray(v?.themes) || typeof v.preference !== 'string') return;
           const slug = effectiveTheme(v);
           applyUiTheme(slug, v.themes.find((t) => t.slug === slug)?.vars ?? {});
         },
