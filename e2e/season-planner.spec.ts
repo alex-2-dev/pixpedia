@@ -219,3 +219,70 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+test('saison jusqu’à « prête » (lot 10) : contrôle complet, deux admins, puis prête', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const before = (
+    await pool.query(
+      `select status, preview_validated_at, preview_validated_by from seasons where code = 'S1'`,
+    )
+  ).rows[0] as {
+    status: string;
+    preview_validated_at: Date | null;
+    preview_validated_by: number | null;
+  };
+  const ids: number[] = [];
+  const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const a = await ctxA.newPage();
+    const b = await ctxB.newPage();
+    ids.push(await admin(a, baseURL!), await admin(b, baseURL!));
+    const openS1 = async (page: Page) => {
+      await page.goto(`${ADMIN_URL}saisons`);
+      await page.getByTestId('frise-S1').getByRole('button').click();
+      const editor = page.getByTestId('season-editor');
+      await editor.getByRole('button', { name: /^Contrôle/ }).click();
+      return editor;
+    };
+    const ea = await openS1(a);
+    const checks = a.getByTestId('planner-checks');
+    await expect(checks.locator('li').first()).toBeVisible();
+    const total = await checks.locator('li').count();
+    // Il reste la carte et le thème à valider en aperçu, puis les deux admins.
+    await ea.getByRole('button', { name: 'Thème', exact: true }).click();
+    await ea
+      .getByRole('button', { name: /Valider la carte et le thème en aperçu|revalider/ })
+      .click();
+    await ea.getByRole('button', { name: /^Contrôle/ }).click();
+    await expect(checks.locator('li[data-ok="true"]')).toHaveCount(total - 1);
+    await ea.getByRole('button', { name: 'Valider la saison' }).click();
+    await expect(checks).toContainText(/Validée par planif_/);
+    const eb = await openS1(b);
+    await eb.getByRole('button', { name: 'Valider la saison' }).click();
+    const ready = b.getByRole('button', { name: 'Passer « prête »' });
+    await expect(ready).toBeEnabled();
+    await ready.click();
+    await expect
+      .poll(
+        async () =>
+          (await pool.query(`select status from seasons where code = 'S1'`)).rows[0].status,
+      )
+      .toBe('ready');
+    await b.screenshot({ path: 'captures/planner-ready-desktop.png', fullPage: true });
+  } finally {
+    // La base de dev revient comme avant (statut et validations).
+    await pool.query(
+      `update seasons set status = $1, preview_validated_at = $2, preview_validated_by = $3
+       where code = 'S1'`,
+      [before.status, before.preview_validated_at, before.preview_validated_by],
+    );
+    await pool.query(`delete from season_approvals where admin_id = any($1::int[])`, [ids]);
+    if (ids.length) await pool.query(`delete from users where id = any($1::int[])`, [ids]);
+    await ctxA.close();
+    await ctxB.close();
+  }
+});
