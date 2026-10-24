@@ -34,14 +34,14 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   « Afficher comme » : édition choisie par le joueur parmi celles tirées (`user_edition_unlocks`, `user_card_looks`),
   appliquée par `applyLooks(db, userId, views)` (`apps/api/src/cards.ts`) sur toute vue de carte propre au joueur.
 - **Jeux récents** (sortis il y a moins d'un an) : hors des packs avant 6 mois et 10 notes, rareté provisoire ≤ Combo.
-- **Rareté figée par série** (`series.released_at` non nul = figée), **au début de la S1** : brouillon recalculable pendant la S0. La cote hebdo (`games.prestige_score`) est affichée seulement.
+- **Rareté figée par série** (`series.released_at` non nul = figée), **au début de la S1** (posé par `season-lifecycle`, `freezeCurrentSeries`) : brouillon recalculable pendant la S0 ; la synchro de la nuit ne recalcule jamais une série figée. La cote hebdo (`games.prestige_score`) est affichée seulement.
 - **Stats** en percentiles 10–99 : ATK = note, DEF = nb de votes, PV = temps de jeu, VIT = inverse du temps de jeu.
   Défauts : ATK 40 sans note, PV/VIT 50 sans durée. **Figées à la création de la carte.**
 - **Familles** (6, spec §23.0, depuis les genres IGDB) : Action, Stratégie, Réflexion, Tir, Course & Sport, RPG & Aventure.
   Roue Action > Stratégie > Réflexion > Tir > Course > RPG > Action, +20 % de dégâts. Égalité : la plus petite famille.
 - **Duel** (lot 4, `FEATURE_DUEL`) : moteur pur `packages/shared/src/duel` (`resolveTurn`, `playerView`, bots,
   `simulateDuels`, tutoriel imposé), réglages `duel.rules`, `duel.costOverrides` (on équilibre par le coût, jamais par
-  les stats), `duel.ranking`, `combatPack`. `pnpm sim:duel [--rules '{…}']` avant tout changement. Serveur
+  les stats ; coût toujours entre 1 et 6, `DUEL_COST_MAX`), `duel.ranking`, `combatPack`. `pnpm sim:duel [--rules '{…}']` avant tout changement. Serveur
   `services/duel.ts` : état, choix verrouillés et échéance en base (`duels`), balayage `tickDuels` chaque seconde,
   replays `duel_turns`, Elo `duel_ratings` par saison ; le WebSocket ne fait que prévenir. Jamais la main ni le choix
   adverse dans une réponse. Decks = collection classique. Pack de combat : `openCombatPack`, Édition Combat =
@@ -179,6 +179,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 
 ## Bêta fermée (phase 7)
+
+- **Remise à zéro de la bêta** (lot 10, une seule fois avant S1) : `packages/db/src/beta-reset.ts`, `pnpm admin:beta-reset
+  --dry-run` puis `--confirm "REMISE A ZERO"`, ou bouton de la page Saisons du dashboard. Toute nouvelle table de
+  progression d'un joueur doit être ajoutée à `BETA_RESET_TABLES` (et au test `beta-reset.int.test.ts`).
+- Grilles de cartes : `CardGrid` + `useGridCardWidth` (2 par ligne sous 400 px, 3 jusqu'à 640 px), jamais de largeur fixe.
+- Charge : `pnpm load-test [--players 100 --packs 10]` (local seulement).
 
 - Prod en `REGISTRATION_MODE=invite` : codes d'invitation, plafond de comptes et liste d'attente dans le dashboard (page Bêta). Bandeau de maintenance : page Configuration (`/site/notice`).
 - Pages légales `/mentions-legales`, `/confidentialite`, `/cgu` : toute nouvelle donnée collectée doit y être ajoutée.

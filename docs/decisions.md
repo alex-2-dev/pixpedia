@@ -2,6 +2,18 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-24 — Lot 10 (prêt pour la bêta) et retours de test n° 1 (lots A et B)
+
+- **Remise à zéro de la bêta** : `pnpm admin:beta-reset --dry-run` puis `--confirm "REMISE A ZERO"`, ou le bouton de la page Saisons du dashboard (admin, code récent, phrase recopiée). Une transaction, tables verrouillées, maintenance pendant l'opération, journal et `currency_ledger` (`beta_reset`). Carte, titre et thème S0 gardés (décision d'Alexis, `BETA_RESET_KEEP_S0_COSMETICS`). Message à l'inscription et à J−7 (notification et annonce Discord). Essayée sur une copie de la prod : restauration en 30 s, remise à zéro en 2,5 s.
+- **Série figée** au démarrage d'une saison numérotée à partir de 1 (`released_at`) ; la synchro de la nuit ne la recalcule plus.
+- **Fiabilité** : Nginx résout l'API à la volée (fini les 502 après un redémarrage) ; santé API, worker, bot ; `pnpm deploy:prod` (variables obligatoires, sauvegarde, images une à une, santé, vérification publique) ; alerte aux admins au premier échec d'un job.
+- **Charge** : 100 joueurs × 10 packs sans pause, en dev : 103 appels/s, p95 de 0,9 à 1,6 s, aucune erreur. Large pour 10 à 20 testeurs.
+- **Thème de saison** (retours A1) : suivi aussi par l'ouverture des packs et les révélations ; seules les cartes gardent la DA d'origine (règle changée).
+- **Coûts de duel bornés à 6** (A2) : `sim:duel` avait mis 20 cartes à 7 le 16/10. Le schéma refuse désormais au-delà de 6 ; à recalculer en prod avec `sim:duel --apply-costs 0.9` (en attendant, coûts par rareté). Constructeur : coût croissant, toute la collection, filtres, jauge du budget.
+- **Duel** (A3, B2) : la carte détruite reste lisible 1,2 s au moins, journal des tours ; écran sans défilement (ordinateur peu haut : main à droite, choix d'Alexis ; mobile : cartes réduites à la hauteur).
+- **Profil mobile, badges nommés, déconnexion en bas des Paramètres** (B1) ; barre de défilement du thème (B4) ; échanges en grand (B5) ; 2 ou 3 cartes par ligne sur mobile (B6).
+- **Lot C validé, pas encore appliqué** : marché 3 j, échanges 1 j, cartes de combat liées 7 j, participation 10 packs + palier 3, clan 24 h ; passe : 60 XP en S0 (déjà réglé) et 100 XP en S1. Après `sim:economy`.
+
 ## 2026-10-19 — Dashboard admin terminé (partie B) et fil complet du bot
 
 - Pages finies : **Statistiques** (§26.12, 7/30/90 jours, courbes SVG faites main avec la bande de cible), **Configuration** (message de maintenance affiché en bandeau par le jeu, version en ligne, recalcul des stats, lots et tâches), **Journal** (filtres auteur, action, cible, dates ; export CSV qui redemande le code), **Bêta** (comptes créés par code, désactivation, plafond de comptes, liste d'attente avec un code à usage unique par personne), **Modération** : liste noire et jaquettes neutres.

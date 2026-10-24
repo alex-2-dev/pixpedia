@@ -2,7 +2,13 @@
 
 État d'avancement des lots. Spec de référence : `docs/spec.md` (v1.10). Décisions : `docs/decisions.md`.
 
-**Statut global : en développement. La bêta fermée n'est pas encore ouverte.**
+**Statut global : prêt pour la bêta fermée (24/10), sous réserve de 3 actions à faire à la main :**
+
+1. importer S1 et S2 dans le planificateur de prod (`seasons/*.json`), valider l'aperçu, deux validations d'admin → « prêtes » ;
+2. recalculer les coûts de duel en prod : `sim:duel --apply-costs 0.9` (bornés à 6) ;
+3. un parcours sur un vrai iPhone (l'e2e WebKit est vert).
+
+Restent ensuite les retours de test n° 1, lots C (réglages validés) et D (contenu).
 
 Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot à la fois.
 
@@ -25,7 +31,7 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | 9 bis    | Comptes liés (partie A)    | 5 comptes par Discord, sélecteur, règles anti-mules, Twitch, API interne du bot, webhooks, images, back-office                  | L      | Fait (19/10) |
 | 9 ter    | Dashboard admin (partie B) | App `apps/admin` à part : TOTP, rôles, journal complet, joueurs, catalogue, économie, duel, Discord, bêta, stats, configuration | XL     | Fait (19/10) |
 | 9 quater | Bot Discord (partie C)     | `/setup-serveur`, commandes, fil des drops, rappels, rôles, annonces                                                            | L      | Fait (19/10) |
-| 10       | Prêt pour la bêta          | Accès, retours, tableau de bord, fiabilité, charge, e2e, remise à zéro de la bêta, gel de la série                              | L      | À faire      |
+| 10       | Prêt pour la bêta          | Accès, retours, tableau de bord, fiabilité, charge, e2e, remise à zéro de la bêta, gel de la série                              | L      | Fait (24/10) |
 
 ## Hors de ce plan (volontairement)
 
