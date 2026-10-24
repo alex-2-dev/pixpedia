@@ -103,6 +103,11 @@ test('le thème choisi reste sur toutes les routes, fenêtres et ouvertures', as
   const changes = () =>
     page.evaluate(() => (window as unknown as { themeChanges?: string[] }).themeChanges ?? []);
 
+  // Barre de défilement (retours B4) : curseur à l'accent du thème, rail en Pierre du thème.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarColor)).toBe(
+    'rgb(57, 255, 106) rgb(11, 20, 13)',
+  );
+
   for (const route of ROUTES) {
     // Navigation dans l'application (pas de rechargement) : comme un joueur.
     await page.evaluate((to) => {

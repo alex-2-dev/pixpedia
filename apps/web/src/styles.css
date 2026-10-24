@@ -5307,3 +5307,30 @@ button.duel-tile:disabled {
 .settings-logout .btn-link.danger {
   color: var(--danger);
 }
+
+/*
+ * Barre de défilement aux couleurs du thème (retours B4) : rail en Pierre, curseur à l'accent
+ * (Rune par défaut, celui du thème de saison sinon), bords carrés et 1 px de bordure.
+ */
+:root {
+  scrollbar-color: var(--rune) var(--stone);
+  scrollbar-width: thin;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--stone);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--rune);
+  border: 1px solid var(--hard);
+  border-radius: 0;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--parch);
+}
+::-webkit-scrollbar-corner {
+  background: var(--stone);
+}
