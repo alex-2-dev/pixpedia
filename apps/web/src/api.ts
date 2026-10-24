@@ -73,7 +73,7 @@ const MESSAGES: Record<string, string> = {
   clan_not_found: 'Ce clan n’existe pas.',
   clan_account_too_new: 'Il faut un compte de plus de 7 jours pour créer un clan.',
   already_in_clan: 'Tu es déjà dans un clan.',
-  clan_cooldown: 'Tu viens de quitter un clan : attends 48 h avant d’en rejoindre un autre.',
+  clan_cooldown: 'Tu viens de quitter un clan : tu pourras en rejoindre un autre {until}.',
   clan_taken: 'Ce nom ou ce tag est déjà pris.',
   clan_full: 'Ce clan est complet.',
   clan_invite_only: 'Ce clan recrute uniquement sur invitation.',
@@ -99,8 +99,7 @@ const MESSAGES: Record<string, string> = {
   avatar_card_not_owned: 'Cette carte n’est plus dans ta collection.',
   avatar_card_missing: 'Choisis une carte.',
   avatar_upload_missing: 'Importe d’abord une image.',
-  trade_account_too_new:
-    'Les échanges s’ouvrent aux comptes de plus de 7 jours (les deux joueurs).',
+  trade_account_too_new: 'Les échanges s’ouvrent aux comptes de plus de {days} (les deux joueurs).',
   trade_pending_full: 'Tu as déjà 10 propositions en attente.',
   trade_copy_unavailable: 'Une des cartes n’est plus disponible : l’échange n’a pas eu lieu.',
   trade_invalid: 'Cet échange ne respecte pas les règles.',
@@ -112,7 +111,7 @@ const MESSAGES: Record<string, string> = {
   trade_failed: 'Cet échange a échoué.',
   trade_daily_limit: 'Tu as fait tous tes échanges du jour. Reviens demain !',
   trade_daily_limit_other: 'Ce joueur a fait tous ses échanges du jour.',
-  market_account_too_new: 'La vente s’ouvre aux comptes de plus de 14 jours.',
+  market_account_too_new: 'La vente s’ouvre aux comptes de plus de {days}.',
   market_country: 'La vente n’est pas disponible dans ton pays.',
   market_active_full: 'Tu as déjà le maximum d’annonces en cours.',
   market_daily_limit: 'Tu as mis en vente le maximum de cartes aujourd’hui.',
@@ -157,9 +156,26 @@ const MESSAGES: Record<string, string> = {
   switch_not_linked: 'Ce compte n’est pas lié au même Discord.',
 };
 
+/**
+ * Message d'erreur en français. `{days}` et `{until}` sont remplis avec le détail envoyé par
+ * l'API (réglage en vigueur), jamais écrits en dur.
+ */
 export function errorMessage(err: unknown): string {
   const code = err instanceof ApiError ? err.code : 'network';
-  return MESSAGES[code] ?? 'Une erreur est survenue.';
+  const body =
+    err instanceof ApiError ? (err.body as Record<string, unknown> | undefined) : undefined;
+  const text = MESSAGES[code] ?? 'Une erreur est survenue.';
+  return text
+    .replace('{days}', () => {
+      const d = Number(body?.days);
+      return Number.isFinite(d) ? `${d} jour${d > 1 ? 's' : ''}` : 'quelques jours';
+    })
+    .replace('{until}', () => {
+      const u = typeof body?.until === 'string' ? new Date(body.until) : null;
+      return u && !Number.isNaN(u.getTime())
+        ? `le ${u.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' })}`
+        : 'bientôt';
+    });
 }
 
 /** Appelle l'API sur `<base>/api` (même origine : le cookie de session suit). */

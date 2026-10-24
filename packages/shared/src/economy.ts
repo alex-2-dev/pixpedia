@@ -555,7 +555,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'missions.daily': { count: 3, rerolls: 1, shards: 10 },
   'missions.weekly': { count: 3, shards: 50 },
   'missions.discovery': { shards: 20 },
-  'season.participation': { seasonPacks: 20, passTier: 5 },
+  // Bêta (retours du 24/10) : 10 packs de saison et palier 3 (au lieu de 20 et 5).
+  'season.participation': { seasonPacks: 10, passTier: 3 },
   'seasonSet.tiers': [
     {
       key: 'bronze',
@@ -628,7 +629,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     guaranteedRarity: 'combo',
     dailyRewards: 3,
     sameOpponentDaily: 2,
-    freeAfterDays: 30,
+    // Bêta (24/10) : cartes de combat liées 7 jours au lieu de 30.
+    freeAfterDays: 7,
   },
   'duel.ranking': {
     start: 1000,
@@ -736,7 +738,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   },
   market: {
     feePercent: 8,
-    accountAgeDays: 14,
+    // Bêta (24/10) : 3 jours d'ancienneté au lieu de 14.
+    accountAgeDays: 3,
     dailyListings: 10,
     maxActive: 20,
     listingDays: 7,
@@ -744,7 +747,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     maxPrice: 100000,
   },
   trades: {
-    accountAgeDays: 7,
+    // Bêta (24/10) : 1 jour d'ancienneté au lieu de 7.
+    accountAgeDays: 1,
     dailyLimit: 5,
     maxPending: 10,
     maxCardsPerSide: 3,
@@ -756,7 +760,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     rankedMinMembers: 10,
     accountAgeDays: 7,
     officersMax: 3,
-    switchCooldownHours: 48,
+    // Bêta (24/10) : 24 h avant de rejoindre un autre clan au lieu de 48.
+    switchCooldownHours: 24,
     leaderInactiveDays: 30,
     chestMinMemberDays: 3,
     objectivesPerWeek: 3,

@@ -11,7 +11,7 @@ export const COMBAT_PACK_CODE = 'combat';
 /**
  * Pack de combat (spec §23.0 ter) : 5 cartes du catalogue classique aux taux de combat, au
  * moins une Combo ou mieux, Édition Combat. Pris sur les packs gagnés (tutoriel, victoires),
- * jamais acheté. Cartes liées pour un compte de moins de 30 jours, libres ensuite (§23.4). Le
+ * jamais acheté. Cartes liées pour un compte de moins de `combatPack.freeAfterDays` jours, libres ensuite (§23.4). Le
  * tirage reste privé jusqu'à la révélation (règle anti-fuite).
  */
 export async function openCombatPack(

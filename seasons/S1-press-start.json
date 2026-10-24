@@ -9,8 +9,13 @@
   "playDays": 84,
   "transitionDays": 7,
   "requiresBetaReset": true,
-  "rules": { "generator": "copy", "from": "S0" },
-  "economy": {},
+  "rules": {
+    "generator": "copy",
+    "from": "S0"
+  },
+  "economy": {
+    "pass.xpPerTier": 100
+  },
   "set": [],
   "cardDesign": {
     "line1": "PIONNIER",

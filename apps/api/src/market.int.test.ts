@@ -247,7 +247,7 @@ describe.skipIf(!url)('Marché (intégration, FEATURE_MARKET)', () => {
       'not_enough_coins',
     );
     expect([await coins(b.id), await qty(b.id, 1)]).toEqual([5, 0]);
-    const young = await player('Jeune', [[4, 2]], 3);
+    const young = await player('Jeune', [[4, 2]], 1);
     expect(
       (
         await call(young.cookie, 'POST', '/market/listings', {

@@ -619,7 +619,7 @@ async function setCooldown(db: Exec, cfg: ClansConfig, userId: number, now: Date
     .onConflictDoUpdate({ target: clanCooldowns.userId, set: { until } });
 }
 
-/** Quitter : le chef passe la main (ou le clan disparaît s'il était seul) ; délai de 48 h. */
+/** Quitter : le chef passe la main (ou le clan disparaît s'il était seul) ; délai `clans.switchCooldownHours`. */
 export async function leaveClan(db: Db, settings: Settings, userId: number, now: Date) {
   const cfg = await config(settings);
   const m = await membership(db, userId);

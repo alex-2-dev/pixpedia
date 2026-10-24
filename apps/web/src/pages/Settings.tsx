@@ -301,7 +301,7 @@ function ThemePicker() {
       ))}
       <p className="muted small">
         Les cartes ne changent jamais d’apparence. Le thème d’une saison reste à ceux qui y ont
-        participé (20 packs de saison et le palier 5 du passe).
+        participé (seuil de packs de saison et de palier du passe, voir la page Saison).
       </p>
     </fieldset>
   );

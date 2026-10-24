@@ -123,7 +123,7 @@ export async function afterSeasonCard(
 }
 
 /**
- * Seuil de participation atteint (§26.3 bis : 20 packs de saison et le palier 5) : numéro de
+ * Seuil de participation atteint (§26.3 bis, réglage `season.participation`) : numéro de
  * participant dans l'ordre d'arrivée, et la carte de saison numérotée. Une seule fois.
  */
 export async function checkParticipation(

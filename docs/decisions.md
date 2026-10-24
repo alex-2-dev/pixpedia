@@ -12,7 +12,7 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - **Coûts de duel bornés à 6** (A2) : `sim:duel` avait mis 20 cartes à 7 le 16/10. Le schéma refuse désormais au-delà de 6 ; à recalculer en prod avec `sim:duel --apply-costs 0.9` (en attendant, coûts par rareté). Constructeur : coût croissant, toute la collection, filtres, jauge du budget.
 - **Duel** (A3, B2) : la carte détruite reste lisible 1,2 s au moins, journal des tours ; écran sans défilement (ordinateur peu haut : main à droite, choix d'Alexis ; mobile : cartes réduites à la hauteur).
 - **Profil mobile, badges nommés, déconnexion en bas des Paramètres** (B1) ; barre de défilement du thème (B4) ; échanges en grand (B5) ; 2 ou 3 cartes par ligne sur mobile (B6).
-- **Lot C validé, pas encore appliqué** : marché 3 j, échanges 1 j, cartes de combat liées 7 j, participation 10 packs + palier 3, clan 24 h ; passe : 60 XP en S0 (déjà réglé) et 100 XP en S1. Après `sim:economy`.
+- **Lot C appliqué** (valeurs par défaut d'`economy_config`, modifiables dans la page Économie) : marché 3 j, échanges 1 j, cartes de combat liées 7 j, participation 10 packs + palier 3, clan 24 h ; passe : 60 XP en S0 (déjà réglé) et 100 XP en S1 (`seasons/S1-press-start.json`). `sim:economy` sur 91 jours : le joueur régulier finit le set au jour 66 en médiane (jour 59 pour les 10 % les plus rapides, jamais avant la semaine 6) et le passe au jour 64 (avant : 49 % de finisseurs au jour 87). Les messages d'erreur affichent la valeur en vigueur (`{days}`, `{until}`), plus de nombre écrit en dur.
 
 ## 2026-10-19 — Dashboard admin terminé (partie B) et fil complet du bot
 

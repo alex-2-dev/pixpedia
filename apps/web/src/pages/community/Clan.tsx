@@ -608,7 +608,7 @@ function InClan({
           data-testid="clan-leave"
         >
           {confirmLeave
-            ? `Confirmer : quitter ${c.name} (48 h avant de rejoindre un autre clan)`
+            ? `Confirmer : quitter ${c.name} (un délai s’applique avant de rejoindre un autre clan)`
             : 'Quitter le clan'}
         </button>
       </div>

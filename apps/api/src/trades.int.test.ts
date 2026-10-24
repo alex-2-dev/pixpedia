@@ -285,7 +285,7 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
     expect(gap.issues).toHaveLength(1);
     expect((await post({ to: 'Bruno', give: [dup], take: [bonus] })).statusCode).toBe(201);
 
-    const young = await player('Jeune', [[3, 2]], 2);
+    const young = await player('Jeune', [[3, 2]], 0);
     expect(
       (
         await call(young.cookie, 'POST', '/trades', {
