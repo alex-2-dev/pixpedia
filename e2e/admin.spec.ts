@@ -402,3 +402,31 @@ test('bêta, configuration (bandeau du jeu), statistiques, journal', async ({ br
     await ctx.close();
   }
 });
+
+for (const vp of VIEWPORTS.slice(1)) {
+  test(`nouvelles pages du dashboard (${vp.name}) : statistiques, configuration, journal, bêta`, async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const ctx = await browser.newContext({ viewport: vp });
+    const page = await ctx.newPage();
+    const admin = await staffAccount(page, 'admin');
+    await staffSession(pool, ctx, admin.userId);
+    for (const [path, testId] of [
+      ['statistiques', 'stats-page'],
+      ['configuration', 'site-config'],
+      ['journal', 'journal'],
+      ['beta', 'beta-codes'],
+    ] as const) {
+      await page.goto(`${ADMIN}${path}`);
+      await expect(page.getByTestId(testId)).toBeVisible();
+      // Pas de défilement horizontal de la page (les tableaux défilent dans leur cadre).
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        vp.width,
+      );
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `captures/admin-${path}-${vp.name}.png`, fullPage: true });
+    }
+    await ctx.close();
+  });
+}
