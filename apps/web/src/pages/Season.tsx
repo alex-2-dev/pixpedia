@@ -667,17 +667,23 @@ function FactionPanel({ q }: { q: string }) {
  * Aperçu : le thème de la saison prévisualisée s'applique le temps de la page, puis le thème
  * habituel du joueur revient en la quittant.
  */
+let previewSeq = 0;
 function usePreviewTheme(q: string) {
   useEffect(() => {
     if (!q) return;
-    const apply = (path: string) =>
-      api<ThemesView>(path).then(
+    // Seule la dernière demande compte : une réponse plus ancienne arrivée après est ignorée
+    // (sinon le thème habituel pouvait écraser celui de l'aperçu, ou l'inverse).
+    const apply = (path: string) => {
+      const seq = ++previewSeq;
+      return api<ThemesView>(path).then(
         (v) => {
+          if (seq !== previewSeq) return;
           const slug = effectiveTheme(v);
           applyUiTheme(slug, v.themes.find((t) => t.slug === slug)?.vars ?? {});
         },
         () => undefined,
       );
+    };
     void apply(`/themes${q}`);
     return () => void apply('/themes');
   }, [q]);
