@@ -422,15 +422,18 @@ export function Layout() {
         <main className="content">
           <Outlet />
         </main>
-        <footer className="footer">
-          Projet non officiel, sans lien avec les éditeurs. Données :{' '}
-          <a href="https://www.igdb.com" target="_blank" rel="noreferrer">
-            IGDB.com
-          </a>
-          <br />
-          <Link to="/mentions-legales">Mentions légales</Link> ·{' '}
-          <Link to="/confidentialite">Confidentialité</Link> · <Link to="/cgu">CGU</Link>
-        </footer>
+        {/* Duel : plein écran sans défilement (retours B2), pas de pied de page. */}
+        {!location.pathname.startsWith('/combat/duel/') && (
+          <footer className="footer">
+            Projet non officiel, sans lien avec les éditeurs. Données :{' '}
+            <a href="https://www.igdb.com" target="_blank" rel="noreferrer">
+              IGDB.com
+            </a>
+            <br />
+            <Link to="/mentions-legales">Mentions légales</Link> ·{' '}
+            <Link to="/confidentialite">Confidentialité</Link> · <Link to="/cgu">CGU</Link>
+          </footer>
+        )}
       </div>
     </div>
   );

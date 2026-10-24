@@ -86,6 +86,9 @@ const REASON: Record<string, string> = {
   forfeit: 'abandon ou déconnexion',
 };
 
+const MIN_FIELD_W = 72;
+const baseFieldWidth = () => Math.min(150, Math.round(window.innerWidth * 0.28));
+
 /** Partie en cours (§23.0) : pose face cachée, révélation, résolution, tour suivant. */
 export function Duel() {
   const { id } = useParams();
@@ -106,6 +109,9 @@ export function Duel() {
   // Journal des tours (le plus récent en haut), à rouvrir après coup.
   const [history, setHistory] = useState<{ turn: number; lines: string[] }[]>([]);
   const [logOpen, setLogOpen] = useState(false);
+  // Cartes en jeu : plus petites sur mobile, et réduites tant que l'écran déborde en hauteur
+  // (retours B2 : le duel tient sans défilement).
+  const [fieldW, setFieldW] = useState(baseFieldWidth);
   const reduced = useReducedMotionPref();
   // État d'avant la résolution et cartes déjà vues : une carte détruite reste montrable.
   const before = useRef<DuelGame | null>(null);
@@ -186,6 +192,26 @@ export function Duel() {
       ws?.close();
     };
   }, [duelId, load, game?.status]);
+
+  useEffect(() => {
+    const onResize = () => setFieldW(baseFieldWidth());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  // L'écran change de taille (tour, résultat, journal) : on retire juste ce qui dépasse.
+  const duelRef = useRef<HTMLElement>(null);
+  const loaded = game !== null;
+  useEffect(() => {
+    const el = duelRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const over = document.documentElement.scrollHeight - window.innerHeight;
+      // Deux cartes empilées (1,4 de haut pour 1 de large).
+      if (over > 2) setFieldW((w) => Math.max(MIN_FIELD_W, w - Math.ceil(over / 2.8)));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loaded]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 250);
@@ -309,8 +335,6 @@ export function Duel() {
       (n, e) => (e.type === 'hit' && other(e.from) === side ? n + e.damage : n),
       0,
     ) ?? 0;
-  // Cartes en jeu : plus petites sur mobile, pour que l'arène tienne à l'écran.
-  const fieldW = Math.min(150, Math.round(window.innerWidth * 0.28));
   const fieldCard = (f: DuelGame['view']['me']['field'], side: 0 | 1, mine: boolean) => {
     const hit = taken(side);
     // Carte détruite ce tour : retournée et lisible au moins 1,2 s, puis elle se brise.
@@ -389,7 +413,7 @@ export function Duel() {
   );
 
   return (
-    <section className="duel" data-testid="duel">
+    <section className="duel" data-testid="duel" ref={duelRef}>
       <header className="duel-bar">
         <span className="px-label duel-mode">
           {tutorial

@@ -5387,3 +5387,58 @@ button.duel-tile:disabled {
 .card-zoom-facts dd {
   margin: 0;
 }
+
+/*
+ * Duel sur un ordinateur peu haut (retours B2, ex. 1366×768) : arène à gauche, main et énergie à
+ * droite, pour tenir sans défilement avec des cartes presque à la même taille.
+ */
+@media (min-width: 1024px) and (max-height: 900px) {
+  .duel {
+    max-width: 1080px;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    align-items: start;
+  }
+  .duel > .duel-bar,
+  .duel > .duel-log {
+    grid-column: 1 / -1;
+  }
+  .duel > .duel-arena {
+    grid-column: 1;
+  }
+  .duel > .duel-dock {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: start;
+    position: sticky;
+    top: 12px;
+  }
+  .duel-dock .duel-hand {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Duel sur mobile (retours B2) : main et marges resserrées pour tenir sans défilement. */
+@media (max-width: 639.98px) {
+  .duel {
+    gap: 6px;
+  }
+  .duel-arena {
+    gap: 6px;
+    padding: 8px 6px;
+  }
+  .duel-dock {
+    gap: 4px;
+    padding: 6px;
+  }
+  .duel-hand .duel-tile {
+    min-height: 0;
+  }
+  .duel-hand .dt-hand .dt-stats {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 4px;
+  }
+}
+/* Écran de duel : marges de page réduites (il est déjà dans son cadre). */
+.content:has(> .duel) {
+  padding-block: 8px;
+}

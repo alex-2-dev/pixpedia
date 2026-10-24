@@ -237,6 +237,47 @@ test('tutoriel (retours A3) : la carte adverse détruite reste visible 1,2 s, jo
   expect(seen).toBe(true);
 });
 
+for (const vp of [
+  { name: '1366x768', width: 1366, height: 768 },
+  { name: '1920x1080', width: 1920, height: 1080 },
+  { name: '390x844', width: 390, height: 844 },
+]) {
+  test(`duel (retours B2) : tient à l'écran sans défilement (${vp.name})`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await player(page, baseURL!);
+    await page.goto('/combat');
+    await page.getByTestId('combat-tutorial').getByRole('button').click();
+    await expect(page.getByTestId('my-hand').locator('button.duel-tile').first()).toBeVisible();
+    // Bulles du tutoriel fermées : on mesure l'écran de jeu lui-même.
+    const bubble = page.getByTestId('tuto-bubble');
+    while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
+    await page.evaluate(() => document.fonts.ready);
+    const size = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollHeight,
+      view: window.innerHeight,
+    }));
+    if (size.scroll > size.view) {
+      console.log(
+        'B2',
+        vp.name,
+        await page.evaluate(() =>
+          ['.duel-bar', '.duel-arena', '.duel-dock', '.duel-hand', 'main', '.tabbar']
+            .map((q) => {
+              const r = document.querySelector(q)?.getBoundingClientRect();
+              return r ? `${q}:${Math.round(r.top)}+${Math.round(r.height)}` : `${q}:-`;
+            })
+            .join(' '),
+        ),
+      );
+    }
+    expect(size.scroll).toBeLessThanOrEqual(size.view);
+    await page.screenshot({ path: `captures/duel-fit-${vp.name}.png` });
+  });
+}
+
 test('fiche : un Hall of Fame en Édition Combat se choisit dans « Exemplaire »', async ({
   page,
   baseURL,
