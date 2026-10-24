@@ -1,0 +1,20 @@
+# Variables obligatoires de .env.prod (vérifiées par deploy/deploy.sh avant toute mise en ligne).
+# Une variable par ligne ; « bot: » = seulement avec le bot Discord (profil bot).
+POSTGRES_USER
+POSTGRES_PASSWORD
+POSTGRES_DB
+DATABASE_URL
+COOKIE_SECURE
+COOKIE_PATH
+ADMIN_TOTP_KEY
+SMTP_HOST
+SMTP_FROM
+TWITCH_CLIENT_ID
+TWITCH_CLIENT_SECRET
+INTERNAL_ALLOWED_IPS
+DISCORD_BOT_TOKEN_INTERNAL
+DISCORD_BOT_WEBHOOK_SECRET
+bot:DISCORD_BOT_TOKEN
+bot:DISCORD_CLIENT_ID
+bot:DISCORD_CLIENT_SECRET
+bot:DISCORD_GUILD_ID

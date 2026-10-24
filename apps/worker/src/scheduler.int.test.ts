@@ -94,6 +94,42 @@ describe.skipIf(!url)('Planificateur (intégration, TEST_DATABASE_URL)', () => {
     expect(row).toMatchObject({ status: 'error', error: 'panne' });
   });
 
+  it('alerte les admins au premier échec seulement, puis après un retour à la normale', async () => {
+    let fail = true;
+    const job: Job = {
+      name: 'fragile',
+      description: 'Test',
+      clock: 'real',
+      schedule: { kind: 'every', minutes: 1 },
+      async run() {
+        if (fail) throw new Error('panne');
+        return undefined;
+      },
+    };
+    const alerts: string[] = [];
+    const scheduler = createScheduler({
+      db,
+      jobs: [job],
+      log: quiet,
+      realNow,
+      onFailure: async (name, message) => void alerts.push(`${name}: ${message}`),
+    });
+    const errors = console.error;
+    console.error = quiet;
+    try {
+      await scheduler.runJob(job, real);
+      await scheduler.runJob(job, new Date(real.getTime() + 60_000));
+      expect(alerts).toEqual(['fragile: panne']);
+      fail = false;
+      await scheduler.runJob(job, new Date(real.getTime() + 120_000));
+      fail = true;
+      await scheduler.runJob(job, new Date(real.getTime() + 180_000));
+      expect(alerts).toEqual(['fragile: panne', 'fragile: panne']);
+    } finally {
+      console.error = errors;
+    }
+  });
+
   it('un passage à sec ne compte pas comme exécution', async () => {
     const { job, calls } = counter({ kind: 'dailyUtc', hour: 4 });
     const scheduler = createScheduler({ db, jobs: [job], log: quiet, realNow });

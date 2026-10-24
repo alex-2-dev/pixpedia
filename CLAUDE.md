@@ -9,7 +9,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Monorepo pnpm : `apps/{web,api,worker}`, `packages/{shared,db}`. TypeScript strict, ESLint, Prettier, Vitest.
 - Les paquets internes exportent leur `src/*.ts` directement (pas de build), exécutés via `tsx`.
 - Dev : `docker compose up` (pnpm install sur l'hôte avant). Ports hôte : Postgres 5436, API 3014, web 5186.
-- **Prod en ligne** : https://alex2-server.fr/pixpedia/ via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : `docker compose -f docker-compose.prod.yml up -d --build`. Ne jamais tester avec des comptes dans la base de prod sans les supprimer ensuite.
+- **Prod en ligne** : https://alex2-server.fr/pixpedia/ via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : **`pnpm deploy:prod`** (`deploy/deploy.sh` : variables de `deploy/required-env.txt`, sauvegarde,
+  images construites une à une, santé API/worker/bot, vérification publique) ; toute nouvelle variable obligatoire va dans
+  `deploy/required-env.txt`. Un job en échec alerte les admins (une fois par série). Ne jamais tester avec des comptes dans la base de prod sans les supprimer ensuite.
 - `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm worker:{probe,import,sync,series,shop,admin,jobs,job}`, `pnpm db:{generate,migrate}`.
 - Toute logique de calcul va dans `packages/shared`, en fonctions pures, **avec tests Vitest**.
 - Tests d'intégration API sur la base `pixpedia_test` (`TEST_DATABASE_URL`), regroupés dans `apps/api/src/*.int.test.ts`.

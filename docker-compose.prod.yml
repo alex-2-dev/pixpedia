@@ -1,5 +1,5 @@
 # Production de Pixpedia : https://alex2-server.fr/pixpedia/
-#   docker compose -f docker-compose.prod.yml up -d --build
+#   bash deploy/deploy.sh   (variables vérifiées, sauvegarde, build une image à la fois, santé)
 # Secrets dans .env.prod (jamais commité, modèle : .env.example).
 
 name: pixpedia-prod
@@ -52,11 +52,29 @@ services:
       RENDERER_URL: http://renderer:3100
     depends_on:
       migrate: { condition: service_completed_successfully }
+    # Santé (lot 10) : l'API répond et voit la base ; le front attend qu'elle soit saine.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3014/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 40s
 
   worker:
     <<: *node
     # Planificateur unique (job_runs) : sync IGDB chaque nuit à WORKER_SYNC_HOUR (UTC), puis saisons et événements.
     command: ['node_modules/.bin/tsx', 'apps/worker/src/cli.ts', 'schedule']
+    # Santé : le planificateur note chaque passage (toutes les 60 s) dans un fichier témoin.
+    healthcheck:
+      test: ['CMD-SHELL', 'test -n "$$(find /tmp/worker-heartbeat -mmin -3 2>/dev/null)"']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -71,7 +89,19 @@ services:
       PIXPEDIA_API_URL: http://api:3014
       PUBLIC_URL: https://alex2-server.fr/pixpedia
       BOT_PORT: '3200'
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:3200/control/health', { headers: { authorization:
+          'Bearer ' + (process.env.BOT_CONTROL_TOKEN || process.env.DISCORD_BOT_TOKEN_INTERNAL) }
+          }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   # Images des cartes et profils pour le bot Discord (appelé par l'API seulement).
   renderer:
@@ -99,7 +129,8 @@ services:
     container_name: pixpedia-web
     restart: unless-stopped
     logging: *logging
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
     networks: [internal, alex2-net]
 
 volumes:

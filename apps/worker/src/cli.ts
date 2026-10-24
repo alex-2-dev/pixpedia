@@ -1,3 +1,4 @@
+import { adminNotify } from './season-lifecycle';
 import { betaReset, translateGames } from '@pixpedia/db';
 import { parseArgs } from 'node:util';
 import { desc, sql } from 'drizzle-orm';
@@ -120,7 +121,14 @@ async function main(): Promise<void> {
   const jobs = buildJobs({ makeIgdb, seriesCode: DEFAULT_SERIES });
   if (command === 'schedule') {
     const { db } = createDb();
-    await runSchedulerLoop({ db, jobs, log });
+    // Un job en échec prévient les admins (Discord admin et email), une fois par série d'échecs.
+    const notify = adminNotify(db, process.env, log);
+    await runSchedulerLoop({
+      db,
+      jobs,
+      log,
+      onFailure: (job, message) => notify(`Job ${job} en échec : ${message.slice(0, 300)}`),
+    });
     return;
   }
   if (command === 'probe') {

@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { createSettings, jobRuns, type Db, type Settings } from '@pixpedia/db';
 import { fromParis, gameTime, parisParts, parseTimeScale, type TimeScale } from '@pixpedia/shared';
@@ -87,6 +88,8 @@ export interface SchedulerOptions {
   settings?: Settings;
   timeScale?: TimeScale;
   realNow?: () => Date;
+  /** Alerte aux admins quand un job échoue (une fois par série d'échecs, pas à chaque passage). */
+  onFailure?: (job: string, message: string) => Promise<void>;
 }
 
 export function createScheduler(opts: SchedulerOptions) {
@@ -139,6 +142,20 @@ export function createScheduler(opts: SchedulerOptions) {
         .set({ status: 'error', finishedAt: sql`now()`, error: message.slice(0, 2000) })
         .where(eq(jobRuns.id, id));
       console.error(`${prefix} : échec.`, err);
+      if (!dryRun && opts.onFailure) {
+        // Seulement au premier échec : un job qui reste en panne n'alerte pas chaque minute.
+        const [prev] = await db
+          .select({ status: jobRuns.status })
+          .from(jobRuns)
+          .where(and(eq(jobRuns.job, job.name), lt(jobRuns.id, id), eq(jobRuns.dryRun, false)))
+          .orderBy(desc(jobRuns.id))
+          .limit(1);
+        if (prev?.status !== 'error') {
+          await opts
+            .onFailure(job.name, message)
+            .catch((e: unknown) => console.error('[jobs] Alerte impossible :', e));
+        }
+      }
     }
     return true;
   }
@@ -215,6 +232,11 @@ export async function runSchedulerLoop(
   for (;;) {
     try {
       await scheduler.tick();
+      // Témoin de vie pour la santé du conteneur (passage réussi, donc base joignable).
+      await writeFile(
+        process.env.WORKER_HEARTBEAT ?? '/tmp/worker-heartbeat',
+        new Date().toISOString(),
+      ).catch(() => undefined);
     } catch (err) {
       console.error('[jobs] Passage en échec :', err);
     }
