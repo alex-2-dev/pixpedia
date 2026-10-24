@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { summaryHash, type Db } from '@pixpedia/db';
 import { requireAdmin } from '../auth/plugin';
 import { nameMatches } from '../games';
-import { listJobRequests, requestJob } from './admin-catalogue';
+import { listJobRequests } from './admin-catalogue';
 import { sendInvalid } from '../errors';
 
 /**
@@ -19,18 +19,23 @@ export const translationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { d
 
   /** Relancer les traductions tout de suite (job `translate` du worker, comme la nuit). */
   app.post('/admin/translations/run', { preHandler: requireAdmin }, async (req, reply) => {
-    const busy = (await translateRuns()).some(
-      (r) => r.status === 'pending' || r.status === 'running',
-    );
-    if (busy) return reply.code(409).send({ error: 'translation_running' });
-    const id = await requestJob(
-      db,
-      'job',
-      { name: 'translate' },
-      (req.staff ?? req.user)!.id,
-      new Date(),
-    );
-    return { id };
+    const adminId = (req.staff ?? req.user)!.id;
+    // Vérification et insertion sous un même verrou : deux clics simultanés = une seule demande.
+    const id = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('admin_job:translate'))`);
+      const { rows } = await tx.execute<{ id: number }>(sql`
+        insert into admin_job_requests (kind, params, requested_by, requested_at)
+        select 'job', '{"name":"translate"}'::jsonb, ${adminId}, now()
+        where not exists (
+          select 1 from admin_job_requests
+          where kind = 'job' and params->>'name' = 'translate' and status in ('pending', 'running')
+        )
+        returning id
+      `);
+      return rows[0]?.id ?? null;
+    });
+    if (id === null) return reply.code(409).send({ error: 'translation_running' });
+    return { id: Number(id) };
   });
 
   app.get('/admin/translations/runs', { preHandler: requireAdmin }, async () => ({
