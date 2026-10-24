@@ -191,6 +191,52 @@ test('deck (retours A2) : toute la collection, coût croissant, filtres, budget,
   await expect(page.getByTestId('my-hand').locator('button.duel-tile')).toHaveCount(4);
 });
 
+test('tutoriel (retours A3) : la carte adverse détruite reste visible 1,2 s, journal', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await player(page, baseURL!);
+  await page.goto('/combat');
+  await page.getByTestId('combat-tutorial').getByRole('button').click();
+  const bubble = page.getByTestId('tuto-bubble');
+  const gone = page.getByTestId('their-destroyed');
+  let seen = false;
+  for (let t = 0; t < 12 && !seen; t++) {
+    if (await page.getByTestId('duel-end').count()) break;
+    while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
+    const free = page.getByTestId('my-hand').locator('button.duel-tile:not([disabled])');
+    await expect(free.first().or(page.getByTestId('duel-end'))).toBeVisible();
+    if (await page.getByTestId('duel-end').count()) break;
+    await free.first().click();
+    while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
+    await page.getByTestId('duel-submit').click();
+    await expect(page.getByTestId('duel-result')).toBeVisible();
+    if (await gone.count()) {
+      seen = true;
+      // Nom, dégâts ; le bris ne commence qu'après le retournement + 1,2 s lisible.
+      await expect(gone).toContainText('détruite');
+      const timing = await gone.evaluate((el) =>
+        el.getAnimations().map((a) => ({
+          name: (a as CSSAnimation).animationName,
+          delay: Number(a.effect?.getTiming().delay ?? 0),
+        })),
+      );
+      const out = timing.find((a) => a.name.startsWith('duel-gone') && a.delay > 0);
+      expect(out?.delay).toBeGreaterThanOrEqual(1500);
+      await page.screenshot({ path: 'captures/duel-destroyed-mobile.png' });
+      await expect(page.getByTestId('duel-result')).toContainText('Tu as détruit');
+      // Le journal garde le tour après coup.
+      await page.getByTestId('duel-log-toggle').click();
+      await expect(page.getByTestId('duel-log')).toContainText('Tu as détruit');
+      await page.getByTestId('duel-log-toggle').click();
+    }
+    await expect(page.getByTestId('duel-result')).toHaveCount(0, { timeout: 6000 });
+  }
+  expect(seen).toBe(true);
+});
+
 test('fiche : un Hall of Fame en Édition Combat se choisit dans « Exemplaire »', async ({
   page,
   baseURL,

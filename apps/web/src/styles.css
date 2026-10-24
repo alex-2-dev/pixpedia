@@ -5194,3 +5194,64 @@ button.duel-tile:disabled {
   display: block;
   margin: 12px auto 0;
 }
+
+/*
+ * Duel (retours de test A3) : la carte détruite se retourne (entrée depuis +90°, sens unique),
+ * reste lisible 1,2 s au moins, puis se brise. Mode réduit : même durée, simple fondu.
+ */
+.duel-slot.is-destroyed {
+  position: relative;
+  animation:
+    duel-gone-in 0.3s ease-out both,
+    duel-gone-out 0.45s ease-in 1.8s forwards;
+}
+.duel-slot.is-destroyed.is-reduced {
+  animation:
+    duel-gone-fade-in 0.2s linear both,
+    duel-gone-fade-out 0.3s linear 1.8s forwards;
+}
+.duel-destroyed-label {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 6px;
+  background: var(--danger);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 0 var(--hard);
+}
+@keyframes duel-gone-in {
+  from {
+    transform: perspective(1000px) rotateY(var(--card-flip-in));
+  }
+  to {
+    transform: perspective(1000px) rotateY(0deg);
+  }
+}
+@keyframes duel-gone-out {
+  to {
+    opacity: 0;
+    transform: scale(0.85) rotate(-4deg);
+  }
+}
+@keyframes duel-gone-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes duel-gone-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.duel-log {
+  max-height: 40dvh;
+  overflow: auto;
+  margin-block: 8px;
+}
+.duel-log ol,
+.duel-log ul {
+  margin: 0;
+  padding-left: 18px;
+}

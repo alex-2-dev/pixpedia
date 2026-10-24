@@ -1,16 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { DuelEvent, DuelUnit, Position } from '@pixpedia/shared';
+import {
+  RARITIES,
+  destroyedThisTurn,
+  type DestroyedUnit,
+  type DuelEvent,
+  type DuelUnit,
+  type FieldRef,
+  type Position,
+} from '@pixpedia/shared';
 import { api, errorMessage } from '../../api';
 import { CombatPackArt, ShieldIcon, SwordsIcon } from '../../card/combat';
 import { toCardData } from '../../card/adapt';
 import { Card } from '../../card/Card';
+import { useReducedMotionPref } from '../../useReducedMotion';
 import { openPackState } from '../OpenPack';
 import { DuelTile } from './DuelTile';
 import type { DuelCardView, DuelGame, DuelHub } from './types';
 
 /** Phrases du résultat d'un tour, du point de vue du joueur (`me`). */
-export function describeEvents(events: DuelEvent[], me: 0 | 1): string[] {
+export function describeEvents(
+  events: DuelEvent[],
+  me: 0 | 1,
+  /** Nom (et rareté) d'une carte détruite, pour « Tu as détruit Halo 3 (Boss) ». */
+  named: (uid: number) => string | null = () => null,
+): string[] {
   const who = (s: 0 | 1) => (s === me ? 'Toi' : 'L’adversaire');
   const whose = (s: 0 | 1) => (s === me ? 'Ta carte' : 'Sa carte');
   const lines: string[] = [];
@@ -21,7 +35,16 @@ export function describeEvents(events: DuelEvent[], me: 0 | 1): string[] {
         `${whose(e.from)} ${e.riposte ? 'riposte' : 'frappe'} : −${e.damage} PV${e.familyBonus ? ' (+20 % de famille)' : ''}.`,
       );
     }
-    if (e.type === 'destroyed') lines.push(`${whose(e.side)} est détruite.`);
+    if (e.type === 'destroyed') {
+      const name = named(e.uid);
+      lines.push(
+        name
+          ? e.side === me
+            ? `Ta carte ${name} est détruite.`
+            : `Tu as détruit ${name}.`
+          : `${whose(e.side)} est détruite.`,
+      );
+    }
     if (e.type === 'discard') {
       lines.push(
         e.reason === 'fatigue'
@@ -78,7 +101,15 @@ export function Duel() {
     turn: number;
     lines: string[];
     events: DuelEvent[];
+    destroyed: (DestroyedUnit & { view: DuelCardView | undefined })[];
   } | null>(null);
+  // Journal des tours (le plus récent en haut), à rouvrir après coup.
+  const [history, setHistory] = useState<{ turn: number; lines: string[] }[]>([]);
+  const [logOpen, setLogOpen] = useState(false);
+  const reduced = useReducedMotionPref();
+  // État d'avant la résolution et cartes déjà vues : une carte détruite reste montrable.
+  const before = useRef<DuelGame | null>(null);
+  const known = useRef<Record<string, DuelCardView>>({});
   const [now, setNow] = useState(() => Date.now());
   const [rulesOpen, setRulesOpen] = useState(false);
   // Étape du tutoriel dans le tour en cours (repart à 0 à chaque tour).
@@ -89,19 +120,40 @@ export function Duel() {
     () =>
       api<DuelGame>(`/duels/${duelId}`).then(
         (g) => {
+          known.current = { ...known.current, ...g.cards };
           setGame(g);
           // Nouveau tour résolu : on montre son résultat pendant l'animation.
           if (g.last && g.last.turn > shownTurn.current) {
+            const prev = before.current;
+            const ref = (f: DuelGame['view']['me']['field'] | undefined): FieldRef | null =>
+              f ? { uid: f.unit.uid, cardId: f.unit.card.cardId } : null;
+            const fields: [FieldRef | null, FieldRef | null] = [null, null];
+            if (prev) {
+              fields[prev.side] = ref(prev.view.me.field);
+              fields[prev.side === 0 ? 1 : 0] = ref(prev.view.opponent.field);
+            }
+            const destroyed = destroyedThisTurn(g.last.events, fields);
+            const named = (uid: number) => {
+              const d = destroyed.find((x) => x.uid === uid);
+              const v = d && known.current[String(d.cardId)];
+              return v ? `${v.name} (${RARITIES[v.rarity].label})` : null;
+            };
+            const lines = describeEvents(g.last.events, g.side, named);
             if (shownTurn.current > 0 || g.view.turn > 1) {
               setResult({
                 turn: g.last.turn,
-                lines: describeEvents(g.last.events, g.side),
+                lines,
                 events: g.last.events,
+                destroyed: destroyed.map((d) => ({ ...d, view: known.current[String(d.cardId)] })),
               });
+            }
+            if (lines.length) {
+              setHistory((h) => [{ turn: g.last!.turn, lines }, ...h].slice(0, 30));
             }
             shownTurn.current = g.last.turn;
             setPlay(null);
           }
+          before.current = g;
         },
         (err: unknown) => setError(errorMessage(err)),
       ),
@@ -261,6 +313,28 @@ export function Duel() {
   const fieldW = Math.min(150, Math.round(window.innerWidth * 0.28));
   const fieldCard = (f: DuelGame['view']['me']['field'], side: 0 | 1, mine: boolean) => {
     const hit = taken(side);
+    // Carte détruite ce tour : retournée et lisible au moins 1,2 s, puis elle se brise.
+    const gone = result?.destroyed.find((d) => d.side === side);
+    const goneView = gone?.view;
+    if (gone && goneView && (!f || f.unit.uid !== gone.uid)) {
+      return (
+        <div
+          className={`duel-slot is-destroyed${reduced ? ' is-reduced' : ''}`}
+          data-testid={mine ? 'my-destroyed' : 'their-destroyed'}
+          key={`gone-${gone.uid}-${result!.turn}`}
+        >
+          <Card
+            data={toCardData({ ...goneView, isNew: false })}
+            width={fieldW}
+            tilt={false}
+            onActivate={() => undefined}
+          />
+          <span className="duel-destroyed-label px-label">
+            {goneView.name} · détruite · −{gone.damage} PV
+          </span>
+        </div>
+      );
+    }
     return f ? (
       <div
         className={`duel-slot is-${f.position}${hit ? ' is-hit' : ''}`}
@@ -336,6 +410,15 @@ export function Duel() {
           >
             ?
           </button>
+          <button
+            type="button"
+            className="btn-link"
+            aria-expanded={logOpen}
+            onClick={() => setLogOpen((o) => !o)}
+            data-testid="duel-log-toggle"
+          >
+            Journal
+          </button>
           {tutorial ? (
             <button type="button" className="btn-link" onClick={() => void quitTutorial()}>
               Quitter
@@ -366,6 +449,27 @@ export function Duel() {
           {fieldCard(them.field, other(game.side), false)}
         </div>
 
+        {logOpen && (
+          <div className="duel-log panel" data-testid="duel-log" role="log">
+            <h2 className="px-label">Journal des tours</h2>
+            {history.length ? (
+              <ol>
+                {history.map((h) => (
+                  <li key={h.turn}>
+                    <strong className="px-label">Tour {h.turn}</strong>
+                    <ul>
+                      {h.lines.map((l, i) => (
+                        <li key={i}>{l}</li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted small">Rien pour l’instant.</p>
+            )}
+          </div>
+        )}
         <div className="duel-center" data-tuto={step?.highlight === 'result' ? 'hl' : undefined}>
           <span className="duel-vs" aria-hidden="true">
             VS
