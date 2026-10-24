@@ -6,7 +6,7 @@ import { Card } from '../card/Card';
 import { Silhouette } from '../card/Silhouette';
 import { Progress } from '../components/Progress';
 import { useFeature } from '../flags';
-import { useCardWidth } from '../useCardWidth';
+import { useGridCardWidth } from '../useCardWidth';
 
 /**
  * Classeur (collection classique) et albums de saison : deux collections séparées, deux
@@ -86,7 +86,7 @@ export function Albums() {
 export function Album() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
-  const width = useCardWidth(160, 2);
+  const width = useGridCardWidth(160);
   const [data, setData] = useState<{
     album: AlbumSummary & { current: boolean };
     cards: AlbumCard[];

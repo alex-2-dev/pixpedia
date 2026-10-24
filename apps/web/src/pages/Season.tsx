@@ -16,7 +16,7 @@ import { Card } from '../card/Card';
 import { Crt, PressStart, SeasonEventCard, SeasonPackArt, seasonMention } from '../card/season';
 import { Silhouette } from '../card/Silhouette';
 import { Progress } from '../components/Progress';
-import { useCardWidth } from '../useCardWidth';
+import { useGridCardWidth } from '../useCardWidth';
 import { openPackState } from './OpenPack';
 import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
 
@@ -73,7 +73,7 @@ export function Season() {
   const q = apercu ? `?apercu=${encodeURIComponent(apercu)}` : '';
   usePreviewTheme(q);
   const realNow = useNow();
-  const width = useCardWidth(150, 2);
+  const width = useGridCardWidth(150);
   const [view, setView] = useState<SeasonView | null>(null);
   const [cards, setCards] = useState<SeasonCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);

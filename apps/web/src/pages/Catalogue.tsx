@@ -4,7 +4,7 @@ import { RARITIES, RARITY_KEYS, encodeList, type CardView, type Rarity } from '@
 import { api, errorMessage } from '../api';
 import { CardLink } from '../components/CardLink';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
-import { useCardWidth } from '../useCardWidth';
+import { useGridCardWidth } from '../useCardWidth';
 import { useListState } from '../useListState';
 import { usePagesMemory } from '../useScrollRestoration';
 
@@ -32,7 +32,7 @@ interface CataloguePage {
 export function Catalogue() {
   const list = useListState('catalogue');
   const { state, value, update, ready } = list;
-  const width = useCardWidth(160, 2);
+  const width = useGridCardWidth(160);
   const [cards, setCards] = useState<CataloguePage['cards']>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);

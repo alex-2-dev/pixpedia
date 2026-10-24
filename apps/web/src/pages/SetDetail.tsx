@@ -14,7 +14,7 @@ import { ViewSwitch } from '../components/ViewSwitch';
 import { Silhouette } from '../card/Silhouette';
 import { ChipFilter, ResetButton, SearchField, SortField } from '../components/ListControls';
 import { Progress } from '../components/Progress';
-import { useCardWidth } from '../useCardWidth';
+import { useGridCardWidth } from '../useCardWidth';
 import { useListState } from '../useListState';
 import { usePagesMemory } from '../useScrollRestoration';
 
@@ -40,7 +40,7 @@ const SHOWS = [
  */
 export function SetDetail() {
   const { type, key } = useParams();
-  const width = useCardWidth(160, 2);
+  const width = useGridCardWidth(160);
   const list = useListState('setDetail');
   const { state, value, update, ready } = list;
   const navigate = useNavigate();

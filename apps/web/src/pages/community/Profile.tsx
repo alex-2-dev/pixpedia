@@ -7,7 +7,7 @@ import { CardLink } from '../../components/CardLink';
 import { Avatar } from '../../components/community/Avatar';
 import { ClanEmblem } from '../../components/community/ClanEmblem';
 import { FRIEND_LABEL, useFriendActions } from '../../components/community/useFriendActions';
-import { useCardWidth } from '../../useCardWidth';
+import { useGridCardWidth } from '../../useCardWidth';
 
 const date = (s: string) =>
   new Date(s).toLocaleDateString('fr-FR', {
@@ -31,7 +31,7 @@ export function Profile() {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<CardView[] | null>(null);
-  const width = useCardWidth(150, 3);
+  const width = useGridCardWidth(150);
   const [reload, setReload] = useState(0);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const trades = useFeature('FEATURE_TRADES');

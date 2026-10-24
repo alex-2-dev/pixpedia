@@ -26,7 +26,7 @@ import { ChipFilter, ResetButton, SearchField, SortField } from '../components/L
 import { useListState } from '../useListState';
 import { CollectionNav } from './Albums';
 import { usePagesMemory } from '../useScrollRestoration';
-import { useCardWidth } from '../useCardWidth';
+import { useGridCardWidth } from '../useCardWidth';
 
 const PAGE_SIZE = 40;
 
@@ -83,7 +83,7 @@ function AlsoInAlbum({ card }: { card: OwnedCard }) {
 export function Collection() {
   const list = useListState('codex');
   const { state, value, update, ready } = list;
-  const width = useCardWidth(180, 2);
+  const width = useGridCardWidth(180);
   const [cards, setCards] = useState<OwnedCard[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [tiles, setTiles] = useState<number | null>(null);

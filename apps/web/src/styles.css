@@ -5334,3 +5334,56 @@ button.duel-tile:disabled {
 ::-webkit-scrollbar-corner {
   background: var(--stone);
 }
+
+/* Grilles de cartes sur mobile (retours B6) : 2 par ligne sous 400 px, 3 de 400 à 640 px. */
+@media (max-width: 639.98px) {
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-items: center;
+    gap: 4px 6px;
+  }
+  .card-grid .card-cell {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 399.98px) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639.98px) {
+  .deck-pool {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 399.98px) {
+  .deck-pool {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Carte en grand (échanges, retours B5). */
+.card-zoom {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-height: 92dvh;
+  overflow: auto;
+}
+.card-zoom-facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 12px;
+  margin: 0;
+  text-align: center;
+}
+.card-zoom-facts dt {
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--ash);
+}
+.card-zoom-facts dd {
+  margin: 0;
+}
