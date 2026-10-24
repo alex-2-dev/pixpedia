@@ -141,3 +141,33 @@ test('le thème choisi reste sur toutes les routes, fenêtres et ouvertures', as
   expect(await theme(page)).toBe(THEME);
   expect((await changes()).filter((t) => t !== THEME)).toEqual([]);
 });
+
+test('pack de combat (retours B3) : l’ouverture suit le thème, éléments acier gardés', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await themedPlayer(page, baseURL!);
+  // Le tutoriel gagné donne un pack de combat.
+  await page.goto('/combat');
+  await page.getByTestId('combat-tutorial').getByRole('button').click();
+  const bubble = page.getByTestId('tuto-bubble');
+  const end = page.getByTestId('duel-end');
+  await expect(bubble).toBeVisible();
+  for (let turn = 1; turn <= 10; turn++) {
+    while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
+    const free = page.getByTestId('my-hand').locator('button.duel-tile:not([disabled])');
+    if (await free.count()) await free.first().click();
+    await page.getByTestId('duel-submit').click();
+    if (turn < 10) await expect(page.locator('.duel-bar')).toContainText(`Tour ${turn + 1}`);
+  }
+  await expect(end).toContainText('Tutoriel terminé');
+  await end.getByRole('button', { name: 'Ouvrir' }).click();
+  const screen = page.locator('.op-screen');
+  await expect(screen).toBeVisible();
+  expect(await theme(page)).toBe(THEME);
+  expect(await screen.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(5, 10, 6)');
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/theme-combat-opening.png' });
+});
