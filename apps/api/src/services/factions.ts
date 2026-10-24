@@ -1,6 +1,12 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { factionPoints, seasonFactions, seasonFronts, type Db } from '@pixpedia/db';
-import { factionPackPoints, factionStandings, type EconomyConfig } from '@pixpedia/shared';
+import {
+  factionPackPoints,
+  factionStandings,
+  factionSwitchRefusal,
+  type EconomyConfig,
+} from '@pixpedia/shared';
+import { ApiError } from '../errors';
 import { groupIds } from './linked-accounts';
 import type { SeasonRow } from './season';
 
@@ -139,5 +145,71 @@ export async function factionBoard(db: Exec, seasonId: number) {
   ).map((r) => {
     const f = factions.find((x) => x.slug === r.slug)!;
     return { ...r, name: f.name, color: f.color, emblem: f.emblem };
+  });
+}
+
+/** État du changement de camp pour le groupe du joueur (une fois par saison, jamais en fin de saison). */
+export async function factionSwitchState(
+  db: Exec,
+  userId: number,
+  season: SeasonRow,
+  target: string | null,
+  eco: EconomyConfig,
+  now: Date,
+) {
+  const ids = await groupIds(db, userId);
+  const { rows } = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from user_factions
+    where season_id = ${season.id} and user_id = any(${sql.param(ids)}::int[]) and switched_at is not null
+  `);
+  const current = await userFaction(db, userId, season.id);
+  const cfg = eco['factions.switch'];
+  return {
+    ids,
+    current,
+    refusal: factionSwitchRefusal({
+      current,
+      target: target ?? '',
+      switches: rows[0]!.n > 0 ? 1 : 0,
+      perSeason: cfg.perSeason,
+      lockDays: cfg.lockDays,
+      playEndsAt: season.playEndsAt,
+      now,
+    }),
+  };
+}
+
+/**
+ * Changement de camp (retours C1) : tout le groupe de comptes liés passe dans le nouveau camp,
+ * une fois par saison ; les points déjà apportés restent à l'ancien (`faction_points`).
+ */
+export async function switchFaction(
+  db: Db,
+  userId: number,
+  season: SeasonRow,
+  target: string,
+  eco: EconomyConfig,
+  now: Date,
+): Promise<{ mine: string; previous: string }> {
+  return db.transaction(async (tx) => {
+    const ids = await groupIds(tx, userId);
+    // Verrou sur les choix du groupe : deux changements simultanés ne passent pas tous les deux.
+    await tx.execute(sql`
+      select 1 from user_factions where season_id = ${season.id}
+        and user_id = any(${sql.param(ids)}::int[]) for update
+    `);
+    const state = await factionSwitchState(tx, userId, season, target, eco, now);
+    if (state.refusal) throw new ApiError(409, state.refusal);
+    await tx.execute(sql`
+      update user_factions set faction_slug = ${target}, switched_at = ${now.toISOString()}::timestamptz
+      where season_id = ${season.id} and user_id = any(${sql.param(ids)}::int[])
+    `);
+    // Un compte du groupe qui suivait le camp sans l'avoir choisi lui-même : il est noté aussi.
+    await tx.execute(sql`
+      insert into user_factions (user_id, season_id, faction_slug, chosen_at, switched_at)
+      values (${userId}, ${season.id}, ${target}, ${now.toISOString()}::timestamptz, ${now.toISOString()}::timestamptz)
+      on conflict do nothing
+    `);
+    return { mine: target, previous: state.current! };
   });
 }

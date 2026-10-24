@@ -15,6 +15,7 @@ import { toCardData } from '../card/adapt';
 import { Card } from '../card/Card';
 import { Crt, PressStart, SeasonEventCard, SeasonPackArt, seasonMention } from '../card/season';
 import { Silhouette } from '../card/Silhouette';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Progress } from '../components/Progress';
 import { useGridCardWidth } from '../useCardWidth';
 import { openPackState } from './OpenPack';
@@ -577,7 +578,18 @@ interface FactionsView {
   front: string | null;
   week: number;
   canChoose: boolean;
+  /** Changement de camp : une fois par saison, jamais les `lockDays` derniers jours. */
+  switch: {
+    allowed: boolean;
+    refusal: 'faction_switch_used' | 'faction_switch_closed' | 'faction_not_chosen' | null;
+    lockDays: number;
+  } | null;
 }
+
+const SWITCH_REFUSAL: Record<string, string> = {
+  faction_switch_used: 'Tu as déjà changé de camp cette saison.',
+  faction_switch_closed: 'Plus de changement de camp pendant les derniers jours de la saison.',
+};
 
 /**
  * Guerre des factions (CONSOLE WARS, §26.3 quater) : choix du camp une fois, verrouillé jusqu'à
@@ -588,6 +600,8 @@ function FactionPanel({ q }: { q: string }) {
   const [view, setView] = useState<FactionsView | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Changement de camp : camp visé, en attente de confirmation.
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
   const load = useCallback(() => {
     api<FactionsView>(`/season/factions${q}`).then(setView, () => undefined);
   }, [q]);
@@ -604,6 +618,20 @@ function FactionPanel({ q }: { q: string }) {
       setError(errorMessage(err));
     }
   };
+  const doSwitch = async () => {
+    if (!switchTo) return;
+    try {
+      await api('/season/faction/switch', { method: 'POST', body: { slug: switchTo } });
+      setError(null);
+      setSwitchTo(null);
+      load();
+    } catch (err) {
+      setSwitchTo(null);
+      setError(errorMessage(err));
+    }
+  };
+  const mine = view.factions.find((f) => f.slug === view.mine);
+  const target = view.factions.find((f) => f.slug === switchTo);
   return (
     <section className="season-factions" data-testid="season-factions">
       <h2 className="season-h2">Guerre des factions</h2>
@@ -640,6 +668,54 @@ function FactionPanel({ q }: { q: string }) {
           </button>
         </>
       ) : null}
+      {view.mine && view.switch && (
+        <div className="faction-switch" data-testid="faction-switch">
+          {view.switch.allowed ? (
+            <>
+              <p className="muted small">
+                Tu peux changer de camp une fois cette saison (pas pendant les{' '}
+                {view.switch.lockDays} derniers jours). Tes points déjà gagnés restent à{' '}
+                {mine?.name}.
+              </p>
+              <div className="faction-pick">
+                {view.factions
+                  .filter((f) => f.slug !== view.mine)
+                  .map((f) => (
+                    <button
+                      key={f.slug}
+                      type="button"
+                      className="faction-option btn-ghost"
+                      style={{ '--faction': f.color } as CSSProperties}
+                      onClick={() => setSwitchTo(f.slug)}
+                    >
+                      <span className="faction-swatch" aria-hidden="true" />
+                      Passer chez {f.name}
+                    </button>
+                  ))}
+              </div>
+            </>
+          ) : (
+            view.switch.refusal &&
+            SWITCH_REFUSAL[view.switch.refusal] && (
+              <p className="muted small">{SWITCH_REFUSAL[view.switch.refusal]}</p>
+            )
+          )}
+        </div>
+      )}
+      {error && view.mine && <p className="error">{error}</p>}
+      {switchTo && target && (
+        <ConfirmDialog
+          title={`Passer chez ${target.name} ?`}
+          confirmLabel="Changer de camp"
+          onCancel={() => setSwitchTo(null)}
+          onConfirm={() => void doSwitch()}
+        >
+          <p>
+            C’est possible <strong>une seule fois</strong> cette saison. Tes points déjà gagnés
+            restent à {mine?.name}. Si tu as des comptes liés, ils changent de camp avec toi.
+          </p>
+        </ConfirmDialog>
+      )}
       <ol className="faction-board" aria-label="Classement des factions">
         {view.factions.map((f) => (
           <li

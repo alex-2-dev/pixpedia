@@ -170,6 +170,8 @@ export const ECONOMY_SCHEMAS = {
   'factions.points': z
     .object({ seasonPack: count, factionCard: count, setComplete: count, frontMultiplier: count })
     .strict(),
+  /** Changement de camp (retours C1) : combien par saison, et bloqué les N derniers jours. */
+  'factions.switch': z.object({ perSeason: count, lockDays: count }).strict(),
   /**
    * §26.3 quinquies : missions proposées (jour et semaine) et leur poids, par saison. Une
    * mission absente ou de poids 0 n'est jamais tirée.
@@ -620,6 +622,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     { topPercent: 10, title: null, cosmetics: ['badge'] },
   ],
   'factions.points': { seasonPack: 1, factionCard: 2, setComplete: 50, frontMultiplier: 2 },
+  'factions.switch': { perSeason: 1, lockDays: 7 },
   'missions.pool': DEFAULT_MISSION_POOL,
   'duel.rules': DUEL_RULES_DEFAULTS,
   'duel.costOverrides': {},

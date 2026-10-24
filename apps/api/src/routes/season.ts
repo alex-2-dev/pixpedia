@@ -32,7 +32,14 @@ import {
 import { SEASON_PACK_CODE } from '../services/season-pack';
 import { COLLECTION_PACK_CODE } from '../services/collection-pack';
 import { seasonLeaderboard } from '../services/season-leaderboard';
-import { currentFront, factionBoard, seasonWeek, userFaction } from '../services/factions';
+import {
+  currentFront,
+  factionBoard,
+  factionSwitchState,
+  seasonWeek,
+  switchFaction,
+  userFaction,
+} from '../services/factions';
 import { requireFlag } from './settings';
 
 const craftBody = z.object({ cardId: z.number().int().positive() }).strict();
@@ -516,7 +523,47 @@ export const seasonRoutes: FastifyPluginAsync<{
       week: seasonWeek(ctx.season, t),
       // Aperçu : les camps se voient, mais rien ne se choisit.
       canChoose: !pv && ctx.playing,
+      // Changement de camp (une fois par saison) : possible, ou pourquoi pas.
+      switch: pv
+        ? null
+        : await (async () => {
+            const eco = await settings.economy(ctx.season.id);
+            const st = await factionSwitchState(db, req.user!.id, ctx.season, null, eco, t);
+            const refusal = st.refusal === 'faction_same' ? null : st.refusal;
+            return { allowed: !refusal, refusal, lockDays: eco['factions.switch'].lockDays };
+          })(),
     };
+  });
+
+  /** Changement de camp : une fois par saison, pour tout le groupe, avec confirmation côté jeu. */
+  app.post('/season/faction/switch', { preHandler: guard }, async (req, reply) => {
+    const body = z
+      .object({ slug: z.string().min(1).max(30) })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    const ctx = await seasonContext(db, settings, now());
+    if (!ctx || !ctx.playing) return reply.code(409).send({ error: 'no_season' });
+    const [faction] = await db
+      .select()
+      .from(seasonFactions)
+      .where(
+        and(eq(seasonFactions.seasonId, ctx.season.id), eq(seasonFactions.slug, body.data.slug)),
+      );
+    if (!faction) return reply.code(404).send({ error: 'unknown_faction' });
+    try {
+      return await switchFaction(
+        db,
+        req.user!.id,
+        ctx.season,
+        faction.slug,
+        await settings.economy(ctx.season.id),
+        now(),
+      );
+    } catch (err) {
+      if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+      throw err;
+    }
   });
 
   /** Choix du camp, une fois, verrouillé jusqu'à la fin de la saison. */

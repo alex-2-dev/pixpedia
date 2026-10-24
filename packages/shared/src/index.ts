@@ -40,3 +40,4 @@ export * from './referral';
 export * from './linked-accounts';
 export * from './discord-roles';
 export * from './admin-permissions';
+export * from './faction-switch';

@@ -414,6 +414,13 @@
       "when": 1792405624741,
       "tag": "0058_beta_stats_site",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1792876569348,
+      "tag": "0059_faction_switch",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "user_factions" ADD COLUMN "switched_at" timestamp with time zone;

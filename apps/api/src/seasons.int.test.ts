@@ -851,4 +851,47 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
       await db.execute(sql`update season_cards set faction = null where season_id = ${seasonId}`);
     }
   });
+
+  it('factions : changement de camp une fois par saison, points gardés par l’ancien camp', async () => {
+    await db.execute(sql`
+      insert into season_factions (season_id, slug, name, color) values
+        (${seasonId}, 'nintendo', 'Nintendo', '#e60012'), (${seasonId}, 'sega', 'Sega', '#1b3f8b')
+    `);
+    try {
+      const { cookie, id } = await register('Transfuge');
+      const post = (url: string, slug: string) =>
+        app.inject({ method: 'POST', url, headers: { cookie }, payload: { slug } });
+      // Pas encore de camp : pas de changement possible.
+      expect((await post('/season/faction/switch', 'sega')).json()).toEqual({
+        error: 'faction_not_chosen',
+      });
+      await post('/season/faction', 'nintendo');
+      await openSeason(cookie);
+      let view = (await app.inject({ url: '/season/factions', headers: { cookie } })).json();
+      expect(view.switch).toEqual({ allowed: true, refusal: null, lockDays: 7 });
+      expect((await post('/season/faction/switch', 'nintendo')).json()).toEqual({
+        error: 'faction_same',
+      });
+      expect((await post('/season/faction/switch', 'sega')).json()).toEqual({
+        mine: 'sega',
+        previous: 'nintendo',
+      });
+      // Une seule fois par saison.
+      expect((await post('/season/faction/switch', 'nintendo')).json()).toEqual({
+        error: 'faction_switch_used',
+      });
+      view = (await app.inject({ url: '/season/factions', headers: { cookie } })).json();
+      expect(view).toMatchObject({
+        mine: 'sega',
+        switch: { allowed: false, refusal: 'faction_switch_used' },
+      });
+      // Les points du pack ouvert avant restent à Nintendo.
+      const { rows } = await db.execute<{ faction_slug: string }>(
+        sql`select distinct faction_slug from faction_points where user_id = ${id}`,
+      );
+      expect(rows).toEqual([{ faction_slug: 'nintendo' }]);
+    } finally {
+      await db.execute(sql`delete from season_factions where season_id = ${seasonId}`);
+    }
+  });
 });

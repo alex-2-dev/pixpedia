@@ -195,10 +195,24 @@ for (const vp of VIEWPORTS) {
         front: 'sega',
         week: 2,
         canChoose: true,
+        switch: {
+          allowed: !switched,
+          refusal: switched ? 'faction_switch_used' : null,
+          lockDays: 7,
+        },
       });
+      let switched = false;
       await page.route('**/api/season/factions', (route) =>
         route.fulfill({ contentType: 'application/json', body: JSON.stringify(board()) }),
       );
+      await page.route('**/api/season/faction/switch', (route) => {
+        mine = route.request().postDataJSON().slug;
+        switched = true;
+        return route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({ mine, previous: 'sega' }),
+        });
+      });
       await page.route('**/api/season/faction', (route) => {
         mine = route.request().postDataJSON().slug;
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ mine }) });
@@ -214,6 +228,15 @@ for (const vp of VIEWPORTS) {
       await expect(panel.getByRole('radiogroup')).toHaveCount(0);
       await panel.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `captures/season-factions-${vp.name}.png` });
+      // Changement de camp (retours C1) : confirmation, une seule fois.
+      const sw = page.getByTestId('faction-switch');
+      await sw.getByRole('button', { name: 'Passer chez Xbox' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText('une seule fois');
+      await page.screenshot({ path: `captures/season-faction-switch-${vp.name}.png` });
+      await dialog.getByRole('button', { name: 'Changer de camp' }).click();
+      await expect(panel).toContainText('Xbox · ton camp');
+      await expect(sw).toContainText('déjà changé de camp');
     } finally {
       await pool.query(`delete from users where id = $1`, [userId]);
     }

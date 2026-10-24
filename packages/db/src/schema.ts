@@ -1519,6 +1519,8 @@ export const userFactions = pgTable(
       .references(() => seasons.id, { onDelete: 'cascade' }),
     factionSlug: text('faction_slug').notNull(),
     chosenAt: timestamptz('chosen_at').notNull().defaultNow(),
+    /** Changement de camp de la saison (une fois, `factions.switch`), `null` = jamais changé. */
+    switchedAt: timestamptz('switched_at'),
   },
   (t) => [primaryKey({ columns: [t.userId, t.seasonId] })],
 );
