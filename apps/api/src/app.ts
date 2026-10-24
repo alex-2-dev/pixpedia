@@ -142,7 +142,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   await app.register(setsRoutes, { db: deps.db, settings, now: deps.now });
   await app.register(catalogueRoutes, { db: deps.db });
   await app.register(moderationRoutes, { db: deps.db });
-  await app.register(betaRoutes, { db: deps.db, cookiePath: deps.cookiePath ?? '/' });
+  await app.register(betaRoutes, {
+    db: deps.db,
+    cookiePath: deps.cookiePath ?? '/',
+    now: deps.now,
+  });
   await app.register(shopRoutes, { db: deps.db, now: deps.now, settings });
   await app.register(dropsRoutes, { db: deps.db });
   await app.register(settingsRoutes, { db: deps.db, settings });

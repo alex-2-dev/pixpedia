@@ -35,10 +35,11 @@ function newInviteCode(): string {
  * Bêta fermée (phase 7) : retours des testeurs, suppression de compte (RGPD), invitations et
  * tableau de bord d'équilibrage (taux de drop modifiables) dans le back-office.
  */
-export const betaRoutes: FastifyPluginAsync<{ db: Db; cookiePath: string }> = async (
-  app,
-  { db, cookiePath },
-) => {
+export const betaRoutes: FastifyPluginAsync<{
+  db: Db;
+  cookiePath: string;
+  now?: () => Date;
+}> = async (app, { db, cookiePath, now = () => new Date() }) => {
   /** « Donner mon avis » : bug, idée, équilibrage, avec la page en cours. */
   app.post(
     '/feedback',
@@ -144,9 +145,9 @@ export const betaRoutes: FastifyPluginAsync<{ db: Db; cookiePath: string }> = as
       await db.execute<{ total: number; active7: number; active1: number }>(sql`
         select (select count(*) from users)::int as total,
                (select count(distinct user_id) from pack_openings
-                 where opened_at > now() - interval '7 days')::int as active7,
+                 where opened_at > ${now().toISOString()}::timestamptz - interval '7 days')::int as active7,
                (select count(distinct user_id) from pack_openings
-                 where opened_at > now() - interval '1 day')::int as active1
+                 where opened_at > ${now().toISOString()}::timestamptz - interval '1 day')::int as active1
       `)
     ).rows;
     const { rows: perDay } = await db.execute<{ day: string; packs: number }>(sql`
@@ -160,7 +161,7 @@ export const betaRoutes: FastifyPluginAsync<{ db: Db; cookiePath: string }> = as
       from pack_openings o
       join pack_types p on p.id = o.pack_type_id and p.code = 'standard'
       cross join jsonb_array_elements(o.cards) c
-      where o.opened_at > now() - interval '30 days'
+      where o.opened_at > ${now().toISOString()}::timestamptz - interval '30 days'
       group by 1
     `);
     const [standard] = await db
@@ -173,16 +174,16 @@ export const betaRoutes: FastifyPluginAsync<{ db: Db; cookiePath: string }> = as
       await db.execute<{ shards: number; bound: number; recycled30: number; spent30: number }>(sql`
         select coalesce(sum(shards), 0)::int as shards, coalesce(sum(bound_shards), 0)::int as bound,
                (select coalesce(sum(delta), 0) from currency_ledger
-                 where reason = 'recycle' and created_at > now() - interval '30 days')::int as recycled30,
+                 where reason = 'recycle' and created_at > ${now().toISOString()}::timestamptz - interval '30 days')::int as recycled30,
                (select coalesce(-sum(delta), 0) from currency_ledger
-                 where delta < 0 and created_at > now() - interval '30 days')::int as spent30
+                 where delta < 0 and created_at > ${now().toISOString()}::timestamptz - interval '30 days')::int as spent30
         from users
       `)
     ).rows;
     const { rows: topShop } = await db.execute<{ name: string; n: number }>(sql`
       select p.name, count(*)::int as n
       from pack_openings o join pack_types p on p.id = o.pack_type_id
-      where p.filter ? 'set' and o.opened_at > now() - interval '30 days'
+      where p.filter ? 'set' and o.opened_at > ${now().toISOString()}::timestamptz - interval '30 days'
       group by p.name order by n desc limit 10
     `);
     // Soldes conservés au passage au nouveau barème (§26.6) : au-dessus de 6 000 éclats, un
