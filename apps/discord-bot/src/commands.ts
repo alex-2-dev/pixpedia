@@ -202,11 +202,15 @@ export const handlers: Record<string, (ctx: Ctx, input: CommandInput) => Promise
     // Soi : le compte actif du bot ; un autre joueur : son compte principal.
     const userId = self ? a.activeUserId : a.primaryUserId;
     if (!userId) return { content: 'Aucun compte utilisable.', ephemeral: true };
-    const p = await ctx.api.profile(userId);
+    const p = await ctx.api.profile(userId, input.discordId);
     if (!self && !p.public)
       return { content: `Le profil de ${p.username} est privé.`, ephemeral: true };
     const reply: BotReply = {
-      embed: { title: p.username, color: 0x4fe3d1, image: 'attachment://profil.png' },
+      embed: {
+        title: p.level ? `${p.username} · niveau ${p.level}` : p.username,
+        color: 0x4fe3d1,
+        image: 'attachment://profil.png',
+      },
       buttons: [
         { label: 'Voir dans le jeu', url: url(ctx, `/joueur/${encodeURIComponent(p.username)}`) },
       ],

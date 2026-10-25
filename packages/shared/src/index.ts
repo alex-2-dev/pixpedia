@@ -44,3 +44,4 @@ export * from './faction-switch';
 export * from './feedback';
 export * from './preregistration';
 export * from './achievement-catalog';
+export * from './quests';

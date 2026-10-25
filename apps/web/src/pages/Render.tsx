@@ -68,6 +68,7 @@ export function RenderCardPage() {
 
 interface RenderProfileData {
   username: string;
+  level?: number;
   public: boolean;
   profile: {
     avatar: string;
@@ -110,6 +111,7 @@ export function RenderProfilePage() {
             <div>
               <h1>{data.username}</h1>
               {p && <p className="px-label">{p.title}</p>}
+              {data.level ? <p className="px-label">Niveau {data.level}</p> : null}
               {p?.clan && (
                 <p className="muted">
                   [{p.clan.tag}] {p.clan.name}

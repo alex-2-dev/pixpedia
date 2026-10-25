@@ -44,6 +44,7 @@ import {
 import { linkedAccountsRoutes } from './routes/linked-accounts';
 import { referralRoutes } from './routes/referral';
 import { achievementRoutes } from './routes/achievements';
+import { questRoutes } from './routes/quests';
 import { dropsStreamRoutes } from './routes/drops-stream';
 import { oauthRoutes } from './routes/oauth';
 import { botControlFromEnv, type BotControlConfig } from './services/bot-control';
@@ -190,6 +191,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     now: deps.now ?? (() => new Date()),
   });
+  await app.register(questRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(adminEventRoutes, {
     db: deps.db,
     settings,

@@ -36,7 +36,11 @@ export interface GameApi {
   accounts(discordId: string): Promise<Accounts>;
   setActive(discordId: string, userId: number): Promise<Accounts>;
   setPrimary(discordId: string, userId: number): Promise<Accounts>;
-  profile(userId: number): Promise<{ username: string; public: boolean }>;
+  /** `by` : membre qui a lancé `/profil` (quête du jeu, retours D3). */
+  profile(
+    userId: number,
+    by?: string,
+  ): Promise<{ username: string; public: boolean; level?: number }>;
   cardSearch(q: string, userId: number | null): Promise<{ cards: CardHit[] }>;
   packs(userId: number): Promise<{
     username: string;
@@ -148,7 +152,8 @@ export function createGameApi(
     accounts: (id) => call('GET', `/accounts/${id}`),
     setActive: (id, userId) => call('POST', `/active/${id}`, { userId }),
     setPrimary: (id, userId) => call('POST', `/primary/${id}`, { userId }),
-    profile: (userId) => call('GET', `/profile/${userId}`),
+    profile: (userId, by) =>
+      call('GET', `/profile/${userId}${by ? `?by=${encodeURIComponent(by)}` : ''}`),
     cardSearch: (q, userId) =>
       call('GET', `/card/search?q=${encodeURIComponent(q)}${userId ? `&userId=${userId}` : ''}`),
     packs: (userId) => call('GET', `/packs/${userId}`),

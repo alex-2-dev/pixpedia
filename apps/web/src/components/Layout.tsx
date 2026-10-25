@@ -40,6 +40,7 @@ const SETTINGS_LINK: (typeof LINKS)[number] = {
   label: 'Paramètres',
   icon: 'gear',
 };
+const QUESTS_LINK: (typeof LINKS)[number] = { to: '/quetes', label: 'Quêtes', icon: 'trophy' };
 const FRIENDS_LINK: (typeof LINKS)[number] = {
   to: '/communaute',
   label: 'Communauté',
@@ -191,6 +192,7 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
     ...(seasons ? [SEASON_LINK] : []),
     ...(duel ? [COMBAT_LINK] : []),
     ...LINKS.slice(1, -1),
+    ...(me ? [QUESTS_LINK] : []),
     ...(eventsOn && me ? [EVENTS_LINK] : []),
     ...(market && me ? [MARKET_LINK] : []),
     ...(community && me ? [FRIENDS_LINK] : []),

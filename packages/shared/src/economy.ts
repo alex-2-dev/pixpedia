@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { RARITY_KEYS, type Rarity } from './constants';
 import { DEFAULT_MISSION_POOL, MISSIONS_BY_CODE } from './missions';
 import { SPECIAL_ACHIEVEMENTS } from './achievement-catalog';
+import { ACCOUNT_QUESTS, PRESS_START_QUESTS, seasonQuestsSchema } from './quests';
 import { DUEL_COST_MAX, DUEL_RULES_DEFAULTS } from './duel/engine';
 
 /**
@@ -196,6 +197,21 @@ export const ECONOMY_SCHEMAS = {
     .strict(),
   /** Éclats des succès du catalogue (retours D2), par code ; absent = pas d'éclats. */
   'achievements.specialShards': z.record(z.string().max(40), count),
+  /** XP de compte (retours D3) : par mission réussie, et courbe des niveaux. */
+  'account.xp': z
+    .object({
+      dailyMission: count,
+      weeklyMission: count,
+      discoveryMission: count,
+      levelBase: z.number().int().min(1),
+      levelStep: count,
+      maxLevel: z.number().int().min(1).max(1000),
+    })
+    .strict(),
+  /** XP de compte des quêtes de compte (retours D3), par code ; absent = valeur du catalogue. */
+  'quests.accountXp': z.record(z.string().max(40), count),
+  /** Quêtes de saison (retours D4) : chaîne par semaine, XP de passe et jetons. */
+  'quests.season': seasonQuestsSchema,
   /** Changement de camp (retours C1) : combien par saison, et bloqué les N derniers jours. */
   'factions.switch': z.object({ perSeason: count, lockDays: count }).strict(),
   /**
@@ -654,6 +670,16 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
       a.reward.kind === 'shards' ? [[a.code, a.reward.amount]] : [],
     ),
   ),
+  'account.xp': {
+    dailyMission: 10,
+    weeklyMission: 40,
+    discoveryMission: 15,
+    levelBase: 100,
+    levelStep: 50,
+    maxLevel: 100,
+  },
+  'quests.accountXp': Object.fromEntries(ACCOUNT_QUESTS.map((q) => [q.code, q.xp])),
+  'quests.season': PRESS_START_QUESTS,
   preregistration: {
     openedAt: null,
     reserveDays: 7,

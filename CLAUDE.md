@@ -175,6 +175,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   (shared `admin-permissions.ts`, refus par défaut : toute nouvelle route `/admin/*` doit avoir sa permission),
   ré-authentification pour les actions sensibles, chaque requête qui modifie notée dans `moderation_log`. La session
   joueur ne donne plus accès à `/admin/*`. Rôle : fiche joueur dans le dashboard, ou `pnpm worker:admin <pseudo>`.
+- **Quêtes et XP de compte** (retours D3, D4) : règles pures shared `quests.ts` (niveau `accountLevel`, `ACCOUNT_QUESTS`,
+  quêtes de saison `quests.season` validées par `seasonQuestsSchema`), service `services/quests.ts` (progression
+  calculée en SQL, jamais stockée ; `user_quests` = récompense réclamée une fois ; `addAccountXp` dans la transaction).
+  Quêtes Discord : compte principal seulement, `/profil` noté par l'API interne. Page `/quetes`, onglet Quêtes du
+  planificateur de saisons. Jamais d'XP pour des messages Discord. Événements prêts à importer : `events/*.json`
+  (un thématique peut avoir une jauge commune `config.goal`).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

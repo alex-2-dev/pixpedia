@@ -133,7 +133,8 @@ export function Privacy() {
           principal, l’option de rappel en message privé et les dates de liaison et de déliaison
           (gardées 30 jours après une déliaison, pour appliquer le délai avant de relier ailleurs).
           Elles servent aux règles entre comptes liés (échanges, classement, sanctions). Notre bot
-          Discord ne lit que ce qu’il affiche, et ses appels sont journalisés.
+          Discord ne lit que ce qu’il affiche, et ses appels sont journalisés. Pour les quêtes, on
+          note aussi la date de ta première commande /profil (jamais tes messages).
         </li>
         <li>
           Tes connexions des 30 derniers jours : date, moyen (mot de passe, Discord, Twitch,

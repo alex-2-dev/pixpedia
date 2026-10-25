@@ -435,6 +435,13 @@
       "when": 1792888286479,
       "tag": "0061_preregistrations",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1792928344468,
+      "tag": "0062_account_quests",
+      "breakpoints": true
     }
   ]
 }

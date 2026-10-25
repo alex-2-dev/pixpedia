@@ -397,7 +397,10 @@ export const feedback = pgTable(
     /** Retours D6 : bouton du jeu ou forum #bugs de Discord. */
     source: text('source').notNull().default('game'),
     title: text('title'),
-    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     discordUserId: text('discord_user_id'),
     discordUsername: text('discord_username'),
     /** Fil du forum #bugs (un retour par fil). */
@@ -732,6 +735,8 @@ export const users = pgTable(
     favoriteFranchiseId: integer('favorite_franchise_id'),
     /** Premier Hall of Fame vu : le saut de son animation est bloqué 1,5 s la première fois. */
     firstHofSeenAt: timestamptz('first_hof_seen_at'),
+    /** XP de compte (retours D3) : missions et quêtes ; le niveau se calcule (`accountLevel`). */
+    accountXp: integer('account_xp').notNull().default(0),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -1219,6 +1224,27 @@ export const userMissions = pgTable(
     uniqueIndex('user_missions_slot_idx').on(t.userId, t.period, t.periodKey, t.slot),
     check('user_missions_period_check', sql`${t.period} in ('day', 'week', 'discovery')`),
   ],
+);
+
+/**
+ * Quêtes réclamées (retours D3, D4) : quêtes de compte (`season_id` 0) et de saison. La
+ * progression se calcule depuis les données du jeu ; cette ligne garantit une seule récompense.
+ */
+export const userQuests = pgTable(
+  'user_quests',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 0 : quête de compte ; sinon l'id de la saison (sans clé étrangère, 0 n'existe pas). */
+    seasonId: integer('season_id').notNull().default(0),
+    code: text('code').notNull(),
+    accountXp: integer('account_xp').notNull().default(0),
+    passXp: integer('pass_xp').notNull().default(0),
+    tokens: integer('tokens').notNull().default(0),
+    claimedAt: timestamptz('claimed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.seasonId, t.code] })],
 );
 
 /**
@@ -2037,6 +2063,8 @@ export const discordLinks = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     linkedAt: timestamptz('linked_at').notNull().defaultNow(),
     isPrimary: boolean('is_primary').notNull().default(false),
+    /** Quête « utiliser /profil » (retours D3) : posé par l'API interne quand le bot le sert. */
+    profileUsedAt: timestamptz('profile_used_at'),
   },
   (t) => [
     primaryKey({ columns: [t.userId] }),
@@ -2180,7 +2208,6 @@ export const preregistrations = pgTable(
     index('preregistrations_discord_idx').on(t.discordId),
   ],
 );
-
 
 /**
  * Images de profil importées (lot 5) : ré-encodées par le serveur (WebP 256 px, sans
@@ -2662,7 +2689,11 @@ export const adminJobRequests = pgTable(
     status: text('status').notNull().default('pending'),
     output: text('output'),
   },
-  (t) => [index('admin_job_requests_pending_idx').on(t.requestedAt).where(sql`${t.status} = 'pending'`)],
+  (t) => [
+    index('admin_job_requests_pending_idx')
+      .on(t.requestedAt)
+      .where(sql`${t.status} = 'pending'`),
+  ],
 );
 
 /** Historique des réglages d'économie : valeur avant et après, auteur, raison. */

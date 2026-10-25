@@ -8,6 +8,7 @@ import {
   parisDayKey,
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
+import { accountLevelOf } from './quests';
 import { ApiError } from '../errors';
 import { nameMatches } from '../games';
 import { publicProfile } from './community';
@@ -90,6 +91,7 @@ export async function botProfile(db: Db, settings: Settings, userId: number, now
     username,
     public: profile !== null && profile.visibility === 'full',
     profile,
+    level: (await accountLevelOf(db, settings, userId)).level,
     season: await botSeason(db, settings, userId, now),
   };
 }

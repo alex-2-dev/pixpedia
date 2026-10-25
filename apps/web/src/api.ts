@@ -76,6 +76,12 @@ const MESSAGES: Record<string, string> = {
   username_reserved: 'Ce pseudo est réservé par une pré-inscription.',
   prereg_not_found: 'Ce lien n’est plus valable.',
   faction_switch_used: 'Tu as déjà changé de camp cette saison.',
+  quest_not_done: 'Cette quête n’est pas encore finie.',
+  quest_claimed: 'Récompense déjà reçue.',
+  quest_locked: 'Cette quête se débloque plus tard dans la saison.',
+  quest_not_found: 'Quête introuvable.',
+  quest_primary_only: 'Les quêtes Discord se font sur ton compte principal.',
+  season_not_playing: 'La saison n’est pas en cours.',
   faction_switch_closed: 'Plus de changement de camp pendant les derniers jours de la saison.',
   faction_not_chosen: 'Choisis d’abord un camp.',
   faction_same: 'Tu es déjà dans ce camp.',
@@ -596,6 +602,8 @@ export interface ProfileStats {
 }
 export interface PublicProfile {
   username: string;
+  /** Niveau de compte (retours D3). */
+  level?: number;
   avatar: string;
   avatarColor: string;
   avatarImage?: string | null;
@@ -977,4 +985,41 @@ export interface EventPageView {
     complete: boolean;
     cards: { id: number; name: string; artworkRef: string | null; owned: number }[];
   }[];
+}
+
+/** Quêtes et niveau de compte (retours D3, D4), `GET /quests`. */
+export interface QuestsView {
+  level: { level: number; into: number; need: number | null; xp: number };
+  account: {
+    code: string;
+    category: 'game' | 'discord';
+    categoryLabel: string;
+    label: string;
+    to: string | null;
+    target: number;
+    progress: number;
+    xp: number;
+    done: boolean;
+    claimedAt: string | null;
+    secondary: boolean;
+  }[];
+  season: {
+    code: string;
+    name: string;
+    week: number;
+    playing: boolean;
+    totalWeeks: number;
+    quests: {
+      code: string;
+      week: number;
+      label: string;
+      unlocked: boolean;
+      target: number;
+      progress: number;
+      passXp: number;
+      tokens: number;
+      done: boolean;
+      claimedAt: string | null;
+    }[];
+  } | null;
 }

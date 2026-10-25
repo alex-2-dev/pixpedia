@@ -15,6 +15,7 @@ import {
 import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
 import { addSeasonXp } from './season';
+import { addAccountXp } from './quests';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -148,6 +149,8 @@ export async function trackMissions(
   const completed: string[] = [];
   let gained = 0;
   let xp = 0;
+  let accountXp = 0;
+  const accountRules = rules.config['account.xp'];
   for (const m of open) {
     const def = MISSIONS_BY_CODE.get(m.code);
     if (!def) continue;
@@ -162,6 +165,13 @@ export async function trackMissions(
     if (done) {
       completed.push(m.code);
       gained += m.rewardShards;
+      // XP de compte (retours D3).
+      accountXp +=
+        m.period === 'week'
+          ? accountRules.weeklyMission
+          : m.period === 'day'
+            ? accountRules.dailyMission
+            : accountRules.discoveryMission;
       // XP du passe (§26.8) : 10 par mission du jour, 40 par mission de la semaine.
       if (rules.season) {
         const passXp = rules.season.eco['pass.xp'];
@@ -183,6 +193,7 @@ export async function trackMissions(
       .set({ shards: sql`${users.shards} + ${gained}` })
       .where(eq(users.id, userId));
   }
+  await addAccountXp(tx, userId, accountXp);
   await addSeasonXp(tx, userId, rules.season, xp, now);
   return completed;
 }

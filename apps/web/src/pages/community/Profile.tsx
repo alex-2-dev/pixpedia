@@ -74,7 +74,15 @@ export function Profile() {
         />
         <div className="profile-id">
           <h1>{profile.username}</h1>
-          <p className="px-label profile-title">{profile.title}</p>
+          <p className="px-label profile-title">
+            {profile.title}
+            {profile.level ? (
+              <span className="profile-level" data-testid="profile-level">
+                {' '}
+                · Niv. {profile.level}
+              </span>
+            ) : null}
+          </p>
           {profile.clan && (
             <Link
               to={`/clans/${profile.clan.tag}`}
@@ -160,6 +168,9 @@ export function Profile() {
                 Parrainage
               </Link>
             )}
+            <Link to="/quetes" className="btn btn-ghost btn-small" data-testid="profile-quests">
+              Quêtes
+            </Link>
             {trades && (
               <Link
                 to="/succes"

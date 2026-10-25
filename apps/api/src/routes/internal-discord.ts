@@ -20,6 +20,7 @@ import {
 } from '../services/bot-api';
 import { recordDiscordFeedback } from '../services/feedback-discord';
 import { setPrimary } from '../services/linked-accounts';
+import { markProfileUsed } from '../services/quests';
 import { renderPng, type RenderConfig } from '../services/render';
 
 export interface InternalConfig {
@@ -214,7 +215,20 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
     limit,
     wrap(async (req, reply) => {
       const p = parse(userParams, req.params, reply);
-      return p && botProfile(db, settings, p.userId, now());
+      const q = parse(
+        z.object({
+          by: z
+            .string()
+            .regex(/^\d{1,20}$/)
+            .optional(),
+        }),
+        req.query,
+        reply,
+      );
+      if (!p || !q) return reply;
+      // Quête « utiliser /profil » (retours D3) : le membre qui a lancé la commande.
+      if (q.by) await markProfileUsed(db, q.by, now());
+      return botProfile(db, settings, p.userId, now());
     }),
   );
 

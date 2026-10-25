@@ -1,4 +1,5 @@
 import { and, eq, or, sql } from 'drizzle-orm';
+import { accountLevelOf } from './quests';
 import {
   avatarUploads,
   friendships,
@@ -272,6 +273,8 @@ export async function publicProfile(
         : p.avatarImage,
     avatarPending: relation === 'self' ? await pendingUpload(db, owner.id) : undefined,
     title,
+    /** Niveau de compte (retours D3). */
+    level: (await accountLevelOf(db, settings, owner.id)).level,
     relation,
     visibility,
     privacy: relation === 'self' ? p.privacy : undefined,

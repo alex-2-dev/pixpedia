@@ -5535,3 +5535,44 @@ button.duel-tile:disabled {
     animation: none;
   }
 }
+
+/* Quêtes (retours D3, D4) : niveau de compte, liste à réclamer, chaîne de saison par semaine. */
+.quests-level {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.quests-level__n {
+  font-family: 'Silkscreen', monospace;
+  color: var(--rune);
+}
+.quest-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.quest {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.quest__text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.quest.is-done {
+  border-color: var(--rune);
+}
+.quest.is-claimed {
+  opacity: 0.7;
+}
+.quest-week.is-locked .quest {
+  opacity: 0.55;
+}
+.profile-level {
+  color: var(--rune);
+}

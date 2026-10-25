@@ -8,7 +8,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
  * pour que tout le monde parte du même point. En une transaction, tables verrouillées.
  *
  * Remis à zéro : collection (toutes éditions), éclats, jetons, Pixels, packs en stock,
- * garanties et compteurs, passe, missions, succès, forge, liste de souhaits, Elo et decks,
+ * garanties et compteurs, passe, missions, quêtes et XP de compte, succès, forge, liste de souhaits, Elo et decks,
  * pronostics et participations aux événements, factions, codex, points et coffres des clans.
  * Gardé : le compte, les liaisons Discord et Twitch, les préférences, amis et blocages, les clans
  * et leurs membres, les sanctions, les parrainages ; et, si `keepS0Cosmetics`, la carte de
@@ -57,6 +57,7 @@ export const BETA_RESET_TABLES = [
   'pixel_weekly',
   'user_seasons',
   'user_missions',
+  'user_quests',
   'user_achievements',
   'user_rewards',
   'duel_challenges',
@@ -220,7 +221,8 @@ export async function betaReset(
         shards = 0, bound_shards = 0, coins = 0,
         packs_available = ${o.startPacks ?? 10}, packs_updated_at = ${o.now}, pity_counter = 0,
         combat_packs = 0, clan_packs = 0, referral_packs = 0, welcome_packs = 0,
-        first_hof_seen_at = null, tutorial_duel_done_at = null, tutorial_duel_step = 0
+        first_hof_seen_at = null, tutorial_duel_done_at = null, tutorial_duel_step = 0,
+        account_xp = 0
     `);
       await tx.execute(sql`update seasons set beta_reset_at = ${o.now} where id = ${again.id}`);
       const totals = totalsOf(list);
