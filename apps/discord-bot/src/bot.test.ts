@@ -494,4 +494,11 @@ describe('annonces du dashboard (25/10)', () => {
       expect.objectContaining({ test: true, channel: 'staff-annonces-test' }),
     );
   });
+  it('@everyone : simulé dans le test, vrai ping seulement à la publication', () => {
+    const test = announcementMessage({ ...a, everyone: true, test: true }, 'https://jeu.test/');
+    const real = announcementMessage({ ...a, everyone: true }, 'https://jeu.test/');
+    expect(test.content).toBe('**🧪 TEST — non publié** · @everyone @Annonces (mention simulée)');
+    expect(test.pingEveryone).toBe(false);
+    expect(real.pingEveryone).toBe(true);
+  });
 });

@@ -164,7 +164,7 @@ describe.skipIf(!url)('Dashboard admin : Discord (intégration)', () => {
     ] as const) {
       await db.execute(sql`
         insert into announcement_tests (hash, tested_by)
-        values (${announcementHash({ title, body, imageUrl: null, button: null, mention: false })}, 'Admin')
+        values (${announcementHash({ title, body, imageUrl: null, button: null, mention: false, everyone: false })}, 'Admin')
       `);
     }
     await app.inject({

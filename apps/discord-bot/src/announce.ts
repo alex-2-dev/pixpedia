@@ -9,6 +9,7 @@ export interface AnnouncePayload {
   imageUrl?: string | null;
   button?: { label: string; url: string } | null;
   mention?: boolean;
+  everyone?: boolean;
   test?: boolean;
 }
 
@@ -27,6 +28,8 @@ export interface AnnounceMessage {
   button: { label: string; url: string } | null;
   /** Mention réelle du rôle des annonces (jamais pour un test). */
   pingRole: boolean;
+  /** Mention réelle de @everyone (jamais pour un test). */
+  pingEveryone: boolean;
 }
 
 /**
@@ -42,7 +45,10 @@ export function announcementMessage(
   const base = publicUrl.replace(/\/$/, '');
   const url = (u: string) =>
     /^https?:\/\//.test(u) ? u : `${base}${u.startsWith('/') ? '' : '/'}${u}`;
-  const mention = a.mention ? (a.test ? `@${roleName} (mention simulée)` : null) : null;
+  const simulated = [a.everyone ? '@everyone' : null, a.mention ? `@${roleName}` : null].filter(
+    Boolean,
+  );
+  const mention = a.test && simulated.length ? `${simulated.join(' ')} (mention simulée)` : null;
   return {
     channel: a.test ? 'staff-annonces-test' : a.channel,
     content: a.test
@@ -58,5 +64,6 @@ export function announcementMessage(
     },
     button: a.button ? { label: a.button.label, url: url(a.button.url) } : null,
     pingRole: !!a.mention && !a.test,
+    pingEveryone: !!a.everyone && !a.test,
   };
 }

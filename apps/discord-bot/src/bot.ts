@@ -426,7 +426,10 @@ export class PixpediaBot {
       .setFooter({ text: m.embed.footer });
     if (m.embed.image) embed.setImage(m.embed.image);
     const msg = await ch.send({
-      content: [m.content, role ? `<@&${role.id}>` : null].filter(Boolean).join('\n') || undefined,
+      content:
+        [m.content, m.pingEveryone ? '@everyone' : null, role ? `<@&${role.id}>` : null]
+          .filter(Boolean)
+          .join('\n') || undefined,
       embeds: [embed],
       components: m.button
         ? [
@@ -438,7 +441,10 @@ export class PixpediaBot {
             ),
           ]
         : [],
-      allowedMentions: { roles: role ? [role.id] : [] },
+      allowedMentions: {
+        roles: role ? [role.id] : [],
+        parse: m.pingEveryone ? ['everyone'] : [],
+      },
     });
     if (!a.test && (ch.type as ChannelType) === ChannelType.GuildAnnouncement)
       await msg.crosspost().catch(() => undefined);

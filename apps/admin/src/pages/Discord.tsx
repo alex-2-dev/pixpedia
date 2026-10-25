@@ -201,6 +201,7 @@ function Announcements() {
   const [buttonLabel, setButtonLabel] = useState('');
   const [buttonUrl, setButtonUrl] = useState('/moi/comptes-lies');
   const [mention, setMention] = useState(false);
+  const [everyone, setEveryone] = useState(false);
   const [at, setAt] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -222,6 +223,7 @@ function Announcements() {
     imageUrl: imageUrl.trim() || null,
     button: buttonLabel.trim() ? { label: buttonLabel.trim(), url: buttonUrl.trim() } : null,
     mention,
+    everyone,
   };
   const isTested = tested.has(announcementHash(draft));
   const sendTest = async () => {
@@ -314,6 +316,14 @@ function Announcements() {
                 onChange={(e) => setMention(e.target.checked)}
               />
               Mentionner le rôle des annonces (simulée dans le test)
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={everyone}
+                onChange={(e) => setEveryone(e.target.checked)}
+              />
+              Mentionner @everyone (simulée dans le test)
             </label>
             <label className="field">
               Programmer (vide = tout de suite)

@@ -19,20 +19,18 @@ export const announcementSchema = z
       .default(null),
     /** Mentionner le rôle des annonces (simulée dans un test, jamais de ping). */
     mention: z.boolean().default(false),
+    /** Mentionner @everyone (simulée dans un test, jamais de ping). */
+    everyone: z.boolean().default(false),
   })
   .strict();
 export type Announcement = z.infer<typeof announcementSchema>;
 
 /** Empreinte stable d'une version d'annonce (FNV-1a sur le JSON trié). */
 export function announcementHash(a: Announcement): string {
-  const text = JSON.stringify([
-    a.title,
-    a.body,
-    a.imageUrl,
-    a.button?.label,
-    a.button?.url,
-    a.mention,
-  ]);
+  const parts: unknown[] = [a.title, a.body, a.imageUrl, a.button?.label, a.button?.url, a.mention];
+  // Champ ajouté ensuite : absent de l'empreinte quand il est faux (versions déjà testées gardées).
+  if (a.everyone) parts.push('everyone');
+  const text = JSON.stringify(parts);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

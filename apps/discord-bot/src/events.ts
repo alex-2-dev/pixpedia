@@ -218,6 +218,7 @@ export async function handleEvent(
               ? (d.button as { label: string; url: string })
               : null,
           mention: d.mention === true,
+          everyone: d.everyone === true,
           test: d.test === true,
         });
         return d.test ? 'test annoncé' : 'annoncé';
