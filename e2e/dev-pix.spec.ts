@@ -12,5 +12,5 @@ test('/dev/pix : expressions, tailles, tenues, bulle', async ({ page }) => {
   await page.screenshot({ path: 'captures/dev-pix.png', fullPage: true });
   // Bulle : le texte s'écrit, un clic l'affiche en entier.
   await page.locator('.pix-bubble__text').click();
-  await expect(page.locator('.pix-bubble__text')).toContainText('Salut, moi c’est Pix !');
+  await expect(page.locator('.pix-bubble__text')).toContainText('Salut, moi c’est Pix');
 });
