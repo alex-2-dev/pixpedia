@@ -35,6 +35,7 @@ import { Gallery } from './pages/Gallery';
 import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
 import { DevCards } from './pages/DevCards';
+import { DevPix } from './pages/DevPix';
 import { Season } from './pages/Season';
 import { Album, Albums } from './pages/Albums';
 import { Combat } from './pages/combat/Combat';
@@ -49,6 +50,7 @@ import { PackClockProvider } from './packClock';
 import { SessionProvider, useSession } from './session';
 import './styles.css';
 import './themes/press-start.css';
+import './pix/pix.css';
 
 /** Routes réservées aux joueurs connectés. */
 /**
@@ -345,6 +347,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
                 {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}
                 {import.meta.env.DEV && <Route path="dev/cards" element={<DevCards />} />}
+                {import.meta.env.DEV && <Route path="dev/pix" element={<DevPix />} />}
                 <Route path="admin/*" element={<AdminRedirect />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
