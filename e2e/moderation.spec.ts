@@ -97,10 +97,12 @@ test('back-office : réservé aux admins, décision sur un signalement', async (
     await route.fulfill(json({ status: 'quarantine', coverHidden: true }));
   });
 
-  // Le jeu n'a plus de lien vers le dashboard, même pour un admin.
-  role = 'admin';
+  // Lien vers le dashboard dans le jeu : pour l'équipe seulement (commit 1aa8082).
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0);
+  role = 'admin';
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(1);
   // Dashboard sans session : écran de connexion.
   await page.goto(`${ADMIN_URL}moderation`);
   await expect(page.getByTestId('admin-login')).toBeVisible();

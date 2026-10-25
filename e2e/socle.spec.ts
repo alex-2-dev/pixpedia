@@ -175,11 +175,21 @@ for (const vp of VIEWPORTS) {
       ),
     );
 
+    // Bloc « maintenance et version » de la page Configuration (partie B).
+    await page.route('**/api/admin/config/site', (route) =>
+      route.fulfill(
+        json({
+          maintenance: { enabled: false, message: '' },
+          version: { app: 'e2e', node: 'v22', startedAt: '2026-10-25T08:00:00Z' },
+        }),
+      ),
+    );
     page.on('dialog', (d) => void d.accept());
     await mockStaff(page);
     await page.goto(`${ADMIN_URL}configuration`);
     const seasons = page.getByTestId('flag-FEATURE_SEASONS');
-    await expect(page.getByText('recycle.weeklyCap')).toBeVisible();
+    // Lots et tâches planifiées (les réglages d'économie ont leur page Économie).
+    await expect(seasons).toBeVisible();
     // Le tableau des réglages défile dans son cadre, jamais la page.
     expect(
       await page.evaluate(

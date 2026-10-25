@@ -86,7 +86,8 @@ test('back-office : invitations et équilibrage (compte admin de dev)', async ({
   await page.goto(`${ADMIN_URL}beta?onglet=invitations`);
   await page.getByLabel('Pour qui').fill('Testeur e2e');
   await page.getByRole('button', { name: 'Créer un code' }).click();
-  await expect(page.locator('[data-testid^="invite-PIX-"]').first()).toContainText('Testeur e2e');
+  // Codes en tableau (dashboard, partie B) : la ligne du nouveau code.
+  await expect(page.getByRole('row', { name: /Testeur e2e/ }).first()).toBeVisible();
   await page.goto(`${ADMIN_URL}economie?onglet=equilibrage`);
   await expect(
     page.getByRole('heading', { name: 'Taux de drop par emplacement (%)' }),
