@@ -1,3 +1,4 @@
+import { PixDay } from '../pix/PixDirector';
 import { PixLoading } from '../pix/PixMoments';
 import { EventBanner } from '../components/EventBanner';
 import { EmailVerificationBanner } from '../components/EmailVerification';
@@ -177,6 +178,7 @@ function PackHome() {
     <section className="pack-home">
       <HomeQuickBar economy={economy} />
       <EmailVerificationBanner />
+      <PixDay />
       {economy && <DailyReward amount={me.dailyReward ?? null} />}
       {economy && <FirstWeek />}
       <PendingOpenings />

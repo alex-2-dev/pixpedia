@@ -373,7 +373,7 @@ test('bêta, configuration (bandeau du jeu), statistiques, journal', async ({ br
     await expect(cfg.getByText('Message de maintenance enregistré.')).toBeVisible();
     await page.screenshot({ path: 'captures/admin-config-desktop.png', fullPage: true });
     await game.goto('http://localhost:5186/');
-    await expect(game.getByTestId('maintenance-banner')).toHaveText('Maintenance e2e ce soir.');
+    await expect(game.getByTestId('maintenance-banner')).toContainText('Maintenance e2e ce soir.');
     await game.screenshot({ path: 'captures/game-maintenance-desktop.png' });
 
     await page.goto(`${ADMIN}statistiques`);

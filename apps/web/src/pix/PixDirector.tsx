@@ -74,6 +74,12 @@ function Intro({ guest, onDone }: { guest: boolean; onDone: (signup: boolean) =>
   );
 }
 
+/** La cible est dans la moitié basse de l'écran : la bulle se pose en haut pour ne pas la cacher. */
+function targetLow(name: string) {
+  const r = findTarget(name)?.getBoundingClientRect();
+  return !!r && r.top + r.height / 2 > window.innerHeight / 2;
+}
+
 const GUIDE_TEXT: Record<(typeof PIX_GUIDE_STEPS)[number], PixKey> = {
   pack: 'pix.guide.pack',
   codex: 'pix.guide.codex',
@@ -97,7 +103,6 @@ export function PixDirector() {
   const { prefs, update } = usePixPrefs();
   const seasons = useFeature('FEATURE_SEASONS');
   const [guestDone, setGuestDone] = useState(() => introCookie.seen());
-  const [hidden, setHidden] = useState(false);
   const mine = useMyPix();
 
   const finishIntro = useCallback(
@@ -110,7 +115,7 @@ export function PixDirector() {
     [me, update, navigate],
   );
 
-  if (me === undefined || hidden || pixQuiet(pathname) || prefs.discreet) return null;
+  if (me === undefined || pixQuiet(pathname) || prefs.discreet) return null;
 
   // 1. Présentation : première visite hors connexion, ou rejouée depuis les Paramètres.
   if (!me && pathname === '/' && !guestDone) return <Intro guest onDone={finishIntro} />;
@@ -131,7 +136,10 @@ export function PixDirector() {
     return (
       <>
         <PixSpotlight target={GUIDE_TARGET[name]} onClick={() => void next()} />
-        <div className="pix-dock" data-testid={`pix-guide-${name}`}>
+        <div
+          className={`pix-dock${targetLow(GUIDE_TARGET[name]) ? ' is-top' : ''}`}
+          data-testid={`pix-guide-${name}`}
+        >
           <PixBubble
             key={name}
             text={t(GUIDE_TEXT[name])}
@@ -152,30 +160,43 @@ export function PixDirector() {
     );
   }
 
-  // 3. Les 7 premiers jours : la nouveauté du jour (mission découverte), une fois par jour.
-  if (pathname === '/' && me.createdAt) {
-    const now = new Date(me.serverTime);
-    const day = parisDaysBetween(new Date(me.createdAt), now);
-    const mission = discoveryMission(day);
-    const today = parisDayKey(now);
-    if (mission && prefs.dayShown !== today) {
-      return (
-        <div className="pix-dock" data-testid="pix-day">
-          <PixBubble
-            text={t(`pix.day.${mission.code}` as PixKey, { jour: day + 1 })}
-            mood="wink"
-            outfit={mine.outfit}
-            size={3}
-            onNext={() => void update({ dayShown: today })}
-            nextLabel="Compris !"
-            onSkip={() => {
-              setHidden(true);
-              void update({ dayShown: today });
-            }}
-          />
-        </div>
-      );
-    }
-  }
   return null;
+}
+
+/**
+ * Les 7 premiers jours (§26.10) : Pix présente la nouveauté du jour (la mission découverte),
+ * une fois par jour, **dans** la page d'accueil (jamais par-dessus ses boutons). Pas pendant la
+ * présentation ni les premiers pas, jamais en « Pix discret ».
+ */
+export function PixDay() {
+  const { me } = useSession();
+  const { prefs, update } = usePixPrefs();
+  const mine = useMyPix();
+  const [hidden, setHidden] = useState(false);
+  if (!me?.createdAt || hidden || prefs.discreet || prefs.replay || guidePending(prefs))
+    return null;
+  const now = new Date(me.serverTime);
+  const day = parisDaysBetween(new Date(me.createdAt), now);
+  const mission = discoveryMission(day);
+  const today = parisDayKey(now);
+  if (!mission || prefs.dayShown === today) return null;
+  return (
+    <div className="pix-day" data-testid="pix-day">
+      <PixBubble
+        text={t(`pix.day.${mission.code}` as PixKey, { jour: day + 1 })}
+        mood="wink"
+        outfit={mine.outfit}
+        size={3}
+        onNext={() => {
+          setHidden(true);
+          void update({ dayShown: today });
+        }}
+        nextLabel="Compris !"
+        onSkip={() => {
+          setHidden(true);
+          void update({ dayShown: today });
+        }}
+      />
+    </div>
+  );
 }

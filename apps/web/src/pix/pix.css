@@ -496,3 +496,17 @@
 .profile-pix {
   flex: none;
 }
+/* Bulle du guide en haut quand l'élément visé est en bas (jamais par-dessus). */
+.pix-dock.is-top {
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}
+/* Nouveauté du jour : dans la page d'accueil, à sa place. */
+.pix-day {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 12px;
+}
+.pix-day .pix-bubble-wrap {
+  width: min(560px, 100%);
+}
