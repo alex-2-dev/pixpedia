@@ -47,6 +47,7 @@ export const AUTOMOD_RULES = [
   'Pixpedia · mentions',
   'Pixpedia · liens',
   'Pixpedia · spam',
+  'Pixpedia · mot de passe',
 ];
 const norm = (c: string | null | undefined) => (c ?? '').toLowerCase();
 /** Permissions comparées sans tenir compte de l'ordre. */

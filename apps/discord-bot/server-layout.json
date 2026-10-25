@@ -119,6 +119,35 @@
     }
   ],
   "factionRolePrefix": "Faction · ",
+  "rules": {
+    "$comment": "Règles du serveur (source unique : le bot les publie dans #règles, le dashboard les affiche et les versionne).",
+    "fr": [
+      "Respect : pas d'insultes, de harcèlement ni de discrimination.",
+      "Pas de spam ni de pub.",
+      "Pas de triche ni d'exploit du jeu.",
+      "Pas de contenu NSFW ou illégal.",
+      "Utilise le bon salon et la bonne langue (FR ou EN).",
+      "Ne partage pas d'infos personnelles.",
+      "Bêta : le contenu non publié est confidentiel. Pas de captures ni d'infos partagées sans l'accord du staff.",
+      "Pas de demande de rôle ou d'accès bêta en MP ou dans le chat : utilise les salons de candidature.",
+      "Suis les consignes du staff (avertissement, mute, ban).",
+      "Respecte les CGU de Discord.",
+      "Pixpedia ne te demandera jamais ton mot de passe, ni par MP ni sur le site. Ne le donne à personne, même à quelqu'un qui dit être du staff."
+    ],
+    "en": [
+      "Respect: no insults, harassment or discrimination.",
+      "No spam or ads.",
+      "No cheating or game exploits.",
+      "No NSFW or illegal content.",
+      "Use the right channel and language (FR or EN).",
+      "Don't share personal info.",
+      "Beta: unreleased content is confidential. No screenshots or info shared without staff approval.",
+      "Don't ask for roles or beta access in DMs or chat: use the application channels.",
+      "Follow staff instructions (warning, mute, ban).",
+      "Follow Discord's Terms of Service.",
+      "Pixpedia will never ask for your password, neither in DMs nor on the site. Never share it, even with someone claiming to be staff."
+    ]
+  },
   "categories": [
     {
       "name": "📌 Bienvenue",
@@ -268,6 +297,10 @@
         {
           "name": "alertes",
           "readOnly": true
+        },
+        {
+          "name": "staff-annonces-test",
+          "readOnly": true
         }
       ]
     }
@@ -276,8 +309,8 @@
     {
       "channel": ["règles"],
       "key": "rules",
-      "title": "Règles du serveur",
-      "body": "1. Respect de tous : pas d'insulte, de harcèlement ni de contenu choquant.\n2. Pas de pub ni de lien hors des salons prévus.\n3. Échanges : seulement dans le jeu. Personne ne te demandera jamais ton mot de passe.\n4. Pas de vente de comptes ni de cartes contre de l'argent.\n5. Les décisions du staff s'appliquent au serveur et au jeu.\n\nRéagis avec ✅ pour accéder au reste du serveur.",
+      "title": "Règles du serveur · Server rules",
+      "body": "$rules",
       "verifyReaction": "✅"
     },
     {
@@ -294,7 +327,7 @@
       "channel": ["règles", "échanges", "aide", "lier-mon-compte"],
       "key": "password",
       "title": "Sécurité",
-      "body": "🔒 Pixpedia ne te demandera jamais ton mot de passe, ni ici ni en message privé."
+      "body": "🔒 Pixpedia ne te demandera jamais ton mot de passe, ni par MP ni sur le site. Ne le donne à personne, même à quelqu'un qui dit être du staff.\n🔒 Pixpedia will never ask for your password. Never share it, even with someone claiming to be staff."
     }
   ],
   "linkChannels": ["fan-art", "mes-tirages", "collection-et-sets", "échanges"],

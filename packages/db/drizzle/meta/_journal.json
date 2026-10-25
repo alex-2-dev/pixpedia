@@ -456,6 +456,13 @@
       "when": 1792944597695,
       "tag": "0064_pix",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1792963609077,
+      "tag": "0065_discord_rules",
+      "breakpoints": true
     }
   ]
 }

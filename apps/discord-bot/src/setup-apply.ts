@@ -17,7 +17,7 @@ import {
   type Role,
   type TextChannel,
 } from 'discord.js';
-import type { Layout, LayoutChannel } from './layout';
+import { rulesBody, rulesPasteText, type Layout, type LayoutChannel } from './layout';
 import {
   AUTOMOD_RULES,
   planSetup,
@@ -172,8 +172,18 @@ export async function applySetup(
   layout: Layout,
   botUserId: string,
   opts: { prune?: boolean; publicUrl: string },
-): Promise<{ changes: SetupChange[]; summary: string }> {
-  const plan = planSetup(layout, await readGuild(guild, layout, botUserId), opts);
+): Promise<{
+  changes: SetupChange[];
+  summary: string;
+  rules: { changed: number; messageId: string | null; pasteText: string };
+}> {
+  const snapshot = await readGuild(guild, layout, botUserId);
+  const plan = planSetup(layout, snapshot, opts);
+  const rulesResult = {
+    changed: countRuleChanges(snapshot.pinned.find((p) => p.key === 'rules')?.body ?? '', layout),
+    messageId: null as string | null,
+    pasteText: rulesPasteText(layout.rules),
+  };
   const todo = (kind: SetupChange['kind'], name: string) =>
     plan.find((c) => c.kind === kind && c.name === name && c.action !== 'keep');
 
@@ -276,6 +286,13 @@ export async function applySetup(
         .setDescription(m.body)
         .setColor(0x4fe3d1)
         .setFooter({ text: `${PIN_FOOTER}${m.key}` });
+      // Règles signées Pix, la mascotte (avatar).
+      if (m.key === 'rules') {
+        embed.setAuthor({
+          name: 'Pix',
+          iconURL: `${opts.publicUrl.replace(/\/$/, '')}/brand/pix-mascotte-avatar-512.png`,
+        });
+      }
       const components = m.button
         ? [
             new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -290,12 +307,15 @@ export async function applySetup(
       const old = pins.find(
         (x) => x.author.id === botUserId && x.embeds[0]?.footer?.text === `${PIN_FOOTER}${m.key}`,
       );
+      // Retrouvé par sa clé : modifié sur place, jamais republié en double.
       if (old) {
         await old.edit({ embeds: [embed], components });
+        if (m.key === 'rules') rulesResult.messageId = old.id;
       } else {
         const msg = await channel.send({ embeds: [embed], components });
         await msg.pin();
         if (m.verifyReaction) await msg.react(m.verifyReaction);
+        if (m.key === 'rules') rulesResult.messageId = msg.id;
       }
     }
   }
@@ -341,8 +361,26 @@ export async function applySetup(
       triggerType: AutoModerationRuleTriggerType.Spam,
       triggerMetadata: {},
     },
+    {
+      // Demande de mot de passe (lien ou MP) : alerte dans #alertes, sans blocage ni sanction.
+      name: AUTOMOD_RULES[4]!,
+      triggerType: AutoModerationRuleTriggerType.Keyword,
+      triggerMetadata: { regexPatterns: PASSWORD_PATTERNS },
+      alert: true,
+    },
   ];
-  for (const r of rules) {
+  const alertsChannel = guild.channels.cache.find((c) => c.name === 'alertes')?.id;
+  for (const { alert, ...r } of rules as ((typeof rules)[number] & { alert?: boolean })[]) {
+    // Règle « alerte » : message dans #alertes seulement (jamais de blocage ni de sanction).
+    if (alert && !alertsChannel) continue;
+    const actions = alert
+      ? [
+          {
+            type: AutoModerationActionType.SendAlertMessage,
+            metadata: { channel: alertsChannel! },
+          },
+        ]
+      : block;
     const cur = [...existing.values()].find((x) => x.name === r.name);
     if (cur) {
       // Règle déjà là : tout est remis comme prévu (filtre, exceptions, blocage, activée), sans la recréer.
@@ -351,7 +389,7 @@ export async function applySetup(
           triggerMetadata: r.triggerMetadata,
           exemptChannels: r.exemptChannels ?? [],
           exemptRoles: staff,
-          actions: block,
+          actions,
           enabled: true,
         })
         .catch((err: unknown) =>
@@ -363,7 +401,7 @@ export async function applySetup(
       .create({
         ...r,
         eventType: AutoModerationRuleEventType.MessageSend,
-        actions: block,
+        actions,
         enabled: true,
         exemptRoles: staff,
       })
@@ -371,7 +409,27 @@ export async function applySetup(
         console.error(`[setup] AutoMod « ${r.name} » refusée :`, (err as Error).message),
       );
   }
-  return { changes: plan, summary: summarize(plan, true) };
+  return { changes: plan, summary: summarize(plan, true), rules: rulesResult };
+}
+
+/**
+ * « mot de passe », « password » ou « mdp » avec un lien ou une demande en MP, dans les deux
+ * ordres. Expressions compatibles avec le moteur de Discord (Rust, sans `(?!…)`), 260 car. max.
+ */
+export const PASSWORD_PATTERNS = [
+  '(?i)(mot de passe|password|mdp).{0,80}(https?://|discord\\.gg|\\bmp\\b|\\bdm\\b|en priv|message priv)',
+  '(?i)(https?://|discord\\.gg|\\bmp\\b|\\bdm\\b|en priv|message priv).{0,80}(mot de passe|password|mdp)',
+];
+
+/** Nombre de règles modifiées entre le message en place et les règles voulues. */
+export function countRuleChanges(oldBody: string, layout: Layout): number {
+  if (!oldBody) return layout.rules.fr.length + layout.rules.en.length;
+  const lines = (body: string) => body.split('\n').filter((l) => /^\*\*\d+\.\*\*/.test(l));
+  const before = lines(oldBody);
+  const after = lines(rulesBody(layout.rules));
+  let n = Math.abs(before.length - after.length);
+  for (let i = 0; i < Math.min(before.length, after.length); i++) if (before[i] !== after[i]) n++;
+  return n;
 }
 
 /** Aperçu sans rien toucher. */

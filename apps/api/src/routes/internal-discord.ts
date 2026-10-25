@@ -21,6 +21,7 @@ import {
 import { recordDiscordFeedback } from '../services/feedback-discord';
 import { setPrimary } from '../services/linked-accounts';
 import { markProfileUsed } from '../services/quests';
+import { currentRules } from '../services/discord-rules';
 import { renderPng, type RenderConfig } from '../services/render';
 
 export interface InternalConfig {
@@ -280,6 +281,8 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
   );
 
   app.get('/internal/discord/reminders', limit, async () => botReminders(db, settings, now()));
+  // Règles du serveur en vigueur (dashboard, 25/10), lues par /setup-serveur.
+  app.get('/internal/discord/rules', limit, async () => currentRules(db));
 
   app.get(
     '/internal/discord/leaderboard',

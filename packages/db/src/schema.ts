@@ -2841,3 +2841,25 @@ export const userPix = pgTable('user_pix', {
   profileMood: text('profile_mood').notNull().default('neutral'),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });
+
+/**
+ * Règles du serveur Discord (25/10) : une ligne par version, éditée dans le dashboard (la
+ * première vient de `server-layout.json`). Le bot publie toujours la dernière.
+ */
+export const discordRules = pgTable('discord_rules', {
+  id: serial('id').primaryKey(),
+  fr: text('fr').array().notNull(),
+  en: text('en').array().notNull(),
+  createdBy: integer('created_by'),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+});
+
+/**
+ * Annonces Discord testées (25/10) : empreinte de la version exacte (titre, texte, image,
+ * bouton, mention) envoyée dans #staff-annonces-test. Publier ou programmer exige un test.
+ */
+export const announcementTests = pgTable('announcement_tests', {
+  hash: text('hash').primaryKey(),
+  testedBy: text('tested_by').notNull(),
+  testedAt: timestamptz('tested_at').notNull().defaultNow(),
+});

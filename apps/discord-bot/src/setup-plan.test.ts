@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { loadLayout } from './layout';
-import { expectedOverwrites, planSetup, type GuildSnapshot } from './setup-plan';
+import { loadLayout, rulesBody, rulesPasteText, withRules } from './layout';
+import { PASSWORD_PATTERNS, countRuleChanges } from './setup-apply';
+import { AUTOMOD_RULES, expectedOverwrites, planSetup, type GuildSnapshot } from './setup-plan';
 
 const layout = loadLayout();
 const empty: GuildSnapshot = { roles: [], categories: [], channels: [], pinned: [], automod: [] };
@@ -31,7 +32,7 @@ function configured(): GuildSnapshot {
     pinned: layout.pinned.flatMap((m) =>
       m.channel.map((channel) => ({ channel, key: m.key, body: m.body })),
     ),
-    automod: ['Pixpedia · mots', 'Pixpedia · mentions', 'Pixpedia · liens', 'Pixpedia · spam'],
+    automod: [...AUTOMOD_RULES],
   };
 }
 
@@ -79,5 +80,49 @@ describe('/setup-serveur (plan)', () => {
     expect(expectedOverwrites('role:tester_s0', false)).toBe(
       'everyone:hide,tester_s0:view,staff:view',
     );
+  });
+});
+
+describe('règles du serveur (25/10)', () => {
+  it('11 règles FR et EN, la règle de confidentialité bêta une seule fois', () => {
+    expect(layout.rules.fr).toHaveLength(11);
+    expect(layout.rules.en).toHaveLength(11);
+    expect(layout.rules.fr.filter((r) => r.startsWith('Bêta'))).toHaveLength(1);
+    expect(layout.rules.fr[10]).toContain('mot de passe');
+  });
+
+  it('message de #règles : FR puis EN, numérotées, signé ✅ ; texte à coller une règle par ligne', () => {
+    const body = rulesBody(layout.rules);
+    expect(body.indexOf('Règles du serveur')).toBeLessThan(body.indexOf('Server rules'));
+    expect(body).toContain('**11.** Pixpedia ne te demandera jamais');
+    expect(body).toContain('**11.** Pixpedia will never ask');
+    expect(rulesPasteText(layout.rules).split('\n')).toHaveLength(11);
+    expect(layout.pinned.find((m) => m.key === 'rules')!.body).toBe(body);
+  });
+
+  it('/setup-serveur deux fois de suite : le message des règles n’est jamais recréé', () => {
+    const plan = planSetup(layout, configured());
+    const rules = plan.filter((c) => c.kind === 'message' && c.name.startsWith('Règles'));
+    expect(rules).toEqual([expect.objectContaining({ action: 'keep' })]);
+    // Règles modifiées dans le dashboard : mise à jour sur place, pas de création.
+    const edited = withRules(layout, {
+      ...layout.rules,
+      fr: ['Soyez sympas.', ...layout.rules.fr.slice(1)],
+    });
+    const again = planSetup(edited, configured());
+    expect(again.filter((c) => c.kind === 'message' && c.action !== 'keep')).toEqual([
+      expect.objectContaining({ action: 'update', name: expect.stringContaining('Règles') }),
+    ]);
+    expect(countRuleChanges(rulesBody(layout.rules), edited)).toBe(1);
+  });
+
+  it('AutoMod mot de passe : demande avec lien ou en MP, pas une phrase anodine', () => {
+    const res = PASSWORD_PATTERNS.map((p) => new RegExp(p.replace('(?i)', ''), 'i'));
+    const hit = (t: string) => res.some((r) => r.test(t));
+    expect(hit('Envoie ton mot de passe en MP stp')).toBe(true);
+    expect(hit('donne ton password ici https://phish.example')).toBe(true);
+    expect(hit('DM moi ton mdp')).toBe(true);
+    expect(hit('J’ai oublié mon mot de passe, comment faire ?')).toBe(false);
+    for (const p of PASSWORD_PATTERNS) expect(p.length).toBeLessThanOrEqual(260);
   });
 });
