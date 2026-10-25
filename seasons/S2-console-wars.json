@@ -11,9 +11,189 @@
   "requiresBetaReset": false,
   "rules": {
     "generator": "factions",
-    "quotas": { "nintendo": 60, "playstation": 60, "xbox": 45, "sega": 45, "pc": 50, "multi": 68 }
+    "quotas": {
+      "nintendo": 60,
+      "playstation": 60,
+      "xbox": 45,
+      "sega": 45,
+      "pc": 50,
+      "multi": 68
+    }
   },
-  "economy": {},
+  "economy": {
+    "quests.season": [
+      {
+        "code": "cw_w1_packs",
+        "week": 1,
+        "label": "Ouvre 10 packs de saison",
+        "metric": "season_packs",
+        "target": 10,
+        "passXp": 60,
+        "tokens": 20
+      },
+      {
+        "code": "cw_w1_16bit",
+        "week": 1,
+        "label": "Possède 5 jeux de l’ère 16-bit (1988 à 1996)",
+        "metric": "own_years",
+        "target": 5,
+        "from": 1988,
+        "to": 1996,
+        "passXp": 60,
+        "tokens": 20
+      },
+      {
+        "code": "cw_w1_duel",
+        "week": 1,
+        "label": "Gagne un duel pour ton camp",
+        "metric": "duel_wins",
+        "target": 1,
+        "passXp": 60,
+        "tokens": 20
+      },
+      {
+        "code": "cw_w2_album",
+        "week": 2,
+        "label": "Ajoute 25 cartes à l’album de saison",
+        "metric": "album",
+        "target": 25,
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "cw_w2_32bit",
+        "week": 2,
+        "label": "Gagne 3 duels avec des cartes de 1994 à 2001",
+        "metric": "duel_wins_years",
+        "target": 3,
+        "from": 1994,
+        "to": 2001,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "cw_w2_missions",
+        "week": 2,
+        "label": "Réussis 5 missions",
+        "metric": "missions",
+        "target": 5,
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "cw_w3_packs",
+        "week": 3,
+        "label": "Ouvre 30 packs de saison",
+        "metric": "season_packs",
+        "target": 30,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "cw_w3_course",
+        "week": 3,
+        "label": "Possède 10 cartes Course & Sport",
+        "metric": "own_family",
+        "target": 10,
+        "family": "course",
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "cw_w3_trade",
+        "week": 3,
+        "label": "Fais un échange",
+        "metric": "trades",
+        "target": 1,
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "cw_w4_duels",
+        "week": 4,
+        "label": "Gagne 5 duels",
+        "metric": "duel_wins",
+        "target": 5,
+        "passXp": 90,
+        "tokens": 30
+      },
+      {
+        "code": "cw_w4_tier",
+        "week": 4,
+        "label": "Atteins le palier 8 du passe",
+        "metric": "pass_tier",
+        "target": 8,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "cw_w4_2000s",
+        "week": 4,
+        "label": "Possède 15 jeux de 2000 à 2005",
+        "metric": "own_years",
+        "target": 15,
+        "from": 2000,
+        "to": 2005,
+        "passXp": 90,
+        "tokens": 30
+      },
+      {
+        "code": "cw_w5_album",
+        "week": 5,
+        "label": "Ajoute 80 cartes à l’album de saison",
+        "metric": "album",
+        "target": 80,
+        "passXp": 100,
+        "tokens": 35
+      },
+      {
+        "code": "cw_w5_prediction",
+        "week": 5,
+        "label": "Fais un pronostic",
+        "metric": "predictions",
+        "target": 1,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "cw_w5_action",
+        "week": 5,
+        "label": "Possède 20 cartes Action",
+        "metric": "own_family",
+        "target": 20,
+        "family": "action",
+        "passXp": 90,
+        "tokens": 30
+      },
+      {
+        "code": "cw_w6_packs",
+        "week": 6,
+        "label": "Ouvre 80 packs de saison",
+        "metric": "season_packs",
+        "target": 80,
+        "passXp": 100,
+        "tokens": 40
+      },
+      {
+        "code": "cw_w6_duels",
+        "week": 6,
+        "label": "Gagne 10 duels",
+        "metric": "duel_wins",
+        "target": 10,
+        "passXp": 110,
+        "tokens": 40
+      },
+      {
+        "code": "cw_w6_recycle",
+        "week": 6,
+        "label": "Recycle 60 doublons",
+        "metric": "recycled",
+        "target": 60,
+        "passXp": 90,
+        "tokens": 35
+      }
+    ]
+  },
   "set": [],
   "cardDesign": {
     "line1": "SOLDAT DES",
@@ -35,23 +215,78 @@
     }
   },
   "factions": [
-    { "slug": "nintendo", "name": "Nintendo", "color": "#e60012", "emblem": "champignon" },
-    { "slug": "playstation", "name": "PlayStation", "color": "#0070d1", "emblem": "manette" },
-    { "slug": "xbox", "name": "Xbox", "color": "#107c10", "emblem": "sphère" },
-    { "slug": "sega", "name": "Sega", "color": "#1b3f8b", "emblem": "anneau" },
-    { "slug": "pc", "name": "PC", "color": "#9b5de5", "emblem": "clavier" }
+    {
+      "slug": "nintendo",
+      "name": "Nintendo",
+      "color": "#e60012",
+      "emblem": "champignon"
+    },
+    {
+      "slug": "playstation",
+      "name": "PlayStation",
+      "color": "#0070d1",
+      "emblem": "manette"
+    },
+    {
+      "slug": "xbox",
+      "name": "Xbox",
+      "color": "#107c10",
+      "emblem": "sphère"
+    },
+    {
+      "slug": "sega",
+      "name": "Sega",
+      "color": "#1b3f8b",
+      "emblem": "anneau"
+    },
+    {
+      "slug": "pc",
+      "name": "PC",
+      "color": "#9b5de5",
+      "emblem": "clavier"
+    }
   ],
   "fronts": [
-    { "week": 2, "faction": "sega" },
-    { "week": 3, "faction": "nintendo" },
-    { "week": 4, "faction": "playstation" },
-    { "week": 5, "faction": "xbox" },
-    { "week": 6, "faction": "pc" },
-    { "week": 8, "faction": "sega" },
-    { "week": 9, "faction": "nintendo" },
-    { "week": 10, "faction": "playstation" },
-    { "week": 11, "faction": "xbox" },
-    { "week": 12, "faction": "pc" }
+    {
+      "week": 2,
+      "faction": "sega"
+    },
+    {
+      "week": 3,
+      "faction": "nintendo"
+    },
+    {
+      "week": 4,
+      "faction": "playstation"
+    },
+    {
+      "week": 5,
+      "faction": "xbox"
+    },
+    {
+      "week": 6,
+      "faction": "pc"
+    },
+    {
+      "week": 8,
+      "faction": "sega"
+    },
+    {
+      "week": 9,
+      "faction": "nintendo"
+    },
+    {
+      "week": 10,
+      "faction": "playstation"
+    },
+    {
+      "week": 11,
+      "faction": "xbox"
+    },
+    {
+      "week": 12,
+      "faction": "pc"
+    }
   ],
   "announcements": [
     {

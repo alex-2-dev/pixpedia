@@ -14,7 +14,352 @@
     "from": "S0"
   },
   "economy": {
-    "pass.xpPerTier": 100
+    "pass.xpPerTier": 100,
+    "quests.season": [
+      {
+        "code": "ps_w1_packs",
+        "week": 1,
+        "label": "Ouvre 10 packs de saison",
+        "metric": "season_packs",
+        "target": 10,
+        "passXp": 60,
+        "tokens": 20
+      },
+      {
+        "code": "ps_w1_retro",
+        "week": 1,
+        "label": "Possède 5 jeux sortis de 1985 à 1995",
+        "metric": "own_years",
+        "target": 5,
+        "from": 1985,
+        "to": 1995,
+        "passXp": 60,
+        "tokens": 20
+      },
+      {
+        "code": "ps_w1_duel",
+        "week": 1,
+        "label": "Gagne un duel",
+        "metric": "duel_wins",
+        "target": 1,
+        "passXp": 60,
+        "tokens": 20
+      },
+      {
+        "code": "ps_w2_album",
+        "week": 2,
+        "label": "Ajoute 25 cartes à l’album de saison",
+        "metric": "album",
+        "target": 25,
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "ps_w2_retro_duels",
+        "week": 2,
+        "label": "Gagne 3 duels avec des cartes rétro (avant 1996)",
+        "metric": "duel_wins_years",
+        "target": 3,
+        "from": 1950,
+        "to": 1995,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "ps_w2_missions",
+        "week": 2,
+        "label": "Réussis 5 missions",
+        "metric": "missions",
+        "target": 5,
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "ps_w3_packs",
+        "week": 3,
+        "label": "Ouvre 30 packs de saison",
+        "metric": "season_packs",
+        "target": 30,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "ps_w3_arcade",
+        "week": 3,
+        "label": "Possède 10 cartes Action",
+        "metric": "own_family",
+        "target": 10,
+        "family": "action",
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "ps_w3_recycle",
+        "week": 3,
+        "label": "Recycle 30 doublons",
+        "metric": "recycled",
+        "target": 30,
+        "passXp": 70,
+        "tokens": 25
+      },
+      {
+        "code": "ps_w4_80s",
+        "week": 4,
+        "label": "Possède 10 jeux des années 80",
+        "metric": "own_years",
+        "target": 10,
+        "from": 1980,
+        "to": 1989,
+        "passXp": 90,
+        "tokens": 30
+      },
+      {
+        "code": "ps_w4_tier",
+        "week": 4,
+        "label": "Atteins le palier 8 du passe",
+        "metric": "pass_tier",
+        "target": 8,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "ps_w4_duels",
+        "week": 4,
+        "label": "Gagne 5 duels",
+        "metric": "duel_wins",
+        "target": 5,
+        "passXp": 90,
+        "tokens": 30
+      },
+      {
+        "code": "ps_w5_album",
+        "week": 5,
+        "label": "Ajoute 80 cartes à l’album de saison",
+        "metric": "album",
+        "target": 80,
+        "passXp": 100,
+        "tokens": 35
+      },
+      {
+        "code": "ps_w5_rpg",
+        "week": 5,
+        "label": "Possède 15 cartes RPG & Aventure",
+        "metric": "own_family",
+        "target": 15,
+        "family": "rpg",
+        "passXp": 90,
+        "tokens": 30
+      },
+      {
+        "code": "ps_w5_prediction",
+        "week": 5,
+        "label": "Fais un pronostic",
+        "metric": "predictions",
+        "target": 1,
+        "passXp": 80,
+        "tokens": 30
+      },
+      {
+        "code": "ps_w6_packs",
+        "week": 6,
+        "label": "Ouvre 80 packs de saison",
+        "metric": "season_packs",
+        "target": 80,
+        "passXp": 100,
+        "tokens": 40
+      },
+      {
+        "code": "ps_w6_90s",
+        "week": 6,
+        "label": "Possède 20 jeux des années 90",
+        "metric": "own_years",
+        "target": 20,
+        "from": 1990,
+        "to": 1999,
+        "passXp": 100,
+        "tokens": 40
+      },
+      {
+        "code": "ps_w6_trade",
+        "week": 6,
+        "label": "Fais un échange",
+        "metric": "trades",
+        "target": 1,
+        "passXp": 90,
+        "tokens": 35
+      },
+      {
+        "code": "ps_w7_retro_duels",
+        "week": 7,
+        "label": "Gagne 8 duels avec des cartes rétro (avant 1996)",
+        "metric": "duel_wins_years",
+        "target": 8,
+        "from": 1950,
+        "to": 1995,
+        "passXp": 120,
+        "tokens": 45
+      },
+      {
+        "code": "ps_w7_forge",
+        "week": 7,
+        "label": "Fabrique une carte à la forge",
+        "metric": "forged",
+        "target": 1,
+        "passXp": 100,
+        "tokens": 40
+      },
+      {
+        "code": "ps_w7_missions",
+        "week": 7,
+        "label": "Réussis 25 missions",
+        "metric": "missions",
+        "target": 25,
+        "passXp": 110,
+        "tokens": 40
+      },
+      {
+        "code": "ps_w8_album",
+        "week": 8,
+        "label": "Ajoute 150 cartes à l’album de saison",
+        "metric": "album",
+        "target": 150,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "ps_w8_tier",
+        "week": 8,
+        "label": "Atteins le palier 20 du passe",
+        "metric": "pass_tier",
+        "target": 20,
+        "passXp": 120,
+        "tokens": 45
+      },
+      {
+        "code": "ps_w8_shooter",
+        "week": 8,
+        "label": "Possède 15 cartes Tir",
+        "metric": "own_family",
+        "target": 15,
+        "family": "tir",
+        "passXp": 110,
+        "tokens": 40
+      },
+      {
+        "code": "ps_w9_packs",
+        "week": 9,
+        "label": "Ouvre 150 packs de saison",
+        "metric": "season_packs",
+        "target": 150,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "ps_w9_old",
+        "week": 9,
+        "label": "Possède 10 jeux sortis avant 1985",
+        "metric": "own_years",
+        "target": 10,
+        "from": 1950,
+        "to": 1984,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "ps_w9_duels",
+        "week": 9,
+        "label": "Gagne 15 duels",
+        "metric": "duel_wins",
+        "target": 15,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "ps_w10_album",
+        "week": 10,
+        "label": "Ajoute 220 cartes à l’album de saison",
+        "metric": "album",
+        "target": 220,
+        "passXp": 150,
+        "tokens": 60
+      },
+      {
+        "code": "ps_w10_recycle",
+        "week": 10,
+        "label": "Recycle 150 doublons",
+        "metric": "recycled",
+        "target": 150,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "ps_w10_predictions",
+        "week": 10,
+        "label": "Fais 3 pronostics",
+        "metric": "predictions",
+        "target": 3,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "ps_w11_tier",
+        "week": 11,
+        "label": "Atteins le palier 32 du passe",
+        "metric": "pass_tier",
+        "target": 32,
+        "passXp": 160,
+        "tokens": 60
+      },
+      {
+        "code": "ps_w11_retro_duels",
+        "week": 11,
+        "label": "Gagne 15 duels avec des cartes rétro (avant 1996)",
+        "metric": "duel_wins_years",
+        "target": 15,
+        "from": 1950,
+        "to": 1995,
+        "passXp": 160,
+        "tokens": 60
+      },
+      {
+        "code": "ps_w11_missions",
+        "week": 11,
+        "label": "Réussis 50 missions",
+        "metric": "missions",
+        "target": 50,
+        "passXp": 150,
+        "tokens": 60
+      },
+      {
+        "code": "ps_w12_album",
+        "week": 12,
+        "label": "Ajoute 300 cartes à l’album de saison",
+        "metric": "album",
+        "target": 300,
+        "passXp": 200,
+        "tokens": 80
+      },
+      {
+        "code": "ps_w12_packs",
+        "week": 12,
+        "label": "Ouvre 250 packs de saison",
+        "metric": "season_packs",
+        "target": 250,
+        "passXp": 180,
+        "tokens": 70
+      },
+      {
+        "code": "ps_w12_all_eras",
+        "week": 12,
+        "label": "Possède 60 jeux sortis de 1980 à 1999",
+        "metric": "own_years",
+        "target": 60,
+        "from": 1980,
+        "to": 1999,
+        "passXp": 180,
+        "tokens": 70
+      }
+    ]
   },
   "set": [],
   "cardDesign": {

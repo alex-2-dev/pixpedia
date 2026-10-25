@@ -12,6 +12,10 @@ import {
   CHECK_LABELS,
   MISSIONS,
   PIXPEDIA_TOKENS,
+  SEASON_QUEST_METRIC_LABELS,
+  seasonQuestsSchema,
+  seasonQuestsSummary,
+  type SeasonQuest,
   RARITIES,
   RARITY_KEYS,
   SEASON_STATUS_LABELS,
@@ -417,6 +421,7 @@ type EditorTab =
   | 'pass'
   | 'missions'
   | 'rewards'
+  | 'quests'
   | 'theme'
   | 'factions'
   | 'comms'
@@ -428,6 +433,7 @@ const EDITOR_TABS: [EditorTab, string][] = [
   ['pass', 'Passe'],
   ['missions', 'Missions'],
   ['rewards', 'Récompenses'],
+  ['quests', 'Quêtes'],
   ['theme', 'Thème'],
   ['factions', 'Factions'],
   ['comms', 'Annonces'],
@@ -557,6 +563,13 @@ function SeasonEditor({
           run={run}
           filter={ECONOMY_GROUPS[tab]}
           rewards={tab === 'rewards'}
+        />
+      )}
+      {tab === 'quests' && (
+        <QuestsPanel
+          key={JSON.stringify(detail.economy.find((e) => e.key === 'quests.season')?.value)}
+          detail={detail}
+          run={run}
         />
       )}
       {tab === 'theme' && <ThemeTab detail={detail} run={run} />}
@@ -1018,6 +1031,153 @@ function MissionPoolPanel({
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Quêtes de saison (retours D4) : chaîne par semaine, en tableau, éditable en JSON, export et
+ * import d'un fichier. Corrigeable même saison lancée (les quêtes réclamées restent acquises).
+ */
+function QuestsPanel({ detail, run }: { detail: Detail; run: Run }) {
+  const entry = detail.economy.find((e) => e.key === 'quests.season');
+  const initial = JSON.stringify(entry?.value ?? [], null, 2);
+  const [text, setText] = useState(initial);
+  const parsed = useMemo(() => {
+    try {
+      const r = seasonQuestsSchema.safeParse(JSON.parse(text));
+      return r.success
+        ? { ok: true as const, list: r.data }
+        : {
+            ok: false as const,
+            error: r.error.issues.map((i) => `${i.path.join('.')} : ${i.message}`).join(' ; '),
+          };
+    } catch {
+      return { ok: false as const, error: 'JSON illisible.' };
+    }
+  }, [text]);
+  const list: SeasonQuest[] = parsed.ok ? parsed.list : [];
+  const sum = seasonQuestsSummary(list);
+  const exportFile = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `quetes-${detail.season.code}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    const raw = await file.text();
+    try {
+      const data = JSON.parse(raw) as unknown;
+      // Fichier d'export de saison accepté aussi : on y prend `economy["quests.season"]`.
+      const quests =
+        data && typeof data === 'object' && !Array.isArray(data) && 'economy' in data
+          ? (data as { economy: Record<string, unknown> }).economy['quests.season']
+          : data;
+      setText(JSON.stringify(quests ?? [], null, 2));
+    } catch {
+      setText(raw);
+    }
+  };
+  return (
+    <section className="panel" data-testid="season-quests">
+      <h3>Quêtes de saison</h3>
+      <p className="muted">
+        Débloquées chaque semaine (semaine 1 = lancement), progression comptée depuis le début de la
+        saison, récompense réclamée une fois : XP de passe et jetons. {sum.count} quêtes,{' '}
+        {sum.passXp} XP et {sum.tokens} jetons en tout ;{' '}
+        {sum.weeks.map((w) => `S${w.week} : ${w.n}`).join(', ') || 'aucune semaine'}.
+        {entry && (
+          <span className={`px-label source-${entry.source}`}> {SOURCE_LABEL[entry.source]}</span>
+        )}
+      </p>
+      <div className="table-scroll">
+        <table className="admin-log">
+          <thead>
+            <tr>
+              <th>Sem.</th>
+              <th>Quête</th>
+              <th>Mesure</th>
+              <th>Objectif</th>
+              <th>XP passe</th>
+              <th>Jetons</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((q) => (
+              <tr key={q.code}>
+                <td>{q.week}</td>
+                <td>
+                  {q.label} <code className="muted">{q.code}</code>
+                </td>
+                <td>
+                  {SEASON_QUEST_METRIC_LABELS[q.metric]}
+                  {q.family ? ` (${q.family})` : ''}
+                  {q.from !== undefined ? ` (${q.from}-${q.to})` : ''}
+                </td>
+                <td>{q.target}</td>
+                <td>{q.passXp}</td>
+                <td>{q.tokens}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <details>
+        <summary>Modifier en JSON</summary>
+        <p className="muted small">
+          Mesures : {Object.keys(SEASON_QUEST_METRIC_LABELS).join(', ')}. <code>own_years</code> et{' '}
+          <code>duel_wins_years</code> demandent <code>from</code> et <code>to</code> (années),{' '}
+          <code>own_family</code> une <code>family</code>.
+        </p>
+        <textarea
+          value={text}
+          rows={16}
+          onChange={(e) => setText(e.target.value)}
+          spellCheck={false}
+          aria-label="Quêtes de saison (JSON)"
+          aria-invalid={!parsed.ok}
+          data-testid="season-quests-json"
+        />
+      </details>
+      {!parsed.ok && <p className="error">{parsed.error}</p>}
+      <div className="planner-row-actions">
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={!parsed.ok || text === initial}
+          onClick={() =>
+            void run('/economy/quests.season', 'PUT', { value: list }, 'Quêtes enregistrées.')
+          }
+          data-testid="season-quests-save"
+        >
+          Enregistrer les quêtes
+        </button>
+        <button type="button" className="btn btn-ghost btn-small" onClick={exportFile}>
+          Exporter (JSON)
+        </button>
+        <label className="btn btn-ghost btn-small">
+          Importer (JSON)
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => void importFile(e.target.files?.[0])}
+            data-testid="season-quests-import"
+          />
+        </label>
+        {entry?.source === 'season' && (
+          <button
+            type="button"
+            className="btn-link"
+            onClick={() => void run('/economy/quests.season', 'PUT', { value: null })}
+          >
+            Revenir à la chaîne globale
+          </button>
+        )}
+      </div>
     </section>
   );
 }

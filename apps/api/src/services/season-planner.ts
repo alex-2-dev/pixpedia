@@ -536,7 +536,10 @@ export async function setSeasonEconomy(
 ): Promise<void> {
   if (!isEconomyKey(key)) throw new ApiError(404, 'unknown_economy_key');
   const s = await findSeason(db, code);
-  assertEditable(s);
+  // Quêtes de saison (retours D4) : du contenu, corrigeable même saison lancée (les quêtes déjà
+  // réclamées restent acquises, par code) ; elles ne changent ni les taux ni la simulation.
+  const quests = key === 'quests.season';
+  if (!quests) assertEditable(s);
   await db.transaction(async (tx) => {
     if (value === null) {
       await tx
@@ -553,7 +556,7 @@ export async function setSeasonEconomy(
         do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()
       `);
     }
-    await markChanged(tx, s, { economy: true });
+    if (!isSeasonLocked(s.status as SeasonStatus)) await markChanged(tx, s, { economy: !quests });
     await logSeason(tx, adminId, code, 'economy', { key, reset: value === null });
   });
   settings.invalidate();
