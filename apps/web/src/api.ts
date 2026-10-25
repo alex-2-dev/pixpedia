@@ -862,6 +862,24 @@ export interface AchievementsView {
     tiers: AchievementTier[];
     next: AchievementTier | null;
   }[];
+  /** Catalogue (retours D2) : catégories, icônes, secrets cachés, succès de saison. */
+  specials: {
+    code: string;
+    category: 'collection' | 'rarity' | 'edition' | 'duel' | 'season' | 'social' | 'secret';
+    icon: string;
+    title: string;
+    description: string;
+    reward:
+      | { kind: 'shards'; amount: number }
+      | { kind: 'title'; label: string }
+      | { kind: 'badge' }
+      | null;
+    seasonal: boolean;
+    secret: boolean;
+    progress: { value: number; target: number } | null;
+    done: boolean;
+    achievedAt: string | null;
+  }[];
 }
 /** Marché en coins (§17.5). */
 export interface MarketRules {

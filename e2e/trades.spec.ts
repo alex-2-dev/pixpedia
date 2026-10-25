@@ -291,3 +291,33 @@ test('coins en mode test : un admin crédite gratuitement depuis le Marché', as
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: 'captures/market-coins-mobile.png', fullPage: true });
 });
+
+test('succès (retours D2) : catalogue, secrets cachés, toast de déblocage', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const me = await player(page, baseURL!, 30);
+  // Un Boss dans la collection : « Premier Boss » se débloque à la visite de la page.
+  await pool.query(
+    `insert into user_cards (user_id, card_id, finish, is_bound, quantity)
+     select u.id, c.id, 'normal', false, 1 from users u, cards c
+     where u.username = $1 and c.rarity = 'boss' and c.series_id = (select max(id) from series)
+     order by c.id limit 1`,
+    [me],
+  );
+  await page.goto('/succes');
+  await expect(page.getByTestId('special-first_boss')).toHaveClass(/is-done/);
+  await page.getByTestId('achievement-filter-secret').click();
+  await expect(page.getByTestId('achievement-specials').locator('li')).toHaveCount(5);
+  await expect(page.getByTestId('special-own_pong')).toContainText('???');
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'captures/achievements-secrets-mobile.png', fullPage: true });
+  await page.getByTestId('achievement-filter-all').click();
+  // Toast : le succès débloqué s'annonce (relecture toutes les 20 s).
+  await expect(page.getByTestId('achievement-toast')).toContainText('Premier Boss', {
+    timeout: 30_000,
+  });
+  await page.screenshot({ path: 'captures/achievement-toast-mobile.png' });
+});

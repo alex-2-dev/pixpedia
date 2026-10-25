@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { RARITY_KEYS, type Rarity } from './constants';
 import { DEFAULT_MISSION_POOL, MISSIONS_BY_CODE } from './missions';
+import { SPECIAL_ACHIEVEMENTS } from './achievement-catalog';
 import { DUEL_COST_MAX, DUEL_RULES_DEFAULTS } from './duel/engine';
 
 /**
@@ -193,6 +194,8 @@ export const ECONOMY_SCHEMAS = {
         .max(10),
     })
     .strict(),
+  /** Éclats des succès du catalogue (retours D2), par code ; absent = pas d'éclats. */
+  'achievements.specialShards': z.record(z.string().max(40), count),
   /** Changement de camp (retours C1) : combien par saison, et bloqué les N derniers jours. */
   'factions.switch': z.object({ perSeason: count, lockDays: count }).strict(),
   /**
@@ -646,6 +649,11 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   ],
   'factions.points': { seasonPack: 1, factionCard: 2, setComplete: 50, frontMultiplier: 2 },
   'factions.switch': { perSeason: 1, lockDays: 7 },
+  'achievements.specialShards': Object.fromEntries(
+    SPECIAL_ACHIEVEMENTS.flatMap((a) =>
+      a.reward.kind === 'shards' ? [[a.code, a.reward.amount]] : [],
+    ),
+  ),
   preregistration: {
     openedAt: null,
     reserveDays: 7,

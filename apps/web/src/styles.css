@@ -5468,3 +5468,70 @@ button.duel-tile:disabled {
 .prereg-tiers li.is-reached {
   color: var(--rune);
 }
+
+/* Succès (retours D2) : catalogue en cartes, icône pixel, toast de déblocage. */
+.achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.achievement-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.achievement-card .achievement-icon {
+  flex: none;
+  color: var(--ash);
+}
+.achievement-card.is-done .achievement-icon {
+  color: var(--rune);
+}
+.achievement-card.is-secret {
+  opacity: 0.7;
+}
+.achievement-card-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.ach-chip {
+  padding: 4px 10px;
+  border: 2px solid var(--shadow);
+  background: var(--ink);
+  color: var(--parch);
+  font: inherit;
+  cursor: pointer;
+}
+.ach-chip.is-on {
+  border-color: var(--rune);
+  color: var(--rune);
+}
+.achievement-toast {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + var(--tabbar-h, 0px));
+  z-index: 950;
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  background: var(--stone);
+  border: 2px solid var(--rune);
+  box-shadow: 4px 4px 0 0 var(--hard);
+  animation: ach-toast-in 0.25s ease-out both;
+}
+@keyframes ach-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievement-toast {
+    animation: none;
+  }
+}

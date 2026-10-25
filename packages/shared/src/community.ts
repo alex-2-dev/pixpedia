@@ -1,3 +1,4 @@
+import { SPECIAL_ACHIEVEMENTS } from './achievement-catalog';
 import { z } from 'zod';
 
 /**
@@ -132,6 +133,12 @@ const MONTHS = [
  * (`clan:TAG:2026-10-19:badge`) ou du classement mensuel des clans (`clan:2026-10:title:1`).
  */
 export function cosmeticLabel(ref: string): string | null {
+  // Titre ou badge d'un succès du catalogue (retours D2).
+  const ach = /^achievement:([\w-]+)$/.exec(ref);
+  if (ach) {
+    const a = SPECIAL_ACHIEVEMENTS.find((x) => x.code === ach[1]);
+    if (a) return a.reward.kind === 'title' ? a.reward.label : `Badge « ${a.title} »`;
+  }
   let m = /^(S\d+):(title|avatar|badge|frame|background|cardBack|reaction):(\d+)$/.exec(ref);
   if (m) return `${kindLabel(m[2])} de la saison ${m[1]} (palier ${m[3]})`;
   // Titre de saison : son texte est dans la référence.
