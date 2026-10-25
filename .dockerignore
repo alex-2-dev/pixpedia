@@ -7,3 +7,8 @@
 !.env.example
 coverage
 *.log
+# Tests et docs : jamais dans l'image (le contexte de build passait de ~5 Mo à 200 Mo).
+e2e
+docs
+**/test-results
+**/playwright-report
