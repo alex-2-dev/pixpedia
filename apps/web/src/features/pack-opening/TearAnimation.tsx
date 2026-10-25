@@ -67,7 +67,9 @@ export function TearAnimation({
             <div
               className="op-pack op-adv"
               style={{
-                zIndex: 20 - k,
+                // Chaque pack au-dessus de ses cartes : elles sortent par le haut déchiré, jamais
+                // par-dessus la face du pack (retours du 25/10).
+                zIndex: 41 - 2 * k,
                 animationDuration: k === 0 ? '0.01s' : s(k * 0.38),
                 filter: `brightness(${(1 - 0.08 * k).toFixed(2)})`,
                 ...vars({ '--k': String(k) }),
@@ -125,7 +127,7 @@ export function TearAnimation({
                 style={{
                   left: 145 + j * 14,
                   top: 170,
-                  zIndex: 30,
+                  zIndex: 40 - 2 * k,
                   animationDelay: s(t.bursts[j]!),
                   ...vars({ '--bx': `${bx}px`, '--by': '430px' }),
                 }}
@@ -136,7 +138,7 @@ export function TearAnimation({
               style={{
                 left: fast ? 159 + 2 * k : 159,
                 top: fast ? 600 - 2 * k : 600,
-                zIndex: 25 + k,
+                zIndex: 60 + k,
                 animationDelay: s(t.deck),
               }}
             />
