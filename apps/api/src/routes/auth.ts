@@ -86,7 +86,13 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
 
       // Pseudo réservé par une pré-inscription confirmée (retours D1), 7 jours après l'ouverture.
       try {
-        await assertUsernameNotReserved(db, settings, input.username, input.email, gameNow());
+        await assertUsernameNotReserved(
+          db,
+          settings,
+          input.username,
+          input.inviteCode ?? null,
+          gameNow(),
+        );
       } catch (err) {
         if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
         throw err;
@@ -152,8 +158,17 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       });
       if (!user) return reply.code(403).send({ error: 'invalid_invite' });
       await recordDevice(db, user.id, input.device, gameNow());
-      // Pré-inscription avec le même email : badge, pack bonus, dos de carte selon les paliers.
-      await grantPreregRewards(db, settings, user.id, { email: input.email }, gameNow());
+      // Pré-inscription : l'email n'est pas encore prouvé, sauf avec le code d'invitation envoyé à
+      // cette adresse ; sinon les récompenses viennent à la vérification de l'email (ou par Discord).
+      if (input.inviteCode) {
+        await grantPreregRewards(
+          db,
+          settings,
+          user.id,
+          { email: input.email, inviteCode: input.inviteCode },
+          gameNow(),
+        );
+      }
       // Parrainage (lot 8) : un code invalide ne bloque jamais l'inscription.
       let referral: { referrer: string } | { error: string } | null = null;
       if (input.referralCode && (await settings.flags()).FEATURE_REFERRAL) {
@@ -215,6 +230,8 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       if (!body.success) return sendInvalid(reply, body.error);
       const result = await verifyEmailToken(db, body.data.token);
       if (result === 'invalid') return reply.code(400).send({ error: 'invalid_token' });
+      // Email prouvé : récompenses d'une pré-inscription faite avec cette adresse (retours D1).
+      await grantPreregRewards(db, settings, result.userId, { email: result.email }, gameNow());
       return { verified: true };
     },
   );

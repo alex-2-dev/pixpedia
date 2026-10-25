@@ -68,7 +68,7 @@ describe.skipIf(!url)('Pré-inscription (intégration)', () => {
     });
   const linkIn = (mail: Mail | undefined, path: string) =>
     new RegExp(`${path}\\?jeton=([\\w-]+)`).exec(mail?.text ?? '')?.[1];
-  const register = (username: string, email: string) =>
+  const register = (username: string, email: string, inviteCode?: string) =>
     app.inject({
       method: 'POST',
       url: '/auth/register',
@@ -79,6 +79,7 @@ describe.skipIf(!url)('Pré-inscription (intégration)', () => {
         countryCode: 'FR',
         ageConfirmed: true,
         termsAccepted: true,
+        inviteCode,
       },
     });
 
@@ -146,7 +147,15 @@ describe.skipIf(!url)('Pré-inscription (intégration)', () => {
       url: '/preregistration/confirm',
       payload: { token: linkIn(sent[0], 'preinscription/confirmer') },
     });
-    const res = await register('Pionnier', 'pio@test.fr');
+    // L'email n'est pas vérifié à l'inscription : sans le code envoyé à cette adresse, le pseudo
+    // réservé reste refusé (quelqu'un qui connaîtrait l'email ne peut pas le prendre).
+    expect((await register('Pionnier', 'pio@test.fr')).json()).toEqual({
+      error: 'username_reserved',
+    });
+    await db.execute(
+      sql`update preregistrations set invite_code = 'PIX-PIO1-0001' where email = 'pio@test.fr'`,
+    );
+    const res = await register('Pionnier', 'pio@test.fr', 'pix-pio1-0001');
     expect(res.statusCode).toBe(201);
     const id = res.json().user.id as number;
     const { rows: cos } = await db.execute(
@@ -168,6 +177,41 @@ describe.skipIf(!url)('Pré-inscription (intégration)', () => {
       'badge',
       'pack',
     ]);
+  });
+
+  it('email seul : récompenses seulement une fois l’email vérifié', async () => {
+    await prereg('ver@test.fr', 'Verifie');
+    await app.inject({
+      method: 'POST',
+      url: '/preregistration/confirm',
+      payload: { token: linkIn(sent[0], 'preinscription/confirmer') },
+    });
+    const id = (await register('AutrePseudo', 'ver@test.fr')).json().user.id as number;
+    const cosmetics = async () =>
+      (await db.execute(sql`select 1 from user_cosmetics where user_id = ${id}`)).rows.length;
+    const { rows: before } = await db.execute(
+      sql`select rewarded_at from preregistrations where email = 'ver@test.fr'`,
+    );
+    expect(before).toEqual([{ rewarded_at: null }]);
+    expect(await cosmetics()).toBe(0);
+    // Vérification de l'email (lien envoyé) : la pré-inscription est récompensée.
+    await db.execute(sql`
+      insert into email_verifications (token_hash, user_id, email, expires_at)
+      values (encode(sha256('vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv'::bytea), 'hex'), ${id}, 'ver@test.fr', now() + interval '1 day')
+    `);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/auth/verify-email',
+          payload: { token: 'vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv' },
+        })
+      ).json(),
+    ).toEqual({ verified: true });
+    const { rows: after } = await db.execute(
+      sql`select (rewarded_at is not null) as done from preregistrations where email = 'ver@test.fr'`,
+    );
+    expect(after).toEqual([{ done: true }]);
   });
 
   it('dashboard : liste par source, invitations par vague ; effacement RGPD', async () => {

@@ -115,19 +115,23 @@ export async function preregistrationStats(db: Exec, settings: Settings) {
   return { count, tiers: preregTiers(count, await cfgOf(settings)) };
 }
 
-/** À l'inscription : un pseudo réservé par une autre pré-inscription est refusé (7 j après l'ouverture). */
+/**
+ * À l'inscription : un pseudo réservé par une pré-inscription confirmée est refusé (jusqu'à
+ * 7 jours après l'ouverture), sauf avec le code d'invitation envoyé à son adresse : l'email
+ * n'étant pas vérifié à l'inscription, c'est la seule preuve qu'il s'agit bien de la même personne.
+ */
 export async function assertUsernameNotReserved(
   db: Exec,
   settings: Settings,
   username: string,
-  email: string,
+  inviteCode: string | null,
   now: Date,
 ) {
   if (!usernameStillReserved(await cfgOf(settings), now)) return;
   const { rows } = await db.execute(sql`
     select 1 from preregistrations
-    where lower(username) = lower(${username}) and confirmed_at is not null
-      and email <> ${email.trim().toLowerCase()} and user_id is null
+    where lower(username) = lower(${username}) and confirmed_at is not null and user_id is null
+      and (invite_code is null or upper(invite_code) <> upper(${inviteCode ?? ''}))
   `);
   if (rows.length) throw new ApiError(409, 'username_reserved');
 }
@@ -140,14 +144,24 @@ export async function grantPreregRewards(
   db: Db,
   settings: Settings,
   userId: number,
-  match: { email?: string; discordId?: string },
+  /**
+   * Preuve de l'identité : email vérifié, email + code d'invitation envoyé à cette adresse, ou
+   * Discord lié par OAuth. Un email seul (non vérifié) ne suffit jamais.
+   */
+  match: { email?: string; inviteCode?: string; discordId?: string },
   now: Date,
 ): Promise<string[]> {
   return db.transaction(async (tx) => {
     const { rows } = await tx.execute<{ id: number }>(sql`
       select id from preregistrations
       where confirmed_at is not null and rewarded_at is null
-        and (${match.email ? sql`email = ${match.email.trim().toLowerCase()}` : sql`false`}
+        and (${
+          match.email
+            ? match.inviteCode !== undefined
+              ? sql`(email = ${match.email.trim().toLowerCase()} and upper(invite_code) = upper(${match.inviteCode}))`
+              : sql`email = ${match.email.trim().toLowerCase()}`
+            : sql`false`
+        }
           or ${match.discordId ? sql`discord_id = ${match.discordId}` : sql`false`})
       order by created_at limit 1 for update
     `);

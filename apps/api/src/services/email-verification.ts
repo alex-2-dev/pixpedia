@@ -58,7 +58,7 @@ export async function verifyEmailToken(
   db: Db,
   token: string,
   now = new Date(),
-): Promise<'verified' | 'invalid'> {
+): Promise<{ userId: number; email: string } | 'invalid'> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select()
@@ -83,6 +83,6 @@ export async function verifyEmailToken(
       .update(users)
       .set({ emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, ${now})` })
       .where(eq(users.id, row.users.id));
-    return 'verified';
+    return { userId: row.users.id, email: row.users.email };
   });
 }
