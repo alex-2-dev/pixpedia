@@ -181,6 +181,16 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Quêtes Discord : compte principal seulement, `/profil` noté par l'API interne. Page `/quetes`, onglet Quêtes du
   planificateur de saisons. Jamais d'XP pour des messages Discord. Événements prêts à importer : `events/*.json`
   (un thématique peut avoir une jauge commune `config.goal`).
+- **Logo et Pix** (décision du 25/10) : logo « Livre de cartes » = `Logo` (`apps/web/src/brand/Logo.tsx`, SVG en ligne,
+  taille = multiple entier de la grille) dans l'interface, `BookMark` (livre 16×13, `card/pixel.tsx`) sur les cartes,
+  dos et packs ; icônes et image Open Graph générées par `scripts/brand-icons.ts`. Mascotte Pix : grilles 12×16 dans
+  `packages/shared/src/pix` (expressions `moods.ts`, tenues `outfits/*.ts`, remplaçables sans toucher au code ; une
+  tenue ne touche jamais le visage, test), composants `apps/web/src/pix` (`Pix`, `PixBubble`, `PixDirector` : une
+  bulle à la fois, jamais pendant une ouverture ou un duel, « Pix discret »). Répliques **toujours** dans
+  `pix/messages.fr.ts` (`t('pix.…')`, 2 phrases au plus, tutoiement). Aide : fiches `docs/aide/*.md` (amorcées en
+  base au démarrage, jamais écrasées), recherche shared `help-search.ts`, questions effacées à 30 jours ; IA prévue
+  derrière `PIX_AI_ENABLED` (coupé). « Mon Pix » : `services/pix.ts` (obtention vérifiée sur les données du jeu,
+  `source` de `pix_items`), jamais vendu, échangé ni tiré d'un pack. Contrôle visuel : `/dev/pix`.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

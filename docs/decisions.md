@@ -2,6 +2,14 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-25 — Logo « Livre de cartes » et mascotte Pix
+
+- **Logo partout, cartes et packs compris** (choix d'Alexis) : le livre 16×13 remplace la rune sur les rectos, les dos (`backs.tsx`, toujours générés depuis la maquette, logo substitué) et les packs ; « PEDIA » en Cinzel 700 sur les cartes. Favicon SVG/PNG/ICO, PWA 192, 512 et maskable (marge 20 %), Open Graph 1200×630, emails HTML (logo fond clair en PNG absolu), dashboard (livre et étiquette ADMIN), filigrane des images du bot.
+- **Pix** : une seule bulle à la fois, par priorité présentation, puis premiers pas, puis nouveauté du jour ; jamais pendant une ouverture de pack ou un duel (sauf le tutoriel). Présentation vue : cookie `pix_intro` hors connexion, `preferences.pix` une fois connecté. La surprise aux grosses cartes part de `RevealOverlay`, donc **après** la révélation serveur (règle anti-fuite).
+- **« Demande à Pix » sans IA** : fiches en base, amorcées depuis `docs/aide` (seul ce dossier de `docs/` entre dans l'image Docker), éditables dans le dashboard, jamais écrasées ensuite. Recherche sans dépendance : synonymes, pluriels, fautes (Damerau-Levenshtein bornée par mot), bonus pour les fiches de la page. Questions notées pour les statistiques et effacées à 30 jours (job `help-purge`), ajouté à la page Confidentialité.
+- **« Mon Pix »** : l'obtention des tenues se **vérifie sur les données du jeu** à l'ouverture de « Mon Pix » (pas d'événement à ne pas rater, rattrapage automatique pour les joueurs déjà concernés), avec une table `user_pix_items` pour garder ce qui est gagné. Tenues et expressions **non remises à zéro** avec la bêta (cosmétiques, comme la carte de testeur). Seules les tables de Pix référencent les tenues (test) : ni échange, ni marché, ni pack.
+- **Avatar du bot** : posé une fois par `pnpm discord:setup --avatar` (Discord limite les changements d'avatar).
+
 ## 2026-10-25 — Retours de test n° 1 : quêtes, XP de compte, gros événements (D3, D4, D5)
 
 - **XP et niveau de compte** (D3) : `users.account_xp`, niveau calculé (`accountLevel`, réglage `account.xp` : 100 XP pour le niveau 2, +50 par niveau). Gagnée par les missions (10 / 40 / 15 XP) et les quêtes, **jamais par les messages Discord**. Affichée sur le profil, l'image et le titre de `/profil` du bot. Remise à zéro avec la bêta (comme le reste de la progression).

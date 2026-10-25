@@ -2828,3 +2828,81 @@ Objectif : en 7 jours, le joueur a vu un Boss, tiré des jeux qu'il connaît, ut
   Il est **testable à sec** (`--dry-run`).
 - **Simulation :** une commande `pnpm sim:economy --profile regular --days 364 --config season2.json` reprend le modèle de cette section sur les vraies données. On la lance avant chaque changement de réglage.
 
+
+## 27. Logo et mascotte Pix
+
+Décisions de design du 25/10/2026.
+
+### 27.1 Logo « Livre de cartes »
+
+- **Logo officiel** : un livre ouvert en pixels. La page de gauche est une carte, la page de droite du texte. Il est suivi de « PIX » en pixels (Rune #4FE3D1) et de « PEDIA » en Cinzel 700 (Parchemin #EADFC8), texte déjà vectorisé dans le SVG.
+- **Fichiers** : dans `apps/web/public/brand/`.
+  - logo complet, fond sombre ou fond clair ;
+  - icône d'appli (cadre Rune) ;
+  - livre seul en 16×13 ;
+  - Pix en 12×16 et en avatar.
+- **Où il apparaît** :
+  - partout dans l'interface : en-tête (logo complet sur ordinateur, livre seul sous 640 px) ;
+  - sur les cartes, les dos et les packs ;
+  - favicon (SVG, PNG 32, ICO), apple-touch-icon, icônes PWA 192 et 512, maskable avec 20 % de marge, couleur du thème #120E1A ;
+  - image Open Graph 1200×630 « L'encyclopédie du jeu vidéo en cartes » ;
+  - emails (fond clair, PNG) ;
+  - dashboard (livre et étiquette ADMIN) ;
+  - filigrane des images du bot.
+- **Rendu** : pixels nets, toujours à un multiple entier de la grille.
+
+### 27.2 Pix, la mascotte
+
+Pix est une carte vivante : des yeux, une bouche en rune, des petits pieds. Il est le guide du jeu.
+
+- **Grilles** 12×16 :
+  - expressions : `neutral`, `happy`, `surprised`, `sad`, `wink`, `thinking`, `proud` ;
+  - tenues par emplacement : tête, visage, corps, main, aura.
+  - Les grilles sont des données (`packages/shared/src/pix`), remplaçables par un pixel artist sans toucher au code.
+  - Une tenue ne touche jamais les yeux ni la bouche.
+- **Animations** : il respire (1 px), cligne des yeux toutes les 3 à 6 s et saute quand il parle. Rien en mode réduit.
+- **Bulle** : texte écrit lettre par lettre (un clic l'affiche en entier), boutons « Suivant » et « Passer ».
+- **Ton** : il tutoie, 2 phrases au plus par bulle, avec parfois une référence au jeu vidéo. Répliques `pix.*`.
+- **Où il parle** :
+  - présentation à la première visite (4 bulles, une seule fois) ;
+  - premiers pas après l'inscription (pack, classeur, saison, avec surlignage) ;
+  - nouveauté du jour pendant les 7 premiers jours ;
+  - tutoriel du duel raconté (§23.0 bis) ;
+  - chargement (avec une astuce) ;
+  - page 404 (« partie en Game Over ») ;
+  - surprise d'une seconde à un Boss final ou un Hall of Fame, après la révélation ;
+  - set complet et passe fini, avec des confettis ;
+  - maintenance ;
+  - avatar et message de bienvenue du bot.
+- **Discrétion** : une seule bulle à la fois, rien pendant une ouverture de pack ou un duel (sauf le tutoriel). Le réglage « Pix discret » ne garde que le bouton d'aide. Tout est rejouable dans les Paramètres.
+
+### 27.3 « Demande à Pix »
+
+**Version 1, sans IA :**
+- fiches `docs/aide/*.md`, amorcées en base et éditables dans le dashboard ;
+- recherche plein texte avec synonymes (« hof », « dupli »…) et tolérance aux fautes ;
+- 3 questions proposées selon la page ;
+- 👍 / 👎 sur chaque réponse ;
+- une question sans réponse remonte dans le dashboard (Bêta). Les questions sont effacées après 30 jours.
+
+**Version 2, avec IA (prévue, pas codée) :**
+- interrupteur `PIX_AI_ENABLED`, coupé : aucun appel, aucun coût ;
+- réponses uniquement à partir des fiches ;
+- limite de débit, modération (public de 15 ans et plus) et journal.
+
+### 27.4 « Mon Pix »
+
+- **Personnalisation** : chaque joueur habille son Pix (une tenue par emplacement) et choisit l'expression de son profil.
+- **Où on le voit** : profil public, image `/profil` du bot, fin de duel, membres du clan, aide et tutoriel (sauf « Pix classique »).
+- **Tenues de départ** :
+  - passe PRESS START : casquette (palier 10), manette (palier 25), aura cartouche (palier 40) ;
+  - lauriers (10 HoF) ;
+  - bandeau ninja (tutoriel fini) ;
+  - Testeur S0 (bêta et pré-inscription) ;
+  - écharpe aux couleurs du clan.
+- **Expressions à débloquer** :
+  - surpris : premier HoF ;
+  - clin d'œil : succès secret ;
+  - fier : set de saison complet.
+- **Quêtes** : une tenue peut aussi venir d'une quête de saison (source `quest:<code>`).
+- **Règle JONUM** : aucune tenue n'est vendue, aucune ne sort d'un pack, aucune ne s'échange. Tout est lié au compte et gardé pour toujours, même après la remise à zéro de la bêta.
