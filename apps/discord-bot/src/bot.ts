@@ -103,10 +103,11 @@ export class PixpediaBot {
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildMessageReactions,
         GatewayIntentBits.DirectMessages,
-        // Texte des posts du forum #bugs (retours D6) : intention privilégiée, à cocher dans le
-        // portail Discord (Bot → Message Content Intent).
         GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent,
+        // Texte et captures des posts du forum #bugs (retours D6) : intention privilégiée, à cocher
+        // dans le portail Discord (Bot → Message Content Intent) avant `DISCORD_MESSAGE_CONTENT=1`,
+        // sinon Discord refuse la connexion. Sans elle : titre et tags seulement.
+        ...(process.env.DISCORD_MESSAGE_CONTENT === '1' ? [GatewayIntentBits.MessageContent] : []),
       ],
       partials: [Partials.Message, Partials.Reaction, Partials.User, Partials.Channel],
     });
