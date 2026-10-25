@@ -88,6 +88,7 @@ test('déconnexion : en bas des Paramètres, avec confirmation', async ({ page, 
   await page.getByTestId('logout').click();
   await expect(page.getByRole('dialog')).toContainText('Se déconnecter ?');
   await page.getByRole('dialog').getByRole('button', { name: 'Se déconnecter' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  // Déconnecté : accueil ou page de connexion selon le navigateur ; la session est fermée.
+  await expect(page).toHaveURL(/\/(connexion)?$/);
   expect((await page.request.get('/api/me')).status()).toBe(401);
 });

@@ -225,6 +225,8 @@ test('révélation Full art : plus de bandes, aucun mouvement vertical', async (
 });
 
 test('captures recto et verso de chaque Boss+ × édition', async ({ page }, info) => {
+  // 21 cartes animées en grand : plus long sous WebKit (iPhone émulé).
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1900, height: 1000 });
   await page.goto('/dev/cards');
   await page.evaluate(() => document.fonts.ready);
@@ -244,9 +246,16 @@ test('captures recto et verso de chaque Boss+ × édition', async ({ page }, inf
         if (face === 'recto') await expect(cell.locator('[data-layers="rarity"]')).toHaveCount(1);
         else await expect(cell.locator(`[data-back="${rarity}"]`)).toHaveCount(1);
       }
-      await page
-        .getByTestId(`row-${rarity}`)
-        .screenshot({ path: `captures/cartes-${rarity}-${face}-${engine}.png` });
+      // Capture de la zone de la rangée, sans attendre qu'elle soit « stable » : WebKit ne la
+      // voit jamais immobile (respiration et reflets en boucle).
+      const row = page.getByTestId(`row-${rarity}`);
+      await row.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      const box = (await row.boundingBox())!;
+      await page.screenshot({
+        path: `captures/cartes-${rarity}-${face}-${engine}.png`,
+        clip: box,
+        animations: 'disabled',
+      });
     }
   }
 });

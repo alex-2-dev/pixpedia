@@ -209,6 +209,8 @@ test('tutoriel (retours A3) : la carte adverse détruite reste visible 1,2 s, jo
     const free = page.getByTestId('my-hand').locator('button.duel-tile:not([disabled])');
     await expect(free.first().or(page.getByTestId('duel-end'))).toBeVisible();
     if (await page.getByTestId('duel-end').count()) break;
+    // Une bulle du tutoriel peut revenir par-dessus la main : on la ferme d'abord, comme un joueur.
+    while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
     await free.first().click();
     while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
     await page.getByTestId('duel-submit').click();
