@@ -43,3 +43,14 @@ describe('droits du dashboard admin', () => {
     expect(needsReauth('GET', '/admin/reports')).toBe(false);
   });
 });
+
+describe('Pix et aide (25/10) : droits serveur des nouvelles sections', () => {
+  it('tenues : écriture réservée à config.write ; aide : droits Bêta', () => {
+    expect(permissionFor('PUT', '/admin/pix/items/ps_cap')).toBe('config.write');
+    expect(permissionFor('GET', '/admin/pix/items')).toBe('config.read');
+    expect(permissionFor('PUT', '/admin/help/raretes')).toBe('beta.write');
+    expect(permissionFor('GET', '/admin/beta/help-unanswered')).toBe('beta.read');
+    expect(can('moderator', 'config.write')).toBe(false);
+    expect(can('readonly', 'beta.write')).toBe(false);
+  });
+});

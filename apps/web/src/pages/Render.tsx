@@ -1,3 +1,4 @@
+import type { PixLook } from '../pix/useMyPix';
 import { useEffect, useRef, useState } from 'react';
 import { outfitOf } from '../pix/useMyPix';
 import { Pix } from '../pix/Pix';
@@ -88,7 +89,7 @@ interface RenderProfileData {
     title: string;
     clan: { tag: string; name: string } | null;
     duel?: { rank: { label: string } } | null;
-    pix?: import('../pix/useMyPix').PixLook | null;
+    pix?: PixLook | null;
     showcase?: RenderCard[];
   } | null;
   season: {

@@ -8,6 +8,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(new URL('../apps/api/package.json', import.meta.url));
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- sharp n'est installé que dans apps/api
 const sharp = require('sharp') as typeof import('sharp');
 
 const brand = new URL('../apps/web/public/brand/', import.meta.url);

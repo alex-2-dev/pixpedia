@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { PixMood } from './moods';
-import { PIX_OUTFITS, PIX_SLOTS } from './outfits';
+import { PIX_OUTFITS, type PixSlot } from './outfits';
 
 /**
  * Tenues et expressions à obtenir (« Mon Pix », 25/10) : toujours gratuites, liées au compte,
@@ -20,7 +20,7 @@ export const PIX_FREE_MOODS: readonly PixMood[] = ['neutral', 'happy', 'sad', 't
 
 export interface PixCatalogItem {
   code: string;
-  slot: (typeof PIX_SLOTS)[number] | 'mood';
+  slot: PixSlot | 'mood';
   name: string;
   source: string;
 }
@@ -63,6 +63,4 @@ export const pixChoiceSchema = z
 export type PixChoice = z.infer<typeof pixChoiceSchema>;
 
 /** Grille de tenue : 16 lignes de 12 caractères de la palette. */
-export const pixGridSchema = z
-  .array(z.string().regex(/^[.#o*kwrygGbpfhc]{12}$/))
-  .length(16);
+export const pixGridSchema = z.array(z.string().regex(/^[.#o*kwrygGbpfhc]{12}$/)).length(16);

@@ -5,7 +5,15 @@ import type { PixGrid } from './palette';
  * Grilles provisoires (un pixel artist les finalisera) : remplacer une grille ne touche rien
  * d'autre. `thinking` ajoute « … » au-dessus de la tête (dessiné par le composant).
  */
-export const PIX_MOODS = ['neutral', 'happy', 'surprised', 'sad', 'wink', 'thinking', 'proud'] as const;
+export const PIX_MOODS = [
+  'neutral',
+  'happy',
+  'surprised',
+  'sad',
+  'wink',
+  'thinking',
+  'proud',
+] as const;
 export type PixMood = (typeof PIX_MOODS)[number];
 
 export const PIX_MOOD_LABELS: Record<PixMood, string> = {

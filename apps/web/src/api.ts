@@ -1,3 +1,4 @@
+import type { PixLook } from './pix/useMyPix';
 import type {
   CardDesign,
   CardView,
@@ -607,7 +608,7 @@ export interface PublicProfile {
   /** Niveau de compte (retours D3). */
   level?: number;
   /** Pix du joueur (« Mon Pix », 25/10). */
-  pix?: import('./pix/useMyPix').PixLook | null;
+  pix?: PixLook | null;
   avatar: string;
   avatarColor: string;
   avatarImage?: string | null;
@@ -748,7 +749,7 @@ export interface ClanMember {
   avatarColor: string;
   avatarImage?: string | null;
   /** Pix du membre (« Mon Pix », 25/10). */
-  pix?: import('./pix/useMyPix').PixLook | null;
+  pix?: PixLook | null;
 }
 export interface ClanChest {
   week: string;

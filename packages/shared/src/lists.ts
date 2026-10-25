@@ -1,3 +1,4 @@
+import type { PixPrefs } from './pix/prefs';
 import { CODEX_VIEWS, COPY_EDITIONS } from './editions-view';
 import { z } from 'zod';
 import { FAMILY_KEYS, RARITY_KEYS } from './constants';
@@ -221,5 +222,5 @@ export type Preferences = {
    */
   theme?: string;
   /** Pix, la mascotte (25/10) : présentation, guide, réglages (`PixPrefs`). */
-  pix?: import('./pix/prefs').PixPrefs;
+  pix?: PixPrefs;
 };

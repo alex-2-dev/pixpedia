@@ -4,26 +4,29 @@ import { useReducedMotionPref } from '../useReducedMotion';
 import { Pix, type PixOutfitSet } from './Pix';
 import { t } from './i18n';
 
-/** Texte écrit lettre par lettre (≈ 35 lettres/s) ; `full` l'affiche d'un coup. */
+/** Texte écrit lettre par lettre (≈ 35 lettres/s) ; `finish` l'affiche d'un coup. */
 function useTypewriter(text: string, instant: boolean) {
-  const [n, setN] = useState(instant ? text.length : 0);
+  const [st, setSt] = useState({ text, n: instant ? text.length : 0 });
+  // Nouveau texte : on repart de zéro (calculé, sans réécrire l'état pendant le rendu).
+  const n = instant ? text.length : st.text === text ? st.n : 0;
   useEffect(() => {
-    if (instant) {
-      setN(text.length);
-      return;
-    }
-    setN(0);
+    if (instant) return;
     const id = setInterval(
       () =>
-        setN((v) => {
-          if (v >= text.length) clearInterval(id);
-          return Math.min(text.length, v + 1);
+        setSt((prev) => {
+          const at = prev.text === text ? prev.n : 0;
+          if (at >= text.length) clearInterval(id);
+          return { text, n: Math.min(text.length, at + 1) };
         }),
       28,
     );
     return () => clearInterval(id);
   }, [text, instant]);
-  return { shown: text.slice(0, n), done: n >= text.length, finish: () => setN(text.length) };
+  return {
+    shown: text.slice(0, n),
+    done: n >= text.length,
+    finish: () => setSt({ text, n: text.length }),
+  };
 }
 
 /**

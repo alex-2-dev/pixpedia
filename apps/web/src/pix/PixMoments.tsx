@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { PixMood } from '@pixpedia/shared';
 import { api } from '../api';
@@ -10,7 +10,7 @@ import { PIX_TIPS, t } from './i18n';
 
 /** Chargement : Pix pensif et une astuce au hasard. */
 export function PixLoading({ label }: { label?: string }) {
-  const tip = useMemo(() => PIX_TIPS[Math.floor(Math.random() * PIX_TIPS.length)]!, []);
+  const [tip] = useState(() => PIX_TIPS[Math.floor(Math.random() * PIX_TIPS.length)]!);
   return (
     <div className="pix-loading" role="status" data-testid="pix-loading">
       <Pix mood="thinking" size={3} />
@@ -40,15 +40,13 @@ export function pixPeek(mood: PixMood, text: string) {
 
 /** Confettis pixel (40 au plus), démontés à la fin ; rien en mode réduit. */
 function Confetti() {
-  const bits = useMemo(
-    () =>
-      Array.from({ length: 36 }, (_, i) => ({
-        left: Math.random() * 100,
-        delay: Math.random() * 0.6,
-        color: ['#4FE3D1', '#F2C14E', '#FF4FB0', '#39FF6A', '#EADFC8'][i % 5],
-        drift: (Math.random() - 0.5) * 80,
-      })),
-    [],
+  const [bits] = useState(() =>
+    Array.from({ length: 36 }, (_, i) => ({
+      left: Math.random() * 100,
+      delay: Math.random() * 0.6,
+      color: ['#4FE3D1', '#F2C14E', '#FF4FB0', '#39FF6A', '#EADFC8'][i % 5],
+      drift: (Math.random() - 0.5) * 80,
+    })),
   );
   return (
     <div className="pix-confetti" aria-hidden="true">
