@@ -32,7 +32,7 @@ const idParams = z.object({ id: z.coerce.number().int().positive() });
 const RICH_ACCOUNT_SHARDS = 6000;
 
 /** Code lisible, sans caractères ambigus (0/O, 1/I) : « PIX-7KQ4-M2ZD ». */
-function newInviteCode(): string {
+export function newInviteCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = randomBytes(8);
   const chars = [...bytes].map((b) => alphabet[b % alphabet.length]).join('');

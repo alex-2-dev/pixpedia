@@ -3,7 +3,13 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { createDb, createSettings, enqueueBotEvent } from '@pixpedia/db';
-import { announcementHash, announcementSchema, eventExportSchema } from '@pixpedia/shared';
+import {
+  announcementHash,
+  announcementSchema,
+  eventExportSchema,
+  inviteCreateSchema,
+} from '@pixpedia/shared';
+import { newInviteCode } from './routes/beta';
 import { importEvent } from './services/event-planner';
 import { setSeasonEconomy } from './services/season-planner';
 
@@ -16,7 +22,12 @@ import { setSeasonEconomy } from './services/season-planner';
  */
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { admin: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+  options: {
+    admin: { type: 'string' },
+    'dry-run': { type: 'boolean' },
+    uses: { type: 'string' },
+    days: { type: 'string' },
+  },
 });
 const read = (file: string) =>
   JSON.parse(readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file), 'utf8')) as unknown;
@@ -83,8 +94,45 @@ try {
       });
       console.log(`Test « ${a.title} » envoyé vers #staff-annonces-test (${announcementHash(a)}).`);
     }
+  } else if (action === 'invite') {
+    // Même travail que « Créer un code » du dashboard (page Bêta), journal compris.
+    const opts = inviteCreateSchema.parse({
+      maxUses: Number(values.uses ?? 1),
+      days: values.days ? Number(values.days) : undefined,
+      note: rest.join(' ') || undefined,
+    });
+    const code = newInviteCode();
+    if (values['dry-run']) console.log(`[essai] code ${code}`, opts);
+    else {
+      await db.execute(sql`
+        insert into invite_codes (code, max_uses, expires_at, note, created_by)
+        values (${code}, ${opts.maxUses},
+          ${opts.days ? new Date(Date.now() + opts.days * 86_400_000).toISOString() : null}::timestamptz,
+          ${opts.note ?? null}, ${adminId})
+      `);
+      await db.execute(sql`
+        insert into moderation_log (admin_id, action, details, actor_role, target_type, target_id)
+        values (${adminId}, 'admin_request', ${JSON.stringify({
+          method: 'POST',
+          route: '/admin/invites',
+          body: opts,
+          status: 201,
+          via: 'content-cli',
+        })}::jsonb, 'admin', 'invite', ${code})
+      `);
+      const base = (process.env.PUBLIC_URL ?? 'https://alex2-server.fr/pixpedia').replace(
+        /\/$/,
+        '',
+      );
+      console.log(
+        `Code ${code} (${opts.maxUses} inscriptions${opts.days ? `, ${opts.days} jours` : ''})`,
+      );
+      console.log(`${base}/inscription?invitation=${code}`);
+    }
   } else {
-    throw new Error('event <fichiers…> | season-quests <code> <fichier> | announce-test <fichier>');
+    throw new Error(
+      'event <fichiers…> | season-quests <code> <fichier> | announce-test <fichier> | invite [--uses N] [--days N] <note>',
+    );
   }
 } finally {
   await pool.end();
