@@ -595,4 +595,23 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
       'event:MILLION:participation:badge',
     ]);
   });
+  it('gros événement (retours D5) : un thématique avec une jauge commune', async () => {
+    const { a, code } = await liveThematic('thematic');
+    // Réglé avant le lancement (un événement en cours est verrouillé).
+    await db.execute(sql`update events set status = 'draft' where code = ${code}`);
+    const d = (await call(a.cookie, 'GET', `/admin/events/${code}`)).json();
+    const patched = await call(a.cookie, 'PATCH', `/admin/events/${code}`, {
+      config: { ...d.event.config, goal: { metric: 'packs_opened', target: 5, label: '5 packs' } },
+    });
+    expect(patched.statusCode).toBe(200);
+    await db.execute(sql`update events set status = 'active' where code = ${code}`);
+    const p = await player('Gaspard');
+    const { trackCommunity } = await import('./services/events');
+    await db.transaction((tx) =>
+      trackCommunity(tx, p.id, [{ type: 'pack_opened', count: 4 }], now),
+    );
+    const page = (await call(p.cookie, 'GET', `/events/${code}`)).json();
+    expect(page.goal).toMatchObject({ target: 5, total: 4, mine: 4 });
+    expect(page.rules.pool.dailyPacks).toBe(1);
+  });
 });

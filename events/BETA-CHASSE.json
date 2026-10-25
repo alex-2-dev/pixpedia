@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "BETA-CHASSE",
+  "name": "La Grande Chasse de la bêta",
+  "description": "Deux semaines et deux week-ends pour remplir la salle d'arcade de la bêta : 2 packs Arcade gratuits par jour (arcade, combat, beat 'em up, flipper, plateforme), et une jauge commune de 15 000 packs ouverts par tous les testeurs. Badge pour chaque participant, cadre et titre « Chasseur de la bêta » pour tous si la jauge est remplie. Et pendant la chasse, chaque bug signalé puis corrigé fait avancer ta quête Discord.",
+  "startsAt": "2026-11-06T19:00:00+01:00",
+  "endsAt": "2026-11-23T00:00:00+01:00",
+  "rewardsAt": "2026-11-24T19:00:00+01:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [{ "count": 1, "cosmetic": "frame", "title": "Chasseur de la bêta" }]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 0,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": ["arcade", "fighting", "hack-and-slash-beat-em-up", "pinball", "platform"],
+      "themes": [],
+      "franchises": [],
+      "platforms": [],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 15000,
+      "label": "15 000 packs ouverts par toute la bêta"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : LA GRANDE CHASSE. 2 packs Arcade gratuits par jour pendant deux semaines et une jauge commune de 15 000 packs. Tout le monde gagne si on la remplit ensemble."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "LA GRANDE CHASSE est ouverte ! Tes 2 packs Arcade du jour t'attendent dans Événements. Chaque pack ouvert, même classique, fait monter la jauge des 15 000."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 168,
+      "text": "Mi-parcours de LA GRANDE CHASSE : où en est la jauge ? Passe ouvrir tes 2 packs Arcade du jour, et signale les bugs que tu croises dans #bugs."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 357,
+      "text": "Dernier week-end de LA GRANDE CHASSE : fin dimanche à minuit. Il reste encore des packs Arcade à ouvrir pour remplir la jauge."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 389,
+      "text": "LA GRANDE CHASSE est finie, merci à tous les testeurs ! Badges, cadres et titres arrivent mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

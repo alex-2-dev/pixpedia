@@ -284,11 +284,14 @@ const TAB_LABEL: Record<Tab, string> = {
   rewards: 'Récompenses et économie',
   comms: 'Communication',
 };
-const tabsFor = (t: EventType): Tab[] =>
+/** Un thématique peut aussi porter un objectif collectif (gros événement, retours D5). */
+const tabsFor = (t: EventType, hasGoal: boolean): Tab[] =>
   t === 'esport'
     ? ['general', 'competition', 'results', 'cards', 'rewards', 'comms']
     : t === 'thematic'
-      ? ['general', 'pool', 'rewards', 'comms']
+      ? hasGoal
+        ? ['general', 'pool', 'goal', 'rewards', 'comms']
+        : ['general', 'pool', 'rewards', 'comms']
       : ['general', 'goal', 'rewards', 'comms'];
 
 const list = (s: string) =>
@@ -706,7 +709,7 @@ function Editor({
         {error && <p className="error">{error}</p>}
       </section>
       <nav className="tabs planner-tabs" aria-label="Éditeur">
-        {tabsFor(e.type).map((t) => (
+        {tabsFor(e.type, !!cfg.goal).map((t) => (
           <button
             key={t}
             type="button"

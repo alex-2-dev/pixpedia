@@ -29,14 +29,13 @@ const configOf = (e: typeof events.$inferSelect): EventConfig => {
  */
 export async function grantEventRewards(db: Db, e: typeof events.$inferSelect, now: Date) {
   const cfg = configOf(e);
-  const goalReached =
-    e.type === 'community' && cfg.goal
-      ? (
-          await db.execute<{ total: number }>(
-            sql`select coalesce(sum(contribution), 0)::int as total from event_participants where event_id = ${e.id}`,
-          )
-        ).rows[0]!.total >= cfg.goal.target
-      : false;
+  const goalReached = cfg.goal
+    ? (
+        await db.execute<{ total: number }>(
+          sql`select coalesce(sum(contribution), 0)::int as total from event_participants where event_id = ${e.id}`,
+        )
+      ).rows[0]!.total >= cfg.goal.target
+    : false;
   const { rows } = await db.execute<{ user_id: number; completed: number }>(sql`
     select p.user_id,
       (select count(*)::int from event_collections k where k.event_id = ${e.id}

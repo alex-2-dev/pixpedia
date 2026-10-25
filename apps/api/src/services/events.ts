@@ -121,18 +121,17 @@ export async function eventPage(db: Db, userId: number, code: string, admin: boo
     .where(and(eq(eventParticipants.eventId, e.id), eq(eventParticipants.userId, userId)));
   const played = matches.filter((m) => m.confirmed && m.pick);
   const correct = played.filter((m) => m.pick === m.winner).length;
-  const goal =
-    e.type === 'community' && cfg.goal
-      ? {
-          ...cfg.goal,
-          total: (
-            await db.execute<{ total: number }>(
-              sql`select coalesce(sum(contribution), 0)::int as total from event_participants where event_id = ${e.id}`,
-            )
-          ).rows[0]!.total,
-          mine: me?.contribution ?? 0,
-        }
-      : null;
+  const goal = cfg.goal
+    ? {
+        ...cfg.goal,
+        total: (
+          await db.execute<{ total: number }>(
+            sql`select coalesce(sum(contribution), 0)::int as total from event_participants where event_id = ${e.id}`,
+          )
+        ).rows[0]!.total,
+        mine: me?.contribution ?? 0,
+      }
+    : null;
   return {
     event: {
       code: e.code,
@@ -564,7 +563,7 @@ export async function trackCommunity(
   if (!actions.length) return;
   const { rows } = await tx.execute<{ id: number; metric: string }>(sql`
     select id, config -> 'goal' ->> 'metric' as metric from events
-    where type = 'community' and status = 'active' and config -> 'goal' is not null
+    where status = 'active' and jsonb_typeof(config -> 'goal') = 'object'
   `);
   for (const e of rows) {
     const inc = actions.reduce(

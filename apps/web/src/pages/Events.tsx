@@ -265,7 +265,7 @@ export function EventDetail() {
         <ThematicPack code={e.code} pool={r.pool} active={e.status === 'active'} />
       )}
 
-      {e.type === 'community' && page.goal && (
+      {page.goal && (
         <div className="panel friends-block" data-testid="event-goal">
           <h2 className="px-label profile-section">Objectif de la communauté</h2>
           <p>
