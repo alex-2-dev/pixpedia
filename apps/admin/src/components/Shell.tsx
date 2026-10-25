@@ -4,6 +4,7 @@ import { ROLE_LABELS, type Permission } from '@pixpedia/shared';
 import { api } from '../api';
 import { useSession } from '../session';
 import { GlobalSearch } from './GlobalSearch';
+import { Logo } from '@web/brand/Logo';
 
 export const NAV: { to: string; label: string; permission: Permission }[] = [
   { to: '/', label: 'Accueil', permission: 'stats.read' },
@@ -80,7 +81,8 @@ export function Shell() {
     <div className={`admin-shell${menu ? ' menu-open' : ''}`}>
       <aside className="admin-nav">
         <p className="admin-brand">
-          PIX<span>PEDIA</span> <span className="px-label muted">admin</span>
+          <Logo variant="icon" size={2} label="Pixpedia" />
+          <span className="admin-tag">ADMIN</span>
         </p>
         <nav aria-label="Dashboard">
           {NAV.filter((n) => can(n.permission)).map((n) => (

@@ -1,6 +1,8 @@
+import { BookMark } from './pixel';
 /*
  * Dos des cartes, générés depuis docs/design/pixpedia-cartes-animations.html (balisage exact
  * de la maquette converti en JSX). Ne pas retoucher à la main : régénérer depuis la maquette.
+ * Logo : le « Livre de cartes » (`BookMark`, 25/10) remplace la rune de la maquette.
  * Seul le nom de l'événement du dos Arène est dynamique.
  */
 import type { CSSProperties } from 'react';
@@ -55,76 +57,7 @@ export function StandardBack() {
             }}
           ></div>
           <div style={{ position: 'relative' }}>
-            <svg
-              width="89"
-              height="96"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="2" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="12" width="1" height="1" fill="#EADFC8" />
-            </svg>
+            <BookMark size={96} col="#EADFC8" acc="#4FE3D1" />
           </div>
           <div style={{ position: 'relative' }}>
             <span
@@ -137,7 +70,7 @@ export function StandardBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div
@@ -270,76 +203,7 @@ export function BossBack() {
             </svg>
           </div>
           <div style={{ position: 'relative', marginTop: '-6px' }}>
-            <svg
-              width="50"
-              height="54"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="3" width="1" height="1" fill="#A05CFF" />
-              <rect x="6" y="3" width="1" height="1" fill="#A05CFF" />
-              <rect x="11" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="4" width="1" height="1" fill="#A05CFF" />
-              <rect x="5" y="4" width="1" height="1" fill="#A05CFF" />
-              <rect x="6" y="4" width="1" height="1" fill="#A05CFF" />
-              <rect x="7" y="4" width="1" height="1" fill="#A05CFF" />
-              <rect x="11" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="5" width="1" height="1" fill="#A05CFF" />
-              <rect x="4" y="5" width="1" height="1" fill="#A05CFF" />
-              <rect x="5" y="5" width="1" height="1" fill="#A05CFF" />
-              <rect x="6" y="5" width="1" height="1" fill="#A05CFF" />
-              <rect x="7" y="5" width="1" height="1" fill="#A05CFF" />
-              <rect x="8" y="5" width="1" height="1" fill="#A05CFF" />
-              <rect x="11" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="6" width="1" height="1" fill="#A05CFF" />
-              <rect x="4" y="6" width="1" height="1" fill="#A05CFF" />
-              <rect x="5" y="6" width="1" height="1" fill="#A05CFF" />
-              <rect x="6" y="6" width="1" height="1" fill="#A05CFF" />
-              <rect x="7" y="6" width="1" height="1" fill="#A05CFF" />
-              <rect x="8" y="6" width="1" height="1" fill="#A05CFF" />
-              <rect x="11" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="7" width="1" height="1" fill="#A05CFF" />
-              <rect x="5" y="7" width="1" height="1" fill="#A05CFF" />
-              <rect x="6" y="7" width="1" height="1" fill="#A05CFF" />
-              <rect x="7" y="7" width="1" height="1" fill="#A05CFF" />
-              <rect x="11" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="8" width="1" height="1" fill="#A05CFF" />
-              <rect x="6" y="8" width="1" height="1" fill="#A05CFF" />
-              <rect x="11" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="2" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="12" width="1" height="1" fill="#EADFC8" />
-            </svg>
+            <BookMark size={54} col="#EADFC8" acc="#A05CFF" />
           </div>
           <div style={{ position: 'relative' }}>
             <span
@@ -352,7 +216,7 @@ export function BossBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div
@@ -733,76 +597,7 @@ export function FinalBack() {
             </svg>
           </div>
           <div style={{ position: 'relative', marginTop: '-4px' }}>
-            <svg
-              width="57"
-              height="62"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="3" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="4" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="5" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="6" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="7" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="8" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="9" y="0" width="1" height="1" fill="#FFE7CF" />
-              <rect x="1" y="1" width="1" height="1" fill="#FFE7CF" />
-              <rect x="10" y="1" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="2" width="1" height="1" fill="#FFE7CF" />
-              <rect x="11" y="2" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="3" width="1" height="1" fill="#FFE7CF" />
-              <rect x="5" y="3" width="1" height="1" fill="#FF8A3D" />
-              <rect x="6" y="3" width="1" height="1" fill="#FF8A3D" />
-              <rect x="11" y="3" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="4" width="1" height="1" fill="#FFE7CF" />
-              <rect x="4" y="4" width="1" height="1" fill="#FF8A3D" />
-              <rect x="5" y="4" width="1" height="1" fill="#FF8A3D" />
-              <rect x="6" y="4" width="1" height="1" fill="#FF8A3D" />
-              <rect x="7" y="4" width="1" height="1" fill="#FF8A3D" />
-              <rect x="11" y="4" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="5" width="1" height="1" fill="#FFE7CF" />
-              <rect x="3" y="5" width="1" height="1" fill="#FF8A3D" />
-              <rect x="4" y="5" width="1" height="1" fill="#FF8A3D" />
-              <rect x="5" y="5" width="1" height="1" fill="#FF8A3D" />
-              <rect x="6" y="5" width="1" height="1" fill="#FF8A3D" />
-              <rect x="7" y="5" width="1" height="1" fill="#FF8A3D" />
-              <rect x="8" y="5" width="1" height="1" fill="#FF8A3D" />
-              <rect x="11" y="5" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="6" width="1" height="1" fill="#FFE7CF" />
-              <rect x="3" y="6" width="1" height="1" fill="#FF8A3D" />
-              <rect x="4" y="6" width="1" height="1" fill="#FF8A3D" />
-              <rect x="5" y="6" width="1" height="1" fill="#FF8A3D" />
-              <rect x="6" y="6" width="1" height="1" fill="#FF8A3D" />
-              <rect x="7" y="6" width="1" height="1" fill="#FF8A3D" />
-              <rect x="8" y="6" width="1" height="1" fill="#FF8A3D" />
-              <rect x="11" y="6" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="7" width="1" height="1" fill="#FFE7CF" />
-              <rect x="4" y="7" width="1" height="1" fill="#FF8A3D" />
-              <rect x="5" y="7" width="1" height="1" fill="#FF8A3D" />
-              <rect x="6" y="7" width="1" height="1" fill="#FF8A3D" />
-              <rect x="7" y="7" width="1" height="1" fill="#FF8A3D" />
-              <rect x="11" y="7" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="8" width="1" height="1" fill="#FFE7CF" />
-              <rect x="5" y="8" width="1" height="1" fill="#FF8A3D" />
-              <rect x="6" y="8" width="1" height="1" fill="#FF8A3D" />
-              <rect x="11" y="8" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="9" width="1" height="1" fill="#FFE7CF" />
-              <rect x="11" y="9" width="1" height="1" fill="#FFE7CF" />
-              <rect x="0" y="10" width="1" height="1" fill="#FFE7CF" />
-              <rect x="11" y="10" width="1" height="1" fill="#FFE7CF" />
-              <rect x="1" y="11" width="1" height="1" fill="#FFE7CF" />
-              <rect x="10" y="11" width="1" height="1" fill="#FFE7CF" />
-              <rect x="2" y="12" width="1" height="1" fill="#FFE7CF" />
-              <rect x="3" y="12" width="1" height="1" fill="#FFE7CF" />
-              <rect x="4" y="12" width="1" height="1" fill="#FFE7CF" />
-              <rect x="5" y="12" width="1" height="1" fill="#FFE7CF" />
-              <rect x="6" y="12" width="1" height="1" fill="#FFE7CF" />
-              <rect x="7" y="12" width="1" height="1" fill="#FFE7CF" />
-              <rect x="8" y="12" width="1" height="1" fill="#FFE7CF" />
-              <rect x="9" y="12" width="1" height="1" fill="#FFE7CF" />
-            </svg>
+            <BookMark size={62} col="#FFE7CF" acc="#FF8A3D" />
           </div>
           <div style={{ position: 'relative' }}>
             <span
@@ -815,7 +610,7 @@ export function FinalBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div
@@ -1775,76 +1570,7 @@ export function HofBack() {
               <rect x="2" y="8" width="1" height="1" />
               <rect x="3" y="8" width="1" height="1" />
             </svg>
-            <svg
-              width="61"
-              height="66"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="3" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="4" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="5" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="6" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="7" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="8" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="9" y="0" width="1" height="1" fill="#FFF1C2" />
-              <rect x="1" y="1" width="1" height="1" fill="#FFF1C2" />
-              <rect x="10" y="1" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="2" width="1" height="1" fill="#FFF1C2" />
-              <rect x="11" y="2" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="3" width="1" height="1" fill="#FFF1C2" />
-              <rect x="5" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="3" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="4" width="1" height="1" fill="#FFF1C2" />
-              <rect x="4" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="4" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="5" width="1" height="1" fill="#FFF1C2" />
-              <rect x="3" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="5" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="6" width="1" height="1" fill="#FFF1C2" />
-              <rect x="3" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="6" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="7" width="1" height="1" fill="#FFF1C2" />
-              <rect x="4" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="7" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="8" width="1" height="1" fill="#FFF1C2" />
-              <rect x="5" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="8" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="9" width="1" height="1" fill="#FFF1C2" />
-              <rect x="11" y="9" width="1" height="1" fill="#FFF1C2" />
-              <rect x="0" y="10" width="1" height="1" fill="#FFF1C2" />
-              <rect x="11" y="10" width="1" height="1" fill="#FFF1C2" />
-              <rect x="1" y="11" width="1" height="1" fill="#FFF1C2" />
-              <rect x="10" y="11" width="1" height="1" fill="#FFF1C2" />
-              <rect x="2" y="12" width="1" height="1" fill="#FFF1C2" />
-              <rect x="3" y="12" width="1" height="1" fill="#FFF1C2" />
-              <rect x="4" y="12" width="1" height="1" fill="#FFF1C2" />
-              <rect x="5" y="12" width="1" height="1" fill="#FFF1C2" />
-              <rect x="6" y="12" width="1" height="1" fill="#FFF1C2" />
-              <rect x="7" y="12" width="1" height="1" fill="#FFF1C2" />
-              <rect x="8" y="12" width="1" height="1" fill="#FFF1C2" />
-              <rect x="9" y="12" width="1" height="1" fill="#FFF1C2" />
-            </svg>
+            <BookMark size={66} col="#FFF1C2" acc="#4FE3D1" />
             <span style={{ display: 'inline-block', transform: 'scaleX(-1)' }}>
               <svg
                 width="16"
@@ -1885,7 +1611,7 @@ export function HofBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div
@@ -1992,76 +1718,7 @@ export function HoloBack() {
             }}
           ></div>
           <div style={{ position: 'relative' }}>
-            <svg
-              width="89"
-              height="96"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="3" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="4" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="5" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="6" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="7" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="8" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="9" y="0" width="1" height="1" fill="#FFFFFF" />
-              <rect x="1" y="1" width="1" height="1" fill="#FFFFFF" />
-              <rect x="10" y="1" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="2" width="1" height="1" fill="#FFFFFF" />
-              <rect x="11" y="2" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="3" width="1" height="1" fill="#FFFFFF" />
-              <rect x="5" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="3" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="4" width="1" height="1" fill="#FFFFFF" />
-              <rect x="4" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="4" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="5" width="1" height="1" fill="#FFFFFF" />
-              <rect x="3" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="5" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="6" width="1" height="1" fill="#FFFFFF" />
-              <rect x="3" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="6" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="7" width="1" height="1" fill="#FFFFFF" />
-              <rect x="4" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="7" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="8" width="1" height="1" fill="#FFFFFF" />
-              <rect x="5" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="8" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="9" width="1" height="1" fill="#FFFFFF" />
-              <rect x="11" y="9" width="1" height="1" fill="#FFFFFF" />
-              <rect x="0" y="10" width="1" height="1" fill="#FFFFFF" />
-              <rect x="11" y="10" width="1" height="1" fill="#FFFFFF" />
-              <rect x="1" y="11" width="1" height="1" fill="#FFFFFF" />
-              <rect x="10" y="11" width="1" height="1" fill="#FFFFFF" />
-              <rect x="2" y="12" width="1" height="1" fill="#FFFFFF" />
-              <rect x="3" y="12" width="1" height="1" fill="#FFFFFF" />
-              <rect x="4" y="12" width="1" height="1" fill="#FFFFFF" />
-              <rect x="5" y="12" width="1" height="1" fill="#FFFFFF" />
-              <rect x="6" y="12" width="1" height="1" fill="#FFFFFF" />
-              <rect x="7" y="12" width="1" height="1" fill="#FFFFFF" />
-              <rect x="8" y="12" width="1" height="1" fill="#FFFFFF" />
-              <rect x="9" y="12" width="1" height="1" fill="#FFFFFF" />
-            </svg>
+            <BookMark size={96} col="#FFFFFF" acc="#4FE3D1" />
           </div>
           <div style={{ position: 'relative' }}>
             <span
@@ -2074,7 +1731,7 @@ export function HoloBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div
@@ -2420,76 +2077,7 @@ export function FullArtBack() {
             }}
           >
             <div style={{ filter: 'drop-shadow(3px 3px 0 rgba(0,0,0,.6))' }}>
-              <svg
-                width="89"
-                height="96"
-                viewBox="0 0 12 13"
-                shapeRendering="crispEdges"
-                aria-hidden="true"
-              >
-                <rect x="2" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="3" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="4" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="5" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="6" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="7" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="8" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="9" y="0" width="1" height="1" fill="#EADFC8" />
-                <rect x="1" y="1" width="1" height="1" fill="#EADFC8" />
-                <rect x="10" y="1" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="2" width="1" height="1" fill="#EADFC8" />
-                <rect x="11" y="2" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="3" width="1" height="1" fill="#EADFC8" />
-                <rect x="5" y="3" width="1" height="1" fill="#4FE3D1" />
-                <rect x="6" y="3" width="1" height="1" fill="#4FE3D1" />
-                <rect x="11" y="3" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="4" width="1" height="1" fill="#EADFC8" />
-                <rect x="4" y="4" width="1" height="1" fill="#4FE3D1" />
-                <rect x="5" y="4" width="1" height="1" fill="#4FE3D1" />
-                <rect x="6" y="4" width="1" height="1" fill="#4FE3D1" />
-                <rect x="7" y="4" width="1" height="1" fill="#4FE3D1" />
-                <rect x="11" y="4" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="5" width="1" height="1" fill="#EADFC8" />
-                <rect x="3" y="5" width="1" height="1" fill="#4FE3D1" />
-                <rect x="4" y="5" width="1" height="1" fill="#4FE3D1" />
-                <rect x="5" y="5" width="1" height="1" fill="#4FE3D1" />
-                <rect x="6" y="5" width="1" height="1" fill="#4FE3D1" />
-                <rect x="7" y="5" width="1" height="1" fill="#4FE3D1" />
-                <rect x="8" y="5" width="1" height="1" fill="#4FE3D1" />
-                <rect x="11" y="5" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="6" width="1" height="1" fill="#EADFC8" />
-                <rect x="3" y="6" width="1" height="1" fill="#4FE3D1" />
-                <rect x="4" y="6" width="1" height="1" fill="#4FE3D1" />
-                <rect x="5" y="6" width="1" height="1" fill="#4FE3D1" />
-                <rect x="6" y="6" width="1" height="1" fill="#4FE3D1" />
-                <rect x="7" y="6" width="1" height="1" fill="#4FE3D1" />
-                <rect x="8" y="6" width="1" height="1" fill="#4FE3D1" />
-                <rect x="11" y="6" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="7" width="1" height="1" fill="#EADFC8" />
-                <rect x="4" y="7" width="1" height="1" fill="#4FE3D1" />
-                <rect x="5" y="7" width="1" height="1" fill="#4FE3D1" />
-                <rect x="6" y="7" width="1" height="1" fill="#4FE3D1" />
-                <rect x="7" y="7" width="1" height="1" fill="#4FE3D1" />
-                <rect x="11" y="7" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="8" width="1" height="1" fill="#EADFC8" />
-                <rect x="5" y="8" width="1" height="1" fill="#4FE3D1" />
-                <rect x="6" y="8" width="1" height="1" fill="#4FE3D1" />
-                <rect x="11" y="8" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="9" width="1" height="1" fill="#EADFC8" />
-                <rect x="11" y="9" width="1" height="1" fill="#EADFC8" />
-                <rect x="0" y="10" width="1" height="1" fill="#EADFC8" />
-                <rect x="11" y="10" width="1" height="1" fill="#EADFC8" />
-                <rect x="1" y="11" width="1" height="1" fill="#EADFC8" />
-                <rect x="10" y="11" width="1" height="1" fill="#EADFC8" />
-                <rect x="2" y="12" width="1" height="1" fill="#EADFC8" />
-                <rect x="3" y="12" width="1" height="1" fill="#EADFC8" />
-                <rect x="4" y="12" width="1" height="1" fill="#EADFC8" />
-                <rect x="5" y="12" width="1" height="1" fill="#EADFC8" />
-                <rect x="6" y="12" width="1" height="1" fill="#EADFC8" />
-                <rect x="7" y="12" width="1" height="1" fill="#EADFC8" />
-                <rect x="8" y="12" width="1" height="1" fill="#EADFC8" />
-                <rect x="9" y="12" width="1" height="1" fill="#EADFC8" />
-              </svg>
+              <BookMark size={96} col="#EADFC8" acc="#4FE3D1" />
             </div>
             <div>
               <span
@@ -2502,7 +2090,7 @@ export function FullArtBack() {
                 }}
               >
                 <span style={{ color: '#4FE3D1' }}>PIX</span>
-                <span style={{ color: '#EADFC8' }}>PEDIA</span>
+                <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
               </span>
             </div>
             <div
@@ -2723,76 +2311,7 @@ export function ArenaBack({ eventName = 'Événement' }: { eventName?: string })
             ></div>
           </div>
           <div style={{ position: 'relative' }}>
-            <svg
-              width="83"
-              height="90"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="3" width="1" height="1" fill="#FF4FB0" />
-              <rect x="6" y="3" width="1" height="1" fill="#FF4FB0" />
-              <rect x="11" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="4" width="1" height="1" fill="#FF4FB0" />
-              <rect x="5" y="4" width="1" height="1" fill="#FF4FB0" />
-              <rect x="6" y="4" width="1" height="1" fill="#FF4FB0" />
-              <rect x="7" y="4" width="1" height="1" fill="#FF4FB0" />
-              <rect x="11" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="5" width="1" height="1" fill="#FF4FB0" />
-              <rect x="4" y="5" width="1" height="1" fill="#FF4FB0" />
-              <rect x="5" y="5" width="1" height="1" fill="#FF4FB0" />
-              <rect x="6" y="5" width="1" height="1" fill="#FF4FB0" />
-              <rect x="7" y="5" width="1" height="1" fill="#FF4FB0" />
-              <rect x="8" y="5" width="1" height="1" fill="#FF4FB0" />
-              <rect x="11" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="6" width="1" height="1" fill="#FF4FB0" />
-              <rect x="4" y="6" width="1" height="1" fill="#FF4FB0" />
-              <rect x="5" y="6" width="1" height="1" fill="#FF4FB0" />
-              <rect x="6" y="6" width="1" height="1" fill="#FF4FB0" />
-              <rect x="7" y="6" width="1" height="1" fill="#FF4FB0" />
-              <rect x="8" y="6" width="1" height="1" fill="#FF4FB0" />
-              <rect x="11" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="7" width="1" height="1" fill="#FF4FB0" />
-              <rect x="5" y="7" width="1" height="1" fill="#FF4FB0" />
-              <rect x="6" y="7" width="1" height="1" fill="#FF4FB0" />
-              <rect x="7" y="7" width="1" height="1" fill="#FF4FB0" />
-              <rect x="11" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="8" width="1" height="1" fill="#FF4FB0" />
-              <rect x="6" y="8" width="1" height="1" fill="#FF4FB0" />
-              <rect x="11" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="2" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="12" width="1" height="1" fill="#EADFC8" />
-            </svg>
+            <BookMark size={90} col="#EADFC8" acc="#FF4FB0" />
           </div>
           <div style={{ position: 'relative' }}>
             <span
@@ -2805,7 +2324,7 @@ export function ArenaBack({ eventName = 'Événement' }: { eventName?: string })
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div
@@ -2898,76 +2417,7 @@ export function VipBack() {
             }}
           ></div>
           <div style={{ position: 'relative' }}>
-            <svg
-              width="89"
-              height="96"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="2" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="12" width="1" height="1" fill="#EADFC8" />
-            </svg>
+            <BookMark size={96} col="#EADFC8" acc="#4FE3D1" />
           </div>
           <div style={{ position: 'relative' }}>
             <span
@@ -2980,7 +2430,7 @@ export function VipBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div
@@ -3050,76 +2500,7 @@ export function EventBack() {
             }}
           ></div>
           <div style={{ position: 'relative' }}>
-            <svg
-              width="89"
-              height="96"
-              viewBox="0 0 12 13"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-            >
-              <rect x="2" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="0" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="1" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="2" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="3" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="3" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="4" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="4" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="5" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="5" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="4" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="8" y="6" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="6" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="5" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="7" y="7" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="7" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="6" y="8" width="1" height="1" fill="#4FE3D1" />
-              <rect x="11" y="8" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="9" width="1" height="1" fill="#EADFC8" />
-              <rect x="0" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="11" y="10" width="1" height="1" fill="#EADFC8" />
-              <rect x="1" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="10" y="11" width="1" height="1" fill="#EADFC8" />
-              <rect x="2" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="3" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="4" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="5" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="6" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="7" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="8" y="12" width="1" height="1" fill="#EADFC8" />
-              <rect x="9" y="12" width="1" height="1" fill="#EADFC8" />
-            </svg>
+            <BookMark size={96} col="#EADFC8" acc="#4FE3D1" />
           </div>
           <div style={{ position: 'relative' }}>
             <span
@@ -3132,7 +2513,7 @@ export function EventBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8' }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
             </span>
           </div>
           <div

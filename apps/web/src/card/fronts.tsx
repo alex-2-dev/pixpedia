@@ -4,7 +4,7 @@ import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
 import { BackEmblem, BackRing, CombatBanner, EditionLayers, EditionRing } from './layers';
 import { SeasonBiosBack, SeasonEdition } from './season';
-import { LAUREL, Lock, Logo, Px, PxArt, Scene, Wordmark, step } from './pixel';
+import { LAUREL, Lock, BookMark, Px, PxArt, Scene, Wordmark, step } from './pixel';
 import { EDITION_TEXT, FAMILY_TEXT, RARITY_STYLE, type CardData, type RarityStyle } from './types';
 
 const SHADOW = 'drop-shadow(3px 3px 0 rgba(0,0,0,.5))';
@@ -48,7 +48,7 @@ function parts(d: CardData, R: RarityStyle, o: PartsOptions = {}) {
     ),
     stamp: (
       <div className="f-stamp">
-        <Logo size={16} />
+        <BookMark size={16} />
       </div>
     ),
     tags: (
@@ -500,7 +500,7 @@ const hof: Front = (d, R, slot) => {
         {p.cost}
         <div style={abs({ left: 6, top: 150, zIndex: 4 })}>{p.tags}</div>
         <div style={abs({ right: 8, top: 150, zIndex: 4 })}>
-          <Logo size={18} />
+          <BookMark size={18} />
         </div>
         <div
           style={abs({
@@ -609,7 +609,7 @@ function vip(d: CardData, R: RarityStyle) {
             {d.cost}
           </div>
           <div className="f-stamp" style={{ opacity: 1, filter: 'none' }}>
-            <Logo size={16} />
+            <BookMark size={16} />
           </div>
           <div className="f-tags">{d.isNew && <span className="f-new">NEW</span>}</div>
         </div>
@@ -713,7 +713,7 @@ function eventFront(d: CardData) {
             </>
           )}
           <div className="f-stamp">
-            <Logo size={16} col="#EADFC8" acc="#FF8A3D" />
+            <BookMark size={16} col="#EADFC8" acc="#FF8A3D" />
           </div>
         </div>
         <div className="f-name" style={{ fontSize: 18, letterSpacing: 2, textAlign: 'center' }}>

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { CombatPackArt } from '../../card/combat';
-import { Logo } from '../../card/pixel';
+import { BookMark } from '../../card/pixel';
 import { SeasonPackArt } from '../../card/season';
 import type { SeasonSeal } from '../../card/types';
 
@@ -36,7 +36,7 @@ export function PackArt({
       <div className="op-pack-stripe" style={{ top: 0 }} />
       <div className="op-pack-stripe" style={{ bottom: 0 }} />
       <div className="op-pack-shine" />
-      <Logo size={56} />
+      <BookMark size={56} />
       <span className="wm" style={{ fontSize: 14, letterSpacing: 1 }}>
         <b>PIX</b>PEDIA
       </span>

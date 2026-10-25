@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, type OpenResult, type PacksResponse } from '../api';
 import { CombatPackArt } from '../card/combat';
-import { Logo } from '../card/pixel';
+import { BookMark } from '../card/pixel';
 import { SeasonPackArt } from '../card/season';
 import { openPackState } from '../pages/OpenPack';
 import { useSession } from '../session';
@@ -185,7 +185,7 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
             <ul className="stock-list">
               <StockRow
                 testId="stock-standard"
-                art={<Logo size={28} />}
+                art={<BookMark size={28} />}
                 name="Pack standard"
                 detail={`${me.packsAvailable} / ${me.packsMax}`}
                 count={me.packsAvailable}
@@ -216,7 +216,7 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
               {stock?.collection && (
                 <StockRow
                   testId="stock-collection"
-                  art={<Logo size={28} />}
+                  art={<BookMark size={28} />}
                   name="Pack collection"
                   detail="Une Combo ou mieux garantie"
                   count={stock.collection.count}
@@ -241,7 +241,7 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
               {stock?.welcome && (
                 <StockRow
                   testId="stock-welcome"
-                  art={<Logo size={28} />}
+                  art={<BookMark size={28} />}
                   name="Pack de bienvenue"
                   detail="Offert par ton parrain, cartes liées 30 jours"
                   count={stock.welcome.count}
@@ -252,7 +252,7 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
               {stock?.referral && (
                 <StockRow
                   testId="stock-referral"
-                  art={<Logo size={28} />}
+                  art={<BookMark size={28} />}
                   name="Pack de parrainage"
                   detail="Gagné grâce à tes filleuls"
                   count={stock.referral.count}
@@ -266,7 +266,7 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
               {stock?.clan && (
                 <StockRow
                   testId="stock-clan"
-                  art={<Logo size={28} />}
+                  art={<BookMark size={28} />}
                   name="Pack de clan"
                   detail="Gagné au coffre, cartes liées"
                   count={stock.clan.count}

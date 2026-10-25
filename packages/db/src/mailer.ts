@@ -6,6 +6,31 @@ export interface Mail {
   text: string;
 }
 
+const escape = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Version HTML d'un email texte (logo du 25/10) : logo fond clair en PNG (`alt="Pixpedia"`,
+ * adresse absolue sur `PUBLIC_URL`), paragraphes, liens cliquables. Le texte reste envoyé aussi.
+ */
+export function mailHtml(text: string, publicUrl: string | undefined): string {
+  const base = (publicUrl ?? '').replace(/\/+$/, '');
+  const logo = base
+    ? `<p style="margin:0 0 24px"><img src="${escape(base)}/brand/pixpedia-logo-fond-clair.png" alt="Pixpedia" width="224" height="86" style="display:block;border:0;image-rendering:pixelated"></p>`
+    : '';
+  const body = text
+    .trim()
+    .split(/\n{2,}/)
+    .map(
+      (para) =>
+        `<p style="margin:0 0 16px">${escape(para)
+          .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0f7f73">$1</a>')
+          .replace(/\n/g, '<br>')}</p>`,
+    )
+    .join('');
+  return `<!doctype html><html lang="fr"><body style="margin:0;padding:24px;background:#EADFC8;color:#120E1A;font-family:'Alegreya Sans',Arial,sans-serif;font-size:16px;line-height:1.5"><div style="max-width:560px;margin:0 auto">${logo}${body}</div></body></html>`;
+}
+
 export interface Mailer {
   /** `false` si aucun envoi n'est configuré (le message n'est pas parti). */
   send(mail: Mail): Promise<boolean>;
@@ -42,7 +67,11 @@ export function createMailer(
   return {
     configured: true,
     async send(mail) {
-      await transport.sendMail({ from: env.SMTP_FROM, ...mail });
+      await transport.sendMail({
+        from: env.SMTP_FROM,
+        ...mail,
+        html: mailHtml(mail.text, env.PUBLIC_URL),
+      });
       return true;
     },
   };

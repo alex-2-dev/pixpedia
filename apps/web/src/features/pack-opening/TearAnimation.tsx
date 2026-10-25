@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Logo } from '../../card/pixel';
+import { BookMark } from '../../card/pixel';
 import type { SeasonSeal } from '../../card/types';
 import { PackArt } from './PackStack';
 import type { TearDriver } from './types';
@@ -33,7 +33,7 @@ const vars = (v: Record<string, string>) => v as CSSProperties;
 function MiniBack({ style, className }: { style: CSSProperties; className: string }) {
   return (
     <div className={`op-mini-back ${className}`} style={style}>
-      <Logo size={30} />
+      <BookMark size={30} />
     </div>
   );
 }

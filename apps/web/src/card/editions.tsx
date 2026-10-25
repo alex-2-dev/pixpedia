@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Logo, Px, Scene, Wordmark } from './pixel';
+import { BookMark, Px, Scene, Wordmark } from './pixel';
 import { FAMILY_TEXT, RARITY_STYLE, type CardData } from './types';
 
 /*
@@ -280,7 +280,7 @@ export function FullArtFront({ d }: { d: CardData }): ReactNode {
           </div>
         </div>
         <div style={{ position: 'absolute', right: 8, top: 44, opacity: 0.9 }}>
-          <Logo size={16} />
+          <BookMark size={16} />
         </div>
       </div>
       <div

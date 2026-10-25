@@ -85,7 +85,7 @@ function SeasonWordmark({ fs }: { fs: number }) {
   return (
     <span style={{ ...SILK, fontSize: fs, letterSpacing: 1, lineHeight: 1, whiteSpace: 'nowrap' }}>
       <span style={{ color: GREEN }}>PIX</span>
-      <span style={{ color: '#E8F5E8' }}>PEDIA</span>
+      <span style={{ color: '#E8F5E8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
     </span>
   );
 }

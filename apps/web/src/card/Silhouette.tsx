@@ -1,6 +1,6 @@
 import type { CardView } from '@pixpedia/shared';
 import { CARD_H, CARD_W } from './Card';
-import { Logo, step } from './pixel';
+import { BookMark, step } from './pixel';
 import { RARITY_STYLE } from './types';
 
 /** Carte manquante d'un set, en silhouette (spec §5.7) : on sait quel jeu manque, pas à quoi il ressemble. */
@@ -21,7 +21,7 @@ export function Silhouette({ card, width = CARD_W }: { card: CardView; width?: n
           <span className="silhouette__rarity px-label" style={{ color }}>
             {RARITY_STYLE[card.rarity].label}
           </span>
-          <Logo size={72} col="#3A3147" acc="#2E2639" />
+          <BookMark size={72} col="#3A3147" acc="#2E2639" page="none" />
           <span className="silhouette__number px-label">{card.number}</span>
           <span className="silhouette__name">{card.name}</span>
           <span className="px-label muted">{card.year ?? ''}</span>

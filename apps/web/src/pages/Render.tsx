@@ -5,6 +5,14 @@ import { api } from '../api';
 import { Card } from '../card/Card';
 import { toCardData, type CopyInfo } from '../card/adapt';
 import { Avatar } from '../components/community/Avatar';
+import { Logo } from '../brand/Logo';
+
+/** Filigrane des images du bot : logo du 25/10, coin bas droit, discret. */
+const Watermark = () => (
+  <span className="render-watermark" aria-hidden="true">
+    <Logo variant="full" size={1} />
+  </span>
+);
 
 /**
  * Pages de rendu des images du bot Discord (§25.3.4) : photographiées par le service `renderer`
@@ -62,6 +70,7 @@ export function RenderCardPage() {
       data-testid="render-card"
     >
       {data && <Card data={toCardData(data.card)} width={240} tilt={false} specialBack />}
+      {data && <Watermark />}
     </div>
   );
 }
@@ -162,6 +171,7 @@ export function RenderProfilePage() {
               ))}
             </div>
           )}
+          <Watermark />
         </>
       )}
     </div>

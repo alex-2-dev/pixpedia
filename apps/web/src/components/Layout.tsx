@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
 import { api } from '../api';
-import { Logo, Px, Wordmark, type PxName } from '../card/pixel';
+import { Px, type PxName } from '../card/pixel';
+import { Logo } from '../brand/Logo';
 import { usePackClock } from '../packClock';
 import { FeedbackButton } from './FeedbackButton';
 import { useFeature } from '../flags';
@@ -356,8 +357,12 @@ export function Layout() {
       {...(mode === 'mobile' ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Menu' } : {})}
     >
       <Link to="/" className="sb-brand" aria-label="Pixpedia, accueil">
-        <Logo size={collapsed ? 26 : 22} />
-        {!collapsed && <Wordmark fs={14} />}
+        {/* Logo complet sur ordinateur, livre seul replié ou sur mobile. */}
+        {collapsed || mode === 'mobile' ? (
+          <Logo variant="icon" size={2} />
+        ) : (
+          <Logo variant="full" size={2} />
+        )}
       </Link>
       <Nav collapsed={collapsed} onNavigate={() => setDrawer(false)} />
       <div className="sb-bottom">
@@ -395,8 +400,7 @@ export function Layout() {
       {mode === 'mobile' && (
         <header className="mobilebar">
           <Link to="/" className="sb-brand" aria-label="Pixpedia, accueil">
-            <Logo size={20} />
-            <Wordmark fs={12} />
+            <Logo variant="icon" size={2} />
           </Link>
           {me && (
             <>

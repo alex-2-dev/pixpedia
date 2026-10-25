@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Logo } from '@web/brand/Logo';
 import { api, errorMessage } from '../api';
 import { useSession } from '../session';
 
@@ -85,7 +86,10 @@ export function Login() {
 
   return (
     <section className="login panel" data-testid="admin-login">
-      <h1>Pixpedia · Admin</h1>
+      <h1 className="admin-brand">
+        <Logo variant="icon" size={3} label="Pixpedia" />
+        <span className="admin-tag">ADMIN</span>
+      </h1>
       {error && (
         <p className="error" role="alert">
           {error}

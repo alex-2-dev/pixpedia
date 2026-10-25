@@ -1,8 +1,8 @@
-import { PX } from '../../card/pixel';
+import { BOOK_SHAPE, PX } from '../../card/pixel';
 
 /** Avatars pixel 8×8 de la bibliothèque de base (shared `BASE_AVATARS`). */
 const AVATAR_PX: Record<string, readonly string[]> = {
-  logo: PX.logo,
+  logo: BOOK_SHAPE,
   pad: PX.pad,
   shield: PX.shield,
   cartridge: [
@@ -170,7 +170,7 @@ export function Avatar({
     );
   }
   const season = /^(S\d+):avatar:/.exec(avatar)?.[1];
-  const rows = AVATAR_PX[avatar] ?? (season ? SEASON_PX : PX.logo);
+  const rows = AVATAR_PX[avatar] ?? (season ? SEASON_PX : BOOK_SHAPE);
   const w = rows[0]!.length;
   const h = rows.length;
   const box = Math.max(w, h) + 4;

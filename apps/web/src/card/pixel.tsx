@@ -119,20 +119,21 @@ export const PX = {
     '..####..',
     '.######.',
   ],
-  logo: [
-    '..########..',
-    '.#........#.',
-    '#..........#',
-    '#....##....#',
-    '#...####...#',
-    '#..######..#',
-    '#..######..#',
-    '#...####...#',
-    '#....##....#',
-    '#..........#',
-    '#..........#',
-    '.#........#.',
-    '..########..',
+  /** Logo « Livre de cartes » (25/10) : `#` bord, `o` pages, `*` rune (carte et lignes). */
+  book: [
+    '.######..######.',
+    '#oooooo##oooooo#',
+    '#o****o##oooooo#',
+    '#o*oo*o##o####o#',
+    '#o*oo*o##oooooo#',
+    '#o*oo*o##o####o#',
+    '#o****o##oooooo#',
+    '#oooooo##o###oo#',
+    '#o****o##oooooo#',
+    '#o*oo*o##o####o#',
+    '#o****o##oooooo#',
+    '.######..######.',
+    '......####......',
   ],
   // Icônes du menu principal.
   navHome: [
@@ -360,20 +361,42 @@ export function Px({
   );
 }
 
-const inLogoCenter = (x: number, y: number) => y >= 3 && y <= 8 && x >= 3 && x <= 8;
+/** Livre en une couleur (avatars, silhouettes) : bord et rune, sans le fond des pages. */
+export const BOOK_SHAPE = PX.book.map((r) => r.replace(/\*/g, '#').replace(/o/g, '.'));
+const onlyChar = (c: string) =>
+  PX.book.map((r) => [...r].map((x) => (x === c ? '#' : '.')).join(''));
+const BOOK_EDGE = onlyChar('#');
+const BOOK_PAGE = onlyChar('o');
+const BOOK_RUNE = onlyChar('*');
 
-/** Logo Pixpedia : losange central en couleur d'accent. */
-export function Logo({ size = 16, col = '#EADFC8', acc = '#4FE3D1' }) {
+/**
+ * Logo « Livre de cartes » en pixels 16×13, sur les cartes, les dos et les packs. `size` :
+ * hauteur visée, arrondie à un multiple entier de la grille (rendu net). `col` : bord, `acc` :
+ * carte et lignes, `page` : fond des pages (`none` : transparent).
+ */
+export function BookMark({
+  size = 13,
+  col = '#EADFC8',
+  acc = '#4FE3D1',
+  page = '#2E2639',
+}: {
+  size?: number;
+  col?: string;
+  acc?: string;
+  page?: string;
+}) {
+  const k = Math.max(1, Math.round(size / 13));
   return (
     <svg
-      width={Math.round((size * 12) / 13)}
-      height={size}
-      viewBox="0 0 12 13"
+      width={16 * k}
+      height={13 * k}
+      viewBox="0 0 16 13"
       shapeRendering="crispEdges"
       aria-hidden="true"
     >
-      <path fill={col} d={cachedPath('logo:edge', PX.logo, (x, y) => !inLogoCenter(x, y))} />
-      <path fill={acc} d={cachedPath('logo:center', PX.logo, inLogoCenter)} />
+      {page !== 'none' && <path fill={page} d={cachedPath('book:page', BOOK_PAGE)} />}
+      <path fill={col} d={cachedPath('book:edge', BOOK_EDGE)} />
+      <path fill={acc} d={cachedPath('book:rune', BOOK_RUNE)} />
     </svg>
   );
 }
@@ -381,7 +404,8 @@ export function Logo({ size = 16, col = '#EADFC8', acc = '#4FE3D1' }) {
 export function Wordmark({ fs = 7 }: { fs?: number }) {
   return (
     <span className="wm" style={{ fontSize: fs }}>
-      <b>PIX</b>PEDIA
+      <b>PIX</b>
+      <span className="wm-pedia">PEDIA</span>
     </span>
   );
 }

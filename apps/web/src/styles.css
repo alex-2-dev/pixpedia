@@ -5576,3 +5576,25 @@ button.duel-tile:disabled {
 .profile-level {
   color: var(--rune);
 }
+
+/* Logo officiel (25/10) : SVG en ligne à la taille de sa grille, jamais redimensionné en CSS. */
+.brand-logo {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+}
+.brand-logo > svg {
+  width: 100%;
+  height: 100%;
+}
+/* Filigrane des images du bot (logo du 25/10). */
+.render-stage {
+  position: relative;
+}
+.render-watermark {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  opacity: 0.35;
+  pointer-events: none;
+}

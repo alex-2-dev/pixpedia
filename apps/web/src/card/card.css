@@ -781,3 +781,8 @@
     animation: none;
   }
 }
+/* Logo du 25/10 : PIX en pixels (Silkscreen, Rune), PEDIA en Cinzel 700 (Parchemin). */
+.wm .wm-pedia {
+  font-family: Cinzel, serif;
+  font-weight: 700;
+}

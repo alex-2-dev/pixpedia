@@ -21,12 +21,18 @@ html[data-admin] body {
   border-right: 2px solid var(--shadow);
 }
 .admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 16px 6px;
-  font-family: Silkscreen, monospace;
-  color: var(--rune);
 }
-.admin-brand span:first-of-type {
-  color: var(--parch);
+/* Étiquette du dashboard à côté du livre (logo du 25/10). */
+.admin-tag {
+  padding: 2px 6px;
+  border: 2px solid var(--rune);
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  color: var(--rune);
 }
 .admin-nav nav {
   display: grid;

@@ -9,18 +9,21 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['favicon.svg', 'favicon-32.png', 'favicon.ico', 'apple-touch-icon.png'],
       manifest: {
         name: 'Pixpedia',
         short_name: 'Pixpedia',
-        description: 'Collectionne tous les jeux vidéo jamais sortis.',
+        description: 'L’encyclopédie du jeu vidéo en cartes.',
         lang: 'fr',
         theme_color: '#120E1A',
         background_color: '#120E1A',
         display: 'standalone',
         icons: [
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+          // Logo « Livre de cartes » (25/10) ; maskable : livre dans la zone sûre (20 % de marge).
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {
