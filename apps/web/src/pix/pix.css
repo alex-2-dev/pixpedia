@@ -438,3 +438,61 @@
     animation: none;
   }
 }
+
+/* « Mon Pix » */
+.my-pix__layout {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 900px) {
+  .my-pix__layout {
+    grid-template-columns: 280px 1fr;
+    align-items: start;
+  }
+  .my-pix__preview {
+    position: sticky;
+    top: 16px;
+  }
+}
+.my-pix__preview {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 32px;
+}
+.my-pix__actions {
+  display: flex;
+  gap: 8px;
+}
+.my-pix__options {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.my-pix__options h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.my-pix__slot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.my-pix__item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 76px;
+  padding: 8px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+  color: var(--parch);
+  font: inherit;
+  cursor: pointer;
+}
+.my-pix__item.is-on {
+  border-color: var(--rune);
+}
+.profile-pix {
+  flex: none;
+}

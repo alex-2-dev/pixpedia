@@ -1,4 +1,5 @@
 import { StrictMode, type ReactNode } from 'react';
+import { PixAdminPage } from './pages/PixAdmin';
 import { HelpPage } from './pages/Help';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -57,6 +58,7 @@ function App() {
     '/discord': <DiscordPage />,
     '/beta': <BetaPage />,
     '/aide': <HelpPage />,
+    '/pix': <PixAdminPage />,
     '/statistiques': <StatsPage />,
     '/configuration': <ConfigPage />,
     '/journal': <JournalPage />,

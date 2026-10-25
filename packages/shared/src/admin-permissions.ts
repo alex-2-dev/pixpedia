@@ -96,6 +96,7 @@ const SECTIONS: Record<string, [Permission, Permission]> = {
   invites: ['beta.read', 'beta.write'],
   beta: ['beta.read', 'beta.write'],
   help: ['beta.read', 'beta.write'],
+  pix: ['config.read', 'config.write'],
   stats: ['stats.read', 'stats.read'],
   flags: ['config.read', 'config.write'],
   jobs: ['config.read', 'config.write'],

@@ -16,6 +16,7 @@ import { findTarget, PixSpotlight } from './PixSpotlight';
 import { t } from './i18n';
 import type { PixKey } from './messages.fr';
 import { introCookie, usePixPrefs } from './usePixPrefs';
+import { useMyPix } from './useMyPix';
 
 /** Écrans où Pix ne parle jamais : ouverture de pack, duel (le tutoriel a ses bulles), rendus. */
 export const pixQuiet = (path: string) =>
@@ -97,6 +98,7 @@ export function PixDirector() {
   const seasons = useFeature('FEATURE_SEASONS');
   const [guestDone, setGuestDone] = useState(() => introCookie.seen());
   const [hidden, setHidden] = useState(false);
+  const mine = useMyPix();
 
   const finishIntro = useCallback(
     (signup: boolean) => {
@@ -134,6 +136,7 @@ export function PixDirector() {
             key={name}
             text={t(GUIDE_TEXT[name])}
             mood={name === 'season' ? 'happy' : 'neutral'}
+            outfit={mine.outfit}
             size={3}
             onNext={() => {
               if (name !== 'pack' && findTarget(GUIDE_TARGET[name])) {
@@ -161,6 +164,7 @@ export function PixDirector() {
           <PixBubble
             text={t(`pix.day.${mission.code}` as PixKey, { jour: day + 1 })}
             mood="wink"
+            outfit={mine.outfit}
             size={3}
             onNext={() => void update({ dayShown: today })}
             nextLabel="Compris !"

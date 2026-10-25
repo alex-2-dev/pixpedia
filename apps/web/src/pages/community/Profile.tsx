@@ -1,4 +1,6 @@
 import { PixLoading } from '../../pix/PixMoments';
+import { outfitOf } from '../../pix/useMyPix';
+import { Pix } from '../../pix/Pix';
 import { useFeature } from '../../flags';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -73,6 +75,17 @@ export function Profile() {
           image={profile.avatarImage}
           size={96}
         />
+        {profile.pix && (
+          <span className="profile-pix" data-testid="profile-pix">
+            <Pix
+              mood={profile.pix.mood}
+              outfit={outfitOf(profile.pix)}
+              clanColor={profile.pix.clanColor ?? undefined}
+              size={5}
+              label={`Le Pix de ${profile.username}`}
+            />
+          </span>
+        )}
         <div className="profile-id">
           <h1>{profile.username}</h1>
           <p className="px-label profile-title">
@@ -171,6 +184,9 @@ export function Profile() {
             )}
             <Link to="/quetes" className="btn btn-ghost btn-small" data-testid="profile-quests">
               Quêtes
+            </Link>
+            <Link to="/moi/pix" className="btn btn-ghost btn-small" data-testid="profile-my-pix">
+              Mon Pix
             </Link>
             {trades && (
               <Link

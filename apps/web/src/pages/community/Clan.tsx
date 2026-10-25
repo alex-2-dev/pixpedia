@@ -1,4 +1,6 @@
 import { PixLoading } from '../../pix/PixMoments';
+import { outfitOf } from '../../pix/useMyPix';
+import { Pix } from '../../pix/Pix';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CLAN_COLORS, CLAN_EMBLEMS, CLAN_MOTTOS, type ClanMotto } from '@pixpedia/shared';
@@ -476,6 +478,15 @@ function InClan({
             <li key={m.username}>
               <span className="friend-who">
                 <Avatar avatar={m.avatar} color={m.avatarColor} image={m.avatarImage} size={32} />
+                {m.pix && (
+                  <Pix
+                    mood={m.pix.mood}
+                    outfit={outfitOf(m.pix)}
+                    clanColor={m.pix.clanColor ?? undefined}
+                    size={2}
+                    still
+                  />
+                )}
                 <PlayerLink username={m.username} />
                 <span className={`px-label clan-role clan-role--${m.role}`}>
                   {ROLE_LABEL[m.role]}

@@ -574,3 +574,13 @@ html[data-admin] body {
   align-items: center;
   gap: 12px;
 }
+.pix-admin-grid {
+  font-family: monospace;
+  letter-spacing: 2px;
+}
+.pix-admin-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 0;
+}

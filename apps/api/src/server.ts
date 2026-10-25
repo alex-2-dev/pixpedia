@@ -2,6 +2,7 @@ import { createDb } from '@pixpedia/db';
 import { createGameClock, parseTimeScale } from '@pixpedia/shared';
 import { buildApp } from './app';
 import { seedHelpArticles } from './services/help';
+import { seedPixItems } from './services/pix';
 
 const port = Number(process.env.API_PORT ?? 3014);
 const corsOrigins = (process.env.CORS_ORIGIN ?? '')
@@ -39,6 +40,12 @@ const app = await buildApp(
 await seedHelpArticles(db, new URL('../../../docs/aide', import.meta.url).pathname).then(
   (n) => n && app.log.info(`[aide] ${n} fiche(s) ajoutée(s)`),
   (err) => app.log.error(err, '[aide] amorçage impossible'),
+);
+
+// Tenues de Pix livrées par le code (jamais d'écrasement de celles du dashboard).
+await seedPixItems(db).then(
+  (n) => n && app.log.info(`[pix] ${n} tenue(s) ajoutée(s)`),
+  (err) => app.log.error(err, '[pix] amorçage impossible'),
 );
 
 const shutdown = async () => {

@@ -2782,3 +2782,62 @@ export const helpQueries = pgTable(
   },
   (t) => [index('help_queries_created_idx').on(t.createdAt)],
 );
+
+/**
+ * Tenues de Pix (25/10) : calques 12×16 par emplacement (tête, visage, corps, main, aura) et
+ * expressions à débloquer (`mood`). Toujours gratuites, liées au compte, jamais vendues ni
+ * échangées (aucune table d'échange ou de marché ne les référence). `source` : comment on
+ * l'obtient (`pass:press-start:10`, `hof:10`, `tutorial`, `beta:S0`, `clan`, `event:CODE`,
+ * `quest:CODE`, `secret`, `season_set`, `first_hof`, `admin`). Livrées par le code, ajoutées
+ * dans le dashboard ensuite.
+ */
+export const pixItems = pgTable(
+  'pix_items',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    slot: text('slot').notNull(),
+    name: text('name').notNull(),
+    /** 16 lignes de 12 caractères de la palette de Pix (vide pour une expression). */
+    grid: text('grid').array().notNull().default(sql`'{}'::text[]`),
+    effect: text('effect'),
+    source: text('source').notNull(),
+    seasonId: integer('season_id'),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'pix_items_slot_check',
+      sql`${t.slot} in ('head', 'face', 'body', 'hand', 'aura', 'mood')`,
+    ),
+  ],
+);
+
+export const userPixItems = pgTable(
+  'user_pix_items',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemId: integer('item_id')
+      .notNull()
+      .references(() => pixItems.id, { onDelete: 'cascade' }),
+    obtainedAt: timestamptz('obtained_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
+);
+
+/** Apparence de Pix choisie par le joueur (« Mon Pix ») : une tenue par emplacement. */
+export const userPix = pgTable('user_pix', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  head: integer('head').references(() => pixItems.id, { onDelete: 'set null' }),
+  face: integer('face').references(() => pixItems.id, { onDelete: 'set null' }),
+  body: integer('body').references(() => pixItems.id, { onDelete: 'set null' }),
+  hand: integer('hand').references(() => pixItems.id, { onDelete: 'set null' }),
+  aura: integer('aura').references(() => pixItems.id, { onDelete: 'set null' }),
+  profileMood: text('profile_mood').notNull().default('neutral'),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});

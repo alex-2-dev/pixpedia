@@ -606,6 +606,8 @@ export interface PublicProfile {
   username: string;
   /** Niveau de compte (retours D3). */
   level?: number;
+  /** Pix du joueur (« Mon Pix », 25/10). */
+  pix?: import('./pix/useMyPix').PixLook | null;
   avatar: string;
   avatarColor: string;
   avatarImage?: string | null;
@@ -745,6 +747,8 @@ export interface ClanMember {
   avatar: string;
   avatarColor: string;
   avatarImage?: string | null;
+  /** Pix du membre (« Mon Pix », 25/10). */
+  pix?: import('./pix/useMyPix').PixLook | null;
 }
 export interface ClanChest {
   week: string;

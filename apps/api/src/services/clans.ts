@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { pixLooks } from './pix';
 import {
   clanChests,
   clanContributions,
@@ -276,6 +277,11 @@ export async function myClan(db: Db, settings: Settings, userId: number, now: Da
   const [c] = await db.select().from(clans).where(eq(clans.id, me.clanId));
   const week = parisWeekKey(now);
   const list = await members(db, me.clanId, week);
+  // Pix de chaque membre (« Mon Pix », 25/10).
+  const looks = await pixLooks(
+    db,
+    list.map((m) => m.userId),
+  );
   const objectives = await ensureObjectives(db, cfg, me.clanId, week);
   const staff = me.role !== 'member';
   const { rows: requests } = staff
@@ -289,7 +295,10 @@ export async function myClan(db: Db, settings: Settings, userId: number, now: Da
     role: me.role,
     maxMembers: cfg.maxMembers,
     officersMax: cfg.officersMax,
-    members: list.map(({ lastActiveAt: _l, userId: _u, ...rest }) => rest),
+    members: list.map(({ lastActiveAt: _l, userId, ...rest }) => ({
+      ...rest,
+      pix: looks.get(userId) ?? null,
+    })),
     objectives: objectives.map(objectiveView),
     chest: await chestStatus(db, cfg, me.clanId, userId, now),
     requests: requests.filter((r) => r.kind === 'request').map((r) => r.username),

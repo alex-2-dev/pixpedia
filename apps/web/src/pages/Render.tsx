@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { outfitOf } from '../pix/useMyPix';
+import { Pix } from '../pix/Pix';
 import { useParams } from 'react-router-dom';
 import type { CardView } from '@pixpedia/shared';
 import { api } from '../api';
@@ -86,6 +88,7 @@ interface RenderProfileData {
     title: string;
     clan: { tag: string; name: string } | null;
     duel?: { rank: { label: string } } | null;
+    pix?: import('../pix/useMyPix').PixLook | null;
     showcase?: RenderCard[];
   } | null;
   season: {
@@ -116,6 +119,15 @@ export function RenderProfilePage() {
           <header className="render-profile-head">
             {p && (
               <Avatar avatar={p.avatar} color={p.avatarColor} image={p.avatarImage} size={72} />
+            )}
+            {p?.pix && (
+              <Pix
+                mood={p.pix.mood}
+                outfit={outfitOf(p.pix)}
+                clanColor={p.pix.clanColor ?? undefined}
+                size={5}
+                still
+              />
             )}
             <div>
               <h1>{data.username}</h1>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useMyPix } from './useMyPix';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useOAuthProviders } from '../components/community/oauth';
@@ -46,6 +47,7 @@ export function PixHelp() {
   const { prefs } = usePixPrefs();
   const { discordInvite } = useOAuthProviders();
   const [open, setOpen] = useState(false);
+  const mine = useMyPix();
   const [q, setQ] = useState('');
   const [context, setContext] = useState<string[]>([]);
   const [result, setResult] = useState<{ queryId: number; hits: Hit[]; q: string } | null>(null);
@@ -104,7 +106,12 @@ export function PixHelp() {
         onClick={() => setOpen((o) => !o)}
         data-testid="pix-help-button"
       >
-        <Pix mood={open ? 'happy' : 'neutral'} size={3} />
+        <Pix
+          mood={open ? 'happy' : 'neutral'}
+          size={3}
+          outfit={mine.outfit}
+          clanColor={mine.clanColor}
+        />
       </button>
       {open && (
         <div
@@ -114,7 +121,12 @@ export function PixHelp() {
           data-testid="pix-help"
         >
           <header className="pix-help__head">
-            <Pix mood={busy ? 'thinking' : best ? 'happy' : result ? 'sad' : 'wink'} size={3} />
+            <Pix
+              mood={busy ? 'thinking' : best ? 'happy' : result ? 'sad' : 'wink'}
+              size={3}
+              outfit={mine.outfit}
+              clanColor={mine.clanColor}
+            />
             <h2>{t('pix.help.title')}</h2>
             <button
               type="button"

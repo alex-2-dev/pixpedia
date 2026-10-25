@@ -52,16 +52,14 @@ describe.skipIf(!url)('Succès du catalogue (intégration)', () => {
       .returning();
     // Une carte de chaque rareté, plus Pong (secret).
     const names = [...RARITY_KEYS.map((r) => `Jeu ${r}`), 'Pong'];
-    await db
-      .insert(games)
-      .values(
-        names.map((name, i) => ({
-          id: i + 1,
-          name,
-          slug: `jeu-${i}`,
-          status: 'eligible' as const,
-        })),
-      );
+    await db.insert(games).values(
+      names.map((name, i) => ({
+        id: i + 1,
+        name,
+        slug: `jeu-${i}`,
+        status: 'eligible' as const,
+      })),
+    );
     await db.insert(cards).values(
       names.map((_, i) => ({
         id: i + 1,

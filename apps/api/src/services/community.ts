@@ -1,5 +1,6 @@
 import { and, eq, or, sql } from 'drizzle-orm';
 import { accountLevelOf } from './quests';
+import { pixLooks } from './pix';
 import {
   avatarUploads,
   friendships,
@@ -275,6 +276,8 @@ export async function publicProfile(
     title,
     /** Niveau de compte (retours D3). */
     level: (await accountLevelOf(db, settings, owner.id)).level,
+    /** Pix du joueur (« Mon Pix », 25/10) : tenues et expression du profil. */
+    pix: (await pixLooks(db, [owner.id])).get(owner.id) ?? null,
     relation,
     visibility,
     privacy: relation === 'self' ? p.privacy : undefined,

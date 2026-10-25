@@ -1,4 +1,5 @@
 import { PixLoading } from '../../pix/PixMoments';
+import { useMyPix } from '../../pix/useMyPix';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -101,6 +102,8 @@ export function Duel() {
   const navigate = useNavigate();
   const [game, setGame] = useState<DuelGame | null>(null);
   const [hub, setHub] = useState<DuelHub | null>(null);
+  // Pix du joueur (sa tenue) dans les bulles du tutoriel et à la fin du duel.
+  const myPix = useMyPix();
   const [error, setError] = useState<string | null>(null);
   const [play, setPlay] = useState<number | null>(null);
   const [position, setPosition] = useState<Position>('attack');
@@ -335,9 +338,20 @@ export function Duel() {
             )}
           </div>
         )}
+        {!tutorial && (
+          <div className="tuto-end-pix" data-testid="duel-end-pix">
+            <Pix
+              mood={won ? 'happy' : draw ? 'thinking' : 'sad'}
+              outfit={myPix.outfit}
+              clanColor={myPix.clanColor}
+              size={6}
+            />
+          </div>
+        )}
         {tutorial && (
           <div className="tuto-end-pix" data-testid="tuto-end-pix">
             <PixBubble
+              outfit={myPix.outfit}
               text={t(
                 won
                   ? hub?.tutorial.done
@@ -685,6 +699,7 @@ export function Duel() {
             key={`gone-${result!.turn}`}
             text={t('pix.tuto.destroyed', { carte: theirGone })}
             mood="happy"
+            outfit={myPix.outfit}
             size={3}
           />
         </div>
@@ -695,6 +710,7 @@ export function Duel() {
             key={`${view.turn}-${stepIdx}`}
             text={t(step.key as PixKey)}
             mood={step.mood}
+            outfit={myPix.outfit}
             size={3}
             onNext={() => setStepIdx(stepIdx + 1)}
             nextLabel={stepIdx + 1 < steps.length ? 'Suivant' : 'Compris'}

@@ -75,15 +75,13 @@ describe.skipIf(!url)('Dashboard admin : catalogue, économie, duel (intégratio
       .insert(series)
       .values({ code: 'T0', name: 'Test', rarityParams: DEFAULT_RARITY_PARAMS })
       .returning();
-    await db
-      .insert(games)
-      .values({
-        id: 7,
-        name: 'Zelda Remake',
-        slug: 'zelda-remake',
-        status: 'eligible',
-        isKnown: true,
-      });
+    await db.insert(games).values({
+      id: 7,
+      name: 'Zelda Remake',
+      slug: 'zelda-remake',
+      status: 'eligible',
+      isKnown: true,
+    });
     await db.insert(cards).values({
       id: 7,
       seriesId: s!.id,
