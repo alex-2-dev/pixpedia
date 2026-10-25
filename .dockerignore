@@ -9,6 +9,8 @@ coverage
 *.log
 # Tests et docs : jamais dans l'image (le contexte de build passait de ~5 Mo à 200 Mo).
 e2e
-docs
+docs/*
+# Fiches d'aide de Pix : amorcées en base au démarrage de l'API.
+!docs/aide
 **/test-results
 **/playwright-report

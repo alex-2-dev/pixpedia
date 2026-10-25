@@ -3,3 +3,4 @@ export * from './base';
 export * from './moods';
 export * from './outfits';
 export * from './compose';
+export * from './prefs';

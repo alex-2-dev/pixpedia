@@ -6,6 +6,7 @@ import type { Job } from './scheduler';
 import {
   computeRecentStats,
   purgePreregistrations,
+  purgeHelpQueries,
   deliverBotWebhooks,
   enqueueMatchSoon,
   pruneBotData,
@@ -133,6 +134,15 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
       schedule: { kind: 'dailyParis', hour: 4, minute: 50 },
       async run({ db, settings, now, dryRun }) {
         return purgePreregistrations(db, settings, now, dryRun);
+      },
+    },
+    {
+      name: 'help-purge',
+      description: 'Demande à Pix : questions posées effacées après 30 jours',
+      clock: 'real',
+      schedule: { kind: 'dailyParis', hour: 4, minute: 55 },
+      async run({ db, now, dryRun }) {
+        return purgeHelpQueries(db, now, dryRun);
       },
     },
     {

@@ -1,4 +1,6 @@
 import { AchievementToast } from './AchievementToast';
+import { PixDirector } from '../pix/PixDirector';
+import { PixHelp } from '../pix/PixHelp';
 import { MaintenanceBanner } from './MaintenanceBanner';
 import { setSoundEnabled, setSoundVolume } from '../sound/sfx';
 import { HofBanner } from './HofBanner';
@@ -78,6 +80,7 @@ function TabBar({
       {tabs.map((t) => (
         <NavLink
           key={t.to}
+          data-pix-target={t.to.slice(1) || 'accueil'}
           // Profil hors connexion : la page de connexion.
           to={t.to === '/moi' && me === null ? '/connexion' : t.to}
           end={t.end}
@@ -210,6 +213,7 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
           key={l.to}
           to={l.to}
           end={l.end}
+          data-pix-target={l.to.slice(1) || 'accueil'}
           className="sb-link"
           // Pas de glisser-déposer du lien : le geste « glisser vers la gauche » ferme le tiroir.
           draggable={false}
@@ -425,6 +429,8 @@ export function Layout() {
       <SwitchedBanner />
       <MaintenanceBanner />
       <AchievementToast />
+      <PixDirector />
+      <PixHelp />
       {hof.drop && <HofBanner key={hof.drop.id} drop={hof.drop} onDismiss={hof.dismiss} />}
       <div className="shell-main">
         <main className="content">

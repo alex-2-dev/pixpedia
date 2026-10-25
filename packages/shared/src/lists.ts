@@ -220,4 +220,6 @@ export type Preferences = {
    * `pixpedia` (thème d'origine) ou le slug d'un thème débloqué.
    */
   theme?: string;
+  /** Pix, la mascotte (25/10) : présentation, guide, réglages (`PixPrefs`). */
+  pix?: import('./pix/prefs').PixPrefs;
 };

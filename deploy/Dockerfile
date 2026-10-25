@@ -18,6 +18,7 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps apps
+COPY docs/aide docs/aide
 
 # Front : build statique sous le sous-chemin /pixpedia/
 FROM deps AS web-build

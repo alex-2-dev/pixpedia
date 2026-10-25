@@ -1,6 +1,7 @@
 import { createDb } from '@pixpedia/db';
 import { createGameClock, parseTimeScale } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { seedHelpArticles } from './services/help';
 
 const port = Number(process.env.API_PORT ?? 3014);
 const corsOrigins = (process.env.CORS_ORIGIN ?? '')
@@ -32,6 +33,12 @@ const app = await buildApp(
     },
   },
   { logger: true, trustProxy: true },
+);
+
+// Fiches d'aide de Pix : celles de docs/aide absentes de la base (jamais d'écrasement).
+await seedHelpArticles(db, new URL('../../../docs/aide', import.meta.url).pathname).then(
+  (n) => n && app.log.info(`[aide] ${n} fiche(s) ajoutée(s)`),
+  (err) => app.log.error(err, '[aide] amorçage impossible'),
 );
 
 const shutdown = async () => {

@@ -1,4 +1,5 @@
 import { play, setSoundEnabled } from '../sound/sfx';
+import { PixSettings } from '../pix/PixSettings';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -210,6 +211,7 @@ export function Settings() {
         )}
         <ThemePicker />
       </section>
+      <PixSettings />
       <DeleteAccount />
       <Logout />
     </>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { HelpUnanswered } from './Help';
 import { api } from '../api';
 import { Tabs } from '../components/Tabs';
 import { useSession } from '../session';
@@ -95,6 +96,7 @@ export function BetaPage() {
           { key: 'attente', label: 'Liste d’attente', render: () => <BetaWaitlist /> },
           { key: 'preinscriptions', label: 'Pré-inscriptions', render: () => <Preregistrations /> },
           { key: 'retours', label: 'Retours des testeurs', render: () => <Feedback /> },
+          { key: 'aide', label: 'Questions sans réponse', render: () => <HelpUnanswered /> },
         ].filter(() => can('beta.read'))}
       />
     </section>

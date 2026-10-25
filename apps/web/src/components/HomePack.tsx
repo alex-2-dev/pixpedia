@@ -54,6 +54,7 @@ export function HomePack({
         disabled={disabled}
         aria-label={label}
         data-testid="home-pack"
+        data-pix-target="pack"
         onClick={onOpen}
         onPointerMove={(e) => {
           if (reduced || e.pointerType !== 'mouse') return;

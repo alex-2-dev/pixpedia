@@ -1,8 +1,10 @@
 import { StrictMode, type ReactNode } from 'react';
+import { HelpPage } from './pages/Help';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { Permission } from '@pixpedia/shared';
 import '@web/styles.css';
+import '@web/pix/pix.css';
 import './admin.css';
 import { DialogsProvider } from './components/Dialogs';
 import { NAV, Shell } from './components/Shell';
@@ -54,6 +56,7 @@ function App() {
     '/duel': <DuelPage />,
     '/discord': <DiscordPage />,
     '/beta': <BetaPage />,
+    '/aide': <HelpPage />,
     '/statistiques': <StatsPage />,
     '/configuration': <ConfigPage />,
     '/journal': <JournalPage />,

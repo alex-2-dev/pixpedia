@@ -41,6 +41,7 @@ import {
   parseCardVersion,
   perCardSlots,
   settingsSchema,
+  pixPrefsSchema,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import {
@@ -89,6 +90,8 @@ const interfacePreferencesSchema = z
       .string()
       .regex(/^[a-z0-9-]{1,40}$/)
       .optional(),
+    /** Pix (25/10) : objet complet, remplacé tel quel. */
+    pix: pixPrefsSchema.optional(),
   })
   .strict()
   .refine((p) => Object.keys(p).length > 0, 'Rien à enregistrer');
@@ -172,6 +175,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       coins: u!.coins,
       reducedMotion: u!.reducedMotion,
       preferences: u!.preferences,
+      /** Création du compte : 7 premiers jours (Pix, §26.10). */
+      createdAt: u!.createdAt.toISOString(),
       /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
       hofSeen: u!.firstHofSeenAt !== null,
       /** Éclats de connexion versés à l'instant (toast), `null` sinon. */

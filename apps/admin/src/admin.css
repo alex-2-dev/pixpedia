@@ -567,3 +567,10 @@ html[data-admin] body {
   object-fit: cover;
   border: 2px solid var(--shadow);
 }
+
+/* Page Aide (« Demande à Pix », 25/10). */
+.admin-help-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

@@ -43,6 +43,7 @@ export function PixBubble({
   size = 4,
   className,
   testId = 'pix-bubble',
+  showPix = true,
 }: {
   text: string;
   mood?: PixMood;
@@ -56,12 +57,14 @@ export function PixBubble({
   size?: number;
   className?: string;
   testId?: string;
+  /** `false` : Pix est déjà dessiné à côté (présentation). */
+  showPix?: boolean;
 }) {
   const reduced = useReducedMotionPref();
   const { shown, done, finish } = useTypewriter(text, reduced);
   return (
     <div className={`pix-bubble-wrap${className ? ` ${className}` : ''}`} data-testid={testId}>
-      <Pix mood={mood} outfit={outfit} size={size} talking={!done} />
+      {showPix && <Pix mood={mood} outfit={outfit} size={size} talking={!done} />}
       <div className="pix-bubble" role="status" aria-live="polite">
         <p className="pix-bubble__text" onClick={finish} aria-label={text}>
           <span aria-hidden="true">{shown}</span>

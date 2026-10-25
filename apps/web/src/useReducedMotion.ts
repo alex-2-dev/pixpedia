@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useSession } from './session';
+import { useMaybeSession } from './session';
 
 const QUERY = '(prefers-reduced-motion: reduce)';
 
 /** Animations réduites : réglage du système (prefers-reduced-motion) ou option du profil. */
 export function useReducedMotionPref(): boolean {
-  const { me } = useSession();
+  const me = useMaybeSession()?.me;
   const [system, setSystem] = useState(() => window.matchMedia(QUERY).matches);
   useEffect(() => {
     const mq = window.matchMedia(QUERY);

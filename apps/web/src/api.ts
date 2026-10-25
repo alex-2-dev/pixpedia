@@ -241,6 +241,8 @@ export interface Me {
   coins: number;
   reducedMotion: boolean;
   preferences: Preferences;
+  /** Création du compte (ISO) : 7 premiers jours avec Pix. */
+  createdAt?: string;
   /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
   hofSeen: boolean;
   /** Éclats de connexion versés à cet appel (économie ouverte), `null` sinon. */

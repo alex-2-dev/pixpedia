@@ -137,6 +137,10 @@ export function Privacy() {
           note aussi la date de ta première commande /profil (jamais tes messages).
         </li>
         <li>
+          Les questions posées à Pix (« Demande à Pix ») : le texte, la page et ton avis 👍 / 👎,
+          pour améliorer les fiches d’aide. Effacées après 30 jours.
+        </li>
+        <li>
           Tes connexions des 30 derniers jours : date, moyen (mot de passe, Discord, Twitch,
           changement de compte), navigateur abrégé (« Firefox · Android ») et une empreinte de ton
           adresse IP (jamais l’adresse elle-même). Elles servent à repérer un compte piraté ou

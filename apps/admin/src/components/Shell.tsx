@@ -17,6 +17,7 @@ export const NAV: { to: string; label: string; permission: Permission }[] = [
   { to: '/duel', label: 'Duel', permission: 'duel.read' },
   { to: '/discord', label: 'Discord et Twitch', permission: 'discord.read' },
   { to: '/beta', label: 'Bêta', permission: 'beta.read' },
+  { to: '/aide', label: 'Aide (Pix)', permission: 'beta.read' },
   { to: '/statistiques', label: 'Statistiques', permission: 'stats.read' },
   { to: '/configuration', label: 'Configuration', permission: 'config.read' },
   { to: '/journal', label: 'Journal', permission: 'log.read' },

@@ -203,6 +203,11 @@ export function Register() {
         device: await deviceFingerprint(),
       },
     });
+    // Pix (25/10) : présentation vue, premiers pas guidés (pack, classeur, saison).
+    await api('/me/preferences', {
+      method: 'PATCH',
+      body: { pix: { introSeen: true, guide: 0 } },
+    }).catch(() => undefined);
     await refresh();
     navigate('/');
   });

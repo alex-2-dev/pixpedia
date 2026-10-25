@@ -56,6 +56,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
+/** Session si elle existe (composants partagés avec le dashboard admin, ex. Pix). */
+export function useMaybeSession(): Session | null {
+  return useContext(SessionContext);
+}
+
 export function useSession(): Session {
   const ctx = useContext(SessionContext);
   if (!ctx) throw new Error('useSession hors de SessionProvider');

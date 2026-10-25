@@ -3308,6 +3308,7 @@ button.duel-tile:disabled {
   }
 }
 .tuto-bubble,
+.tuto-pix,
 .duel-rules {
   position: fixed;
   left: max(12px, env(safe-area-inset-left, 0px));
@@ -3321,6 +3322,23 @@ button.duel-tile:disabled {
 }
 .tuto-bubble p {
   margin: 6px 0 10px;
+}
+/* Tutoriel raconté par Pix (25/10) : la bulle de Pix, sans cadre de panneau autour. */
+.tuto-pix {
+  display: flex;
+  justify-content: center;
+}
+.tuto-pix .pix-bubble {
+  border-color: #ffd76a;
+}
+/* Commentaire de Pix sur une carte battue : sans bouton, les clics passent au travers. */
+.tuto-pix.is-comment {
+  pointer-events: none;
+}
+.tuto-end-pix {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
 }
 .duel-rules {
   top: 72px;

@@ -2748,3 +2748,37 @@ export const dailyStats = pgTable(
   },
   (t) => [primaryKey({ columns: [t.day, t.metric] })],
 );
+
+/**
+ * « Demande à Pix » (25/10) : fiches d'aide, amorcées depuis `docs/aide/*.md` (slug absent
+ * seulement : une fiche corrigée dans le dashboard n'est jamais écrasée), éditables ensuite.
+ */
+export const helpArticles = pgTable('help_articles', {
+  slug: text('slug').primaryKey(),
+  title: text('title').notNull(),
+  questions: text('questions').array().notNull().default(sql`'{}'::text[]`),
+  keywords: text('keywords').array().notNull().default(sql`'{}'::text[]`),
+  pages: text('pages').array().notNull().default(sql`'{}'::text[]`),
+  body: text('body').notNull(),
+  active: boolean('active').notNull().default(true),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  /** Admin qui l'a modifiée (sans clé étrangère, comme les saisons). */
+  updatedBy: integer('updated_by'),
+});
+
+/** Questions posées à Pix : statistiques et « questions sans réponse » (30 jours de texte). */
+export const helpQueries = pgTable(
+  'help_queries',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    query: text('query').notNull(),
+    page: text('page'),
+    /** Première fiche proposée, `null` si Pix n'a rien trouvé. */
+    articleSlug: text('article_slug'),
+    /** 👍 / 👎 du joueur sur la réponse, `null` sans avis. */
+    helpful: boolean('helpful'),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('help_queries_created_idx').on(t.createdAt)],
+);

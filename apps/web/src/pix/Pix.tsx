@@ -124,9 +124,7 @@ export function Pix({
   const blink = useBlink(animate);
   const k = Math.max(1, Math.round(size));
   const light = theme === 'light';
-  const worn = PIX_SLOT_ORDER.map((s) => resolve(outfit?.[s])).filter(
-    (o): o is PixOutfit => !!o,
-  );
+  const worn = PIX_SLOT_ORDER.map((s) => resolve(outfit?.[s])).filter((o): o is PixOutfit => !!o);
   const aura = worn.find((o) => o.slot === 'aura')?.effect;
   const face = PIX_MOOD_GRIDS[mood];
   return (

@@ -17,6 +17,10 @@ import { useReducedMotionPref } from '../../useReducedMotion';
 import { openPackState } from '../OpenPack';
 import { DuelTile } from './DuelTile';
 import type { DuelCardView, DuelGame, DuelHub } from './types';
+import { Pix } from '../../pix/Pix';
+import { PixBubble } from '../../pix/PixBubble';
+import { t } from '../../pix/i18n';
+import type { PixKey } from '../../pix/messages.fr';
 
 /** Phrases du résultat d'un tour, du point de vue du joueur (`me`). */
 export function describeEvents(
@@ -225,6 +229,17 @@ export function Duel() {
 
   const card = (u: DuelUnit): DuelCardView | undefined => game?.cards[String(u.card.cardId)];
   const steps = (game?.tutorialSteps ?? []).filter((st) => st.turn === game?.view.turn);
+  // Tutoriel rejoué : Pix salue d'abord (« Content de te revoir ! »).
+  if (hub?.tutorial.done && game?.view.turn === 1 && steps.length) {
+    steps.unshift({
+      turn: 1,
+      title: 'Pix',
+      text: '',
+      highlight: 'deck',
+      mood: 'happy',
+      key: 'pix.tuto.again',
+    });
+  }
 
   if (error) {
     return (
@@ -319,7 +334,37 @@ export function Duel() {
             )}
           </div>
         )}
+        {tutorial && (
+          <div className="tuto-end-pix" data-testid="tuto-end-pix">
+            <PixBubble
+              text={t(
+                won
+                  ? hub?.tutorial.done
+                    ? 'pix.tuto.win_again'
+                    : 'pix.tuto.win'
+                  : 'pix.tuto.lose',
+              )}
+              mood={won ? 'happy' : 'sad'}
+              size={4}
+            />
+          </div>
+        )}
         <div className="combat-actions">
+          {tutorial && !won && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                void api<{ duelId?: number }>('/duels', {
+                  method: 'POST',
+                  body: { mode: 'tutorial' },
+                }).then((r) => r.duelId && navigate(`/combat/duel/${r.duelId}`))
+              }
+              data-testid="tuto-retry"
+            >
+              Rejouer
+            </button>
+          )}
           <Link to="/combat" className="btn">
             Retour au combat
           </Link>
@@ -335,6 +380,8 @@ export function Duel() {
       (n, e) => (e.type === 'hit' && other(e.from) === side ? n + e.damage : n),
       0,
     ) ?? 0;
+  // Tutoriel : Pix commente la carte adverse détruite pendant qu'elle reste visible.
+  const theirGone = result?.destroyed.find((d) => d.side !== game.side)?.view?.name ?? null;
   const fieldCard = (f: DuelGame['view']['me']['field'], side: 0 | 1, mine: boolean) => {
     const hit = taken(side);
     // Carte détruite ce tour : retournée et lisible au moins 1,2 s, puis elle se brise.
@@ -529,7 +576,10 @@ export function Duel() {
         <div className="duel-side duel-me" data-testid="my-side">
           <div
             data-tuto={
-              step?.highlight === 'field' || (step?.highlight === 'stats' && me.field)
+              step?.highlight === 'field' ||
+              step?.highlight === 'speed' ||
+              step?.highlight === 'family' ||
+              (step?.highlight === 'stats' && me.field)
                 ? 'hl'
                 : undefined
             }
@@ -567,7 +617,12 @@ export function Duel() {
 
       <div className="duel-dock">
         <div className="duel-me-info">
-          <span className="duel-energy" data-tuto={step?.highlight === 'energy' ? 'hl' : undefined}>
+          <span
+            className="duel-energy"
+            data-tuto={
+              step?.highlight === 'energy' || step?.highlight === 'budget' ? 'hl' : undefined
+            }
+          >
             <span className="px-label">Énergie {me.energy}</span>
             {pips(me.energy)}
           </span>
@@ -623,23 +678,28 @@ export function Duel() {
         </button>
       </div>
 
-      {tutorial && step && (
-        <div
-          className="tuto-bubble panel"
-          role="dialog"
-          aria-label={step.title}
-          data-testid="tuto-bubble"
-        >
-          <strong>{step.title}</strong>
-          <p>{step.text}</p>
-          <div className="combat-actions">
-            <button type="button" className="btn btn-small" onClick={() => setStepIdx(stepIdx + 1)}>
-              {stepIdx + 1 < steps.length ? 'Suivant' : 'Compris'}
-            </button>
-            <button type="button" className="btn-link" onClick={() => setStepIdx(steps.length)}>
-              Passer l’étape
-            </button>
-          </div>
+      {tutorial && theirGone && (
+        <div className="tuto-pix is-comment" data-testid="tuto-destroyed">
+          <PixBubble
+            key={`gone-${result!.turn}`}
+            text={t('pix.tuto.destroyed', { carte: theirGone })}
+            mood="happy"
+            size={3}
+          />
+        </div>
+      )}
+      {tutorial && step && !theirGone && (
+        <div className="tuto-pix" role="dialog" aria-label={step.title} data-testid="tuto-bubble">
+          <PixBubble
+            key={`${view.turn}-${stepIdx}`}
+            text={t(step.key as PixKey)}
+            mood={step.mood}
+            size={3}
+            onNext={() => setStepIdx(stepIdx + 1)}
+            nextLabel={stepIdx + 1 < steps.length ? 'Suivant' : 'Compris'}
+            onSkip={() => setStepIdx(steps.length)}
+            skipLabel="Passer l’étape"
+          />
         </div>
       )}
 

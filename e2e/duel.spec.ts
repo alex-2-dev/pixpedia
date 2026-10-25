@@ -115,7 +115,9 @@ for (const vp of VIEWPORTS) {
     await page.getByTestId('combat-tutorial').getByRole('button').click();
     await expect(page).toHaveURL(/\/combat\/duel\/\d+/);
     const bubble = page.getByTestId('tuto-bubble');
-    await expect(bubble).toContainText('Les stats');
+    // Raconté par Pix (25/10) : sa bulle, son texte écrit lettre par lettre.
+    await expect(bubble.locator('.pix')).toBeVisible();
+    await expect(bubble).toContainText('Chaque carte est un vrai jeu');
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `captures/tutorial-${vp.name}.png` });
     for (let turn = 1; turn <= 10; turn++) {
@@ -127,6 +129,7 @@ for (const vp of VIEWPORTS) {
       if (turn < 10) await expect(page.locator('.duel-bar')).toContainText(`Tour ${turn + 1}`);
     }
     await expect(page.getByTestId('duel-end')).toContainText('Tutoriel terminé');
+    await expect(page.getByTestId('tuto-end-pix').locator('[data-mood="happy"]')).toBeVisible();
     await expect(page.getByTestId('duel-end')).toContainText('+1 pack de combat');
     await page.screenshot({ path: `captures/tutorial-end-${vp.name}.png` });
     // Le pack gagné s'ouvre avec son visuel de combat (rouge sang, épées croisées).
@@ -219,6 +222,8 @@ test('tutoriel (retours A3) : la carte adverse détruite reste visible 1,2 s, jo
       seen = true;
       // Nom, dégâts ; le bris ne commence qu'après le retournement + 1,2 s lisible.
       await expect(gone).toContainText('détruite');
+      // Pix commente la carte battue (tutoriel raconté, 25/10).
+      await expect(page.getByTestId('tuto-destroyed')).toContainText('Bien joué');
       const timing = await gone.evaluate((el) =>
         el.getAnimations().map((a) => ({
           name: (a as CSSAnimation).animationName,

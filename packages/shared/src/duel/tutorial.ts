@@ -227,14 +227,29 @@ export const TUTORIAL_PLAYER_CHOICES: DuelChoice[] = [
 ];
 
 export type TutorialHighlight =
-  'stats' | 'deck' | 'energy' | 'hand' | 'position' | 'field' | 'result';
+  | 'stats'
+  | 'deck'
+  | 'energy'
+  | 'hand'
+  | 'position'
+  | 'field'
+  | 'result'
+  | 'speed'
+  | 'family'
+  | 'budget';
+
+/** Expression de Pix pendant l'étape (le tutoriel est raconté par Pix, décision du 25/10). */
+export type TutorialMood = 'neutral' | 'happy' | 'surprised' | 'wink' | 'thinking';
 
 export interface TutorialStep {
   /** Tour où la bulle s'affiche (avant le choix). */
   turn: number;
   title: string;
+  /** Texte de repli ; la réplique de Pix est `pix.tuto.<n>` (i18n du front). */
   text: string;
   highlight: TutorialHighlight;
+  mood: TutorialMood;
+  key: string;
 }
 
 /** Les 10 étapes du §23.0 bis, une bulle courte chacune. */
@@ -243,60 +258,80 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     turn: 1,
     title: 'Les stats',
     highlight: 'stats',
+    mood: 'neutral',
+    key: 'pix.tuto.1',
     text: 'Chaque carte est un vrai jeu. PV : sa vie. ATK : ses dégâts. DEF : réduit les dégâts reçus. VIT : qui frappe en premier. Le chiffre en haut : son coût en énergie.',
   },
   {
     turn: 1,
     title: 'Ton deck, c’est ta vie',
     highlight: 'deck',
+    mood: 'thinking',
+    key: 'pix.tuto.2',
     text: 'Pas de points de vie de joueur : celui qui n’a plus aucune carte perd.',
   },
   {
     turn: 1,
     title: 'Pose et énergie',
     highlight: 'energy',
+    mood: 'neutral',
+    key: 'pix.tuto.3',
     text: 'Tu gagnes 2 d’énergie par tour. Pose Rock Band 3 (coût 2) en attaque.',
   },
   {
     turn: 2,
     title: 'Attaque contre attaque',
-    highlight: 'result',
+    highlight: 'speed',
+    mood: 'happy',
+    key: 'pix.tuto.4',
     text: 'Rock Band 3 était plus rapide : il a frappé le premier et détruit Sticky Business avant sa riposte. Attaque Metal Slug Advance.',
   },
   {
     turn: 3,
     title: 'Attaque contre défense',
-    highlight: 'result',
+    highlight: 'position',
+    mood: 'wink',
+    key: 'pix.tuto.5',
     text: 'Metal Slug Advance se défendait : dégâts réduits (ATK − DEF), et pas de riposte. Cette fois, mets-toi en défense.',
   },
   {
     turn: 4,
     title: 'Défense contre défense',
-    highlight: 'result',
+    highlight: 'position',
+    mood: 'thinking',
+    key: 'pix.tuto.6',
     text: 'Deux défenses : rien ne se passe. C’est tout l’intérêt du bluff. Reste en défense.',
   },
   {
     turn: 5,
     title: 'Ta carte survit',
     highlight: 'field',
+    mood: 'happy',
+    key: 'pix.tuto.7',
     text: 'Rock Band 3 a encaissé, il reste en jeu avec ses PV abîmés. Repasse-le en attaque.',
   },
   {
     turn: 6,
     title: 'Les familles',
-    highlight: 'stats',
+    highlight: 'family',
+    mood: 'surprised',
+    key: 'pix.tuto.8',
     text: 'Action fait +20 % de dégâts à Stratégie. L.A. Noire arrive : attaque quand même, tu verras le bonus.',
   },
   {
     turn: 7,
     title: 'Garder de l’énergie',
-    highlight: 'energy',
+    highlight: 'budget',
+    mood: 'wink',
+    key: 'pix.tuto.9',
     text: 'Tu as gardé ton énergie (jusqu’à 10) : pose Super Mario World, ta carte Hall of Fame.',
   },
   {
     turn: 10,
     title: 'Fatigue et fin',
     highlight: 'deck',
+    mood: 'happy',
+    key: 'pix.tuto.10',
     text: 'Depuis le tour 6, chacun défausse une carte de son deck par tour : un duel ne s’éternise jamais. Le bot pose sa dernière carte : achève-la !',
   },
 ];
