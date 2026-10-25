@@ -12,6 +12,7 @@ import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { sendVerificationEmail, verifyEmailToken } from '../services/email-verification';
 import type { Mailer } from '../services/mailer';
+import { assertUsernameNotReserved, grantPreregRewards } from '../services/preregistration';
 import { recordLogin } from '../services/login-events';
 import { siteSetting } from './admin-site';
 
@@ -83,6 +84,13 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
           .send({ error: taken.username ? 'username_taken' : 'account_exists' });
       }
 
+      // Pseudo réservé par une pré-inscription confirmée (retours D1), 7 jours après l'ouverture.
+      try {
+        await assertUsernameNotReserved(db, settings, input.username, input.email, gameNow());
+      } catch (err) {
+        if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+        throw err;
+      }
       const passwordHash = await hashPassword(input.password);
       const rules = await economyRules(settings, db, gameNow());
       const signupShards = rules.enabled ? rules.config['shards.signup'] : 0;
@@ -144,6 +152,8 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       });
       if (!user) return reply.code(403).send({ error: 'invalid_invite' });
       await recordDevice(db, user.id, input.device, gameNow());
+      // Pré-inscription avec le même email : badge, pack bonus, dos de carte selon les paliers.
+      await grantPreregRewards(db, settings, user.id, { email: input.email }, gameNow());
       // Parrainage (lot 8) : un code invalide ne bloque jamais l'inscription.
       let referral: { referrer: string } | { error: string } | null = null;
       if (input.referralCode && (await settings.flags()).FEATURE_REFERRAL) {

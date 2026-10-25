@@ -149,12 +149,17 @@ export async function startOAuth(
   db: Db,
   cfg: OAuthConfig,
   provider: OAuthProvider,
-  mode: 'link' | 'login',
+  mode: 'link' | 'login' | 'prereg',
   userId: number | null,
   now: Date,
+  /** Mode `prereg` : la pré-inscription confirmée qui lie son Discord (retours D1). */
+  preregId: number | null = null,
 ) {
   const { clientId } = credentialsOf(cfg, provider);
   if (mode === 'link' && !userId) throw new ApiError(401, 'unauthenticated');
+  if (mode === 'prereg' && (provider !== 'discord' || !preregId)) {
+    throw new ApiError(404, 'prereg_not_found');
+  }
   const state = randomBytes(24).toString('base64url');
   await db.delete(oauthStates).where(sql`${oauthStates.expiresAt} < ${now}`);
   await db.insert(oauthStates).values({
@@ -162,6 +167,7 @@ export async function startOAuth(
     provider,
     mode,
     userId: mode === 'link' ? userId : null,
+    preregId: mode === 'prereg' ? preregId : null,
     expiresAt: new Date(now.getTime() + 10 * 60_000),
   });
   const def = PROVIDERS[provider];
@@ -192,7 +198,7 @@ export async function finishOAuth(
   browser: { state: string | undefined; userId: number | null },
   now: Date,
   settings: Settings,
-): Promise<{ mode: 'link' | 'login'; userId: number }> {
+): Promise<{ mode: 'link' | 'login' | 'prereg'; userId: number }> {
   const { clientId, clientSecret } = credentialsOf(cfg, provider);
   // État à usage unique : effacé tout de suite, rejoué = refusé.
   const [st] = await db
@@ -221,6 +227,14 @@ export async function finishOAuth(
   if (!accessToken) throw new ApiError(502, 'oauth_failed');
   const account = await PROVIDERS[provider].me(fetcher, accessToken, clientId);
 
+  if (st.mode === 'prereg') {
+    // Discord en option de la pré-inscription : récompenses données au compte qui le liera.
+    await db.execute(sql`
+      update preregistrations set discord_id = ${account.id}, discord_username = ${account.username}
+      where id = ${st.preregId}
+    `);
+    return { mode: 'prereg', userId: 0 };
+  }
   if (st.mode === 'login') {
     const userId =
       provider === 'discord'

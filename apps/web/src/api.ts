@@ -73,6 +73,8 @@ const MESSAGES: Record<string, string> = {
   clan_not_found: 'Ce clan n’existe pas.',
   clan_account_too_new: 'Il faut un compte de plus de 7 jours pour créer un clan.',
   already_in_clan: 'Tu es déjà dans un clan.',
+  username_reserved: 'Ce pseudo est réservé par une pré-inscription.',
+  prereg_not_found: 'Ce lien n’est plus valable.',
   faction_switch_used: 'Tu as déjà changé de camp cette saison.',
   faction_switch_closed: 'Plus de changement de camp pendant les derniers jours de la saison.',
   faction_not_chosen: 'Choisis d’abord un camp.',

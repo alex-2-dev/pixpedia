@@ -5442,3 +5442,29 @@ button.duel-tile:disabled {
 .content:has(> .duel) {
   padding-block: 8px;
 }
+
+/* Pré-inscription (retours D1). */
+.prereg {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.prereg-count {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.prereg-count strong {
+  font-family: Silkscreen, monospace;
+  color: var(--rune);
+}
+.prereg-tiers {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.prereg-tiers li.is-reached {
+  color: var(--rune);
+}

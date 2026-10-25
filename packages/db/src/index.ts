@@ -10,3 +10,4 @@ export * from './translate';
 export * from './bot-webhooks';
 export * from './daily-stats';
 export * from './beta-reset';
+export * from './preregistration-purge';

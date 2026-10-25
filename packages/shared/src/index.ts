@@ -42,3 +42,4 @@ export * from './discord-roles';
 export * from './admin-permissions';
 export * from './faction-switch';
 export * from './feedback';
+export * from './preregistration';

@@ -428,6 +428,13 @@
       "when": 1792886751920,
       "tag": "0060_feedback_discord",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1792888286479,
+      "tag": "0061_preregistrations",
+      "breakpoints": true
     }
   ]
 }

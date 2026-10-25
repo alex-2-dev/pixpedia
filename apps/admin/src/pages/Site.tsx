@@ -761,3 +761,169 @@ export function BetaResetPanel() {
     </div>
   );
 }
+
+/* ---------- Bêta : pré-inscriptions (retours D1) ---------- */
+
+interface PreregRow {
+  id: number;
+  email: string;
+  username: string;
+  source: string;
+  created_at: string;
+  confirmed_at: string | null;
+  discord_username: string | null;
+  invite_code: string | null;
+  invited_at: string | null;
+  account: string | null;
+}
+interface PreregOverview {
+  count: number;
+  tiers: { count: number; label: string; reached: boolean }[];
+  sources: { source: string; total: number; confirmed: number }[];
+  list: PreregRow[];
+}
+const SOURCE_LABEL: Record<string, string> = {
+  direct: 'Direct',
+  discord: 'Discord',
+  twitch: 'Twitch',
+  referral: 'Parrainage',
+};
+
+/** Liste, statistiques par source, export CSV et invitations par vague. */
+export function Preregistrations() {
+  const { can } = useSession();
+  const { confirm } = useDialogs();
+  const [data, setData] = useState<PreregOverview | null>(null);
+  const [wave, setWave] = useState('50');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      api<PreregOverview>('/admin/beta/preregistrations').then(setData, (e) =>
+        setError(errorMessage(e)),
+      ),
+    [],
+  );
+  useEffect(() => void load(), [load]);
+  const columns: Column<PreregRow>[] = [
+    { key: 'username', label: 'Pseudo', sortable: true },
+    { key: 'email', label: 'Email', sortable: true, wide: true },
+    {
+      key: 'source',
+      label: 'Source',
+      sortable: true,
+      value: (r) => SOURCE_LABEL[r.source] ?? r.source,
+    },
+    {
+      key: 'confirmed_at',
+      label: 'Confirmé',
+      sortable: true,
+      value: (r) => r.confirmed_at,
+      render: (r) => (r.confirmed_at ? day(r.confirmed_at) : '—'),
+    },
+    { key: 'discord_username', label: 'Discord', wide: true },
+    {
+      key: 'invited_at',
+      label: 'Invité',
+      value: (r) => r.invited_at,
+      render: (r) => (r.invited_at ? `${day(r.invited_at)} · ${r.invite_code}` : '—'),
+    },
+    { key: 'account', label: 'Compte', render: (r) => r.account ?? '—' },
+  ];
+  return (
+    <div data-testid="preregistrations">
+      {data && (
+        <div className="admin-grid">
+          <div className="panel">
+            <h2>{data.count.toLocaleString('fr-FR')} pré-inscrits confirmés</h2>
+            <ul className="admin-list">
+              {data.tiers.map((t) => (
+                <li key={t.count}>
+                  {t.count.toLocaleString('fr-FR')} : {t.label} {t.reached ? '· débloqué' : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="panel">
+            <h2>Par source</h2>
+            <dl className="admin-dl">
+              {data.sources.map((s) => (
+                // Un groupe dt/dd par source (div permis dans un dl), sans casser la grille.
+                <div key={s.source} style={{ display: 'contents' }}>
+                  <dt>{SOURCE_LABEL[s.source] ?? s.source}</dt>
+                  <dd>
+                    {s.confirmed} confirmés sur {s.total}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
+      <div className="row-actions">
+        <button
+          type="button"
+          className="btn btn-small btn-ghost"
+          onClick={() =>
+            void download('/admin/beta/preregistrations/export.csv', 'preinscriptions.csv').catch(
+              (e) => setError(errorMessage(e)),
+            )
+          }
+        >
+          Export CSV
+        </button>
+        {can('beta.write') && (
+          <form
+            className="row-actions admin-action"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const n = Number(wave);
+              if (
+                !(await confirm({
+                  title: 'Envoyer une vague d’invitations',
+                  summary: `Les ${n} plus anciens pré-inscrits confirmés (pas encore invités) reçoivent un code à usage unique par email.`,
+                }))
+              )
+                return;
+              try {
+                const r = await api<{ invited: number; sent: number }>(
+                  '/admin/beta/preregistrations/invite-wave',
+                  { method: 'POST', body: { count: n } },
+                );
+                setMsg(`${r.invited} invités, ${r.sent} emails partis.`);
+                setError(null);
+                void load();
+              } catch (err) {
+                setError(errorMessage(err));
+              }
+            }}
+          >
+            <label>
+              Vague de
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={500}
+                value={wave}
+                onChange={(e) => setWave(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="btn btn-small">
+              Inviter
+            </button>
+          </form>
+        )}
+      </div>
+      {msg && <p className="success">{msg}</p>}
+      {error && <p className="error">{error}</p>}
+      <DataTable
+        testId="prereg-list"
+        columns={columns}
+        rows={data?.list ?? []}
+        rowKey={(r) => r.id}
+        empty="Aucune pré-inscription pour l’instant."
+      />
+    </div>
+  );
+}

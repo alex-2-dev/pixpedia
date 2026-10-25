@@ -25,6 +25,11 @@ import { Catalogue } from './pages/Catalogue';
 import { Collection } from './pages/Collection';
 import { DevAnimations } from './pages/DevAnimations';
 import { Duplicates } from './pages/Duplicates';
+import {
+  Preregistration,
+  PreregistrationConfirm,
+  PreregistrationUnsubscribe,
+} from './pages/Preregistration';
 import { Gallery } from './pages/Gallery';
 import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
@@ -111,6 +116,12 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 <Route index element={<Home />} />
                 <Route path="connexion" element={<Login />} />
                 <Route path="inscription" element={<Register />} />
+                <Route path="preinscription" element={<Preregistration />} />
+                <Route path="preinscription/confirmer" element={<PreregistrationConfirm />} />
+                <Route
+                  path="preinscription/desinscription"
+                  element={<PreregistrationUnsubscribe />}
+                />
                 <Route
                   path="ouverture"
                   element={

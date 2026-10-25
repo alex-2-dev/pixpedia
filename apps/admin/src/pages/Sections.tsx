@@ -13,6 +13,7 @@ import {
   BetaWaitlist,
   Blocklist,
   JournalSearch,
+  Preregistrations,
   SiteConfigPanel,
 } from './Site';
 
@@ -92,6 +93,7 @@ export function BetaPage() {
         tabs={[
           { key: 'invitations', label: 'Codes d’invitation', render: () => <BetaCodes /> },
           { key: 'attente', label: 'Liste d’attente', render: () => <BetaWaitlist /> },
+          { key: 'preinscriptions', label: 'Pré-inscriptions', render: () => <Preregistrations /> },
           { key: 'retours', label: 'Retours des testeurs', render: () => <Feedback /> },
         ].filter(() => can('beta.read'))}
       />

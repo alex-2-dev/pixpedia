@@ -92,6 +92,13 @@ export function Privacy() {
           est effacé à la fin de la bêta.
         </li>
         <li>
+          Pré-inscription : ton email, le pseudo réservé, ton consentement, la page d’où tu viens
+          (Discord, Twitch, parrainage) et, si tu le lies, ton identifiant Discord. Seule finalité :
+          t’envoyer ton invitation et te donner tes récompenses de pré-inscription. Désinscription
+          en un clic dans chaque email ; effacement 30 jours après si tu ne confirmes pas, 6 mois
+          après l’ouverture si tu ne crées pas de compte.
+        </li>
+        <li>
           En jouant : ta collection, tes ouvertures de packs, tes éclats, tes succès, tes pronostics
           et ta participation aux événements (cartes d’équipe, contribution aux objectifs),
           l’historique de tes échanges et de tes ventes et achats au marché (cartes, prix, joueur),

@@ -2139,8 +2139,47 @@ export const oauthStates = pgTable('oauth_states', {
   /** `link` (joueur connecté qui lie son compte) ou `login`. */
   mode: text('mode').notNull(),
   userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  /** Mode `prereg` : la pré-inscription qui lie son Discord (retours D1). */
+  preregId: bigint('prereg_id', { mode: 'number' }),
   expiresAt: timestamptz('expires_at').notNull(),
 });
+
+/**
+ * Pré-inscription (retours D1) : email confirmé en double opt-in, pseudo réservé, Discord en
+ * option, source suivie. Récompenses communautaires données à la création du compte (même email
+ * ou même Discord). Effacée 6 mois après l'ouverture sans compte, ou en un clic.
+ */
+export const preregistrations = pgTable(
+  'preregistrations',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    email: text('email').notNull().unique(),
+    username: text('username').notNull(),
+    /** direct | discord | twitch | referral */
+    source: text('source').notNull().default('direct'),
+    referralCode: text('referral_code'),
+    consentAt: timestamptz('consent_at').notNull(),
+    confirmTokenHash: text('confirm_token_hash'),
+    confirmedAt: timestamptz('confirmed_at'),
+    /** Lien de désinscription en un clic (jeton haché). */
+    unsubscribeTokenHash: text('unsubscribe_token_hash').notNull(),
+    discordId: text('discord_id'),
+    discordUsername: text('discord_username'),
+    inviteCode: text('invite_code'),
+    invitedAt: timestamptz('invited_at'),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    rewardedAt: timestamptz('rewarded_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'preregistrations_source_check',
+      sql`${t.source} in ('direct', 'discord', 'twitch', 'referral')`,
+    ),
+    uniqueIndex('preregistrations_username_idx').on(sql`lower(${t.username})`),
+    index('preregistrations_discord_idx').on(t.discordId),
+  ],
+);
 
 
 /**

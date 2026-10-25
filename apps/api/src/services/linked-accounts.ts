@@ -1,3 +1,4 @@
+import { grantPreregRewards } from './preregistration';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   enqueueBotEvent,
@@ -171,6 +172,8 @@ export async function linkDiscord(
       .insert(discordLinks)
       .values({ discordId: account.id, userId, linkedAt: now, isPrimary: n === 0 });
   });
+  // Pré-inscription faite avec ce Discord (retours D1) : récompenses au compte qui le lie.
+  await grantPreregRewards(db, settings, userId, { discordId: account.id }, now);
 }
 
 /** Lie le Twitch au compte (un par compte, partagé seulement dans un même groupe Discord). */

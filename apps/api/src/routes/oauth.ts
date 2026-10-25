@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
+import { preregByToken } from '../services/preregistration';
 import { z } from 'zod';
 import type { Db, Settings } from '@pixpedia/db';
 import { requireUser } from '../auth/plugin';
@@ -83,15 +85,25 @@ export const oauthRoutes: FastifyPluginAsync<{
   app.get(
     '/auth/oauth/:provider/start',
     {
-      preHandler: flag,
+      // Pré-inscription (D1) : avant l'ouverture, même lot Communauté fermé.
+      preHandler: async (req, reply) => {
+        if ((req.query as { mode?: string }).mode !== 'prereg') return flag(req, reply);
+      },
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
     },
     async (req, reply) => {
       const p = providerParams.safeParse(req.params);
-      const q = z.object({ mode: z.enum(['link', 'login']).default('login') }).safeParse(req.query);
+      const q = z
+        .object({
+          mode: z.enum(['link', 'login', 'prereg']).default('login'),
+          jeton: z.string().min(10).max(100).optional(),
+        })
+        .safeParse(req.query);
       if (!p.success) return sendInvalid(reply, p.error);
       if (!q.success) return sendInvalid(reply, q.error);
       try {
+        const preregId =
+          q.data.mode === 'prereg' && q.data.jeton ? await preregByToken(db, q.data.jeton) : null;
         const { url, state } = await startOAuth(
           db,
           oauth,
@@ -99,6 +111,7 @@ export const oauthRoutes: FastifyPluginAsync<{
           q.data.mode,
           req.user?.id ?? null,
           now(),
+          preregId,
         );
         // État lié au navigateur (vérifié au retour), 10 minutes, jamais lisible par la page.
         reply.setCookie(STATE_COOKIE, state, {
@@ -112,7 +125,11 @@ export const oauthRoutes: FastifyPluginAsync<{
       } catch (err) {
         if (!(err instanceof ApiError)) throw err;
         return reply.redirect(
-          q.data.mode === 'link' ? linkPage(err.code, err) : `${base}/connexion?oauth=${err.code}`,
+          q.data.mode === 'link'
+            ? linkPage(err.code, err)
+            : q.data.mode === 'prereg'
+              ? `${base}/preinscription?discord=${err.code}`
+              : `${base}/connexion?oauth=${err.code}`,
         );
       }
     },
@@ -121,7 +138,17 @@ export const oauthRoutes: FastifyPluginAsync<{
   app.get(
     '/auth/oauth/:provider/callback',
     {
-      preHandler: flag,
+      // Retour d'une pré-inscription (D1) : même lot Communauté fermé.
+      preHandler: async (req, reply) => {
+        const state = (req.query as { state?: string }).state;
+        if (state) {
+          const { rows } = await db.execute<{ mode: string }>(
+            sql`select mode from oauth_states where state = ${state}`,
+          );
+          if (rows[0]?.mode === 'prereg') return;
+        }
+        return flag(req, reply);
+      },
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
     },
     async (req, reply) => {
@@ -146,6 +173,7 @@ export const oauthRoutes: FastifyPluginAsync<{
           settings,
         );
         if (done.mode === 'link') return reply.redirect(linkPage(p.data.provider));
+        if (done.mode === 'prereg') return reply.redirect(`${base}/preinscription?discord=ok`);
         const session = await createSession(db, done.userId);
         await recordLogin(db, req, done.userId, p.data.provider, now());
         reply.setCookie(SESSION_COOKIE, session.token, {

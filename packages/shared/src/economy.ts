@@ -170,6 +170,29 @@ export const ECONOMY_SCHEMAS = {
   'factions.points': z
     .object({ seasonPack: count, factionCard: count, setComplete: count, frontMultiplier: count })
     .strict(),
+  /**
+   * Pré-inscription (retours D1) : ouverture du jeu (date ISO, `null` = pas encore ouvert),
+   * pseudo réservé N jours après l'ouverture, données effacées N mois après sans compte, paliers
+   * communautaires (badge, pack bonus, dos de carte), donnés à la création du compte.
+   */
+  preregistration: z
+    .object({
+      openedAt: z.string().datetime({ offset: true }).nullable(),
+      reserveDays: count,
+      purgeMonths: count,
+      tiers: z
+        .array(
+          z
+            .object({
+              count: z.number().int().min(1),
+              reward: z.enum(['badge', 'pack', 'cardBack']),
+              label: z.string().min(1).max(60),
+            })
+            .strict(),
+        )
+        .max(10),
+    })
+    .strict(),
   /** Changement de camp (retours C1) : combien par saison, et bloqué les N derniers jours. */
   'factions.switch': z.object({ perSeason: count, lockDays: count }).strict(),
   /**
@@ -623,6 +646,16 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   ],
   'factions.points': { seasonPack: 1, factionCard: 2, setComplete: 50, frontMultiplier: 2 },
   'factions.switch': { perSeason: 1, lockDays: 7 },
+  preregistration: {
+    openedAt: null,
+    reserveDays: 7,
+    purgeMonths: 6,
+    tiers: [
+      { count: 500, reward: 'badge', label: 'Badge des pionniers' },
+      { count: 1000, reward: 'pack', label: 'Pack bonus au lancement' },
+      { count: 2500, reward: 'cardBack', label: 'Dos de carte des pionniers' },
+    ],
+  },
   'missions.pool': DEFAULT_MISSION_POOL,
   'duel.rules': DUEL_RULES_DEFAULTS,
   'duel.costOverrides': {},

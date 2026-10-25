@@ -34,6 +34,7 @@ import { adminEconomyRoutes } from './routes/admin-economy';
 import { adminHomeRoutes } from './routes/admin-home';
 import { adminPlayerRoutes } from './routes/admin-players';
 import { adminSiteRoutes } from './routes/admin-site';
+import { preregistrationRoutes } from './routes/preregistration';
 import { adminLinksRoutes } from './routes/admin-links';
 import {
   internalConfigFromEnv,
@@ -124,6 +125,13 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     mailer: deps.mailer ?? createMailer(process.env, (m) => app.log.warn(m)),
     publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
     now: deps.now,
+  });
+  await app.register(preregistrationRoutes, {
+    db: deps.db,
+    settings,
+    mailer: deps.mailer ?? createMailer(process.env, (m) => app.log.warn(m)),
+    publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
+    now: deps.now ?? (() => new Date()),
   });
   await app.register(oauthRoutes, {
     db: deps.db,

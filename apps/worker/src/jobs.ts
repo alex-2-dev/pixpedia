@@ -5,6 +5,7 @@ import { popularityIsStale, refreshPopularity } from './popularity';
 import type { Job } from './scheduler';
 import {
   computeRecentStats,
+  purgePreregistrations,
   deliverBotWebhooks,
   enqueueMatchSoon,
   pruneBotData,
@@ -122,6 +123,16 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
       async run({ db, settings, now, dryRun }) {
         if (dryRun) return { dryRun: true };
         return computeRecentStats(db, settings, now, 3);
+      },
+    },
+    {
+      name: 'preregistration-purge',
+      description:
+        'Pré-inscriptions : non confirmées après 30 jours, sans compte 6 mois après l’ouverture (RGPD)',
+      clock: 'real',
+      schedule: { kind: 'dailyParis', hour: 4, minute: 50 },
+      async run({ db, settings, now, dryRun }) {
+        return purgePreregistrations(db, settings, now, dryRun);
       },
     },
     {
