@@ -14,6 +14,8 @@ export interface BotReply {
     fields?: { name: string; value: string; inline?: boolean }[];
     color?: number;
     image?: string;
+    /** Pied de page (ex. le rappel « jamais ton mot de passe » de /lier). */
+    footer?: string;
   };
   /** Image jointe (PNG rendu par le jeu). */
   file?: { name: string; data: Buffer };
@@ -108,11 +110,19 @@ const pick = (a: Accounts, value: string | number | boolean | undefined) =>
       x.username.toLowerCase() === String(value ?? '').toLowerCase(),
   );
 
+/** Rappel de sécurité (règle 11), en pied de page de chaque réponse de /lier (25/10). */
+export const PASSWORD_NOTICE =
+  '🔒 Pixpedia ne te demandera jamais ton mot de passe, ni par MP ni sur le site. Ne le donne à personne, même à quelqu’un qui dit être du staff.';
+
 export const handlers: Record<string, (ctx: Ctx, input: CommandInput) => Promise<BotReply>> = {
   async lier(ctx) {
     return {
-      content:
-        'La liaison se fait dans le jeu : Profil → « Mes comptes liés » → « Lier mon Discord ». Jusqu’à 5 comptes Pixpedia par Discord. Pixpedia ne te demandera jamais ton mot de passe.',
+      embed: {
+        title: 'Lier mon compte Pixpedia',
+        description:
+          'La liaison se fait dans le jeu : Profil → « Mes comptes liés » → « Lier mon Discord ». Jusqu’à 5 comptes Pixpedia par Discord.',
+        footer: PASSWORD_NOTICE,
+      },
       buttons: [{ label: 'Ouvrir « Mes comptes liés »', url: url(ctx, '/moi/comptes-lies') }],
       ephemeral: true,
     };
@@ -453,14 +463,55 @@ export function commandDefinitions() {
         o.setName('prune').setDescription('Supprimer ce qui n’est plus dans la configuration'),
       ),
     new SlashCommandBuilder()
-      .setName('annonce')
-      .setDescription('(Staff) Publier une annonce dans #annonces')
+      .setName('pix-staff')
+      .setDescription('(Staff) Règles, annonce de test, état du bot, setup')
       .setDefaultMemberPermissions(staff)
-      .addStringOption((o) =>
-        o.setName('titre').setDescription('Titre').setRequired(true).setMaxLength(120),
+      .addSubcommand((c) =>
+        c
+          .setName('regles')
+          .setDescription('Règles en vigueur et texte de l’écran Règles de Discord')
+          .addBooleanOption((o) =>
+            o.setName('appliquer').setDescription('Mettre à jour #règles sur le serveur'),
+          ),
       )
-      .addStringOption((o) =>
-        o.setName('message').setDescription('Message').setRequired(true).setMaxLength(1800),
+      .addSubcommand((c) =>
+        c
+          .setName('annonce-test')
+          .setDescription('Envoyer une annonce de test dans #staff-annonces-test')
+          .addStringOption((o) =>
+            o.setName('titre').setDescription('Titre').setRequired(true).setMaxLength(120),
+          )
+          .addStringOption((o) =>
+            o.setName('message').setDescription('Message').setRequired(true).setMaxLength(1800),
+          )
+          .addStringOption((o) =>
+            o.setName('bouton').setDescription('Texte du bouton (facultatif)').setMaxLength(60),
+          )
+          .addStringOption((o) =>
+            o
+              .setName('lien')
+              .setDescription('Lien du bouton (ex. /moi/comptes-lies)')
+              .setMaxLength(400),
+          ),
+      )
+      .addSubcommand((c) => c.setName('etat').setDescription('Santé du bot'))
+      .addSubcommand((c) =>
+        c
+          .setName('setup')
+          .setDescription('Créer ou mettre à jour le serveur')
+          .addStringOption((o) =>
+            o
+              .setName('mode')
+              .setDescription('Aperçu ou application')
+              .setRequired(true)
+              .addChoices(
+                { name: 'aperçu', value: 'preview' },
+                { name: 'appliquer', value: 'apply' },
+              ),
+          )
+          .addBooleanOption((o) =>
+            o.setName('prune').setDescription('Supprimer ce qui n’est plus dans la configuration'),
+          ),
       ),
     new SlashCommandBuilder()
       .setName('roles-sync')
@@ -474,4 +525,4 @@ export function commandDefinitions() {
   ].map((c) => c.toJSON());
 }
 
-export const STAFF_COMMANDS = new Set(['setup-serveur', 'annonce', 'roles-sync', 'bot-etat']);
+export const STAFF_COMMANDS = new Set(['setup-serveur', 'pix-staff', 'roles-sync', 'bot-etat']);

@@ -190,6 +190,10 @@ export function LinkedAccounts() {
                   Lier mon Discord
                 </a>
               )}
+              <p className="small password-note" data-testid="password-note">
+                🔒 Pixpedia ne te demandera jamais ton mot de passe, ni par MP ni sur le site. Ne le
+                donne à personne, même à quelqu’un qui dit être du staff.
+              </p>
             </>
           )}
           {grouped && (

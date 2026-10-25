@@ -5620,3 +5620,10 @@ button.duel-tile:disabled {
   opacity: 0.35;
   pointer-events: none;
 }
+/* Rappel de sécurité à côté de « Lier mon Discord » (règle 11 du serveur). */
+.password-note {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--rune);
+  background: var(--ink);
+}
