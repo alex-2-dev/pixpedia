@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CLAN_COLORS, CLAN_EMBLEMS, CLAN_MOTTOS, type ClanMotto } from '@pixpedia/shared';
@@ -636,7 +637,7 @@ export function Clan() {
       <CommunityNav />
       {error && <p className="error">{error}</p>}
       {!view ? (
-        !error && <p className="muted">Chargement…</p>
+        !error && <PixLoading />
       ) : view.clan ? (
         <InClan view={view} reload={load} />
       ) : (

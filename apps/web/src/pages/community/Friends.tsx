@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -57,7 +58,7 @@ export function Friends() {
   }, [search, tick]);
 
   if (error) return <p className="error">{error}</p>;
-  if (!view) return <p className="muted">Chargement…</p>;
+  if (!view) return <PixLoading />;
   const results = search.trim().length < 2 ? [] : found;
 
   return (

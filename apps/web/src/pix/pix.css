@@ -343,3 +343,98 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Chargement, 404, surprise, fêtes. */
+.pix-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+}
+.pix-loading p {
+  margin: 0;
+  max-width: 40ch;
+}
+.pix-notfound {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  margin: 24px auto;
+  max-width: 420px;
+}
+.pix-notfound h1 {
+  margin: 0;
+}
+.pix-peek {
+  position: fixed;
+  z-index: 970;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(16px + var(--tabbar-h, 0px) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--stone);
+  border: 2px solid var(--rune);
+  box-shadow: 4px 4px 0 0 var(--hard);
+  animation: pix-peek 1.2s steps(6) both;
+  pointer-events: none;
+}
+@keyframes pix-peek {
+  0% {
+    transform: translateX(-120%);
+  }
+  20%,
+  80% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(-120%);
+  }
+}
+.pix-party {
+  position: fixed;
+  inset: 0;
+  z-index: 965;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.pix-party__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 14px 16px;
+  background: var(--stone);
+  border: 2px solid var(--rune);
+  box-shadow: 4px 4px 0 0 var(--hard);
+}
+.pix-party__card p {
+  margin: 0;
+  font-size: 17px;
+}
+.pix-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.pix-confetti i {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 8px;
+  animation: pix-fall 2.6s steps(26) both;
+}
+@keyframes pix-fall {
+  to {
+    transform: translate(var(--drift), 105vh);
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pix-peek {
+    animation: none;
+  }
+}

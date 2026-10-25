@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { PlayerLink } from '../components/community/PlayerLink';
@@ -51,7 +52,7 @@ export function Referral() {
   }, []);
   useEffect(load, [load]);
   if (error && !view) return <p className="error">{error}</p>;
-  if (!view) return <p className="muted">Chargement…</p>;
+  if (!view) return <PixLoading />;
   const link = `${new URL(import.meta.env.BASE_URL, window.location.origin).href}inscription?parrain=${view.code}`;
   const share = async () => {
     const data = {

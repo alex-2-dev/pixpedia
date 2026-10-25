@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useFeature } from '../../flags';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -61,7 +62,7 @@ export function Profile() {
     );
 
   if (error) return <p className="error">{error}</p>;
-  if (!profile) return <p className="muted">Chargement…</p>;
+  if (!profile) return <PixLoading />;
   const s = profile.stats;
   return (
     <section className="profile" data-testid="profile">

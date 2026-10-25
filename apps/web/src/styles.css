@@ -5188,6 +5188,10 @@ button.duel-tile:disabled {
 
 /* Message de maintenance (dashboard, page Configuration). */
 .maintenance-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   position: sticky;
   top: env(safe-area-inset-top, 0px);
   z-index: 800;

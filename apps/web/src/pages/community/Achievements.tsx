@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ACHIEVEMENT_CATEGORIES, ACHIEVEMENT_CATEGORY_LABELS } from '@pixpedia/shared';
@@ -30,7 +31,7 @@ export function Achievements() {
     api<AchievementsView>('/achievements').then(setView, (err) => setError(errorMessage(err)));
   }, []);
   if (error) return <p className="error">{error}</p>;
-  if (!view) return <p className="muted">Chargement…</p>;
+  if (!view) return <PixLoading />;
   const specials = (view.specials ?? []).filter((s) => filter === 'all' || s.category === filter);
   const filters: { key: Filter; label: string }[] = [
     { key: 'all', label: 'Tous' },

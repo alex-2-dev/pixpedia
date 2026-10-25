@@ -1,6 +1,7 @@
 import { AchievementToast } from './AchievementToast';
 import { PixDirector } from '../pix/PixDirector';
 import { PixHelp } from '../pix/PixHelp';
+import { PixMoments } from '../pix/PixMoments';
 import { MaintenanceBanner } from './MaintenanceBanner';
 import { setSoundEnabled, setSoundVolume } from '../sound/sfx';
 import { HofBanner } from './HofBanner';
@@ -431,6 +432,7 @@ export function Layout() {
       <AchievementToast />
       <PixDirector />
       <PixHelp />
+      <PixMoments />
       {hof.drop && <HofBanner key={hof.drop.id} drop={hof.drop} onDismiss={hof.dismiss} />}
       <div className="shell-main">
         <main className="content">

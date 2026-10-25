@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RARITY_KEYS, marketFee, priceIssue, type Rarity } from '@pixpedia/shared';
@@ -127,7 +128,7 @@ function Buy({ onCoins }: { onCoins: (n: number) => void }) {
       {done && <p className="success">{done}</p>}
       {error && <p className="error">{error}</p>}
       {!page ? (
-        <p className="muted">Chargement…</p>
+        <PixLoading />
       ) : !page.listings.length ? (
         <p className="muted">Aucune carte en vente pour l’instant.</p>
       ) : (
@@ -204,8 +205,7 @@ function Sell() {
     );
   }, []);
   useEffect(load, [load]);
-  if (!cards || !rules)
-    return error ? <p className="error">{error}</p> : <p className="muted">Chargement…</p>;
+  if (!cards || !rules) return error ? <p className="error">{error}</p> : <PixLoading />;
 
   const n = Number(price);
   const issue = picked && price ? priceIssue(rules, picked.rarity as Rarity, n) : null;
@@ -311,7 +311,7 @@ function Mine({ onCoins }: { onCoins: (n: number) => void }) {
     );
   }, [onCoins]);
   useEffect(load, [load]);
-  if (!view) return error ? <p className="error">{error}</p> : <p className="muted">Chargement…</p>;
+  if (!view) return error ? <p className="error">{error}</p> : <PixLoading />;
   const cancel = (id: number) =>
     api(`/market/listings/${id}`, { method: 'DELETE' }).then(load, (err) =>
       setError(errorMessage(err)),
@@ -395,7 +395,7 @@ function BuyCoins({ onCoins }: { onCoins: (n: number) => void }) {
       setError(errorMessage(err)),
     );
   }, []);
-  if (!data) return error ? <p className="error">{error}</p> : <p className="muted">Chargement…</p>;
+  if (!data) return error ? <p className="error">{error}</p> : <PixLoading />;
   const buy = (o: CoinOffer) => {
     setPending(true);
     setError(null);

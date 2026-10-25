@@ -1,3 +1,4 @@
+import { PixLoading } from './pix/PixMoments';
 import { Referral } from './pages/Referral';
 import { EventDetail, Events } from './pages/Events';
 import { Market } from './pages/Market';
@@ -36,6 +37,7 @@ import { SetDetail } from './pages/SetDetail';
 import { Settings } from './pages/Settings';
 import { DevCards } from './pages/DevCards';
 import { DevPix } from './pages/DevPix';
+import { NotFound } from './pix/PixMoments';
 import { Season } from './pages/Season';
 import { Album, Albums } from './pages/Albums';
 import { Combat } from './pages/combat/Combat';
@@ -84,7 +86,7 @@ function AdminRedirect() {
 
 function Private({ children }: { children: React.ReactElement }) {
   const { me } = useSession();
-  if (me === undefined) return <p className="muted center">Chargement…</p>;
+  if (me === undefined) return <PixLoading />;
   return me ? children : <Navigate to="/connexion" replace />;
 }
 
@@ -349,7 +351,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 {import.meta.env.DEV && <Route path="dev/cards" element={<DevCards />} />}
                 {import.meta.env.DEV && <Route path="dev/pix" element={<DevPix />} />}
                 <Route path="admin/*" element={<AdminRedirect />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>
           </PackClockProvider>

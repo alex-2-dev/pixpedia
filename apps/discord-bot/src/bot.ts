@@ -441,11 +441,17 @@ export class PixpediaBot {
     await member
       .send({
         embeds: [
+          // Message signé Pix, la mascotte (décision du 25/10).
           new EmbedBuilder()
-            .setTitle('Bienvenue sur le Discord Pixpedia !')
+            .setAuthor({
+              name: 'Pix',
+              iconURL: `${this.cfg.publicUrl.replace(/\/$/, '')}/brand/pix-mascotte-avatar-512.png`,
+            })
+            .setTitle('Salut, moi c’est Pix ! Bienvenue sur le Discord Pixpedia.')
             .setDescription(
-              'Lis #règles et réagis avec ✅ pour accéder au serveur. Lie ensuite ton compte dans le jeu (Profil → « Mes comptes liés ») pour tes rôles et les commandes du bot.\n\n🔒 Pixpedia ne te demandera jamais ton mot de passe.',
+              'Lis #règles et réagis avec ✅ pour entrer. Lie ensuite ton compte dans le jeu (Profil → « Mes comptes liés ») : rôles, commandes du bot et quêtes Discord t’attendent.\n\n🔒 Pixpedia ne te demandera jamais ton mot de passe.',
             )
+            .setFooter({ text: 'Pix, ton guide dans Pixpedia' })
             .setColor(0x4fe3d1),
         ],
         components: [

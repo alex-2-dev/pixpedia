@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { Pix } from '../pix/Pix';
+import { t } from '../pix/i18n';
 
 /** Message de maintenance réglé dans le dashboard (page Configuration), relu toutes les 5 minutes. */
 export function MaintenanceBanner() {
@@ -17,7 +19,11 @@ export function MaintenanceBanner() {
   if (!message) return null;
   return (
     <div className="maintenance-banner" role="status" data-testid="maintenance-banner">
-      {message}
+      <Pix mood="thinking" size={2} still />
+      <span>
+        {message}
+        <span> · {t('pix.maintenance')}</span>
+      </span>
     </div>
   );
 }

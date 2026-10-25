@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AVATAR_COLORS, SHOWCASE_SIZE } from '@pixpedia/shared';
@@ -79,7 +80,7 @@ export function ProfileEdit() {
   }, [search]);
 
   if (error && !profile) return <p className="error">{error}</p>;
-  if (!profile) return <p className="muted">Chargement…</p>;
+  if (!profile) return <PixLoading />;
 
   // Aperçu : avatar pixel, jaquette de la carte choisie, ou image importée.
   const preview =

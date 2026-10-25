@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { PlayerLink } from '../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -141,7 +142,7 @@ export function Season() {
       </section>
     );
   }
-  if (!view || !cards) return <p className="muted center">Chargement…</p>;
+  if (!view || !cards) return <PixLoading />;
 
   const { season, daily, pass } = view;
   // Aperçu : les décomptes partent du jour J (une minute après l'ouverture), pas d'aujourd'hui.

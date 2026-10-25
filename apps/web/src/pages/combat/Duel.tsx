@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -251,7 +252,7 @@ export function Duel() {
       </section>
     );
   }
-  if (!game) return <p className="muted center">Chargement…</p>;
+  if (!game) return <PixLoading />;
 
   const { view } = game;
   const me = view.me;

@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SHOP_CATEGORIES, type SetType } from '@pixpedia/shared';
@@ -186,7 +187,7 @@ export function Shop() {
           {error}
         </p>
       )}
-      {!data && !error && <p className="muted">Chargement…</p>}
+      {!data && !error && <PixLoading />}
 
       {featured.length > 0 && (
         <section className="shop-aisle shop-featured" aria-labelledby="aisle-featured">

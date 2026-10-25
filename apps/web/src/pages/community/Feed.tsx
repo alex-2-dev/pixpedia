@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { REACTIONS, type FeedScope } from '@pixpedia/shared';
@@ -183,7 +184,7 @@ export function Feed() {
       <p className="muted small">{SCOPES.find(([s]) => s === scope)?.[2]}</p>
       {error && <p className="error">{error}</p>}
       {!items ? (
-        !error && <p className="muted">Chargement…</p>
+        !error && <PixLoading />
       ) : !items.length ? (
         <p className="muted" data-testid="feed-empty">
           {scope === 'friends' ? (

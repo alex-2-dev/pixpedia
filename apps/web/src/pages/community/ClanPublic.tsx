@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { RARITY_KEYS, SET_TYPES } from '@pixpedia/shared';
@@ -34,7 +35,7 @@ export function ClanPublic() {
   }, [tag]);
   useEffect(load, [load]);
   if (error) return <p className="error">{error}</p>;
-  if (!view) return <p className="muted">Chargement…</p>;
+  if (!view) return <PixLoading />;
   const c = view.clan;
   const join = () =>
     api(`/clans/${c.tag}/join`, { method: 'POST' }).then(load, (err) =>

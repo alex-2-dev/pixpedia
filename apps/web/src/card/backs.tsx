@@ -70,7 +70,9 @@ export function StandardBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div
@@ -216,7 +218,9 @@ export function BossBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div
@@ -610,7 +614,9 @@ export function FinalBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div
@@ -1611,7 +1617,9 @@ export function HofBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div
@@ -1731,7 +1739,9 @@ export function HoloBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div
@@ -2090,7 +2100,9 @@ export function FullArtBack() {
                 }}
               >
                 <span style={{ color: '#4FE3D1' }}>PIX</span>
-                <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+                <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                  PEDIA
+                </span>
               </span>
             </div>
             <div
@@ -2324,7 +2336,9 @@ export function ArenaBack({ eventName = 'Événement' }: { eventName?: string })
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div
@@ -2430,7 +2444,9 @@ export function VipBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div
@@ -2513,7 +2529,9 @@ export function EventBack() {
               }}
             >
               <span style={{ color: '#4FE3D1' }}>PIX</span>
-              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+              <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+                PEDIA
+              </span>
             </span>
           </div>
           <div

@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EDITION_LABELS, RARITIES, RARITY_KEYS, SET_TYPES, encodeList } from '@pixpedia/shared';
@@ -88,7 +89,7 @@ export function SetDetail() {
       </section>
     );
   }
-  if (!detail) return <p className="muted center">Chargement…</p>;
+  if (!detail) return <PixLoading />;
 
   const typeLabel = SET_TYPES.find((t) => t.type === detail.type)?.label ?? '';
   const show = value('show');

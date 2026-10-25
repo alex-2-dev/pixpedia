@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { EventBanner } from '../components/EventBanner';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
@@ -261,6 +262,6 @@ function PackHome() {
 
 export function Home() {
   const { me } = useSession();
-  if (me === undefined) return <p className="muted center">Chargement…</p>;
+  if (me === undefined) return <PixLoading />;
   return me ? <PackHome /> : <Landing />;
 }

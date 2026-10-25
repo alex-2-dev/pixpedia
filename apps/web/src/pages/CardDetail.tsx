@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { CardMarketInfo } from '../components/CardMarketInfo';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -152,7 +153,7 @@ export function CardDetail() {
       </section>
     );
   }
-  if (!card) return <p className="muted center">Chargement…</p>;
+  if (!card) return <PixLoading />;
 
   const preferred =
     card.owned.find((o) => normalizeFinish(o.finish) === 'fullart') ??

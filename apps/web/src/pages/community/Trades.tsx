@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { tradeIssues, type Rarity } from '@pixpedia/shared';
@@ -123,7 +124,7 @@ export function Trades() {
   }, []);
   useEffect(load, [load]);
   if (error) return <p className="error">{error}</p>;
-  if (!view) return <p className="muted">Chargement…</p>;
+  if (!view) return <PixLoading />;
   const incoming = view.pending.filter((t) => !t.outgoing);
   const outgoing = view.pending.filter((t) => t.outgoing);
   return (
@@ -255,7 +256,7 @@ export function TradeNew() {
   }, [mine, theirs]);
 
   if (error && !mine) return <p className="error">{error}</p>;
-  if (!mine || !theirs || !rules) return <p className="muted">Chargement…</p>;
+  if (!mine || !theirs || !rules) return <PixLoading />;
 
   const pick = (side: Side) => (c: TradeCard) =>
     setPicked((p) => {

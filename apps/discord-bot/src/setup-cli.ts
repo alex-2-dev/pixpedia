@@ -1,10 +1,12 @@
+import { fileURLToPath } from 'node:url';
 import { Client, GatewayIntentBits } from 'discord.js';
 import { loadLayout } from './layout';
 import { applySetup, previewSetup } from './setup-apply';
 
 /**
- * `pnpm discord:setup [--dry-run] [--prune]` : même travail que /setup-serveur, depuis le
- * terminal (DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, PUBLIC_URL).
+ * `pnpm discord:setup [--dry-run] [--prune] [--avatar]` : même travail que /setup-serveur,
+ * depuis le terminal (DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, PUBLIC_URL). `--avatar` : l'avatar
+ * du bot devient Pix (décision du 25/10 ; Discord limite ce changement à 2 par heure).
  */
 const dry = process.argv.includes('--dry-run');
 const prune = process.argv.includes('--prune');
@@ -25,4 +27,10 @@ for (const c of r.changes.filter((x) => x.action !== 'keep')) {
   );
 }
 console.log(`\n${dry ? 'Aperçu' : 'Appliqué'} : ${r.summary}`);
+if (process.argv.includes('--avatar') && !dry) {
+  await client.user!.setAvatar(
+    fileURLToPath(new URL('../../web/public/brand/pix-mascotte-avatar-512.png', import.meta.url)),
+  );
+  console.log('Avatar du bot : Pix.');
+}
 await client.destroy();

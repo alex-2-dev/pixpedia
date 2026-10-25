@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage, type QuestsView } from '../../api';
@@ -51,7 +52,7 @@ export function Quests() {
     }
   };
 
-  if (!view) return error ? <p className="error">{error}</p> : <p className="muted">Chargement…</p>;
+  if (!view) return error ? <p className="error">{error}</p> : <PixLoading />;
   const { level } = view;
   const tabs: { key: Tab; label: string }[] = [
     ...(view.season ? [{ key: 'season' as const, label: `Saison ${view.season.code}` }] : []),

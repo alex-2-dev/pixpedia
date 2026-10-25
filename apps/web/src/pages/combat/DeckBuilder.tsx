@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -90,11 +91,7 @@ export function DeckBuilder() {
     [cards, family, search, costFilter, rarityFilter],
   );
   if (!rules || !cards) {
-    return error ? (
-      <p className="error center">{error}</p>
-    ) : (
-      <p className="muted center">Chargement…</p>
-    );
+    return error ? <p className="error center">{error}</p> : <PixLoading />;
   }
   const maxOf = (c: DuelCollectionCard) => Math.min(rules.maxCopies, c.quantity);
   const add = (c: DuelCollectionCard) => {

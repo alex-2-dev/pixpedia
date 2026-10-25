@@ -1,3 +1,4 @@
+import { PixLoading } from '../../pix/PixMoments';
 import { PlayerLink } from '../../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -177,11 +178,7 @@ export function Combat() {
   };
 
   if (!hub) {
-    return error ? (
-      <p className="error center">{error}</p>
-    ) : (
-      <p className="muted center">Chargement…</p>
-    );
+    return error ? <p className="error center">{error}</p> : <PixLoading />;
   }
   const noDeck = !hub.decks.length;
   const placement = hub.placementLeft > 0;

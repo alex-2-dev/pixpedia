@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { api, errorMessage, type AlbumCard, type AlbumSummary } from '../api';
@@ -51,7 +52,7 @@ export function Albums() {
       </p>
       {error && <p className="error">{error}</p>}
       {!albums ? (
-        !error && <p className="muted">Chargement…</p>
+        !error && <PixLoading />
       ) : !albums.length ? (
         <p className="muted">Aucune saison lancée pour l’instant.</p>
       ) : (
@@ -107,7 +108,7 @@ export function Album() {
       </section>
     );
   }
-  if (!data) return <p className="muted center">Chargement…</p>;
+  if (!data) return <PixLoading />;
   const { album, cards } = data;
   return (
     <section className="collection album" data-testid="album">

@@ -205,7 +205,9 @@ export function CombatPackArt({ width = 210 }: { width?: number }) {
             }}
           >
             <span style={{ color: '#4FE3D1' }}>PIX</span>
-            <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>PEDIA</span>
+            <span style={{ color: '#EADFC8', fontFamily: 'Cinzel,serif', fontWeight: 700 }}>
+              PEDIA
+            </span>
           </span>
         </div>
         <div

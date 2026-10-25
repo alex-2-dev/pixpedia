@@ -1,4 +1,6 @@
 import { play } from '../../sound/sfx';
+import { pixPeek } from '../../pix/PixMoments';
+import { t } from '../../pix/i18n';
 import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import {
   REVEAL_STEP_MS,
@@ -250,6 +252,8 @@ export function RevealOverlay(props: RevealOverlayProps) {
   useEffect(() => {
     if (!seq.step) return;
     const step = seq.step;
+    // Pix surpris une seconde (Boss final, HoF) : la carte est déjà révélée par le serveur.
+    if (step === 'drop-final' || step === 'drop-hof') pixPeek('surprised', t('pix.drop'));
     play(
       step.startsWith('drop-')
         ? (step as 'drop-boss' | 'drop-final' | 'drop-hof')

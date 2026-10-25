@@ -160,4 +160,24 @@ describe.skipIf(!url)('Quêtes (intégration)', () => {
       error: 'quest_claimed',
     });
   });
+
+  it('fêtes de Pix : set complété depuis le curseur, rien d’ancien au premier appel', async () => {
+    const a = await player('Fetard');
+    const first = (
+      await app.inject({ url: '/pix/celebrations', headers: { cookie: a.cookie } })
+    ).json();
+    expect(first.items).toEqual([]);
+    await db.execute(sql`
+      insert into activity (user_id, kind, payload, created_at)
+      values (${a.id}, 'set_complete', '{"name":"Super Nintendo"}', ${now.toISOString()}::timestamptz)
+    `);
+    const since = new Date(now.getTime() - 60_000).toISOString();
+    const next = (
+      await app.inject({
+        url: `/pix/celebrations?since=${encodeURIComponent(since)}`,
+        headers: { cookie: a.cookie },
+      })
+    ).json();
+    expect(next.items).toEqual([{ kind: 'set', name: 'Super Nintendo' }]);
+  });
 });

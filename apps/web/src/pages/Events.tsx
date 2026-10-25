@@ -1,3 +1,4 @@
+import { PixLoading } from '../pix/PixMoments';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EVENT_TYPE_LABELS } from '@pixpedia/shared';
@@ -65,7 +66,7 @@ export function Events() {
     api<typeof data>('/events').then(setData, (err) => setError(errorMessage(err)));
   }, []);
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <p className="muted">Chargement…</p>;
+  if (!data) return <PixLoading />;
   return (
     <section className="friends events-page" data-testid="events">
       <header className="collection-head">
@@ -241,7 +242,7 @@ export function EventDetail() {
   }, [code]);
   useEffect(load, [load]);
   if (error) return <p className="error">{error}</p>;
-  if (!page) return <p className="muted">Chargement…</p>;
+  if (!page) return <PixLoading />;
   const e = page.event;
   const r = page.rules;
   const done = page.collections.filter((c) => c.complete).length;
