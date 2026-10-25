@@ -59,9 +59,13 @@ export function Quests() {
     { key: 'discord', label: 'Discord' },
   ];
   const account = view.account.filter((q) => q.category === tab);
-  const seasonWeeks = view.season
+  const allWeeks = view.season
     ? [...new Set(view.season.quests.map((q) => q.week))].sort((a, b) => a - b)
     : [];
+  // Semaines débloquées et la prochaine ; les suivantes en une ligne.
+  const nextLocked = allWeeks.find((w) => w > (view.season?.week ?? 0));
+  const seasonWeeks = allWeeks.filter((w) => w <= (view.season?.week ?? 0) || w === nextLocked);
+  const later = allWeeks.length - seasonWeeks.length;
 
   return (
     <section className="friends quests" data-testid="quests">
@@ -171,6 +175,11 @@ export function Quests() {
               </div>
             );
           })}
+          {later > 0 && (
+            <p className="muted small">
+              Encore {later} semaine{later > 1 ? 's' : ''} de quêtes à venir.
+            </p>
+          )}
         </div>
       )}
     </section>
