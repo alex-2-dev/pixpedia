@@ -143,7 +143,9 @@ function plannerError(err: unknown): string {
     }
     const labels: Record<string, string> = {
       season_locked: 'Saison lancée : le set, les taux et les dates sont verrouillés.',
-      season_code_taken: 'Ce code de saison existe déjà.',
+      season_code_taken:
+        'Ce code de saison existe déjà. Pour ses quêtes : ouvre la saison, onglet Quêtes, Importer.',
+      unknown_economy_key: `Réglage inconnu de cette version du jeu${b.key ? ` : ${String(b.key)}` : ''}.`,
       season_not_draft: 'Seul un brouillon se supprime.',
       season_start_passed: 'La date de début est passée.',
       theme_built_in:
