@@ -17,6 +17,7 @@ import {
 } from 'discord.js';
 import { GameApiError, type GameApi } from './api';
 import {
+  PASSWORD_NOTICE,
   STAFF_COMMANDS,
   autocomplete,
   commandDefinitions,
@@ -27,7 +28,8 @@ import {
   type CommandInput,
 } from './commands';
 import { feedbackReceipt, feedbackSubmission, keptAttachments } from './feedback';
-import { managedRoleNames, roleName, type Layout } from './layout';
+import { managedRoleNames, roleName, rulesPasteText, withRules, type Layout } from './layout';
+import { announcementMessage, type AnnouncePayload } from './announce';
 import { applySetup, previewSetup } from './setup-apply';
 
 export interface BotConfig {
@@ -67,7 +69,8 @@ export function toMessage(reply: BotReply) {
           .setColor(reply.embed.color ?? 0x4fe3d1)
           .setDescription(reply.embed.description ?? null)
           .addFields(reply.embed.fields ?? [])
-          .setImage(reply.embed.image ?? null),
+          .setImage(reply.embed.image ?? null)
+          .setFooter(reply.embed.footer ? { text: reply.embed.footer } : null),
       ]
     : [];
   const buttons = (reply.buttons ?? []).slice(0, 5).map((b) =>
@@ -293,6 +296,46 @@ export class PixpediaBot {
   private async staffCommand(name: string, i: Interaction): Promise<BotReply> {
     if (!i.isChatInputCommand()) return { content: '', ephemeral: true };
     const guild = this.requireGuild();
+    // /pix-staff (25/10) : une commande admin, quatre sous-commandes.
+    if (name === 'pix-staff') {
+      const sub = i.options.getSubcommand();
+      if (sub === 'regles') {
+        const apply = i.options.getBoolean('appliquer') ?? false;
+        const rules = await this.currentRules();
+        if (apply) await this.setup('apply', false);
+        return {
+          embed: {
+            title: apply ? 'Règles appliquées sur le serveur' : 'Règles en vigueur',
+            description:
+              `${rules.fr.map((r, k) => `**${k + 1}.** ${r}`).join('\n')}\n\n**Écran « Règles » de Discord** (pas d’API officielle) : à coller à la main dans Paramètres du serveur → Règles :\n\`\`\`\n${rulesPasteText(rules)}\n\`\`\``.slice(
+                0,
+                4000,
+              ),
+          },
+          ephemeral: true,
+        };
+      }
+      if (sub === 'annonce-test') {
+        const label = i.options.getString('bouton');
+        await this.announce({
+          title: i.options.getString('titre', true),
+          body: i.options.getString('message', true),
+          by: i.user.username,
+          channel: 'staff-annonces-test',
+          imageUrl: `${this.cfg.publicUrl.replace(/\/$/, '')}/brand/pixpedia-logo-fond-sombre.png`,
+          button: label ? { label, url: i.options.getString('lien') ?? '/moi/comptes-lies' } : null,
+          mention: true,
+          test: true,
+        });
+        return {
+          content:
+            'Test envoyé dans #staff-annonces-test. Pour publier : dashboard → Discord et Twitch → Annonces (test de la même version obligatoire).',
+          ephemeral: true,
+        };
+      }
+      if (sub === 'etat') return this.staffCommand('bot-etat', i);
+      name = 'setup-serveur';
+    }
     if (name === 'setup-serveur') {
       const mode = i.options.getString('mode', true);
       const prune = i.options.getBoolean('prune') ?? false;
@@ -308,14 +351,6 @@ export class PixpediaBot {
         },
         ephemeral: true,
       };
-    }
-    if (name === 'annonce') {
-      await this.announce(
-        i.options.getString('titre', true),
-        i.options.getString('message', true),
-        i.user.username,
-      );
-      return { content: 'Annonce publiée dans #annonces.', ephemeral: true };
     }
     if (name === 'roles-sync') {
       const user = i.options.getUser('joueur');
@@ -355,30 +390,61 @@ export class PixpediaBot {
     return { content: 'Commande inconnue.', ephemeral: true };
   }
 
+  /** Règles en vigueur : dernière version du dashboard (API), sinon `server-layout.json`. */
+  async currentRules() {
+    const r = await this.ctx.api.rules().catch(() => null);
+    return r ? { fr: r.fr, en: r.en } : this.layout.rules;
+  }
+
   async setup(mode: 'preview' | 'apply', prune: boolean) {
     const guild = this.requireGuild();
     const botId = this.client.user!.id;
-    if (mode === 'preview') return previewSetup(guild, this.layout, botId, prune);
-    const r = await applySetup(guild, this.layout, botId, { prune, publicUrl: this.cfg.publicUrl });
+    const layout = withRules(this.layout, await this.currentRules());
+    if (mode === 'preview') {
+      const r = await previewSetup(guild, layout, botId, prune);
+      // Écran « Règles » de Discord : pas d'API officielle, le texte est à coller à la main.
+      return { ...r, rulesPasteText: rulesPasteText(layout.rules) };
+    }
+    const r = await applySetup(guild, layout, botId, { prune, publicUrl: this.cfg.publicUrl });
     await this.log(`🛠 /setup-serveur appliqué : ${r.summary}`);
-    return r;
+    await this.log(
+      `📜 Règles : ${r.rules.changed} modifiée(s), message ${r.rules.messageId ?? '—'} ; écran Règles de Discord à coller à la main (Paramètres du serveur → Règles).`,
+    );
+    return { ...r, rulesPasteText: r.rules.pasteText };
   }
 
-  async announce(title: string, body: string, by: string) {
-    const ch = this.channel('annonces');
-    if (!ch) throw new Error('#annonces introuvable (lance /setup-serveur)');
+  async announce(a: AnnouncePayload) {
+    const m = announcementMessage(a, this.cfg.publicUrl);
+    const ch = this.channel(m.channel);
+    if (!ch) throw new Error(`#${m.channel} introuvable (lance /setup-serveur)`);
+    const role = m.pingRole ? ch.guild.roles.cache.find((r) => r.name === 'Annonces') : undefined;
+    const embed = new EmbedBuilder()
+      .setAuthor(m.embed.author)
+      .setTitle(m.embed.title)
+      .setDescription(m.embed.description)
+      .setColor(m.embed.color)
+      .setFooter({ text: m.embed.footer });
+    if (m.embed.image) embed.setImage(m.embed.image);
     const msg = await ch.send({
-      embeds: [
-        new EmbedBuilder()
-          .setTitle(title)
-          .setDescription(body)
-          .setColor(0x4fe3d1)
-          .setFooter({ text: `Annonce · ${by}` }),
-      ],
+      content: [m.content, role ? `<@&${role.id}>` : null].filter(Boolean).join('\n') || undefined,
+      embeds: [embed],
+      components: m.button
+        ? [
+            new ActionRowBuilder<ButtonBuilder>().addComponents(
+              new ButtonBuilder()
+                .setStyle(ButtonStyle.Link)
+                .setLabel(m.button.label)
+                .setURL(m.button.url),
+            ),
+          ]
+        : [],
+      allowedMentions: { roles: role ? [role.id] : [] },
     });
-    if ((ch.type as ChannelType) === ChannelType.GuildAnnouncement)
+    if (!a.test && (ch.type as ChannelType) === ChannelType.GuildAnnouncement)
       await msg.crosspost().catch(() => undefined);
-    await this.log(`📣 annonce « ${title} » par ${by}`);
+    await this.log(
+      `${a.test ? '🧪 test d’annonce' : '📣 annonce'} « ${a.title} » par ${a.by} → #${m.channel} (message ${msg.id})`,
+    );
   }
 
   /**
@@ -449,7 +515,8 @@ export class PixpediaBot {
             })
             .setTitle('Salut, moi c’est Pix ! Bienvenue sur le Discord Pixpedia.')
             .setDescription(
-              'Lis #règles et réagis avec ✅ pour entrer. Lie ensuite ton compte dans le jeu (Profil → « Mes comptes liés ») : rôles, commandes du bot et quêtes Discord t’attendent.\n\n🔒 Pixpedia ne te demandera jamais ton mot de passe.',
+              'Lis #règles et réagis avec ✅ pour entrer. Lie ensuite ton compte dans le jeu (Profil → « Mes comptes liés ») : rôles, commandes du bot et quêtes Discord t’attendent.\n\n' +
+                PASSWORD_NOTICE,
             )
             .setFooter({ text: 'Pix, ton guide dans Pixpedia' })
             .setColor(0x4fe3d1),

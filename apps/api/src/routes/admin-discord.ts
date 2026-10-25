@@ -2,6 +2,13 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { enqueueBotEvent, type Db } from '@pixpedia/db';
+import {
+  announcementHash,
+  announcementSchema,
+  serverRulesSchema,
+  type Announcement,
+} from '@pixpedia/shared';
+import { currentRules } from '../services/discord-rules';
 import { requireAdmin } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import {
@@ -81,19 +88,15 @@ export const adminDiscordRoutes: FastifyPluginAsync<{
     }
   });
 
-  const announcement = z
-    .object({
-      title: z.string().trim().min(3).max(120),
-      body: z.string().trim().min(3).max(1800),
-      /** Absent : tout de suite. */
-      at: z.coerce.date().optional(),
-    })
-    .strict();
+  const announcement = announcementSchema.and(
+    /** Absent : tout de suite. */
+    z.object({ at: z.coerce.date().optional() }),
+  );
 
   app.get('/admin/discord/announcements', guard, async () => {
     const { rows } = await db.execute<{
       id: number;
-      payload: { title: string; body: string; by: string };
+      payload: Announcement & { by: string; test?: boolean };
       next_at: Date;
       sent_at: Date | null;
       attempts: number;
@@ -102,35 +105,93 @@ export const adminDiscordRoutes: FastifyPluginAsync<{
       select id, payload, next_at, sent_at, attempts, last_error from bot_webhooks
       where event = 'announcement' order by next_at desc limit 50
     `);
+    const { rows: tests } = await db.execute<{ hash: string; tested_by: string; tested_at: Date }>(
+      sql`select hash, tested_by, tested_at from announcement_tests order by tested_at desc limit 100`,
+    );
     return {
       announcements: rows.map((r) => ({
         id: Number(r.id),
         title: r.payload.title,
         body: r.payload.body,
         by: r.payload.by,
+        test: !!r.payload.test,
         at: r.next_at,
         sentAt: r.sent_at,
         error: r.last_error,
       })),
+      tests: tests.map((t) => ({ hash: t.hash, by: t.tested_by, at: t.tested_at })),
     };
   });
 
+  /**
+   * Test d'une annonce (25/10) : même rendu, dans #staff-annonces-test (Staff seulement), bandeau
+   * « 🧪 TEST — non publié », mention simulée. Enregistre l'empreinte de cette version.
+   */
+  app.post('/admin/discord/announcements/test', guard, async (req, reply) => {
+    const b = announcementSchema.safeParse(req.body);
+    if (!b.success) return sendInvalid(reply, b.error);
+    const hash = announcementHash(b.data);
+    await db.transaction(async (tx) => {
+      await enqueueBotEvent(
+        tx,
+        'announcement',
+        { ...b.data, channel: 'staff-annonces-test', test: true, by: req.staff!.username },
+        now(),
+      );
+      await tx.execute(sql`
+        insert into announcement_tests (hash, tested_by, tested_at)
+        values (${hash}, ${req.staff!.username}, ${now().toISOString()}::timestamptz)
+        on conflict (hash) do update set tested_by = excluded.tested_by, tested_at = excluded.tested_at
+      `);
+    });
+    return { ok: true, hash };
+  });
+
+  /** Publier ou programmer : seulement une version déjà envoyée en test (refus côté serveur). */
   app.post('/admin/discord/announcements', guard, async (req, reply) => {
     const b = announcement.safeParse(req.body);
     if (!b.success) return sendInvalid(reply, b.error);
+    const { at, ...a } = b.data;
     const t = now();
-    if (b.data.at && b.data.at.getTime() > t.getTime() + 60 * 86_400_000) {
+    if (at && at.getTime() > t.getTime() + 60 * 86_400_000) {
       return reply.code(400).send({ error: 'announcement_too_far' });
     }
+    const { rows } = await db.execute(
+      sql`select 1 from announcement_tests where hash = ${announcementHash(a)}`,
+    );
+    if (!rows.length) return reply.code(409).send({ error: 'announcement_test_required' });
     await enqueueBotEvent(
       db,
       'announcement',
-      { channel: 'annonces', title: b.data.title, body: b.data.body, by: req.staff!.username },
+      { ...a, channel: 'annonces', by: req.staff!.username },
       t,
       undefined,
-      b.data.at,
+      at,
     );
     return { ok: true };
+  });
+
+  /** Règles du serveur (25/10) : version en cours et historique. */
+  app.get('/admin/discord/rules', guard, async () => ({
+    current: await currentRules(db),
+    versions: (
+      await db.execute<{ id: number; created_at: Date; by: string | null }>(sql`
+        select r.id, r.created_at, u.username as by from discord_rules r
+        left join users u on u.id = r.created_by order by r.id desc limit 30
+      `)
+    ).rows,
+  }));
+
+  /** Nouvelle version des règles (journalisée) ; « Appliquer sur le serveur » = /setup-serveur. */
+  app.put('/admin/discord/rules', guard, async (req, reply) => {
+    const b = serverRulesSchema.safeParse(req.body);
+    if (!b.success) return sendInvalid(reply, b.error);
+    const { rows } = await db.execute<{ id: number }>(sql`
+      insert into discord_rules (fr, en, created_by)
+      values (${sql.param(b.data.fr)}::text[], ${sql.param(b.data.en)}::text[], ${req.user!.id})
+      returning id
+    `);
+    return { version: rows[0]!.id };
   });
 
   /** Retirer une annonce programmée (pas encore partie). */

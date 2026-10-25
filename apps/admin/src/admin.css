@@ -584,3 +584,8 @@ html[data-admin] body {
   gap: 12px;
   padding: 8px 0;
 }
+.announce-image {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+}

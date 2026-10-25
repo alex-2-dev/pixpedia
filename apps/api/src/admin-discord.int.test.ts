@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createSettings, deliverBotWebhooks, type Db } from '@pixpedia/db';
 import { buildApp } from './app';
+import { announcementHash } from '@pixpedia/shared';
 import { staffCookie } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -87,7 +88,9 @@ describe.skipIf(!url)('Dashboard admin : Discord (intégration)', () => {
   beforeEach(async () => {
     now = new Date('2026-10-20T08:00:00Z');
     calls.length = 0;
-    await db.execute(sql`truncate users, moderation_log, bot_webhooks restart identity cascade`);
+    await db.execute(
+      sql`truncate users, moderation_log, bot_webhooks, announcement_tests, discord_rules restart identity cascade`,
+    );
   });
 
   async function staff(name: string, role: string) {
@@ -154,6 +157,16 @@ describe.skipIf(!url)('Dashboard admin : Discord (intégration)', () => {
   it('annonces : programmées, envoyées à leur heure, annulables ; modérateur en lecture seule', async () => {
     const cookie = await staff('Admin', 'admin');
     const later = new Date(now.getTime() + 3_600_000);
+    // Versions déjà testées (le test obligatoire est vérifié dans le test suivant).
+    for (const [title, body] of [
+      ['Saison 1', 'La saison 1 commence demain !'],
+      ['À annuler', 'Rien à voir.'],
+    ] as const) {
+      await db.execute(sql`
+        insert into announcement_tests (hash, tested_by)
+        values (${announcementHash({ title, body, imageUrl: null, button: null, mention: false })}, 'Admin')
+      `);
+    }
     await app.inject({
       method: 'POST',
       url: '/admin/discord/announcements',
@@ -211,5 +224,76 @@ describe.skipIf(!url)('Dashboard admin : Discord (intégration)', () => {
       payload: { title: 'Interdit', body: 'Pas pour toi.' },
     });
     expect(denied.statusCode).toBe(403);
+  });
+
+  it('test obligatoire (25/10) : Publier refusé sans test de cette version, test dans #staff-annonces-test', async () => {
+    const cookie = await staff('Admin', 'admin');
+    const a = {
+      title: 'Bienvenue sur le serveur Pixpedia !',
+      body: 'Lie ton compte pour tes rôles.',
+      imageUrl: 'https://jeu.test/pixpedia/brand/pixpedia-logo-fond-sombre.png',
+      button: { label: 'Lier mon compte', url: '/moi/comptes-lies' },
+      mention: true,
+    };
+    const publish = (payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/admin/discord/announcements',
+        headers: { cookie },
+        payload,
+      });
+    expect((await publish(a)).json()).toEqual({ error: 'announcement_test_required' });
+    const test = await app.inject({
+      method: 'POST',
+      url: '/admin/discord/announcements/test',
+      headers: { cookie },
+      payload: a,
+    });
+    expect(test.statusCode).toBe(200);
+    const { rows } = await db.execute<{ payload: { channel: string; test: boolean } }>(
+      sql`select payload from bot_webhooks where event = 'announcement'`,
+    );
+    expect(rows).toEqual([
+      { payload: expect.objectContaining({ channel: 'staff-annonces-test', test: true }) },
+    ]);
+    // Version modifiée après le test : refusée ; version testée : acceptée, vers #annonces.
+    expect((await publish({ ...a, body: 'Texte changé.' })).statusCode).toBe(409);
+    expect((await publish(a)).statusCode).toBe(200);
+    const { rows: after } = await db.execute<{ payload: { channel: string } }>(
+      sql`select payload from bot_webhooks where event = 'announcement' order by id`,
+    );
+    expect(after.map((r) => r.payload.channel)).toEqual(['staff-annonces-test', 'annonces']);
+    // Journal admin : le test et la publication.
+    const { rows: log } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from moderation_log where details::text like '%announcements%'`,
+    );
+    expect(log[0]!.n).toBeGreaterThanOrEqual(2);
+  });
+
+  it('règles : versions journalisées, la dernière servie au bot', async () => {
+    const cookie = await staff('Admin', 'admin');
+    const first = (await app.inject({ url: '/admin/discord/rules', headers: { cookie } })).json();
+    expect(first.current.version).toBe(0);
+    expect(first.current.fr).toHaveLength(11);
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/admin/discord/rules',
+      headers: { cookie },
+      payload: {
+        fr: [...first.current.fr.slice(0, 10), 'Règle 11 changée.'],
+        en: first.current.en,
+      },
+    });
+    expect(put.json()).toEqual({ version: 1 });
+    const bad = await app.inject({
+      method: 'PUT',
+      url: '/admin/discord/rules',
+      headers: { cookie },
+      payload: { fr: ['Une seule règle.'], en: ['One.', 'Two.'] },
+    });
+    expect(bad.statusCode).toBe(400);
+    const again = (await app.inject({ url: '/admin/discord/rules', headers: { cookie } })).json();
+    expect(again.current).toMatchObject({ version: 1 });
+    expect(again.current.fr[10]).toBe('Règle 11 changée.');
   });
 });

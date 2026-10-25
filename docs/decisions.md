@@ -2,6 +2,13 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-10-25 — Règles du serveur, mot de passe, test des annonces (bot Pix)
+
+- **Règles** : 11 règles FR et EN (la règle de confidentialité bêta, en double, fusionnée). `server-layout.json` donne la version de départ ; les modifications du dashboard sont des versions (`discord_rules`, journalisées), la dernière est publiée par le bot (`GET /internal/discord/rules`). Le message de #règles est retrouvé par sa clé de pied de page et modifié sur place : jamais de doublon (test).
+- **Écran « Règles » de Discord** : pas d'API officielle pour son texte (dépistage des membres). On ne contourne pas : `/setup-serveur` et le dashboard donnent le texte à coller à la main, et #logs-bot le rappelle.
+- **Mot de passe** : même texte (règle 11) épinglé dans #règles, #lier-mon-compte, #échanges et #aide, dans le MP de bienvenue, en pied de page de /lier et sur la page « Mes comptes liés ». AutoMod « mot de passe » (mot de passe, password ou mdp avec un lien ou une demande en MP) : **alerte** dans #alertes seulement, aucune sanction automatique.
+- **Annonces** : test obligatoire dans `#staff-annonces-test` (Staff seulement) pour la version exacte (empreinte du titre, du texte, de l'image, du bouton et de la mention) ; « Publier » et « Programmer » refusés côté serveur sans ce test (409). La commande `/annonce`, qui publiait sans test, est remplacée par `/pix-staff annonce-test` (choix d'Alexis : une commande staff unique `/pix-staff`).
+
 ## 2026-10-25 — Logo « Livre de cartes » et mascotte Pix
 
 - **Logo partout, cartes et packs compris** (choix d'Alexis) : le livre 16×13 remplace la rune sur les rectos, les dos (`backs.tsx`, toujours générés depuis la maquette, logo substitué) et les packs ; « PEDIA » en Cinzel 700 sur les cartes. Favicon SVG/PNG/ICO, PWA 192, 512 et maskable (marge 20 %), Open Graph 1200×630, emails HTML (logo fond clair en PNG absolu), dashboard (livre et étiquette ADMIN), filigrane des images du bot.

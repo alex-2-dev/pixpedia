@@ -37,6 +37,8 @@ export interface GameApi {
   setActive(discordId: string, userId: number): Promise<Accounts>;
   setPrimary(discordId: string, userId: number): Promise<Accounts>;
   /** `by` : membre qui a lancé `/profil` (quête du jeu, retours D3). */
+  /** Règles du serveur en vigueur (dashboard) ; `version` 0 = celles de server-layout.json. */
+  rules(): Promise<{ version: number; fr: string[]; en: string[] }>;
   profile(
     userId: number,
     by?: string,
@@ -152,6 +154,7 @@ export function createGameApi(
     accounts: (id) => call('GET', `/accounts/${id}`),
     setActive: (id, userId) => call('POST', `/active/${id}`, { userId }),
     setPrimary: (id, userId) => call('POST', `/primary/${id}`, { userId }),
+    rules: () => call('GET', '/rules'),
     profile: (userId, by) =>
       call('GET', `/profile/${userId}${by ? `?by=${encodeURIComponent(by)}` : ''}`),
     cardSearch: (q, userId) =>

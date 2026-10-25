@@ -1,3 +1,4 @@
+import { announcementMessage } from './announce';
 import { describe, expect, it, vi } from 'vitest';
 import { GameApiError, type Accounts, type GameApi } from './api';
 import { rateLimited } from './bot';
@@ -37,6 +38,7 @@ function fakeApi(over: Partial<GameApi> = {}): GameApi {
       ...accounts,
       accounts: accounts.accounts.map((a) => ({ ...a, isPrimary: a.userId === userId })),
     }),
+    rules: async () => ({ version: 0, fr: ['Règle'], en: ['Rule'] }),
     profile: async (userId) => ({
       username: userId === 1 ? 'Alice' : 'Alicia',
       public: userId === 1,
@@ -87,6 +89,8 @@ const input = (discordId = '42', options: Record<string, string> = {}) => ({
 describe('commandes du bot', () => {
   it('/lier et /delier renvoient vers le jeu, en privé', async () => {
     const r = await handlers.lier!(ctx(), input());
+    // Rappel de sécurité en pied de page de chaque réponse de /lier (25/10).
+    expect(r.embed?.footer).toContain('ne te demandera jamais ton mot de passe');
     expect(r).toMatchObject({
       ephemeral: true,
       buttons: [{ url: 'https://jeu.test/pixpedia/moi/comptes-lies' }],
@@ -320,7 +324,12 @@ describe('automatismes', () => {
       { id: 6, event: 'announcement', createdAt: '', data: { title: 'T', body: 'B', by: 'Admin' } },
       feed,
     );
-    expect(t.announce).toHaveBeenCalledWith('T', 'B', 'Admin');
+    expect(t.announce).toHaveBeenCalledWith({
+      title: 'T',
+      body: 'B',
+      by: 'Admin',
+      channel: 'annonces',
+    });
   });
 });
 
@@ -436,5 +445,53 @@ describe('retours du forum #bugs (D6)', () => {
       ),
     ).toBe('statut du retour');
     expect(calls).toEqual([['9', ['iPhone', 'corrigé'], '✅ Corrigé !']]);
+  });
+});
+
+describe('annonces du dashboard (25/10)', () => {
+  const a = {
+    title: 'Bienvenue sur le serveur Pixpedia !',
+    body: 'Salut !',
+    by: 'G2thedead',
+    channel: 'annonces',
+    imageUrl: '/brand/pixpedia-logo-fond-sombre.png',
+    button: { label: 'Lier mon compte', url: '/moi/comptes-lies' },
+    mention: true,
+  };
+  it('test : même rendu, dans #staff-annonces-test, bandeau et mention simulée, aucun ping', () => {
+    const real = announcementMessage(a, 'https://jeu.test/pixpedia/');
+    const test = announcementMessage({ ...a, test: true }, 'https://jeu.test/pixpedia/');
+    expect(real.channel).toBe('annonces');
+    expect(test.channel).toBe('staff-annonces-test');
+    expect(test.content).toBe('**🧪 TEST — non publié** · @Annonces (mention simulée)');
+    expect(test.pingRole).toBe(false);
+    expect(real.pingRole).toBe(true);
+    expect({ ...test.embed, color: 0, footer: '' }).toEqual({
+      ...real.embed,
+      color: 0,
+      footer: '',
+    });
+    expect(test.button).toEqual({
+      label: 'Lier mon compte',
+      url: 'https://jeu.test/pixpedia/moi/comptes-lies',
+    });
+    expect(test.embed.author.name).toBe('Pix');
+    expect(test.embed.image).toBe('https://jeu.test/pixpedia/brand/pixpedia-logo-fond-sombre.png');
+  });
+  it('événement : un test va toujours dans #staff-annonces-test, jamais dans #annonces', async () => {
+    const t = target();
+    await handleEvent(
+      t,
+      {
+        id: 9,
+        event: 'announcement',
+        createdAt: '',
+        data: { ...a, channel: 'staff-annonces-test', test: true },
+      },
+      new DropFeedLimiter(5),
+    );
+    expect(t.announce).toHaveBeenCalledWith(
+      expect.objectContaining({ test: true, channel: 'staff-annonces-test' }),
+    );
   });
 });

@@ -47,3 +47,4 @@ export * from './achievement-catalog';
 export * from './quests';
 export * from './pix';
 export * from './help-search';
+export * from './discord-announce';

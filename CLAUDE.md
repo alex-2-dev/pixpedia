@@ -170,6 +170,15 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   service `discord-bot` du profil `bot`. Fil des drops : `card_drop_hof`, `card_drop` (Boss final, Full art),
   `set_completed`, réglé par `DROP_FEED` ; compte à rebours `season_countdown` le lundi. Bot branché
   (`botConfigured`) : annonces des planificateurs par lui, job `discord-drops` coupé.
+  **Règles du serveur** (25/10) : `rules` de `server-layout.json` = version de départ, versions suivantes dans
+  `discord_rules` (dashboard → Discord et Twitch → Règles) ; le message de #règles est construit par `rulesBody`
+  (signé Pix, FR puis EN, ✅), retrouvé par sa clé et modifié sur place. L'écran « Règles » de Discord n'a pas d'API :
+  `/setup-serveur` donne le texte à coller (`rulesPasteText`), jamais de contournement. Rappel « jamais ton mot de
+  passe » (`PASSWORD_NOTICE`) : épinglé, MP de bienvenue, /lier, page « Mes comptes liés » ; AutoMod en alerte seule.
+  **Annonces** : test obligatoire (`announcement_tests`, empreinte `announcementHash` shared) dans
+  `#staff-annonces-test`, même rendu (`announcementMessage`, bandeau « 🧪 TEST — non publié », mention simulée)
+  avant de publier ou programmer (refus 409 côté serveur). Commande staff unique `/pix-staff` (règles,
+  annonce-test, état, setup).
 - **Dashboard admin** (partie B, `apps/admin`, https://alex2-server.fr/pixpedia/admin/, dev port 5187) : session à part
   (cookie `pixpedia_admin`, `admin_sessions`), TOTP obligatoire (`ADMIN_TOTP_KEY`), rôles `readonly`/`moderator`/`admin`
   (shared `admin-permissions.ts`, refus par défaut : toute nouvelle route `/admin/*` doit avoir sa permission),

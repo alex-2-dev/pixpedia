@@ -1,4 +1,5 @@
 import type { GameApi } from './api';
+import type { AnnouncePayload } from './announce';
 import type { BotReply } from './commands';
 
 /**
@@ -11,7 +12,7 @@ export interface EventTarget {
   publicUrl: string;
   post(channel: string, reply: BotReply): Promise<void>;
   syncRoles(discordId: string): Promise<boolean>;
-  announce(title: string, body: string, by: string): Promise<void>;
+  announce(a: AnnouncePayload): Promise<void>;
   log(text: string): Promise<void>;
   /** Retour du forum #bugs (D6) : tags du post et réponse dans le fil. */
   feedbackStatus?(threadId: string, tags: string[], message: string): Promise<void>;
@@ -204,6 +205,23 @@ export async function handleEvent(
       );
       return 'statut du retour';
     case 'announcement':
+      // Annonce du dashboard (25/10) : rendu complet, test dans #staff-annonces-test.
+      if (d.channel === 'annonces' || d.channel === 'staff-annonces-test' || d.test) {
+        await t.announce({
+          title: String(d.title),
+          body: String(d.body),
+          by: String(d.by ?? 'Pixpedia'),
+          channel: String(d.channel ?? 'annonces'),
+          imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : null,
+          button:
+            d.button && typeof d.button === 'object'
+              ? (d.button as { label: string; url: string })
+              : null,
+          mention: d.mention === true,
+          test: d.test === true,
+        });
+        return d.test ? 'test annoncé' : 'annoncé';
+      }
       // Annonce d'un événement (planificateur) : dans son salon, sinon #annonces.
       if (typeof d.channel === 'string') {
         await t.post(d.channel, {
@@ -212,7 +230,12 @@ export async function handleEvent(
         });
         return 'annoncé';
       }
-      await t.announce(String(d.title), String(d.body), String(d.by ?? 'Pixpedia'));
+      await t.announce({
+        title: String(d.title),
+        body: String(d.body),
+        by: String(d.by ?? 'Pixpedia'),
+        channel: 'annonces',
+      });
       return 'annoncé';
     default:
       return 'ignoré';

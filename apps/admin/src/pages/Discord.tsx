@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, errorMessage } from '../api';
+import { announcementHash, type Announcement as AnnouncementDraft } from '@pixpedia/shared';
+import { GAME_URL, api, errorMessage } from '../api';
 import { DataTable } from '../components/DataTable';
 import { useDialogs } from '../components/Dialogs';
 import { Tabs } from '../components/Tabs';
@@ -183,31 +184,63 @@ interface Announcement {
   at: string;
   sentAt: string | null;
   error: string | null;
+  test?: boolean;
 }
 
-/** Annonces : rédiger, prévisualiser (style Discord), programmer ou publier, annuler. */
+/**
+ * Annonces : rédiger, prévisualiser (style Discord), envoyer un test dans #staff-annonces-test,
+ * puis programmer ou publier (seulement la version exacte déjà testée, vérifié par le serveur).
+ */
 function Announcements() {
   const { can } = useSession();
   const [list, setList] = useState<Announcement[]>([]);
+  const [tested, setTested] = useState<Set<string>>(new Set());
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [imageUrl, setImageUrl] = useState(`${GAME_URL}brand/pixpedia-logo-fond-sombre.png`);
+  const [buttonLabel, setButtonLabel] = useState('');
+  const [buttonUrl, setButtonUrl] = useState('/moi/comptes-lies');
+  const [mention, setMention] = useState(false);
   const [at, setAt] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const load = useCallback(() => {
-    api<{ announcements: Announcement[] }>('/admin/discord/announcements').then(
-      (r) => setList(r.announcements),
+    api<{ announcements: Announcement[]; tests: { hash: string }[] }>(
+      '/admin/discord/announcements',
+    ).then(
+      (r) => {
+        setList(r.announcements);
+        setTested(new Set(r.tests.map((t) => t.hash)));
+      },
       (e) => setError(errorMessage(e)),
     );
   }, []);
   useEffect(load, [load]);
+  const draft: AnnouncementDraft = {
+    title: title.trim(),
+    body: body.trim(),
+    imageUrl: imageUrl.trim() || null,
+    button: buttonLabel.trim() ? { label: buttonLabel.trim(), url: buttonUrl.trim() } : null,
+    mention,
+  };
+  const isTested = tested.has(announcementHash(draft));
+  const sendTest = async () => {
+    setError(null);
+    try {
+      await api('/admin/discord/announcements/test', { method: 'POST', body: draft });
+      setDone('Test envoyé dans #staff-annonces-test');
+      load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
       await api('/admin/discord/announcements', {
         method: 'POST',
-        body: { title, body, ...(at ? { at: new Date(at).toISOString() } : {}) },
+        body: { ...draft, ...(at ? { at: new Date(at).toISOString() } : {}) },
       });
       setDone(at ? 'Annonce programmée' : 'Annonce envoyée au bot');
       setTitle('');
@@ -246,6 +279,43 @@ function Announcements() {
               />
             </label>
             <label className="field">
+              Image (adresse, vide = aucune)
+              <input
+                className="input"
+                value={imageUrl}
+                maxLength={400}
+                onChange={(e) => setImageUrl(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Bouton (texte, vide = aucun)
+              <input
+                className="input"
+                value={buttonLabel}
+                maxLength={60}
+                onChange={(e) => setButtonLabel(e.target.value)}
+              />
+            </label>
+            {buttonLabel && (
+              <label className="field">
+                Lien du bouton (chemin du site ou adresse)
+                <input
+                  className="input"
+                  value={buttonUrl}
+                  maxLength={400}
+                  onChange={(e) => setButtonUrl(e.target.value)}
+                />
+              </label>
+            )}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={mention}
+                onChange={(e) => setMention(e.target.checked)}
+              />
+              Mentionner le rôle des annonces (simulée dans le test)
+            </label>
+            <label className="field">
               Programmer (vide = tout de suite)
               <input
                 className="input"
@@ -254,15 +324,43 @@ function Announcements() {
                 onChange={(e) => setAt(e.target.value)}
               />
             </label>
-            <button type="submit" className="btn btn-small">
-              {at ? 'Programmer' : 'Publier'}
-            </button>
+            <div className="combat-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                disabled={draft.title.length < 3 || draft.body.length < 3}
+                onClick={() => void sendTest()}
+                data-testid="announce-test"
+              >
+                Envoyer un test
+              </button>
+              <button
+                type="submit"
+                className="btn btn-small"
+                disabled={!isTested}
+                title={isTested ? undefined : 'Envoie d’abord un test de cette version'}
+                data-testid="announce-publish"
+              >
+                {at ? 'Programmer' : 'Publier'}
+              </button>
+            </div>
+            {!isTested && draft.title && (
+              <p className="muted small">
+                Test obligatoire : « Publier » s’active quand cette version exacte a été envoyée
+                dans #staff-annonces-test.
+              </p>
+            )}
           </form>
           <div>
             <p className="px-label muted">Aperçu</p>
             <div className="discord-preview" data-testid="announce-preview">
+              <p className="px-label muted">Pix</p>
               <strong>{title || 'Titre de l’annonce'}</strong>
               <p>{body || 'Le message apparaîtra ici, comme dans Discord.'}</p>
+              {draft.imageUrl && <img src={draft.imageUrl} alt="" className="announce-image" />}
+              {draft.button && (
+                <span className="btn btn-ghost btn-small">{draft.button.label} ↗</span>
+              )}
             </div>
           </div>
         </div>
@@ -313,6 +411,163 @@ function Announcements() {
           },
         ]}
       />
+    </section>
+  );
+}
+
+interface RulesView {
+  current: { version: number; fr: string[]; en: string[] };
+  versions: { id: number; created_at: string; by: string | null }[];
+}
+
+/**
+ * Règles du serveur (25/10) : édition FR et EN (une règle par ligne), aperçu du message de
+ * #règles, historique des versions ; « Appliquer sur le serveur » lance /setup-serveur.
+ */
+function Rules() {
+  const { can } = useSession();
+  const [view, setView] = useState<RulesView | null>(null);
+  const [fr, setFr] = useState('');
+  const [en, setEn] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [paste, setPaste] = useState<string | null>(null);
+  const load = useCallback(() => {
+    api<RulesView>('/admin/discord/rules').then(
+      (r) => {
+        setView(r);
+        setFr(r.current.fr.join('\n'));
+        setEn(r.current.en.join('\n'));
+      },
+      (e) => setMsg({ ok: false, text: errorMessage(e) }),
+    );
+  }, []);
+  useEffect(load, [load]);
+  if (!view) return <p className="muted">Chargement…</p>;
+  const lines = (t: string) =>
+    t
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+  const frL = lines(fr);
+  const enL = lines(en);
+  const changed =
+    frL.join('\n') !== view.current.fr.join('\n') || enL.join('\n') !== view.current.en.join('\n');
+  const save = async () => {
+    try {
+      const r = await api<{ version: number }>('/admin/discord/rules', {
+        method: 'PUT',
+        body: { fr: frL, en: enL },
+      });
+      setMsg({ ok: true, text: `Version ${r.version} enregistrée.` });
+      load();
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    }
+  };
+  const apply = async () => {
+    try {
+      const r = await api<{ summary: string; rulesPasteText?: string }>('/admin/discord/setup', {
+        method: 'POST',
+        body: { mode: 'apply' },
+      });
+      setMsg({ ok: true, text: `Serveur mis à jour : ${r.summary}` });
+      setPaste(r.rulesPasteText ?? null);
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    }
+  };
+  return (
+    <section className="panel" data-testid="discord-rules">
+      <h2>Règles du serveur (#règles)</h2>
+      <p className="muted small">
+        Version {view.current.version || 'du fichier server-layout.json'}. Une règle par ligne,
+        autant en FR qu’en EN. Le bot les publie dans #règles (message de Pix modifié sur place) ;
+        l’écran « Règles » de Discord n’a pas d’API : le texte à coller est donné après
+        l’application.
+      </p>
+      <div className="announce-grid">
+        <div className="form">
+          <label className="field">
+            Règles (FR)
+            <textarea
+              className="input"
+              rows={12}
+              value={fr}
+              onChange={(e) => setFr(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Rules (EN)
+            <textarea
+              className="input"
+              rows={12}
+              value={en}
+              onChange={(e) => setEn(e.target.value)}
+            />
+          </label>
+          {frL.length !== enL.length && (
+            <p className="error">
+              {frL.length} règles en FR, {enL.length} en EN : il en faut autant.
+            </p>
+          )}
+          {can('discord.write') && (
+            <div className="combat-actions" data-action>
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={!changed || frL.length !== enL.length}
+                onClick={() => void save()}
+                data-testid="rules-save"
+              >
+                Enregistrer une nouvelle version
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => void apply()}
+              >
+                Appliquer sur le serveur
+              </button>
+            </div>
+          )}
+          {msg && <p className={msg.ok ? 'success' : 'error'}>{msg.text}</p>}
+          {paste && (
+            <label className="field">
+              À coller à la main dans Paramètres du serveur → Règles (une règle par ligne)
+              <textarea className="input" rows={12} readOnly value={paste} />
+            </label>
+          )}
+        </div>
+        <div>
+          <p className="px-label muted">Aperçu du message de #règles</p>
+          <div className="discord-preview" data-testid="rules-preview">
+            <p className="px-label muted">Pix</p>
+            <strong>Règles du serveur · Server rules</strong>
+            <p>🇫🇷</p>
+            <ol>
+              {frL.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ol>
+            <p>🇬🇧</p>
+            <ol>
+              {enL.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ol>
+            <p>Réagis avec ✅ pour accéder au serveur.</p>
+          </div>
+          <p className="px-label muted">Historique</p>
+          <ul className="small">
+            {view.versions.map((v) => (
+              <li key={v.id}>
+                Version {v.id} · {new Date(v.created_at).toLocaleString('fr-FR')} · {v.by ?? '—'}
+              </li>
+            ))}
+            {!view.versions.length && <li className="muted">Aucune version (fichier du dépôt).</li>}
+          </ul>
+        </div>
+      </div>
     </section>
   );
 }
@@ -382,6 +637,7 @@ export function DiscordPage() {
           { key: 'comptes', label: 'Comptes liés et bot', render: () => <LinksTab /> },
           { key: 'serveur', label: 'Serveur', render: () => <ServerSetup /> },
           { key: 'annonces', label: 'Annonces', render: () => <Announcements /> },
+          { key: 'regles', label: 'Règles', render: () => <Rules /> },
           { key: 'roles', label: 'Rôles', render: () => <RolesSync /> },
         ]}
       />

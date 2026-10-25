@@ -59,7 +59,7 @@ const server = createHttpServer(
       });
     },
     syncRoles: (id) => bot.syncRoles(id),
-    announce: (title, body, by) => bot.announce(title, body, by),
+    announce: (a) => bot.announce(a),
     feedbackStatus: (threadId, tags, message) => bot.feedbackStatus(threadId, tags, message),
     dropKinds: parseDropFeed(env.DROP_FEED),
     log: (text) => bot.log(text),
