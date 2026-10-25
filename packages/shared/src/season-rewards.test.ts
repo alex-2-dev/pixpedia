@@ -91,11 +91,12 @@ describe('classement', () => {
 });
 
 describe('participation et titres', () => {
-  it('20 packs de saison et le palier 5 du passe', () => {
+  it('10 packs de saison et le palier 3 du passe (bêta, retours C)', () => {
     const rule = ECONOMY_DEFAULTS['season.participation'];
-    expect(isParticipant({ packsOpened: 20, tier: 5 }, rule)).toBe(true);
-    expect(isParticipant({ packsOpened: 19, tier: 40 }, rule)).toBe(false);
-    expect(isParticipant({ packsOpened: 200, tier: 4 }, rule)).toBe(false);
+    expect(rule).toEqual({ seasonPacks: 10, passTier: 3 });
+    expect(isParticipant({ packsOpened: 10, tier: 3 }, rule)).toBe(true);
+    expect(isParticipant({ packsOpened: 9, tier: 40 }, rule)).toBe(false);
+    expect(isParticipant({ packsOpened: 200, tier: 2 }, rule)).toBe(false);
   });
 
   it('le code de la saison dans les titres', () => {
