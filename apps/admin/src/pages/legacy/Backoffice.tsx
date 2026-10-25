@@ -7,6 +7,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   FEEDBACK_KIND_LABELS,
+  FEEDBACK_STATUSES,
+  FEEDBACK_STATUS_LABELS,
+  type FeedbackStatus,
   RARITIES,
   RARITY_KEYS,
   REPORT_REASON_LABELS,
@@ -17,7 +20,7 @@ import {
   type ModerationAction,
   type REPORT_REASONS,
 } from '@pixpedia/shared';
-import { GAME_URL, api, errorMessage } from '../../api';
+import { API_BASE, GAME_URL, api, errorMessage } from '../../api';
 import { toCardData } from '@web/card/adapt';
 import { Card } from '@web/card/Card';
 import { SortField } from '@web/components/ListControls';
@@ -382,50 +385,154 @@ interface FeedbackItem {
   kind: (typeof FEEDBACK_KINDS)[number];
   message: string;
   page: string | null;
-  status: 'new' | 'done';
+  status: FeedbackStatus;
   createdAt: string;
-  username: string;
+  username: string | null;
+  source: 'game' | 'discord';
+  title: string | null;
+  tags: string[];
+  discordUsername: string | null;
+  discordThreadId: string | null;
+  mergedInto: number | null;
+  attachments: number[];
 }
 
+/**
+ * Retours de la bêta (D6) : bouton du jeu et forum #bugs de Discord. Le statut est renvoyé au
+ * post Discord (tag et réponse dans le fil) ; « Fusionner avec… » pour les doublons.
+ */
 export function Feedback() {
   const [items, setItems] = useState<FeedbackItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [mergeOf, setMergeOf] = useState<number | null>(null);
+  const [mergeInto, setMergeInto] = useState('');
   const load = useCallback(
     () => api<{ feedback: FeedbackItem[] }>('/admin/feedback').then((r) => setItems(r.feedback)),
     [],
   );
   useEffect(() => void load(), [load]);
+  const run = (path: string, body: object) =>
+    api(path, { method: 'POST', body }).then(
+      () => {
+        setError(null);
+        setMergeOf(null);
+        void load();
+      },
+      (err) => setError(errorMessage(err)),
+    );
   if (!items) return <p className="muted">Chargement…</p>;
   if (!items.length) return <p className="muted">Aucun retour pour l’instant.</p>;
+  const closed = (s: FeedbackStatus) => s === 'done' || s === 'rejected' || s === 'duplicate';
   return (
-    <ul className="admin-list">
-      {items.map((f) => (
-        <li key={f.id} className={`panel admin-feedback${f.status === 'done' ? ' is-done' : ''}`}>
-          <p className="px-label muted">
-            {FEEDBACK_KIND_LABELS[f.kind]} · {f.username} · {date(f.createdAt)}
-            {f.page ? ` · ${f.page}` : ''}
-          </p>
-          <p className="admin-feedback-text">{f.message}</p>
-          <label className="field feedback-status">
-            Statut
-            <select
-              className="input"
-              value={f.status}
-              data-testid={`feedback-status-${f.id}`}
-              onChange={(e) =>
-                void api(`/admin/beta/feedback/${f.id}/status`, {
-                  method: 'POST',
-                  body: { status: e.target.value },
-                }).then(() => load())
-              }
-            >
-              <option value="new">Nouveau</option>
-              <option value="in_progress">En cours</option>
-              <option value="done">Corrigé</option>
-            </select>
-          </label>
-        </li>
-      ))}
-    </ul>
+    <>
+      {error && <p className="error">{error}</p>}
+      <ul className="admin-list" data-testid="feedback-list">
+        {items.map((f) => (
+          <li
+            key={f.id}
+            className={`panel admin-feedback${closed(f.status) ? ' is-done' : ''}`}
+            data-testid={`feedback-${f.id}`}
+          >
+            <p className="px-label muted">
+              n° {f.id} ·{' '}
+              <span className={`feedback-source is-${f.source}`}>
+                {f.source === 'discord' ? 'Discord' : 'Jeu'}
+              </span>{' '}
+              · {FEEDBACK_KIND_LABELS[f.kind]} · {f.username ?? '—'}
+              {f.discordUsername ? ` (Discord : ${f.discordUsername})` : ''} · {date(f.createdAt)}
+              {f.page ? ` · ${f.page}` : ''}
+            </p>
+            {f.title && <h3 className="admin-feedback-title">{f.title}</h3>}
+            {!!f.tags.length && (
+              <p className="feedback-tags">
+                {f.tags.map((t) => (
+                  <span key={t} className="tag">
+                    {t}
+                  </span>
+                ))}
+              </p>
+            )}
+            <p className="admin-feedback-text">{f.message}</p>
+            {!!f.attachments.length && (
+              <p className="feedback-shots">
+                {f.attachments.map((aid) => (
+                  <a
+                    key={aid}
+                    href={`${API_BASE}/admin/feedback/${f.id}/attachments/${aid}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <img
+                      src={`${API_BASE}/admin/feedback/${f.id}/attachments/${aid}`}
+                      alt={`Capture du retour n° ${f.id}`}
+                      loading="lazy"
+                    />
+                  </a>
+                ))}
+              </p>
+            )}
+            {f.status === 'duplicate' && f.mergedInto && (
+              <p className="muted small">Doublon du retour n° {f.mergedInto}.</p>
+            )}
+            <div className="row-actions admin-action">
+              <label className="field feedback-status">
+                Statut
+                <select
+                  className="input"
+                  value={f.status}
+                  data-testid={`feedback-status-${f.id}`}
+                  disabled={f.status === 'duplicate'}
+                  onChange={(e) =>
+                    void run(`/admin/beta/feedback/${f.id}/status`, { status: e.target.value })
+                  }
+                >
+                  {FEEDBACK_STATUSES.filter(
+                    (s) => s !== 'duplicate' || f.status === 'duplicate',
+                  ).map((s) => (
+                    <option key={s} value={s}>
+                      {FEEDBACK_STATUS_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {f.status !== 'duplicate' &&
+                (mergeOf === f.id ? (
+                  <form
+                    className="row-actions"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void run(`/admin/beta/feedback/${f.id}/merge`, { into: Number(mergeInto) });
+                    }}
+                  >
+                    <label>
+                      Fusionner avec le n°
+                      <input
+                        className="input"
+                        type="number"
+                        min={1}
+                        value={mergeInto}
+                        onChange={(e) => setMergeInto(e.target.value)}
+                      />
+                    </label>
+                    <button type="submit" className="btn btn-small" disabled={!mergeInto}>
+                      Fusionner
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-small btn-ghost"
+                    onClick={() => (setMergeOf(f.id), setMergeInto(''))}
+                    data-testid={`feedback-merge-${f.id}`}
+                  >
+                    Fusionner avec…
+                  </button>
+                ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

@@ -212,7 +212,20 @@
         {
           "name": "bugs",
           "type": "forum",
-          "tags": ["iPhone", "Android", "PC", "packs", "duel", "saison", "autre"]
+          "tags": [
+            "iPhone",
+            "Android",
+            "PC",
+            "packs",
+            "duel",
+            "saison",
+            "autre",
+            "nouveau",
+            "en cours",
+            "corrigé",
+            "refusé",
+            "doublon"
+          ]
         },
         {
           "name": "suggestions",

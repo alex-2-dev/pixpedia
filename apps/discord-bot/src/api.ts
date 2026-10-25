@@ -1,3 +1,4 @@
+import { signPayload } from './signature';
 /**
  * Client de l'API interne du jeu (`/internal/discord/*`, doc `docs/internal-api.md`). Le bot ne
  * touche jamais la base et ne fait aucune action de jeu : lecture, compte actif du bot, compte
@@ -84,25 +85,52 @@ export interface GameApi {
   }>;
   cardPng(copyId: number): Promise<Buffer>;
   profilePng(userId: number): Promise<Buffer>;
+  /** Post du forum #bugs → retour du dashboard (corps signé en HMAC). */
+  submitFeedback(input: FeedbackSubmission): Promise<{ id: number; replayed: boolean }>;
+}
+
+export interface FeedbackSubmission {
+  threadId: string;
+  title: string;
+  body: string;
+  tags: string[];
+  discordId: string;
+  username: string;
+  attachments: { name: string; mime: string; data: string }[];
 }
 
 export function createGameApi(
   baseUrl: string,
   token: string,
   fetcher: typeof fetch = fetch,
+  /** Secret HMAC (`DISCORD_BOT_WEBHOOK_SECRET`) : signe les envois du bot (retours). */
+  webhookSecret?: string,
 ): GameApi {
   const base = `${baseUrl.replace(/\/$/, '')}/internal/discord`;
-  async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  async function call<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+    signed = false,
+  ): Promise<T> {
     let res: Response;
+    const raw = body === undefined ? undefined : JSON.stringify(body);
+    const ts = Math.floor(Date.now() / 1000);
     try {
       res = await fetcher(`${base}${path}`, {
         method,
         headers: {
           authorization: `Bearer ${token}`,
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(raw === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(signed && raw !== undefined && webhookSecret
+            ? {
+                'x-pixpedia-timestamp': String(ts),
+                'x-pixpedia-signature': signPayload(webhookSecret, ts, raw),
+              }
+            : {}),
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(15_000),
+        body: raw,
+        signal: AbortSignal.timeout(30_000),
       });
     } catch {
       throw new GameApiError(503, 'api_offline');
@@ -132,5 +160,6 @@ export function createGameApi(
     reminders: () => call('GET', '/reminders'),
     cardPng: (copyId) => call('GET', `/render/card/${copyId}.png`),
     profilePng: (userId) => call('GET', `/render/profile/${userId}.png`),
+    submitFeedback: (input) => call('POST', '/feedback', input, true),
   };
 }

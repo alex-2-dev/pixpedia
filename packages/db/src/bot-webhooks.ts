@@ -25,6 +25,8 @@ export const BOT_EVENTS = [
   'sanction_applied',
   /** Annonce rédigée dans le dashboard (#annonces), envoyée à son heure. */
   'announcement',
+  /** Retour du forum #bugs : statut changé dans le dashboard (tag du post, réponse dans le fil). */
+  'feedback_status',
 ] as const;
 export type BotEvent = (typeof BOT_EVENTS)[number];
 

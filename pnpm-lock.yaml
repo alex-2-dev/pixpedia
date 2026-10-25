@@ -127,6 +127,9 @@ importers:
 
   apps/discord-bot:
     dependencies:
+      '@pixpedia/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       discord.js:
         specifier: 14.22.1
         version: 14.22.1

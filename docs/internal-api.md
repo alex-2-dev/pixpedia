@@ -39,6 +39,7 @@ Le bot **ne touche jamais la base de données** et **ne fait aucune action de je
 | `GET /by-user/:userId` | webhooks | `{ userId, discordId, isPrimary }` : Discord d'un joueur |
 | `GET /reminders` | rappel de 23 h | `{ reminders: [{ discordId, username, available, expiresAt }] }` : option activée, packs de saison restants du principal |
 | `GET /roles/:discordId` | rôles | `{ discordId, userId (principal), roles: [...] }` (voir ci-dessous) |
+| `POST /feedback` (signé) | forum #bugs | Corps `{ threadId, title, body, tags, discordId, username, attachments: [{ name, mime, data base64 }] }`, en-têtes `x-pixpedia-timestamp` et `x-pixpedia-signature` (même HMAC que les webhooks). Réponse `{ id, replayed }` ; 429 `feedback_daily_limit` (5 par jour et par membre), 413 au-delà de 5 Mo |
 | `GET /render/card/:copyId.png` | `/carte`, annonces | Image PNG du vrai composant carte |
 | `GET /render/profile/:userId.png` | `/profil` | Image PNG du profil |
 
@@ -86,6 +87,7 @@ Envoi et nouvelles tentatives :
 | `rank_changed` | `{ userId, from, to }` | Rang de duel changé (compte lié) |
 | `primary_changed` | `{ discordId, userId, previous }` | Nouveau compte principal |
 | `announcement` | `{ title, body, by, channel? }` | Annonce du dashboard ou des planificateurs (`channel` : salon, sinon #annonces) |
+| `feedback_status` | `{ threadId, status, tags, message }` | Statut d'un retour changé ou fusionné dans le dashboard : tags du post et réponse dans le fil |
 | `sanction_applied` | `{ userIds, discordId, reason, lifted }` | Bannissement d'un groupe, ou levée (`lifted: true`) |
 
 ## Service de rendu

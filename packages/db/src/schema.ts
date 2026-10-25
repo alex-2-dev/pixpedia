@@ -23,6 +23,9 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { Preferences, FinishOdds, RarityParams, SlotOdds } from '@pixpedia/shared';
 
+/** Données binaires (images importées, captures des retours). */
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
 /* ---------- Catalogue (spec §7) ---------- */
@@ -380,23 +383,57 @@ export const feedback = pgTable(
   'feedback',
   {
     id: bigserial('id', { mode: 'number' }).primaryKey(),
-    userId: integer('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Compte en jeu ; `null` pour un post Discord d'un membre sans compte lié. */
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
     /** bug | idea | balance | other */
     kind: text('kind').notNull(),
     message: text('message').notNull(),
     /** Page où le joueur était (chemin seulement). */
     page: text('page'),
     userAgent: text('user_agent'),
-    /** new | in_progress | done */
+    /** new | in_progress | done | rejected | duplicate */
     status: text('status').notNull().default('new'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
+    /** Retours D6 : bouton du jeu ou forum #bugs de Discord. */
+    source: text('source').notNull().default('game'),
+    title: text('title'),
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    discordUserId: text('discord_user_id'),
+    discordUsername: text('discord_username'),
+    /** Fil du forum #bugs (un retour par fil). */
+    discordThreadId: text('discord_thread_id').unique(),
+    /** Doublon : le retour qui le remplace (« Fusionner avec… »). */
+    mergedInto: bigint('merged_into', { mode: 'number' }),
   },
   (t) => [
     check('feedback_kind_check', sql`${t.kind} in ('bug', 'idea', 'balance', 'other')`),
-    check('feedback_status_check', sql`${t.status} in ('new', 'in_progress', 'done')`),
+    check(
+      'feedback_status_check',
+      sql`${t.status} in ('new', 'in_progress', 'done', 'rejected', 'duplicate')`,
+    ),
+    check('feedback_source_check', sql`${t.source} in ('game', 'discord')`),
     index('feedback_created_idx').on(t.createdAt.desc()),
+    index('feedback_discord_user_idx').on(t.discordUserId, t.createdAt),
+  ],
+);
+
+/** Captures d'un retour (Discord ou jeu), 5 Mo au plus chacune, servies au dashboard seulement. */
+export const feedbackAttachments = pgTable(
+  'feedback_attachments',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    feedbackId: bigint('feedback_id', { mode: 'number' })
+      .notNull()
+      .references(() => feedback.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    data: bytea('data').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('feedback_attachments_size_check', sql`${t.size} <= 5242880`),
+    index('feedback_attachments_feedback_idx').on(t.feedbackId),
   ],
 );
 
@@ -2105,7 +2142,6 @@ export const oauthStates = pgTable('oauth_states', {
   expiresAt: timestamptz('expires_at').notNull(),
 });
 
-const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 /**
  * Images de profil importées (lot 5) : ré-encodées par le serveur (WebP 256 px, sans

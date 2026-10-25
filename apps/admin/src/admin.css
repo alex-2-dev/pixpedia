@@ -530,3 +530,34 @@ html[data-admin] body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Retours de la bêta (D6) : source, tags, captures. */
+.feedback-source {
+  padding: 1px 6px;
+  border: 1px solid var(--shadow);
+}
+.feedback-source.is-discord {
+  border-color: #5865f2;
+  color: #aab2ff;
+}
+.feedback-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.admin-feedback-title {
+  margin: 4px 0;
+  font-size: 1rem;
+}
+.feedback-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feedback-shots img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border: 2px solid var(--shadow);
+}

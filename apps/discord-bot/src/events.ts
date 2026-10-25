@@ -13,6 +13,8 @@ export interface EventTarget {
   syncRoles(discordId: string): Promise<boolean>;
   announce(title: string, body: string, by: string): Promise<void>;
   log(text: string): Promise<void>;
+  /** Retour du forum #bugs (D6) : tags du post et réponse dans le fil. */
+  feedbackStatus?(threadId: string, tags: string[], message: string): Promise<void>;
   /** Fil des drops : types annoncés (`DROP_FEED`, défaut : tous). */
   dropKinds?: ReadonlySet<DropKind>;
 }
@@ -193,6 +195,14 @@ export async function handleEvent(
         `🚫 sanction ${d.lifted ? 'levée' : 'appliquée'} : comptes ${JSON.stringify(d.userIds)}${d.discordId ? ` (Discord ${String(d.discordId)})` : ''}`,
       );
       return 'rôles';
+    case 'feedback_status':
+      if (!t.feedbackStatus || typeof d.threadId !== 'string') return 'ignoré';
+      await t.feedbackStatus(
+        d.threadId,
+        Array.isArray(d.tags) ? d.tags.map(String) : [],
+        String(d.message ?? ''),
+      );
+      return 'statut du retour';
     case 'announcement':
       // Annonce d'un événement (planificateur) : dans son salon, sinon #annonces.
       if (typeof d.channel === 'string') {

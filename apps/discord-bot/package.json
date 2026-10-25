@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@pixpedia/shared": "workspace:*",
     "discord.js": "14.22.1"
   }
 }

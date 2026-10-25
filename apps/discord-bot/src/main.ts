@@ -20,6 +20,8 @@ const need = (k: string) => {
 const api = createGameApi(
   env.PIXPEDIA_API_URL ?? 'http://api:3014',
   need('DISCORD_BOT_TOKEN_INTERNAL'),
+  fetch,
+  need('DISCORD_BOT_WEBHOOK_SECRET'),
 );
 const bot = new PixpediaBot(
   {
@@ -58,6 +60,7 @@ const server = createHttpServer(
     },
     syncRoles: (id) => bot.syncRoles(id),
     announce: (title, body, by) => bot.announce(title, body, by),
+    feedbackStatus: (threadId, tags, message) => bot.feedbackStatus(threadId, tags, message),
     dropKinds: parseDropFeed(env.DROP_FEED),
     log: (text) => bot.log(text),
   },

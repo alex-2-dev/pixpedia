@@ -1,3 +1,4 @@
+import { notifyFeedbackStatus } from '../services/feedback-discord';
 import { randomInt } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { sql } from 'drizzle-orm';
@@ -155,15 +156,51 @@ export const adminSiteRoutes: FastifyPluginAsync<{
   app.post('/admin/beta/feedback/:id/status', guard, async (req, reply) => {
     const p = z.object({ id: z.coerce.number().int().positive() }).safeParse(req.params);
     const b = z
-      .object({ status: z.enum(['new', 'in_progress', 'done']) })
+      // « Doublon » passe par « Fusionner avec… » (il faut le retour gardé).
+      .object({ status: z.enum(['new', 'in_progress', 'done', 'rejected']) })
       .strict()
       .safeParse(req.body);
     if (!p.success) return sendInvalid(reply, p.error);
     if (!b.success) return sendInvalid(reply, b.error);
-    const { rowCount } = await db.execute(
-      sql`update feedback set status = ${b.data.status} where id = ${p.data.id}`,
-    );
-    if (!rowCount) return reply.code(404).send({ error: 'feedback_not_found' });
+    const found = await db.transaction(async (tx) => {
+      const { rowCount } = await tx.execute(
+        sql`update feedback set status = ${b.data.status}, merged_into = null where id = ${p.data.id}`,
+      );
+      if (!rowCount) return false;
+      // Retour du forum #bugs : tag du post et réponse dans le fil, par le bot.
+      await notifyFeedbackStatus(tx, p.data.id, b.data.status, now());
+      return true;
+    });
+    if (!found) return reply.code(404).send({ error: 'feedback_not_found' });
+    return { ok: true };
+  });
+
+  /** « Fusionner avec… » : ce retour devient un doublon du retour gardé. */
+  app.post('/admin/beta/feedback/:id/merge', guard, async (req, reply) => {
+    const p = z.object({ id: z.coerce.number().int().positive() }).safeParse(req.params);
+    const b = z.object({ into: z.number().int().positive() }).strict().safeParse(req.body);
+    if (!p.success) return sendInvalid(reply, p.error);
+    if (!b.success) return sendInvalid(reply, b.error);
+    if (p.data.id === b.data.into) return reply.code(400).send({ error: 'feedback_merge_self' });
+    const result = await db.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ id: number; status: string }>(sql`
+        select id, status from feedback where id in (${p.data.id}, ${b.data.into}) for update
+      `);
+      const target = rows.find((r) => Number(r.id) === b.data.into);
+      if (rows.length < 2 || !target) return 'feedback_not_found';
+      if (target.status === 'duplicate') return 'feedback_merge_into_duplicate';
+      await tx.execute(sql`
+        update feedback set status = 'duplicate', merged_into = ${b.data.into} where id = ${p.data.id}
+      `);
+      // Les doublons de ce retour suivent le retour gardé.
+      await tx.execute(sql`
+        update feedback set merged_into = ${b.data.into} where merged_into = ${p.data.id}
+      `);
+      await notifyFeedbackStatus(tx, p.data.id, 'duplicate', now());
+      return null;
+    });
+    if (result === 'feedback_not_found') return reply.code(404).send({ error: result });
+    if (result) return reply.code(409).send({ error: result });
     return { ok: true };
   });
 

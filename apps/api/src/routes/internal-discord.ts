@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { BlockList, isIPv4 } from 'node:net';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { botCommandsLog, type Db, type Settings } from '@pixpedia/db';
+import { botCommandsLog, verifyBotSignature, type Db, type Settings } from '@pixpedia/db';
 import { ApiError, sendInvalid } from '../errors';
 import {
   botAccounts,
@@ -18,6 +18,7 @@ import {
   renderCardData,
   setBotActive,
 } from '../services/bot-api';
+import { recordDiscordFeedback } from '../services/feedback-discord';
 import { setPrimary } from '../services/linked-accounts';
 import { renderPng, type RenderConfig } from '../services/render';
 
@@ -27,12 +28,15 @@ export interface InternalConfig {
   /** Adresses ou réseaux autorisés (`INTERNAL_ALLOWED_IPS`, ex. « 172.18.0.0/16,127.0.0.1 »). */
   allowedIps: string;
   render: RenderConfig;
+  /** Secret HMAC partagé avec le bot (`DISCORD_BOT_WEBHOOK_SECRET`) : envois du bot signés. */
+  webhookSecret?: string;
 }
 
 export function internalConfigFromEnv(env: NodeJS.ProcessEnv): InternalConfig {
   return {
     token: env.DISCORD_BOT_TOKEN_INTERNAL || undefined,
     allowedIps: env.INTERNAL_ALLOWED_IPS ?? '127.0.0.1,::1',
+    webhookSecret: env.DISCORD_BOT_WEBHOOK_SECRET || undefined,
     render: {
       url: env.RENDERER_URL || undefined,
       token: env.DISCORD_BOT_TOKEN_INTERNAL || undefined,
@@ -132,6 +136,45 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
         return fail(reply, err);
       }
     };
+
+  /**
+   * Post du forum #bugs (retours D6) : en plus du jeton, le corps est signé (HMAC, même schéma
+   * que les webhooks du site). Captures en base64, 5 Mo au plus chacune.
+   */
+  const feedbackBody = z
+    .object({
+      threadId: z.string().regex(/^\d{1,20}$/),
+      title: z.string().trim().min(1).max(200),
+      body: z.string().max(4000),
+      tags: z.array(z.string().max(40)).max(10),
+      discordId: z.string().regex(/^\d{1,20}$/),
+      username: z.string().min(1).max(60),
+      attachments: z
+        .array(z.object({ name: z.string().max(200), mime: z.string().max(60), data: z.string() }))
+        .max(10),
+    })
+    .strict();
+  app.post(
+    '/internal/discord/feedback',
+    { bodyLimit: 32 * 1024 * 1024, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    wrap(async (req, reply) => {
+      const signed =
+        !!internal.webhookSecret &&
+        verifyBotSignature(
+          internal.webhookSecret,
+          {
+            signature: req.headers['x-pixpedia-signature'] as string | undefined,
+            timestamp: req.headers['x-pixpedia-timestamp'] as string | undefined,
+            body: JSON.stringify(req.body),
+          },
+          now(),
+        );
+      if (!signed) return reply.code(401).send({ error: 'bad_signature' });
+      const b = parse(feedbackBody, req.body, reply);
+      if (!b) return reply;
+      return recordDiscordFeedback(db, b, now());
+    }),
+  );
 
   app.get(
     '/internal/discord/accounts/:discordId',

@@ -1,8 +1,16 @@
 import { randomBytes } from 'node:crypto';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { feedback, inviteCodes, moderationLog, packTypes, users, type Db } from '@pixpedia/db';
+import {
+  feedback,
+  feedbackAttachments,
+  inviteCodes,
+  moderationLog,
+  packTypes,
+  users,
+  type Db,
+} from '@pixpedia/db';
 import {
   CLASSIC_PACK_ODDS,
   RARITY_KEYS,
@@ -78,6 +86,7 @@ export const betaRoutes: FastifyPluginAsync<{
     },
   );
 
+  /** Retours du jeu et du forum #bugs (D6), les ouverts d'abord. */
   app.get('/admin/feedback', { preHandler: requireAdmin }, async () => {
     const rows = await db
       .select({
@@ -88,13 +97,52 @@ export const betaRoutes: FastifyPluginAsync<{
         status: feedback.status,
         createdAt: feedback.createdAt,
         username: users.username,
+        source: feedback.source,
+        title: feedback.title,
+        tags: feedback.tags,
+        discordUsername: feedback.discordUsername,
+        discordThreadId: feedback.discordThreadId,
+        mergedInto: feedback.mergedInto,
+        attachments: sql<
+          number[]
+        >`coalesce((select array_agg(a.id order by a.id) from feedback_attachments a where a.feedback_id = ${feedback.id}), '{}')`,
       })
       .from(feedback)
-      .innerJoin(users, eq(users.id, feedback.userId))
-      .orderBy(sql`${feedback.status} = 'done'`, desc(feedback.createdAt))
+      .leftJoin(users, eq(users.id, feedback.userId))
+      .orderBy(
+        sql`${feedback.status} in ('done', 'rejected', 'duplicate')`,
+        desc(feedback.createdAt),
+      )
       .limit(300);
     return { feedback: rows };
   });
+
+  /** Capture d'un retour (dashboard seulement). */
+  app.get(
+    '/admin/feedback/:id/attachments/:aid',
+    { preHandler: requireAdmin },
+    async (req, reply) => {
+      const p = z
+        .object({ id: z.coerce.number().int().positive(), aid: z.coerce.number().int().positive() })
+        .safeParse(req.params);
+      if (!p.success) return sendInvalid(reply, p.error);
+      const [a] = await db
+        .select()
+        .from(feedbackAttachments)
+        .where(
+          and(
+            eq(feedbackAttachments.id, p.data.aid),
+            eq(feedbackAttachments.feedbackId, p.data.id),
+          ),
+        );
+      if (!a) return reply.code(404).send({ error: 'not_found' });
+      return reply
+        .type(a.mime)
+        .header('cache-control', 'private, max-age=3600')
+        .header('content-security-policy', "default-src 'none'")
+        .send(a.data);
+    },
+  );
 
   app.post('/admin/feedback/:id/done', { preHandler: requireAdmin }, async (req, reply) => {
     const params = idParams.safeParse(req.params);

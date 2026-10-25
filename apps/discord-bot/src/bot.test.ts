@@ -9,6 +9,7 @@ import {
   type BotReply,
   type Ctx,
 } from './commands';
+import { feedbackReceipt, feedbackSubmission, keptAttachments } from './feedback';
 import { DropFeedLimiter, handleEvent, parseDropFeed, type EventTarget } from './events';
 import { createHttpServer } from './http';
 import { signPayload } from './signature';
@@ -72,6 +73,7 @@ function fakeApi(over: Partial<GameApi> = {}): GameApi {
     reminders: async () => ({ reminders: [] }),
     cardPng: async () => Buffer.from('png'),
     profilePng: async () => Buffer.from('png'),
+    submitFeedback: async () => ({ id: 1, replayed: false }),
     ...over,
   };
 }
@@ -380,5 +382,59 @@ describe('serveur HTTP du bot', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('retours du forum #bugs (D6)', () => {
+  it('pièces jointes : images de 5 Mo au plus, 4 au plus', () => {
+    const img = (n: number, size = 1000, contentType: string | null = 'image/png') => ({
+      name: `${n}.png`,
+      contentType,
+      size,
+      url: `https://cdn/${n}`,
+    });
+    const r = keptAttachments([
+      img(1),
+      img(2, 6 * 1024 * 1024),
+      img(3, 10, 'application/pdf'),
+      img(4),
+      img(5),
+      img(6),
+      img(7),
+    ]);
+    expect(r.kept.map((a) => a.name)).toEqual(['1.png', '4.png', '5.png', '6.png']);
+    expect(r.skipped).toBe(3);
+  });
+  it('corps envoyé, réponse dans le fil', () => {
+    const s = feedbackSubmission({
+      threadId: '9',
+      title: 'Bug',
+      content: 'texte',
+      tagNames: ['iPhone'],
+      authorId: '42',
+      authorName: 'alice',
+      files: [{ name: 'a.png', mime: 'image/png', data: Buffer.from('x') }],
+    });
+    expect(s).toMatchObject({ threadId: '9', tags: ['iPhone'], attachments: [{ data: 'eA==' }] });
+    expect(feedbackReceipt({ id: 12 }, 1)).toContain('n° 12');
+    expect(feedbackReceipt({ error: 'feedback_daily_limit' }, 0)).toContain('5 signalements');
+  });
+  it('statut changé : tags et message transmis au bot', async () => {
+    const t = target();
+    const calls: unknown[] = [];
+    t.feedbackStatus = async (...args) => void calls.push(args);
+    expect(
+      await handleEvent(
+        t,
+        {
+          id: 1,
+          event: 'feedback_status',
+          createdAt: '',
+          data: { threadId: '9', tags: ['iPhone', 'corrigé'], message: '✅ Corrigé !' },
+        },
+        new DropFeedLimiter(5),
+      ),
+    ).toBe('statut du retour');
+    expect(calls).toEqual([['9', ['iPhone', 'corrigé'], '✅ Corrigé !']]);
   });
 });

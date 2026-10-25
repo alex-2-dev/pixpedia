@@ -9,6 +9,7 @@ import {
   Events,
   GatewayIntentBits,
   Partials,
+  type AnyThreadChannel,
   type Guild,
   type GuildMember,
   type Interaction,
@@ -25,6 +26,7 @@ import {
   type BotReply,
   type CommandInput,
 } from './commands';
+import { feedbackReceipt, feedbackSubmission, keptAttachments } from './feedback';
 import { managedRoleNames, roleName, type Layout } from './layout';
 import { applySetup, previewSetup } from './setup-apply';
 
@@ -101,6 +103,10 @@ export class PixpediaBot {
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildMessageReactions,
         GatewayIntentBits.DirectMessages,
+        // Texte des posts du forum #bugs (retours D6) : intention privilégiée, à cocher dans le
+        // portail Discord (Bot → Message Content Intent).
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent,
       ],
       partials: [Partials.Message, Partials.Reaction, Partials.User, Partials.Channel],
     });
@@ -114,6 +120,9 @@ export class PixpediaBot {
       Events.MessageReactionRemove,
       (r, u) => void this.onReaction(r.message.id, r.emoji.name, u.id, false),
     );
+    this.client.on(Events.ThreadCreate, (thread, newly) => {
+      if (newly) void this.onBugPost(thread);
+    });
     this.client.on(Events.Error, (e) => recordError(e.message));
   }
 
@@ -143,6 +152,66 @@ export class PixpediaBot {
       (c) => c.name === name && c.type !== ChannelType.GuildCategory,
     );
     return ch && ch.isTextBased() ? (ch as TextChannel) : null;
+  }
+
+  /**
+   * Nouveau post du forum #bugs (retours D6) : envoyé à l'API (signé), tag « nouveau », et
+   * réponse dans le fil avec le numéro du retour. Rien ne touche la base directement.
+   */
+  private async onBugPost(thread: AnyThreadChannel) {
+    const parent = thread.parent;
+    if (!parent || parent.type !== ChannelType.GuildForum || parent.name !== 'bugs') return;
+    try {
+      const starter = await thread.fetchStarterMessage().catch(() => null);
+      if (!starter || starter.author.bot) return;
+      const names = new Map(parent.availableTags.map((t) => [t.id, t.name]));
+      const { kept, skipped } = keptAttachments(
+        [...starter.attachments.values()].map((a) => ({
+          name: a.name,
+          contentType: a.contentType,
+          size: a.size,
+          url: a.url,
+        })),
+      );
+      const files = await Promise.all(
+        kept.map(async (a) => ({
+          name: a.name,
+          mime: a.contentType!,
+          data: Buffer.from(await (await fetch(a.url)).arrayBuffer()),
+        })),
+      );
+      const input = feedbackSubmission({
+        threadId: thread.id,
+        title: thread.name,
+        content: starter.content,
+        tagNames: thread.appliedTags.map((id) => names.get(id) ?? '').filter(Boolean),
+        authorId: starter.author.id,
+        authorName: starter.author.username,
+        files,
+      });
+      const res = await this.api
+        .submitFeedback(input)
+        .catch((err: unknown) => ({ error: err instanceof GameApiError ? err.code : 'error' }));
+      if (!('error' in res)) await this.feedbackStatus(thread.id, [...input.tags, 'nouveau'], '');
+      await thread.send(feedbackReceipt(res, skipped));
+    } catch (err) {
+      recordError((err as Error).message);
+    }
+  }
+
+  /** Statut changé dans le dashboard : tags du post (ceux connus du forum) et message. */
+  async feedbackStatus(threadId: string, tags: string[], message: string) {
+    const thread = await this.client.channels.fetch(threadId).catch(() => null);
+    if (!thread || !thread.isThread()) return;
+    const parent = thread.parent;
+    if (parent && parent.type === ChannelType.GuildForum) {
+      const ids = tags
+        .map((n) => parent.availableTags.find((t) => t.name === n)?.id)
+        .filter((id): id is string => !!id)
+        .slice(0, 5);
+      await thread.setAppliedTags(ids).catch(() => undefined);
+    }
+    if (message) await thread.send(message);
   }
 
   async log(text: string) {

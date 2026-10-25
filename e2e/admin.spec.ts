@@ -430,3 +430,61 @@ for (const vp of VIEWPORTS.slice(1)) {
     await ctx.close();
   });
 }
+
+test('retours (D6) : Discord et jeu dans la même liste, capture, statut, fusion', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[0] });
+  const page = await ctx.newPage();
+  const admin = await staffAccount(page, 'admin');
+  await staffSession(pool, ctx, admin.userId);
+  const thread = String(Date.now());
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+  );
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into feedback (kind, message, title, tags, source, discord_user_id, discord_username, discord_thread_id)
+     values ('bug', 'Rien ne se passe au toucher.', 'Le pack ne s’ouvre pas', '{iPhone,packs}', 'discord', '42', 'alice', $1),
+            ('bug', 'Même chose ici.', 'Pack bloqué', '{iPhone}', 'discord', '43', 'bruno', $2)
+     returning id`,
+    [thread, `${thread}1`],
+  );
+  const [a, b] = rows.map((r) => Number(r.id));
+  await pool.query(
+    `insert into feedback_attachments (feedback_id, name, mime, size, data) values ($1, 'a.png', 'image/png', $2, $3)`,
+    [a, png.length, png],
+  );
+  try {
+    await page.goto(`${ADMIN}beta`);
+    await page.getByRole('button', { name: 'Retours des testeurs' }).click();
+    const first = page.getByTestId(`feedback-${a}`);
+    await expect(first).toContainText('Discord');
+    await expect(first).toContainText('Le pack ne s’ouvre pas');
+    await expect(first.locator('.feedback-shots img')).toBeVisible();
+    await first.getByTestId(`feedback-status-${a}`).selectOption('in_progress');
+    await expect(first.getByTestId(`feedback-status-${a}`)).toHaveValue('in_progress');
+    const second = page.getByTestId(`feedback-${b}`);
+    await second.getByTestId(`feedback-merge-${b}`).click();
+    await second.getByLabel('Fusionner avec le n°').fill(String(a));
+    await second.getByRole('button', { name: 'Fusionner' }).click();
+    await expect(page.getByTestId(`feedback-${b}`)).toContainText(`Doublon du retour n° ${a}`);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: 'captures/admin-feedback-discord.png', fullPage: true });
+    // Le bot est prévenu (tag du post, réponse dans le fil).
+    const { rows: hooks } = await pool.query(
+      `select payload->>'status' as status from bot_webhooks
+       where event = 'feedback_status' and payload->>'threadId' in ($1, $2) order by id`,
+      [thread, `${thread}1`],
+    );
+    expect(hooks.map((h) => h.status)).toEqual(['in_progress', 'duplicate']);
+  } finally {
+    await pool.query(`delete from bot_webhooks where payload->>'threadId' in ($1, $2)`, [
+      thread,
+      `${thread}1`,
+    ]);
+    await pool.query(`delete from feedback where id = any($1::bigint[])`, [[a, b]]);
+    await ctx.close();
+  }
+});
