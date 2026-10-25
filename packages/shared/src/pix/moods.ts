@@ -1,7 +1,8 @@
 import type { PixGrid } from './palette';
 
 /**
- * Expressions de Pix : seulement les yeux et la bouche, posés sur le corps et les tenues.
+ * Expressions de Pix : seulement les yeux et la bouche (une seule bouche, faite comme les yeux :
+ * rune et parchemin collés, retour du 25/10), posés sur le corps et les tenues.
  * Grilles provisoires (un pixel artist les finalisera) : remplacer une grille ne touche rien
  * d'autre. `thinking` ajoute « … » au-dessus de la tête (dessiné par le composant).
  */
@@ -32,7 +33,7 @@ const g = (...rows: string[]): PixGrid => [
 ];
 
 export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
-  // Base de la mascotte : yeux rune, sourire en V, bouche en rune.
+  // Base : yeux rune sur parchemin, une seule bouche faite pareil (rune, parchemin dessous).
   neutral: g(
     '............',
     '............',
@@ -40,13 +41,12 @@ export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
     '...*...*....',
     '...#...#....',
     '............',
-    '....#..#....',
-    '.....##.....',
+    '............',
     '............',
     '....****....',
-    '.....**.....',
+    '.....##.....',
   ),
-  // Yeux en arc ^ ^, large sourire.
+  // Yeux en arc ^ ^, large sourire (rune, parchemin dessous).
   happy: g(
     '............',
     '............',
@@ -54,13 +54,12 @@ export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
     '...#...#....',
     '..#.#.#.#...',
     '............',
-    '...#....#...',
-    '....####....',
+    '............',
     '............',
     '...******...',
-    '....****....',
+    '....####....',
   ),
-  // Yeux ronds 2×2, petit « o ».
+  // Yeux ronds 2×2, petit « o » (rune autour, parchemin au centre).
   surprised: g(
     '............',
     '............',
@@ -71,10 +70,10 @@ export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
     '............',
     '............',
     '.....**.....',
-    '....*..*....',
+    '....*##*....',
     '.....**.....',
   ),
-  // Yeux tombants, bouche à l'envers.
+  // Yeux tombants, bouche à l'envers (rune, coins en parchemin vers le bas).
   sad: g(
     '............',
     '............',
@@ -84,11 +83,10 @@ export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
     '............',
     '............',
     '............',
-    '.....**.....',
-    '....*..*....',
-    '...*....*...',
+    '....****....',
+    '...#....#...',
   ),
-  // Un œil fermé, sourire.
+  // Un œil fermé, sourire en coin (rune, parchemin dessous).
   wink: g(
     '............',
     '............',
@@ -96,13 +94,12 @@ export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
     '.......*....',
     '..###..#....',
     '............',
-    '....#..#....',
-    '.....##.....',
     '............',
-    '...*....*...',
-    '....****....',
+    '............',
+    '...*****....',
+    '....###.....',
   ),
-  // Yeux vers le haut, bouche plate.
+  // Yeux vers le haut, bouche plate (rune, parchemin dessous).
   thinking: g(
     '............',
     '............',
@@ -112,9 +109,8 @@ export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
     '............',
     '............',
     '............',
-    '............',
     '....****....',
-    '............',
+    '....####....',
   ),
   // Yeux mi-clos, sourire satisfait (débloqué en finissant le set de saison).
   proud: g(
@@ -124,11 +120,10 @@ export const PIX_MOOD_GRIDS: Record<PixMood, PixGrid> = {
     '..###.###...',
     '...#...#....',
     '............',
-    '....#..#....',
-    '.....##.....',
+    '............',
     '............',
     '...******...',
-    '....****....',
+    '....####....',
   ),
 };
 
