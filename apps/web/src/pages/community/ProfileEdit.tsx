@@ -137,6 +137,7 @@ export function ProfileEdit() {
           titleRef: profile.titleRef,
           privacy: profile.privacy,
           hideActivity: profile.hideActivity,
+          discordMention: profile.discordMention,
           showcase: picks.map((p) => p.copyId),
         },
       });
@@ -329,6 +330,19 @@ export function ProfileEdit() {
           />
           Masquer mes tirages du fil d’activité
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={profile.discordMention ?? profile.privacy === 'public'}
+            onChange={(e) => set({ discordMention: e.target.checked })}
+            data-testid="discord-mention"
+          />
+          Me mentionner sur Discord quand je tire une grosse carte
+        </label>
+        <p className="muted small">
+          Boss final, Hall of Fame, Full art et sets finis dans #drops (compte Discord lié). Si ton
+          profil n’est pas public, seul ton nom Discord apparaît, jamais ton pseudo du jeu.
+        </p>
       </div>
 
       <div className="panel profile-edit-block">

@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { wantsDropMention } from '@pixpedia/shared';
 import { discordAccounts, discordLinks, users, type Db, type Settings } from '@pixpedia/db';
 import {
   computePackStock,
@@ -350,13 +351,23 @@ export async function renderCardData(db: Db, copyId: number) {
 
 /** Discord d'un compte (webhooks qui ne portent que l'identifiant du joueur). */
 export async function botDiscordOfUser(db: Db, userId: number) {
-  const { rows } = await db.execute<{ discord_id: string; is_primary: boolean }>(
-    sql`select discord_id, is_primary from discord_links where user_id = ${userId}`,
-  );
+  const { rows } = await db.execute<{
+    discord_id: string;
+    is_primary: boolean;
+    privacy: string | null;
+    discord_mention: boolean | null;
+  }>(sql`
+    select l.discord_id, l.is_primary, p.privacy, p.discord_mention
+    from discord_links l left join user_profiles p on p.user_id = l.user_id
+    where l.user_id = ${userId}
+  `);
+  const r = rows[0];
   return {
     userId,
-    discordId: rows[0]?.discord_id ?? null,
-    isPrimary: rows[0]?.is_primary ?? false,
+    discordId: r?.discord_id ?? null,
+    isPrimary: r?.is_primary ?? false,
+    /** Mentionner ce joueur dans #drops (choix du joueur, sinon profil public). */
+    mention: r ? wantsDropMention(r.privacy ?? 'public', r.discord_mention) : false,
   };
 }
 

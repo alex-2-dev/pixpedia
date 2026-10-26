@@ -502,3 +502,30 @@ describe('annonces du dashboard (25/10)', () => {
     expect(real.pingEveryone).toBe(true);
   });
 });
+
+describe('mention dans #drops (26/10)', () => {
+  const drop = {
+    id: 1,
+    event: 'card_drop' as const,
+    createdAt: '',
+    data: { userId: 2, cardId: 7, rarity: 'final', finish: 'normal' },
+  };
+  const run = async (pub: boolean, mention?: boolean) => {
+    const t = target(
+      fakeApi({
+        profile: async () => ({ username: 'Zyo95', public: pub }),
+        discordOfUser: async () => ({ discordId: '362', isPrimary: true, mention }),
+      }),
+    );
+    await handleEvent(t, drop, new DropFeedLimiter(5));
+    return t.posts[0]!.reply.content;
+  };
+  it('profil privé + option cochée : mention Discord, sans pseudo du jeu', async () => {
+    expect(await run(false, true)).toBe('🔥 <@362> vient de tirer **Boss final** !');
+  });
+  it('profil privé sans option : anonyme ; public sans mention : pseudo seulement', async () => {
+    expect(await run(false, false)).toBe('🔥 Un joueur vient de tirer **Boss final** !');
+    expect(await run(true, false)).toBe('🔥 **Zyo95** vient de tirer **Boss final** !');
+    expect(await run(true, true)).toBe('🔥 <@362> (Zyo95) vient de tirer **Boss final** !');
+  });
+});

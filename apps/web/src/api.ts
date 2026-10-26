@@ -637,6 +637,8 @@ export interface MyProfile {
   titleRef: string | null;
   privacy: 'public' | 'friends' | 'private';
   hideActivity: boolean;
+  /** Mention Discord sur les grosses cartes : `null` = suivre la confidentialité. */
+  discordMention: boolean | null;
   options: {
     stats: ProfileStats;
     titles: ProfileOption[];

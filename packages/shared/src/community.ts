@@ -191,6 +191,8 @@ export const profileUpdateSchema = z
     titleRef: z.string().max(60).nullable(),
     privacy: z.enum(PROFILE_PRIVACY),
     hideActivity: z.boolean(),
+    /** Mention Discord sur les grosses cartes : `null` = suivre la confidentialité. */
+    discordMention: z.boolean().nullable().default(null),
     showcase: z.array(z.number().int().positive()).max(SHOWCASE_SIZE),
   })
   .strict();
@@ -236,3 +238,12 @@ export const FEED_SCOPES = ['friends', 'clan', 'global'] as const;
 export type FeedScope = (typeof FEED_SCOPES)[number];
 /** Le fil global ne montre que les tirages Boss final et Hall of Fame. */
 export const GLOBAL_FEED_KINDS = ['drop_hof', 'drop_final'] as const;
+
+/**
+ * Mention Discord dans #drops (26/10) : le choix du joueur, sinon sa confidentialité (mention
+ * seulement si le profil est public). La mention montre son Discord, jamais son pseudo de jeu
+ * si le profil n'est pas public.
+ */
+export function wantsDropMention(privacy: string, setting: boolean | null | undefined): boolean {
+  return setting ?? privacy === 'public';
+}

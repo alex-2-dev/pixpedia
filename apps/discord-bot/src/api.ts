@@ -80,7 +80,10 @@ export interface GameApi {
     }[];
   }>;
   roles(discordId: string): Promise<{ userId: number | null; roles: string[] }>;
-  discordOfUser(userId: number): Promise<{ discordId: string | null; isPrimary: boolean }>;
+  /** `mention` : le joueur veut être mentionné dans #drops (absent = ancienne API : non). */
+  discordOfUser(
+    userId: number,
+  ): Promise<{ discordId: string | null; isPrimary: boolean; mention?: boolean }>;
   reminders(): Promise<{
     reminders: {
       discordId: string;

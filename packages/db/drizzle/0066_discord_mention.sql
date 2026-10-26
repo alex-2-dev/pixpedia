@@ -1,0 +1,1 @@
+ALTER TABLE "user_profiles" ADD COLUMN "discord_mention" boolean;

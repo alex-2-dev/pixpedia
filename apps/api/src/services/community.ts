@@ -99,6 +99,7 @@ export async function profileSettings(db: Db, userId: number) {
     titleRef: p?.titleRef ?? null,
     privacy: (p?.privacy ?? 'public') as ProfilePrivacy,
     hideActivity: p?.hideActivity ?? false,
+    discordMention: p?.discordMention ?? null,
   };
 }
 
@@ -389,6 +390,7 @@ export async function updateProfile(db: Db, userId: number, input: ProfileUpdate
       titleRef: input.titleRef,
       privacy: input.privacy,
       hideActivity: input.hideActivity,
+      discordMention: input.discordMention,
       updatedAt: now,
     };
     await tx

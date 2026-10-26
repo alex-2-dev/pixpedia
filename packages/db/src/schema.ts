@@ -1775,6 +1775,11 @@ export const userProfiles = pgTable(
     /** `public`, `friends` (amis seulement) ou `private`. */
     privacy: text('privacy').notNull().default('public'),
     hideActivity: boolean('hide_activity').notNull().default(false),
+    /**
+     * Me mentionner sur Discord quand je tire une grosse carte (26/10) : `null` = suivre la
+     * confidentialité (mention si profil public), sinon le choix du joueur.
+     */
+    discordMention: boolean('discord_mention'),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   (t) => [

@@ -62,17 +62,22 @@ export async function handleEvent(
 ): Promise<string> {
   const d = e.data;
   const wants = (k: DropKind) => !t.dropKinds || t.dropKinds.has(k);
-  // Profil privé : le tirage est annoncé sans nom.
+  // Profil privé : le tirage est annoncé sans pseudo de jeu. Mention Discord si le joueur l'a
+  // choisie (« Me mentionner sur Discord », 26/10), sinon seulement pour un profil public.
   const who = async (userId: number) => {
     const [profile, link] = await Promise.all([
       t.api.profile(userId).catch(() => null),
-      t.api.discordOfUser(userId).catch(() => ({ discordId: null })),
+      t.api
+        .discordOfUser(userId)
+        .catch(
+          () => ({ discordId: null, mention: false }) as { discordId: null; mention?: boolean },
+        ),
     ]);
-    return profile?.public
-      ? link.discordId
-        ? `<@${link.discordId}> (${profile.username})`
-        : `**${profile.username}**`
-      : 'Un joueur';
+    const mention = link.discordId && (link.mention ?? !!profile?.public);
+    if (profile?.public) {
+      return mention ? `<@${link.discordId}> (${profile.username})` : `**${profile.username}**`;
+    }
+    return mention ? `<@${link.discordId}>` : 'Un joueur';
   };
   const withImage = async (reply: BotReply, copyId: unknown, name: string) => {
     if (typeof copyId === 'number') {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cosmeticLabel, cosmeticName, earnedTitles, profileVisibility } from './community';
+import {
+  cosmeticLabel,
+  cosmeticName,
+  earnedTitles,
+  profileVisibility,
+  wantsDropMention,
+} from './community';
 
 describe('profil public', () => {
   it('confidentialité : public, amis, privé, blocage', () => {
@@ -69,5 +75,14 @@ describe('libellés des cosmétiques (retours de test B1)', () => {
       'Testeur de la première heure',
     );
     expect(cosmeticName('S3:duel:legend:badge')).toBe('Badge de duel Légende (S3)');
+  });
+});
+
+describe('mention Discord dans #drops (26/10)', () => {
+  it('choix du joueur, sinon profil public', () => {
+    expect(wantsDropMention('public', null)).toBe(true);
+    expect(wantsDropMention('friends', null)).toBe(false);
+    expect(wantsDropMention('friends', true)).toBe(true);
+    expect(wantsDropMention('public', false)).toBe(false);
   });
 });
