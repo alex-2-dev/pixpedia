@@ -361,12 +361,41 @@ async function main(): Promise<void> {
           for (const r of rows) log(`${r.tag.padEnd(5)} ${r.name} (${r.n} membres)`);
           break;
         }
+        // Lever le délai avant de créer ou rejoindre un clan (joueur qui a quitté le sien).
+        if (action === 'cooldown-clear') {
+          const username = tag;
+          if (!username) throw new Error('Usage : cli clan cooldown-clear <pseudo>');
+          const [user] = (
+            await db.execute<{ id: number }>(
+              sql`select id from users where lower(username) = lower(${username})`,
+            )
+          ).rows;
+          if (!user) throw new Error(`Aucun joueur « ${username} ».`);
+          await db.transaction(async (tx) => {
+            const { rows } = await tx.execute<{ until: Date }>(
+              sql`delete from clan_cooldowns where user_id = ${user.id} returning until`,
+            );
+            await tx.insert(moderationLog).values({
+              adminId: null,
+              action: 'clan_cooldown_clear',
+              details: { userId: user.id, username, until: rows[0]?.until ?? null, by: 'cli' },
+            });
+            log(
+              rows.length
+                ? `${username} : délai de clan levé (il courait jusqu'au ${new Date(rows[0]!.until).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}).`
+                : `${username} n'avait pas de délai de clan.`,
+            );
+          });
+          break;
+        }
         if (
           !tag ||
           (action !== 'rename' && action !== 'delete') ||
           (action === 'rename' && !name)
         ) {
-          throw new Error('Usage : cli clan list | clan rename <TAG> "<nom>" | clan delete <TAG>');
+          throw new Error(
+            'Usage : cli clan list | clan rename <TAG> "<nom>" | clan delete <TAG> | clan cooldown-clear <pseudo>',
+          );
         }
         const [clan] = (
           await db.execute<{ id: number; name: string }>(
