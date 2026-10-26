@@ -1096,6 +1096,25 @@ export const jobRuns = pgTable(
   ],
 );
 
+/**
+ * Mot de passe oublié (26/10) : lien envoyé par email, seul le SHA-256 du jeton est stocké,
+ * valable 1 h, usage unique ; ne vaut plus si l'email du compte a changé depuis l'envoi.
+ */
+export const passwordResets = pgTable(
+  'password_resets',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    usedAt: timestamptz('used_at'),
+  },
+  (t) => [index('password_resets_user_idx').on(t.userId, t.createdAt.desc())],
+);
+
 /** Liens de vérification d'email : seul le SHA-256 du jeton est stocké, valable 48 h, usage unique. */
 export const emailVerifications = pgTable(
   'email_verifications',

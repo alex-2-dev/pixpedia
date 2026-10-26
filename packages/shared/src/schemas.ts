@@ -60,6 +60,15 @@ export const MIN_AGE = 15;
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
+/** Mot de passe oublié (26/10) : demande du lien, puis nouveau mot de passe. */
+export const passwordResetSchema = z.object({ email: emailSchema }).strict();
+export const passwordResetConfirmSchema = z
+  .object({
+    token: z.string().min(20).max(200),
+    password: z.string().min(10).max(200),
+  })
+  .strict();
+
 export const registerSchema = z.object({
   username: z
     .string()

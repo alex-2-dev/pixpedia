@@ -4,13 +4,19 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { currencyLedger, inviteCodes, users, type Db, type Settings } from '@pixpedia/db';
-import { loginSchema, registerSchema } from '@pixpedia/shared';
+import {
+  loginSchema,
+  passwordResetConfirmSchema,
+  passwordResetSchema,
+  registerSchema,
+} from '@pixpedia/shared';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../auth/password';
 import { SESSION_COOKIE, createSession, deleteSession } from '../auth/sessions';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { sendVerificationEmail, verifyEmailToken } from '../services/email-verification';
+import { requestPasswordReset, resetPassword } from '../services/password-reset';
 import type { Mailer } from '../services/mailer';
 import { assertUsernameNotReserved, grantPreregRewards } from '../services/preregistration';
 import { recordLogin } from '../services/login-events';
@@ -233,6 +239,38 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       // Email prouvé : récompenses d'une pré-inscription faite avec cette adresse (retours D1).
       await grantPreregRewards(db, settings, result.userId, { email: result.email }, gameNow());
       return { verified: true };
+    },
+  );
+
+  /**
+   * Mot de passe oublié (26/10) : même réponse que l'adresse soit inscrite ou non ; lien d'une
+   * heure par email. 5 demandes par heure et par adresse IP, 3 liens par heure et par compte.
+   */
+  app.post(
+    '/auth/password-reset',
+    { config: { rateLimit: { max: 5, timeWindow: '1 hour' } } },
+    async (req, reply) => {
+      const body = passwordResetSchema.safeParse(req.body);
+      if (!body.success) return sendInvalid(reply, body.error);
+      try {
+        await requestPasswordReset(db, mailer, { email: body.data.email, publicUrl });
+      } catch (err) {
+        app.log.error(err, 'email de mot de passe oublié non envoyé');
+      }
+      return { ok: true };
+    },
+  );
+
+  /** Nouveau mot de passe depuis le lien reçu : ferme toutes les sessions du compte. */
+  app.post(
+    '/auth/password-reset/confirm',
+    { config: { rateLimit: { max: 10, timeWindow: '1 hour' } } },
+    async (req, reply) => {
+      const body = passwordResetConfirmSchema.safeParse(req.body);
+      if (!body.success) return sendInvalid(reply, body.error);
+      const result = await resetPassword(db, body.data.token, body.data.password);
+      if (result === 'invalid') return reply.code(400).send({ error: 'invalid_token' });
+      return { reset: true };
     },
   );
 

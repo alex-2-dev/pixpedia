@@ -83,6 +83,9 @@ export function Login() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
+      <Link to="/mot-de-passe-oublie" className="small forgot-link" data-testid="forgot-password">
+        Mot de passe oublié ?
+      </Link>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -324,5 +327,122 @@ export function Register() {
       </form>
       {inviteOnly && !params.get('invitation') && <Waitlist />}
     </>
+  );
+}
+
+/** Mot de passe oublié (26/10) : l'email reçoit un lien d'une heure (même message dans tous les cas). */
+export function ForgotPassword() {
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const { error, pending, submit } = useSubmit(async () => {
+    await api('/auth/password-reset', { method: 'POST', body: { email } });
+    setSent(true);
+  });
+  if (sent) {
+    return (
+      <section className="panel form" data-testid="forgot-sent">
+        <h1>Vérifie tes emails</h1>
+        <p>
+          Si un compte existe avec <strong>{email}</strong>, un lien pour choisir un nouveau mot de
+          passe vient de partir. Il est valable 1 heure (pense à regarder dans les indésirables).
+        </p>
+        <Link to="/connexion" className="btn btn-ghost">
+          Retour à la connexion
+        </Link>
+      </section>
+    );
+  }
+  return (
+    <form className="panel form" onSubmit={submit} data-testid="forgot-form">
+      <h1>Mot de passe oublié</h1>
+      <p className="muted">
+        Donne l’email de ton compte : on t’envoie un lien pour en choisir un nouveau.
+      </p>
+      <label>
+        Email
+        <input
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn" disabled={pending}>
+        {pending ? 'Envoi…' : 'Recevoir le lien'}
+      </button>
+      <p className="muted small">
+        🔒 Pixpedia ne te demandera jamais ton mot de passe, ni par email ni par message privé.
+      </p>
+      <Link to="/connexion" className="small">
+        Retour à la connexion
+      </Link>
+    </form>
+  );
+}
+
+/** Lien reçu par email : nouveau mot de passe (2 fois), puis connexion. */
+export function ResetPassword() {
+  const [params] = useSearchParams();
+  const token = params.get('jeton') ?? '';
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [done, setDone] = useState(false);
+  const { error, pending, submit } = useSubmit(async () => {
+    if (password !== again) throw new ApiError(400, 'password_mismatch');
+    await api('/auth/password-reset/confirm', { method: 'POST', body: { token, password } });
+    setDone(true);
+  });
+  if (done) {
+    return (
+      <section className="panel form" data-testid="reset-done">
+        <h1>Mot de passe changé</h1>
+        <p>C’est fait ! Pour ta sécurité, tes autres appareils ont été déconnectés.</p>
+        <Link to="/connexion" className="btn">
+          Me connecter
+        </Link>
+      </section>
+    );
+  }
+  return (
+    <form className="panel form" onSubmit={submit} data-testid="reset-form">
+      <h1>Nouveau mot de passe</h1>
+      <label>
+        Nouveau mot de passe (10 caractères au moins)
+        <input
+          type="password"
+          autoComplete="new-password"
+          minLength={10}
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+      <label>
+        Encore une fois
+        <input
+          type="password"
+          autoComplete="new-password"
+          minLength={10}
+          required
+          value={again}
+          onChange={(e) => setAgain(e.target.value)}
+        />
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn" disabled={pending || !token}>
+        {pending ? 'Enregistrement…' : 'Changer mon mot de passe'}
+      </button>
+      {!token && <p className="error">Ce lien est incomplet : rouvre-le depuis l’email.</p>}
+    </form>
   );
 }

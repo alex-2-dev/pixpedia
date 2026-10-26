@@ -21,7 +21,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { VerifyEmail } from './components/EmailVerification';
-import { Login, Register } from './pages/Auth';
+import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth';
 import { LegalNotice, Privacy, Terms } from './pages/Legal';
 import { CardDetail } from './pages/CardDetail';
 import { Catalogue } from './pages/Catalogue';
@@ -121,6 +121,8 @@ createRoot(document.getElementById('root') as HTMLElement).render(
               <Route element={<Layout />}>
                 <Route index element={<Home />} />
                 <Route path="connexion" element={<Login />} />
+                <Route path="mot-de-passe-oublie" element={<ForgotPassword />} />
+                <Route path="mot-de-passe-oublie/nouveau" element={<ResetPassword />} />
                 <Route path="inscription" element={<Register />} />
                 <Route path="preinscription" element={<Preregistration />} />
                 <Route path="preinscription/confirmer" element={<PreregistrationConfirm />} />

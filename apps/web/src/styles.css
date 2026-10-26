@@ -5627,3 +5627,8 @@ button.duel-tile:disabled {
   border-left: 3px solid var(--rune);
   background: var(--ink);
 }
+/* « Mot de passe oublié ? » sous le champ, aligné à droite (26/10). */
+.forgot-link {
+  justify-self: end;
+  margin-top: -4px;
+}

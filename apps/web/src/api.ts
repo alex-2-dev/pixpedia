@@ -44,6 +44,7 @@ const MESSAGES: Record<string, string> = {
   already_verified: 'Ton adresse email est déjà confirmée.',
   mail_unavailable: 'L’envoi d’emails est indisponible pour le moment, réessaie plus tard.',
   invalid_token: 'Ce lien n’est plus valable.',
+  password_mismatch: 'Les deux mots de passe ne sont pas identiques.',
   recycle_cap_reached:
     'Plafond de la semaine atteint : tes doublons t’attendent, tu pourras les transformer lundi.',
   shop_weekly_limit: 'Tu as acheté tes 10 packs de la semaine. Nouveaux achats lundi.',
