@@ -48,7 +48,6 @@ const MESSAGES: Record<string, string> = {
   recycle_cap_reached:
     'Plafond de la semaine atteint : tes doublons t’attendent, tu pourras les transformer lundi.',
   shop_weekly_limit: 'Tu as acheté tes 10 packs de la semaine. Nouveaux achats lundi.',
-  forge_not_discovered: 'Seules les cartes que tu as déjà tirées se fabriquent.',
   forge_season_limit: 'Limite de la saison atteinte pour cette rareté.',
   forge_not_enough_shards: 'Pas assez d’éclats pour la fabriquer.',
   forge_not_eligible: 'Cette carte ne peut pas être fabriquée.',
@@ -270,8 +269,11 @@ export interface MissionView {
 
 export interface ForgeStatus {
   cost: number;
+  /** Coût d'une carte déjà tirée ; doublé (`cost`) pour une carte jamais tirée. */
+  baseCost: number;
+  discovered: boolean;
   allowed: boolean;
-  reason: 'not_discovered' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
+  reason: 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
   used: number;
   limit: number | null;
 }

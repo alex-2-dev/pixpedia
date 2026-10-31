@@ -57,6 +57,8 @@ export const ECONOMY_SCHEMAS = {
   'forge.costs': perRarity(count),
   'forge.seasonLimits': z.object({ hof: count, final: count }).strict(),
   'forge.wishlistSize': count,
+  /** Retour #17 (bêta) : une carte jamais tirée se forge aussi, au coût multiplié par ceci. */
+  'forge.undiscoveredMultiplier': z.number().min(1).max(10),
   /** §26.3 : packs de saison (heures d'arrivée, heure de Paris), taux et jetons. */
   'seasonPack.hours': z.array(z.number().int().min(0).max(23)).min(1),
   'seasonPack.odds': rarityOdds,
@@ -525,6 +527,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'forge.costs': rarities([20, 50, 150, 600, 2000, 6000]),
   'forge.seasonLimits': { hof: 1, final: 3 },
   'forge.wishlistSize': 5,
+  'forge.undiscoveredMultiplier': 2,
   'seasonPack.hours': [0, 6, 12, 18],
   'seasonPack.odds': rarities([45, 30, 15, 7, 2.4, 0.6]),
   'seasonPack.hofGuaranteeEvery': 120,

@@ -96,12 +96,27 @@ export const economyRoutes: FastifyPluginAsync<{
       .select({ shards: users.shards })
       .from(users)
       .where(eq(users.id, req.user!.id));
+    // Coût de la forge : doublé pour une carte jamais tirée en classique (retour #17).
+    const { rows: drawn } = await db.execute<{ card_id: number }>(sql`
+      select distinct card_id from user_cards
+      where user_id = ${req.user!.id} and not forged and season_id is null
+        and card_id = any(${sql.param(rows.map((r) => r.cardId))}::int[])
+    `);
+    const seen = new Set(drawn.map((d) => Number(d.card_id)));
     return {
       shards: user!.shards,
       size: rules.config['forge.wishlistSize'],
       cards: rows.map((r) => {
         const view = views.get(r.cardId)!;
-        return { ...view, forgeCost: rules.config['forge.costs'][view.rarity as Rarity] };
+        const base = rules.config['forge.costs'][view.rarity as Rarity];
+        const discovered = seen.has(r.cardId);
+        return {
+          ...view,
+          discovered,
+          forgeCost: discovered
+            ? base
+            : Math.round(base * rules.config['forge.undiscoveredMultiplier']),
+        };
       }),
     };
   });
@@ -111,13 +126,12 @@ export const economyRoutes: FastifyPluginAsync<{
     if (!params.success) return sendInvalid(reply, params.error);
     const rules = await economyRules(settings, db, now());
     const userId = req.user!.id;
-    const { rows } = await db.execute<{ discovered: boolean; count: number }>(sql`
-      select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${params.data.cardId}
-                       and season_id is null) as discovered,
+    // Retour #17 (bêta) : toute carte du jeu, tirée ou non (la forge fabrique les deux).
+    const { rows } = await db.execute<{ exists: boolean; count: number }>(sql`
+      select exists (select 1 from cards where id = ${params.data.cardId}) as exists,
              (select count(*)::int from wishlist where user_id = ${userId}) as count
     `);
-    // Seulement une carte découverte : la forge ne fabrique que celles-là.
-    if (!rows[0]!.discovered) return reply.code(409).send({ error: 'forge_not_discovered' });
+    if (!rows[0]!.exists) return reply.code(404).send({ error: 'card_not_found' });
     const inserted = await db
       .insert(wishlist)
       .values({ userId, cardId: params.data.cardId })

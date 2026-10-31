@@ -297,11 +297,25 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
     it('fabrique une carte découverte : liée, jamais recyclable, éclats débités une seule fois', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 1000 where id = ${id}`);
-      expect((await forge(cookie, cardOf('boss'))).json().error).toBe('forge_not_discovered');
+      // Retour #17 : jamais tirée = fabricable aussi, au double (1 200 > 1 000 éclats).
+      const fresh = await app.inject({ url: `/forge/${cardOf('boss')}`, headers: { cookie } });
+      expect(fresh.json()).toMatchObject({
+        cost: 1200,
+        baseCost: 600,
+        discovered: false,
+        allowed: false,
+        reason: 'not_enough_shards',
+      });
+      expect((await forge(cookie, cardOf('boss'))).json().error).toBe('forge_not_enough_shards');
 
       await give(id, cardOf('boss'), 1);
       const status = await app.inject({ url: `/forge/${cardOf('boss')}`, headers: { cookie } });
-      expect(status.json()).toMatchObject({ cost: 600, allowed: true, limit: null });
+      expect(status.json()).toMatchObject({
+        cost: 600,
+        discovered: true,
+        allowed: true,
+        limit: null,
+      });
       const key = randomUUID();
       expect((await forge(cookie, cardOf('boss'), key)).json()).toMatchObject({
         cost: 600,
@@ -324,6 +338,23 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect((await forge(cookie, cardOf('boss'))).json().error).toBe('forge_not_enough_shards');
     });
 
+    it('carte jamais tirée : fabriquée au double, liée, comptée dans la limite de la saison', async () => {
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 20000 where id = ${id}`);
+      expect((await forge(cookie, cardOf('hof'))).json()).toMatchObject({
+        cost: 12000,
+        shards: 8000,
+      });
+      const { rows } = await db.execute<{ is_bound: boolean; forged: boolean }>(sql`
+        select is_bound, forged from user_cards where user_id = ${id} and card_id = ${cardOf('hof')}
+      `);
+      expect(rows).toEqual([{ is_bound: true, forged: true }]);
+      // Une carte forgée ne compte pas comme tirée (toujours le double) ; et la limite d'un
+      // Hall of Fame par saison est atteinte.
+      const again = await app.inject({ url: `/forge/${cardOf('hof')}`, headers: { cookie } });
+      expect(again.json()).toMatchObject({ discovered: false, reason: 'season_limit' });
+    });
+
     it('1 Hall of Fame et 3 Boss finals par saison', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 100000 where id = ${id}`);
@@ -339,11 +370,20 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect((await forge(cookie, cardOf('hof'))).statusCode).toBe(200);
     });
 
-    it('liste de souhaits : cartes découvertes, 5 au plus, avec le coût de fabrication', async () => {
+    it('liste de souhaits : toute carte (tirée ou non), 5 au plus, avec le coût de fabrication', async () => {
       const { cookie, id } = await register();
       const wish = (cardId: number) =>
         app.inject({ method: 'PUT', url: `/wishlist/${cardId}`, headers: { cookie } });
-      expect((await wish(cardOf('hof'))).json().error).toBe('forge_not_discovered');
+      // Retour #17 : une carte jamais tirée s'ajoute aussi ; une carte inconnue, non.
+      expect((await wish(cardOf('hof'))).statusCode).toBe(200);
+      const fresh = await app.inject({ url: '/wishlist', headers: { cookie } });
+      expect(fresh.json().cards[0]).toMatchObject({ discovered: false, forgeCost: 12000 });
+      await app.inject({
+        method: 'DELETE',
+        url: `/wishlist/${cardOf('hof')}`,
+        headers: { cookie },
+      });
+      expect((await wish(99_999_999)).statusCode).toBe(404);
       for (let n = 1; n <= 6; n++) await give(id, cardOf('hof', n), 1);
       for (let n = 1; n <= 5; n++) expect((await wish(cardOf('hof', n))).statusCode).toBe(200);
       expect((await wish(cardOf('hof', 6))).json().error).toBe('wishlist_full');

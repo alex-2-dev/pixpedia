@@ -18,7 +18,8 @@ export type Sfx =
   | 'finish'
   | 'recap'
   | 'click'
-  | 'success';
+  | 'success'
+  | 'anvil';
 
 let ctx: AudioContext | null = null;
 let enabled = true;
@@ -141,6 +142,12 @@ export function play(sfx: Sfx) {
       break;
     case 'success':
       arp(a, out, t, [7, 12, 16], 0.08);
+      break;
+    case 'anvil':
+      // Coup de marteau sur l'enclume (forge) : choc bref et tintement métallique.
+      noise(a, out, t, 0.06);
+      note(a, out, 1760, t, 0.12, 'square', 0.08);
+      note(a, out, 2637, t + 0.01, 0.22, 'triangle', 0.07);
       break;
   }
 }

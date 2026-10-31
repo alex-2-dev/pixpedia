@@ -604,7 +604,7 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
       await app.inject({ url: `/cards/${card}?version=S0`, headers: { cookie } })
     ).json();
     expect(season.discovered).toBe(true);
-    // Catalogue, forge et liste de souhaits : pas découverte en classique.
+    // Catalogue et forge : pas découverte en classique (forge au prix d'une carte jamais tirée).
     const catalogue = (
       await app.inject({ url: '/catalogue?pageSize=100', headers: { cookie } })
     ).json();
@@ -612,9 +612,8 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
       false,
     );
     const forge = (await app.inject({ url: `/forge/${card}`, headers: { cookie } })).json();
-    expect(forge.reason).toBe('not_discovered');
-    const wish = await app.inject({ method: 'PUT', url: `/wishlist/${card}`, headers: { cookie } });
-    expect(wish.json().error).toBe('forge_not_discovered');
+    expect(forge.discovered).toBe(false);
+    expect(forge.cost).toBe(forge.baseCost * 2);
     // Album : la carte y est, avec la progression de la saison.
     const albums = (await app.inject({ url: '/albums', headers: { cookie } })).json();
     expect(albums.albums[0]).toMatchObject({

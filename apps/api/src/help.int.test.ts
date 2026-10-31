@@ -47,6 +47,13 @@ describe.skipIf(!url)('Demande à Pix (intégration)', () => {
   it('amorçage, recherche, avis, question sans réponse, édition et effacement', async () => {
     expect(await seedHelpArticles(db, aide)).toBeGreaterThanOrEqual(13);
     expect(await seedHelpArticles(db, aide)).toBe(0);
+    // Fiche jamais retouchée par un admin : suit le fichier à chaque démarrage.
+    await db.execute(sql`update help_articles set body = 'ancienne version' where slug = 'forge'`);
+    expect(await seedHelpArticles(db, aide)).toBe(1);
+    const { rows: forge } = await db.execute<{ body: string }>(
+      sql`select body from help_articles where slug = 'forge'`,
+    );
+    expect(forge[0]!.body).toContain('au double du prix');
 
     const hof = await app.inject({
       url: `/help/search?q=${encodeURIComponent('c’est quoi un hof')}&page=/codex`,
@@ -119,7 +126,8 @@ describe.skipIf(!url)('Demande à Pix (intégration)', () => {
     expect((await app.inject({ url: '/admin/help' })).statusCode).toBe(401);
 
     // 30 jours plus tard : questions effacées.
-    expect(await purgeHelpQueries(db, new Date(now.getTime() + 31 * 86_400_000))).toEqual({
+    // Les questions sont datées par la base (heure réelle), pas par l’horloge du test.
+    expect(await purgeHelpQueries(db, new Date(Date.now() + 31 * 86_400_000))).toEqual({
       deleted: 3,
     });
   });

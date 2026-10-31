@@ -30,9 +30,9 @@ export const PIX_MESSAGES_FR = {
   'pix.day.disc_recycle':
     'Jour {jour}\u00a0: un doublon\u00a0? Transforme-le en éclats pour ta mission du jour.',
   'pix.day.disc_wish':
-    'Jour {jour}\u00a0: ajoute une carte à ta liste de souhaits, la forge pourra la fabriquer.',
+    'Jour {jour}\u00a0: ajoute la carte de tes rêves à ta liste de souhaits, la forge pourra la fabriquer.',
   'pix.day.disc_forge':
-    'Jour {jour}\u00a0: la forge fabrique les cartes que tu as déjà vues. Essaie-la\u00a0!',
+    'Jour {jour}\u00a0: la forge fabrique la carte de ton choix contre des éclats. Essaie-la\u00a0!',
   'pix.day.disc_boss':
     'Jour {jour}\u00a0: vise une carte Boss. Le 15ᵉ pack en garantit une, promis.',
   'pix.day.disc_open_20':
@@ -85,7 +85,7 @@ export const PIX_MESSAGES_FR = {
   'pix.tip.1': 'le 15ᵉ pack garantit une carte Boss.',
   'pix.tip.2': 'tes doublons se recyclent en éclats.',
   'pix.tip.3': 'une carte plus rapide frappe la première en duel.',
-  'pix.tip.4': 'la forge fabrique les cartes déjà découvertes.',
+  'pix.tip.4': 'la forge fabrique n’importe quelle carte, au double si tu ne l’as jamais tirée.',
   'pix.tip.5': 'les packs de saison tombent 4 fois par jour.',
   'pix.tip.6': 'les quêtes de saison se débloquent chaque semaine.',
 } as const;

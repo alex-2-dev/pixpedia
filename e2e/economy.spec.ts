@@ -113,9 +113,36 @@ for (const vp of VIEWPORTS) {
     await expect(forge.getByRole('button', { name: 'Retirer des souhaits' })).toBeVisible();
     await forge.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `captures/eco-forge-${vp.name}.png`, fullPage: true });
-    page.once('dialog', (d) => void d.accept());
-    await forge.getByRole('button', { name: 'Fabriquer' }).click();
-    await expect(forge).toContainText('Carte fabriquée');
+    // Écran de la forge (retour #17) : coût détaillé, puis animation et carte forgée.
+    await forge.getByTestId('forge-open').click();
+    const screen = page.getByTestId('forge-screen');
+    await expect(screen).toBeVisible();
+    await expect(screen).toContainText('Coût');
+    await page.screenshot({ path: `captures/eco-forge-screen-${vp.name}.png` });
+    await screen.getByTestId('forge-go').click();
+    await expect(screen).toHaveAttribute('data-phase', 'forging');
+    await page.waitForTimeout(1150);
+    await page.screenshot({ path: `captures/eco-forge-strike-${vp.name}.png` });
+    await expect(screen).toHaveAttribute('data-phase', 'done', { timeout: 5000 });
+    await expect(screen).toContainText('Carte forgée !');
+    await page.screenshot({ path: `captures/eco-forge-done-${vp.name}.png` });
+    await screen.getByRole('button', { name: 'Voir ma carte' }).click();
+    await expect(screen).toBeHidden();
+
+    // Une carte jamais tirée se forge aussi, au double, et va dans la liste de souhaits.
+    const { rows: never } = await pool.query<{ id: number }>(
+      `select c.id from cards c join games g on g.id = c.game_id
+       where c.rarity = 'combo' and g.status = 'eligible'
+         and not exists (select 1 from user_cards u where u.user_id = $1 and u.card_id = c.id)
+       limit 1`,
+      [userId],
+    );
+    await page.goto(`/carte/${never[0]!.id}`);
+    await expect(page.getByTestId('forge')).toContainText('jamais tirée : × 2');
+    await page.getByTestId('forge-open').click();
+    await expect(page.getByTestId('forge-screen')).toContainText('Jamais tirée');
+    await page.screenshot({ path: `captures/eco-forge-x2-${vp.name}.png` });
+    await page.getByRole('button', { name: 'Annuler' }).click();
 
     await page.goto('/');
     await expect(page.getByTestId('wishlist')).toContainText(card.name);

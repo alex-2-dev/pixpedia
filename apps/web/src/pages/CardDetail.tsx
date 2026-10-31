@@ -380,7 +380,7 @@ export function CardDetail() {
         {economy && (
           <ForgePanel
             cardId={card.cardId}
-            name={card.name}
+            card={{ ...cardData, finish: 'normal', isNew: false }}
             onForged={() => {
               void refresh();
               setVersion((v) => v + 1);

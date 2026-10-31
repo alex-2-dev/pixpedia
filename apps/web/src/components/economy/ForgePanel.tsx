@@ -1,32 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage, type ForgeStatus } from '../../api';
+import type { CardData } from '../../card/types';
 import { useSession } from '../../session';
+import { ForgeScreen } from './ForgeScreen';
 
 const REASON: Record<NonNullable<ForgeStatus['reason']>, string> = {
-  not_discovered: 'Tire-la au moins une fois pour pouvoir la fabriquer.',
   season_limit: 'Limite de la saison atteinte pour cette rareté.',
   not_enough_shards: 'Pas encore assez d’éclats.',
   not_eligible: 'Cette carte ne peut pas être fabriquée.',
 };
 
 /**
- * Forge (spec §26.7) sur la fiche d'une carte : coût, limite de la saison, fabrication (carte
- * liée au compte, jamais recyclable), et ajout à la liste de souhaits.
+ * Forge (spec §26.7) sur la fiche d'une carte : coût (doublé si jamais tirée, retour #17),
+ * limite de la saison, écran de fabrication animé (carte liée au compte, jamais recyclable),
+ * et liste de souhaits (toute carte).
  */
 export function ForgePanel({
   cardId,
-  name,
+  card,
   onForged,
 }: {
   cardId: number;
-  name: string;
+  card: CardData;
   onForged: () => void;
 }) {
-  const { me, refresh } = useSession();
+  const { me } = useSession();
   const [status, setStatus] = useState<ForgeStatus | null>(null);
   const [wished, setWished] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const load = useCallback(() => {
     api<ForgeStatus>(`/forge/${cardId}`).then(setStatus, () => setStatus(null));
     api<{ cards: { cardId: number }[] }>('/wishlist').then(
@@ -36,32 +38,6 @@ export function ForgePanel({
   }, [cardId]);
   useEffect(load, [load]);
   if (!status || !me || status.reason === 'not_eligible') return null;
-
-  const forge = async () => {
-    const limit = status.limit === null ? '' : ` (${status.used + 1}/${status.limit} cette saison)`;
-    if (
-      !window.confirm(
-        `Fabriquer « ${name} » pour ${status.cost.toLocaleString('fr-FR')} éclats${limit} ? La carte sera liée à ton compte et ne pourra pas être transformée en éclats.`,
-      )
-    ) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await api(`/forge/${cardId}`, {
-        method: 'POST',
-        body: { idempotencyKey: crypto.randomUUID() },
-      });
-      setMessage('Carte fabriquée : elle est dans ton codex.');
-      await refresh();
-      load();
-      onForged();
-    } catch (err) {
-      setMessage(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const toggleWish = async () => {
     try {
@@ -77,7 +53,8 @@ export function ForgePanel({
     <div className="forge" data-testid="forge">
       <span className="px-label muted">Forge</span>
       <p className="small">
-        {status.cost.toLocaleString('fr-FR')} éclats
+        ◆ {status.cost.toLocaleString('fr-FR')} éclats
+        {!status.discovered && <span className="muted"> (jamais tirée : × 2)</span>}
         {status.limit !== null && ` · ${status.used}/${status.limit} cette saison`}
         {' · '}tu en as {me.shards.toLocaleString('fr-FR')}
       </p>
@@ -85,26 +62,33 @@ export function ForgePanel({
         <button
           type="button"
           className="btn btn-small"
-          disabled={!status.allowed || busy}
-          onClick={() => void forge()}
+          disabled={status.reason === 'season_limit'}
+          onClick={() => setOpen(true)}
+          data-testid="forge-open"
         >
-          Fabriquer
+          Forger…
         </button>
-        {status.reason !== 'not_discovered' && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            onClick={() => void toggleWish()}
-          >
-            {wished ? 'Retirer des souhaits' : 'Ajouter aux souhaits'}
-          </button>
-        )}
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => void toggleWish()}>
+          {wished ? 'Retirer des souhaits' : 'Ajouter aux souhaits'}
+        </button>
       </div>
       {status.reason && <p className="muted small">{REASON[status.reason]}</p>}
       {message && (
         <p className="small" role="status">
           {message}
         </p>
+      )}
+      {open && (
+        <ForgeScreen
+          cardId={cardId}
+          card={card}
+          status={status}
+          onClose={() => {
+            setOpen(false);
+            load();
+          }}
+          onForged={onForged}
+        />
       )}
     </div>
   );

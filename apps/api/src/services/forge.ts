@@ -25,9 +25,13 @@ export function forgeSeasonKey(now: Date, rules?: EconomyRules): string {
 
 export interface ForgeStatus {
   cost: number;
+  /** Coût d'une carte déjà tirée ; `cost` le multiplie si la carte n'a jamais été tirée. */
+  baseCost: number;
+  /** Déjà tirée en classique ? Sinon, coût × `forge.undiscoveredMultiplier` (retour #17). */
+  discovered: boolean;
   /** Peut-on fabriquer maintenant ? Sinon, la raison. */
   allowed: boolean;
-  reason: 'not_discovered' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
+  reason: 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
   /** Fabrications de la saison pour cette rareté, et la limite (`null` : pas de limite). */
   used: number;
   limit: number | null;
@@ -53,7 +57,7 @@ async function status(
     .where(eq(cards.id, cardId));
   if (!card) throw new ApiError(404, 'card_not_found');
   const rarity = card.rarity as Rarity;
-  const cost = rules.config['forge.costs'][rarity];
+  const baseCost = rules.config['forge.costs'][rarity];
   const limit = seasonLimit(rules, rarity);
   const { rows: used } = await tx.execute<{ n: number }>(sql`
     select count(*)::int as n from forge_log
@@ -64,17 +68,21 @@ async function status(
   const { rows: seen } = await tx.execute<{ ok: boolean }>(sql`
     select exists (select 1 from user_cards where user_id = ${userId} and card_id = ${cardId} and not forged and season_id is null) as ok
   `);
-  const base = { rarity, cost, used: used[0]!.n, limit };
+  // Retour #17 (bêta) : jamais tirée = fabricable aussi, plus cher ; les limites par saison
+  // (1 Hall of Fame, 3 Boss finals) restent les mêmes, donc pas plus de cartes rares en jeu.
+  const discovered = seen[0]!.ok;
+  const cost = discovered
+    ? baseCost
+    : Math.round(baseCost * rules.config['forge.undiscoveredMultiplier']);
+  const base = { rarity, cost, baseCost, discovered, used: used[0]!.n, limit };
   const reason =
     card.gameStatus !== 'eligible'
       ? 'not_eligible'
-      : !seen[0]!.ok
-        ? 'not_discovered'
-        : limit !== null && base.used >= limit
-          ? 'season_limit'
-          : shards < cost
-            ? 'not_enough_shards'
-            : null;
+      : limit !== null && base.used >= limit
+        ? 'season_limit'
+        : shards < cost
+          ? 'not_enough_shards'
+          : null;
   return { ...base, allowed: reason === null, reason };
 }
 
@@ -87,11 +95,19 @@ export async function forgeStatus(
 ): Promise<ForgeStatus> {
   const [user] = await db.select({ shards: users.shards }).from(users).where(eq(users.id, userId));
   const s = await status(db, userId, cardId, user?.shards ?? 0, rules, now);
-  return { cost: s.cost, allowed: s.allowed, reason: s.reason, used: s.used, limit: s.limit };
+  return {
+    cost: s.cost,
+    baseCost: s.baseCost,
+    discovered: s.discovered,
+    allowed: s.allowed,
+    reason: s.reason,
+    used: s.used,
+    limit: s.limit,
+  };
 }
 
 /**
- * Fabrique une carte (spec §26.7) : découverte seulement, coût selon la rareté, limites par
+ * Fabrique une carte (spec §26.7) : coût selon la rareté (doublé si jamais tirée), limites par
  * saison, carte liée au compte, finition normale, jamais recyclable. Une transaction : éclats,
  * journal (`currency_ledger`, `reason = 'forge'`), historique et exemplaire.
  */

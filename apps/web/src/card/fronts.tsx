@@ -613,7 +613,10 @@ function vip(d: CardData, R: RarityStyle) {
           </div>
           <div className="f-tags">{d.isNew && <span className="f-new">NEW</span>}</div>
         </div>
-        <div className="f-name" style={{ ...nameFit(d.name), color: '#FFF1C2', textAlign: 'center' }}>
+        <div
+          className="f-name"
+          style={{ ...nameFit(d.name), color: '#FFF1C2', textAlign: 'center' }}
+        >
           {d.name.toUpperCase()}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

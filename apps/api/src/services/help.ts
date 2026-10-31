@@ -16,7 +16,10 @@ import { ApiError } from '../errors';
  * sans réponse). Version 2 prévue derrière `PIX_AI_ENABLED` (coupé : aucun appel).
  */
 
-/** Ajoute les fiches de `docs/aide` absentes de la base ; ne touche jamais une fiche existante. */
+/**
+ * Ajoute les fiches de `docs/aide` absentes de la base, et met à jour celles qu'aucun admin n'a
+ * retouchées (`updated_by` nul) ; une fiche modifiée dans le dashboard n'est jamais écrasée.
+ */
 export async function seedHelpArticles(db: Db, dir: string): Promise<number> {
   if (!existsSync(dir)) return 0;
   let added = 0;
@@ -25,7 +28,15 @@ export async function seedHelpArticles(db: Db, dir: string): Promise<number> {
     const { rows } = await db.execute(sql`
       insert into help_articles (slug, title, questions, keywords, pages, body)
       values (${a.slug}, ${a.title}, ${sql.param(a.questions)}::text[], ${sql.param(a.keywords)}::text[], ${sql.param(a.pages)}::text[], ${a.body})
-      on conflict (slug) do nothing returning slug
+      on conflict (slug) do update set
+        title = excluded.title, questions = excluded.questions, keywords = excluded.keywords,
+        pages = excluded.pages, body = excluded.body, updated_at = now()
+      where help_articles.updated_by is null
+        and (help_articles.body, help_articles.title, help_articles.questions,
+             help_articles.keywords, help_articles.pages)
+          is distinct from (excluded.body, excluded.title, excluded.questions,
+             excluded.keywords, excluded.pages)
+      returning slug
     `);
     added += rows.length;
   }
