@@ -509,7 +509,7 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
     beforeAll(async () => {
       // Franchise Mario : une carte Combo et un Starter du pool.
       await db.execute(
-        sql`insert into franchises (id, name, slug) values (845, 'Mario', 'mario') on conflict do nothing`,
+        sql`insert into franchises (id, name, slug) values (845, 'Mario', 'mario'), (846, 'Zelda', 'the-legend-of-zelda') on conflict do nothing`,
       );
       await db.execute(sql`
         insert into game_franchises (game_id, franchise_id) values (${cardOf('combo', 2)}, 845), (${cardOf('starter', 3)}, 845)
@@ -536,7 +536,11 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       const { cookie } = await register();
       const onboarding = await app.inject({ url: '/onboarding', headers: { cookie } });
       expect(onboarding.json()).toMatchObject({ day: 0, firstWeek: true, favorite: null });
-      expect(onboarding.json().franchises.map((f: { slug: string }) => f.slug)).toEqual(['mario']);
+      expect(onboarding.json().franchises.map((f: { slug: string }) => f.slug)).toEqual([
+        'the-legend-of-zelda',
+        'mario',
+      ]);
+      expect(onboarding.json().canChange).toBe(true);
       const chosen = await app.inject({
         method: 'PUT',
         url: '/me/favorite-franchise',
@@ -549,7 +553,7 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect(await openOne(cookie)).not.toContain(cardOf('combo', 2));
     });
 
-    it('le choix n’est plus possible après 7 jours ; refuse une franchise hors liste', async () => {
+    it('libre la 1re semaine, puis un changement par saison ; refuse une franchise hors liste', async () => {
       const { cookie } = await register();
       const put = (slug: string) =>
         app.inject({
@@ -559,8 +563,22 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
           payload: { slug },
         });
       expect((await put('tetris')).statusCode).toBe(400);
+      // 1re semaine : autant de changements qu'on veut.
+      expect((await put('mario')).statusCode).toBe(200);
+      expect((await put('the-legend-of-zelda')).statusCode).toBe(200);
+      expect((await put('mario')).statusCode).toBe(200);
+      // Ensuite : un seul par saison (trimestre hors saison) ; garder la même ne compte pas.
       now = new Date('2026-10-19T08:00:00Z');
-      expect((await put('mario')).json().error).toBe('first_week_over');
+      expect((await put('mario')).statusCode).toBe(200);
+      expect((await put('the-legend-of-zelda')).statusCode).toBe(200);
+      expect((await put('mario')).json().error).toBe('favorite_season_limit');
+      const onboarding = await app.inject({ url: '/onboarding', headers: { cookie } });
+      expect(onboarding.json()).toMatchObject({
+        favorite: 'the-legend-of-zelda',
+        canChange: false,
+      });
+      now = new Date('2027-01-05T10:00:00Z');
+      expect((await put('mario')).statusCode).toBe(200);
     });
 
     it('cadeau de la 1re semaine en attente à partir du 7e jour, une seule fois', async () => {

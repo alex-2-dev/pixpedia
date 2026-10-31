@@ -5915,3 +5915,13 @@ button.duel-tile:disabled {
     animation: none !important;
   }
 }
+
+/* Badge « Fan de … » du profil (franchise favorite, retours du 31/10). */
+.profile-fan {
+  display: inline-block;
+  justify-self: start;
+  padding: 2px 8px;
+  border: 2px solid #ff4fb0;
+  color: #ff4fb0;
+  text-decoration: none;
+}

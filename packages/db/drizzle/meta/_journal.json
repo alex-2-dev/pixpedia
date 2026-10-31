@@ -484,6 +484,13 @@
       "when": 1793455422874,
       "tag": "0068_feedback_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1793474808084,
+      "tag": "0069_favorite_change",
+      "breakpoints": true
     }
   ]
 }

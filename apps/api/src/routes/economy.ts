@@ -15,7 +15,7 @@ import { requireUser } from '../auth/plugin';
 import { applyLooks, loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
-import { forgeCard, forgeStatus } from '../services/forge';
+import { forgeCard, forgeSeasonKey, forgeStatus } from '../services/forge';
 import { listMissions, rerollMission, trackMissionsNow } from '../services/missions';
 import { requireFlag } from './settings';
 
@@ -190,9 +190,14 @@ export const economyRoutes: FastifyPluginAsync<{
   app.get('/onboarding', { preHandler: guard }, async (req) => {
     const userId = req.user!.id;
     const [user] = await db
-      .select({ createdAt: users.createdAt, favorite: users.favoriteFranchiseId })
+      .select({
+        createdAt: users.createdAt,
+        favorite: users.favoriteFranchiseId,
+        changedKey: users.favoriteChangedKey,
+      })
       .from(users)
       .where(eq(users.id, userId));
+    const changeKey = forgeSeasonKey(now(), await economyRules(settings, db, now()));
     const { rows } = await db.execute<{ id: number; slug: string; cover: string | null }>(sql`
       select f.id, f.slug,
         (select g.cover_image_id from game_franchises gf
@@ -225,31 +230,51 @@ export const economyRoutes: FastifyPluginAsync<{
           : [];
       }),
       favorite: rows.find((r) => r.id === user!.favorite)?.slug ?? null,
+      // Après la 1re semaine : un changement par saison (retours du 31/10).
+      canChange: day < FIRST_WEEK_DAYS || user!.changedKey !== changeKey,
       pendingRewards: gifts,
     };
   });
 
-  /** Franchise favorite : au choix pendant les 7 premiers jours. */
+  /**
+   * Franchise favorite : libre pendant les 7 premiers jours, puis une fois par saison (le
+   * trimestre hors saison), retours du 31/10.
+   */
   app.put('/me/favorite-franchise', { preHandler: guard }, async (req, reply) => {
     const body = favoriteBody.safeParse(req.body);
     if (!body.success || !isFavoriteFranchise(body.data.slug)) {
       return reply.code(400).send({ error: 'invalid_input' });
     }
     const [user] = await db
-      .select({ createdAt: users.createdAt })
+      .select({
+        createdAt: users.createdAt,
+        favorite: users.favoriteFranchiseId,
+        changedKey: users.favoriteChangedKey,
+      })
       .from(users)
       .where(eq(users.id, req.user!.id));
-    if (parisDaysBetween(user!.createdAt, now()) >= FIRST_WEEK_DAYS) {
-      return reply.code(409).send({ error: 'first_week_over' });
-    }
     const { rows } = await db.execute<{ id: number }>(
       sql`select id from franchises where slug = ${body.data.slug}`,
     );
     if (!rows[0]) return reply.code(404).send({ error: 'franchise_not_found' });
-    await db
+    if (rows[0].id === user!.favorite) return { favorite: body.data.slug };
+    const firstWeek = parisDaysBetween(user!.createdAt, now()) < FIRST_WEEK_DAYS;
+    const key = forgeSeasonKey(now(), await economyRules(settings, db, now()));
+    if (!firstWeek && user!.changedKey === key) {
+      return reply.code(409).send({ error: 'favorite_season_limit' });
+    }
+    // Garde dans la requête : deux changements simultanés ne passent pas tous les deux.
+    const updated = await db
       .update(users)
-      .set({ favoriteFranchiseId: rows[0].id })
-      .where(eq(users.id, req.user!.id));
+      .set({ favoriteFranchiseId: rows[0].id, favoriteChangedKey: firstWeek ? null : key })
+      .where(
+        and(
+          eq(users.id, req.user!.id),
+          firstWeek ? sql`true` : sql`${users.favoriteChangedKey} is distinct from ${key}`,
+        ),
+      )
+      .returning({ id: users.id });
+    if (!updated.length) return reply.code(409).send({ error: 'favorite_season_limit' });
     return { favorite: body.data.slug };
   });
 };

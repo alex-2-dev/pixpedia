@@ -25,3 +25,23 @@ export const FIRST_WEEK_DAYS = 7;
 
 /** Cadeau de la 1re semaine : 2 packs de saison bonus, versé à partir du 7e jour. */
 export const FIRST_WEEK_GIFT = { kind: 'season_packs', amount: 2, fromDay: 6 } as const;
+
+/**
+ * Tirage pondéré par la franchise favorite (retours du 31/10), pour une rareté déjà tirée :
+ * `roll` est un entier tiré uniformément dans [1, `favoriteSlots(n, favorites, weight)`]. Les
+ * `n` premières valeurs désignent la case `roll` du pool ; les suivantes, une carte de la
+ * franchise. Chaque carte de la franchise a ainsi `weight` fois plus de chances qu'une autre
+ * carte de la même rareté ; les taux de rareté ne changent pas.
+ */
+export function favoriteSlots(n: number, favorites: readonly number[], weight: number): number {
+  if (n <= 0) return 0;
+  return n + Math.max(0, weight - 1) * favorites.length;
+}
+
+export function favoritePick(
+  roll: number,
+  n: number,
+  favorites: readonly number[],
+): { poolIdx: number } | { cardId: number } {
+  return roll <= n ? { poolIdx: roll } : { cardId: favorites[(roll - n - 1) % favorites.length]! };
+}

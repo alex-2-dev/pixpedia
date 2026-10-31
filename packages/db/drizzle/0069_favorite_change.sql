@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "favorite_changed_key" text;

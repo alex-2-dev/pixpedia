@@ -14,6 +14,8 @@ import { toCardData } from '../../card/adapt';
 import { Card } from '../../card/Card';
 import { Avatar, AVATAR_LABELS } from '../../components/community/Avatar';
 import { SearchField } from '../../components/ListControls';
+import { FavoritePicker } from '../../components/economy/FavoritePicker';
+import { useFeature } from '../../flags';
 import { useSession } from '../../session';
 
 const PRIVACY = [
@@ -47,6 +49,7 @@ async function toDataUrl(file: File): Promise<string> {
  * et vitrine de six cartes prises dans le classeur. Aucun champ de texte libre.
  */
 export function ProfileEdit() {
+  const economy = useFeature('FEATURE_ECONOMY');
   const { me } = useSession();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
@@ -303,6 +306,8 @@ export function ProfileEdit() {
           passe de saison.
         </p>
       </div>
+
+      {economy && <FavoritePicker />}
 
       <div className="panel profile-edit-block">
         <h2 className="px-label profile-section">Qui voit mon profil</h2>

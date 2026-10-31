@@ -62,7 +62,7 @@ for (const vp of VIEWPORTS) {
     page,
   }) => {
     await page.setViewportSize(vp);
-    await register(page);
+    const userId = await register(page);
     await page.goto('/');
     await expect(page.getByTestId('daily-reward')).toContainText('+30 éclats de connexion');
     const picker = page.getByTestId('franchise-picker');
@@ -91,6 +91,36 @@ for (const vp of VIEWPORTS) {
     await expect(missions).toContainText('Découverte');
     await expect(missions.getByRole('progressbar')).toHaveCount(7);
     await page.screenshot({ path: `captures/eco-missions-${vp.name}.png`, fullPage: true });
+
+    // Franchise favorite depuis le profil (retours du 31/10) : libre la 1re semaine, badge.
+    await page.goto('/profil');
+    const fav = page.getByTestId('favorite-picker');
+    await expect(fav.getByTestId('favorite-mario')).toHaveAttribute('aria-pressed', 'true');
+    await fav.getByTestId('favorite-the-legend-of-zelda').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Changer' }).click();
+    await expect(fav.getByTestId('favorite-the-legend-of-zelda')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await fav.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `captures/eco-favorite-${vp.name}.png` });
+    const { rows } = await pool.query<{ username: string }>(
+      'select username from users where id = $1',
+      [userId],
+    );
+    await page.goto(`/joueur/${rows[0]!.username}`);
+    await expect(page.getByTestId('profile-fan')).toHaveText('★ Fan de Zelda');
+    await page.getByTestId('profile-fan').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `captures/eco-fan-badge-${vp.name}.png` });
+    // Après la 1re semaine : un changement, puis bloqué jusqu'à la saison suivante.
+    await pool.query("update users set created_at = now() - interval '10 days' where id = $1", [
+      userId,
+    ]);
+    await page.goto('/profil');
+    await fav.getByTestId('favorite-mario').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Changer' }).click();
+    await expect(fav).toContainText('Déjà changée cette saison');
+    await expect(fav.getByTestId('favorite-the-legend-of-zelda')).toBeDisabled();
   });
 
   test(`forge, liste de souhaits, doublons et boutique (${vp.name})`, async ({ page }) => {

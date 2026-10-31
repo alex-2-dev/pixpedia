@@ -56,6 +56,7 @@ const MESSAGES: Record<string, string> = {
   reroll_used: 'Tu as déjà remplacé une mission aujourd’hui.',
   mission_completed: 'Cette mission est déjà réussie.',
   first_week_over: 'Le choix de la franchise favorite se fait pendant ta première semaine.',
+  favorite_season_limit: 'Tu as déjà changé de franchise favorite cette saison.',
   no_season: 'Pas de saison en cours.',
   no_season_packs: 'Plus de pack de saison pour le moment : le prochain arrive bientôt.',
   not_enough_tokens: 'Pas assez de jetons de saison.',
@@ -283,6 +284,8 @@ export interface Onboarding {
   firstWeek: boolean;
   franchises: { slug: string; label: string; coverUrl: string | null }[];
   favorite: string | null;
+  /** Changement possible maintenant (1re semaine, ou pas encore changé cette saison). */
+  canChange: boolean;
   pendingRewards: { kind: string; amount: number }[];
 }
 
@@ -610,6 +613,8 @@ export interface PublicProfile {
   username: string;
   /** Niveau de compte (retours D3). */
   level?: number;
+  /** Franchise favorite (badge « Fan de … »). */
+  fan?: { slug: string; label: string } | null;
   /** Pix du joueur (« Mon Pix », 25/10). */
   pix?: PixLook | null;
   avatar: string;

@@ -97,6 +97,15 @@ export function Profile() {
               </span>
             ) : null}
           </p>
+          {profile.fan && (
+            <Link
+              to={`/sets/franchise/${profile.fan.slug}`}
+              className="profile-fan px-label"
+              data-testid="profile-fan"
+            >
+              ★ Fan de {profile.fan.label}
+            </Link>
+          )}
           {profile.clan && (
             <Link
               to={`/clans/${profile.clan.tag}`}

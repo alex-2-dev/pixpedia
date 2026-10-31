@@ -40,7 +40,10 @@ export function FirstWeek() {
       >
         <p className="px-label">Bienvenue</p>
         <h2 id="fw-title">Choisis ta franchise favorite</h2>
-        <p className="muted small">Ton premier pack contiendra un de ses jeux.</p>
+        <p className="muted small">
+          Ton premier pack contiendra un de ses jeux, et ses cartes tomberont ensuite deux fois
+          plus. Tu pourras changer une fois par saison depuis ton profil.
+        </p>
         {error && <p className="error">{error}</p>}
         <ul className="franchise-grid">
           {data.franchises.map((f) => (

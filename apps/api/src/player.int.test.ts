@@ -923,7 +923,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
 
   describe('bêta fermée (phase 7)', () => {
     afterEach(async () => {
-      await db.execute(sql`truncate invite_codes, feedback, feedback_attachments, moderation_log`);
+      await db.execute(sql`truncate invite_codes, feedback, feedback_attachments, feedback_messages, moderation_log`);
       await db.execute(
         sql`update pack_types set odds = ${JSON.stringify(DEFAULT_PACK_ODDS)}::jsonb`,
       );

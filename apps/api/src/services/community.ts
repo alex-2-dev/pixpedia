@@ -24,6 +24,7 @@ import {
   type ProfilePrivacy,
   type ProfileRelation,
   type ProfileUpdate,
+  FAVORITE_FRANCHISES,
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
 import { ApiError } from '../errors';
@@ -262,9 +263,16 @@ export async function publicProfile(
         emblemColor: clanRows[0].emblem_color,
       }
     : null;
+  // Badge « Fan de … » : la franchise favorite (retours du 31/10).
+  const { rows: fanRows } = await db.execute<{ slug: string }>(sql`
+    select f.slug from users u join franchises f on f.id = u.favorite_franchise_id
+    where u.id = ${owner.id}
+  `);
+  const fanOf = FAVORITE_FRANCHISES.find((f) => f.slug === fanRows[0]?.slug);
   const card = {
     username: owner.username,
     clan,
+    fan: fanOf ? { slug: fanOf.slug, label: fanOf.label } : null,
     friend,
     avatar: p.avatar,
     avatarColor: p.avatarColor,

@@ -736,8 +736,13 @@ export const users = pgTable(
       .$type<Preferences>()
       .notNull()
       .default(sql`'{}'::jsonb`),
-    /** Franchise favorite choisie à l'inscription (7 premiers jours, spec §26.10). */
+    /**
+     * Franchise favorite (set de début, spec §26.10) : choisie à l'inscription, libre la 1re
+     * semaine, puis une fois par saison (retours du 31/10). Ses cartes tombent deux fois plus.
+     */
     favoriteFranchiseId: integer('favorite_franchise_id'),
+    /** Saison (ou trimestre hors saison) du dernier changement après la 1re semaine. */
+    favoriteChangedKey: text('favorite_changed_key'),
     /** Premier Hall of Fame vu : le saut de son animation est bloqué 1,5 s la première fois. */
     firstHofSeenAt: timestamptz('first_hof_seen_at'),
     /** XP de compte (retours D3) : missions et quêtes ; le niveau se calcule (`accountLevel`). */
