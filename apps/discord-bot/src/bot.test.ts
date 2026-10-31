@@ -344,6 +344,7 @@ describe('serveur HTTP du bot', () => {
       setup: vi.fn(async () => ({ changes: [], summary: '0 à créer' })),
       syncRoles: vi.fn(async () => true),
       syncAllRoles: vi.fn(async () => 12),
+      feedbackBackfill: vi.fn(async () => ({ feedback: 2, messages: 5, channels: ['#bugs'] })),
     };
     const server = createHttpServer({ webhookSecret: 'secret', controlToken: 'jeton' }, t, control);
     await new Promise<void>((r) => server.listen(0, r));

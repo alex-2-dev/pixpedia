@@ -71,6 +71,7 @@ const server = createHttpServer(
     setup: (mode, prune) => bot.setup(mode, prune),
     syncRoles: (id) => bot.syncRoles(id),
     syncAllRoles: () => bot.syncAllRoles(),
+    feedbackBackfill: () => bot.feedbackBackfill(),
   },
   new DropFeedLimiter(Number(env.DROP_FEED_PER_MINUTE ?? 6)),
 );

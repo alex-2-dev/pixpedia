@@ -29,7 +29,12 @@ import {
   type CommandInput,
 } from './commands';
 import { conversationRoot, feedbackReceipt, feedbackSubmission, keptAttachments } from './feedback';
-import { FEEDBACK_CHANNELS, feedbackTitleFromMessage, isFeedbackChannel } from '@pixpedia/shared';
+import {
+  FEEDBACK_CHANNEL_NAMES,
+  FEEDBACK_CHANNELS,
+  feedbackTitleFromMessage,
+  isFeedbackChannel,
+} from '@pixpedia/shared';
 import { managedRoleNames, roleName, rulesPasteText, withRules, type Layout } from './layout';
 import { announcementMessage, type AnnouncePayload } from './announce';
 import { applySetup, previewSetup } from './setup-apply';
@@ -185,13 +190,14 @@ export class PixpediaBot {
    * Nouveau post des forums #bugs et #suggestions (retours D6, 31/10) : envoyé à l'API (signé),
    * tag « nouveau » sur #bugs, et réponse dans le fil avec le numéro du retour.
    */
-  private async onForumPost(thread: AnyThreadChannel) {
+  private async onForumPost(thread: AnyThreadChannel, backfill = false) {
     const parent = thread.parent;
-    if (!parent || parent.type !== ChannelType.GuildForum || !isFeedbackChannel(parent.name))
-      return;
+    if (!parent || parent.type !== ChannelType.GuildForum || !isFeedbackChannel(parent.name)) {
+      return null;
+    }
     try {
       const starter = await thread.fetchStarterMessage().catch(() => null);
-      if (!starter || starter.author.bot) return;
+      if (!starter || starter.author.bot) return null;
       const names = new Map(parent.availableTags.map((t) => [t.id, t.name]));
       const { files, skipped } = await this.messageFiles(starter);
       const input = feedbackSubmission({
@@ -207,13 +213,120 @@ export class PixpediaBot {
       const res = await this.api
         .submitFeedback(input)
         .catch((err: unknown) => ({ error: err instanceof GameApiError ? err.code : 'error' }));
-      if (!('error' in res) && parent.name === 'bugs') {
-        await this.feedbackStatus(thread.id, [...input.tags, 'nouveau'], '');
+      // Historique (bouton du dashboard) : rien n'est réécrit dans un fil déjà transmis.
+      if ('error' in res || !res.replayed) {
+        if (!('error' in res) && parent.name === 'bugs') {
+          await this.feedbackStatus(thread.id, [...input.tags, 'nouveau'], '');
+        }
+        if (!backfill || !('error' in res)) await thread.send(feedbackReceipt(res, skipped));
       }
-      await thread.send(feedbackReceipt(res, skipped));
+      return res;
     } catch (err) {
       recordError((err as Error).message);
+      return null;
     }
+  }
+
+  /**
+   * Bouton « Récupérer l'historique Discord » du dashboard (31/10) : posts des forums #bugs et
+   * #suggestions (ouverts et archivés), messages des salons bêta et de leurs fils, 500 par
+   * salon au plus. Tout est rejouable : un retour ou une réponse déjà là n'est pas dupliqué.
+   */
+  async feedbackBackfill() {
+    const guild = this.requireGuild();
+    let feedback = 0;
+    let messages = 0;
+    const seen: string[] = [];
+    const sendReply = async (root: string, m: Message) => {
+      const ok = await this.api
+        .submitFeedbackMessage({
+          rootId: root,
+          messageId: m.id,
+          discordId: m.author.id,
+          username: m.author.username,
+          body: m.content.slice(0, 4000),
+          attachments: [...m.attachments.values()].map((a) => a.name),
+        })
+        .then(
+          () => true,
+          () => false,
+        );
+      if (ok) messages++;
+    };
+    /** Messages d'un salon ou d'un fil, du plus ancien au plus récent (500 au plus). */
+    const history = async (ch: { messages: TextChannel['messages'] }) => {
+      const out: Message[] = [];
+      let before: string | undefined;
+      while (out.length < 500) {
+        const page = await ch.messages.fetch({ limit: 100, before }).catch(() => null);
+        if (!page?.size) break;
+        out.push(...page.values());
+        before = page.last()!.id;
+        if (page.size < 100) break;
+      }
+      return out.reverse();
+    };
+    await guild.channels.fetch();
+    const active = await guild.channels.fetchActiveThreads().catch(() => null);
+    for (const name of FEEDBACK_CHANNEL_NAMES) {
+      const ch = guild.channels.cache.find((c) => c.name === name);
+      if (!ch) continue;
+      seen.push(`#${name}`);
+      const threads: AnyThreadChannel[] = [
+        ...(active?.threads.filter((t) => t.parentId === ch.id).values() ?? []),
+      ];
+      if (ch.type === ChannelType.GuildForum || ch.type === ChannelType.GuildText) {
+        const archived = await ch.threads.fetchArchived({ limit: 100 }).catch(() => null);
+        threads.push(...(archived?.threads.values() ?? []));
+      }
+      if (ch.type === ChannelType.GuildForum) {
+        for (const t of threads) {
+          const res = await this.onForumPost(t, true);
+          if (res && !('error' in res) && !res.replayed) feedback++;
+          for (const m of await history(t as unknown as TextChannel)) {
+            if (!m.author.bot && m.id !== t.id) await sendReply(t.id, m);
+          }
+        }
+        continue;
+      }
+      if (ch.type !== ChannelType.GuildText) continue;
+      for (const m of await history(ch)) {
+        if (m.author.bot || (!m.content.trim() && !m.attachments.size)) continue;
+        if (m.reference?.messageId) {
+          await sendReply(m.reference.messageId, m);
+          continue;
+        }
+        const { files } = await this.messageFiles(m);
+        const res = await this.api
+          .submitFeedback(
+            feedbackSubmission({
+              threadId: m.id,
+              title: feedbackTitleFromMessage(m.content),
+              content: m.content,
+              tagNames: [],
+              authorId: m.author.id,
+              authorName: m.author.username,
+              files,
+              channel: name,
+            }),
+          )
+          .catch(() => null);
+        if (res && !res.replayed) {
+          feedback++;
+          await m.react('📥').catch(() => undefined);
+        }
+      }
+      // Fils ouverts depuis un message du salon bêta.
+      for (const t of threads) {
+        for (const m of await history(t as unknown as TextChannel)) {
+          if (!m.author.bot) await sendReply(t.id, m);
+        }
+      }
+    }
+    await this.log(
+      `📥 Historique des retours : ${feedback} retour(s) et ${messages} réponse(s) récupérés (${seen.join(', ')}).`,
+    );
+    return { feedback, messages, channels: seen };
   }
 
   /**

@@ -69,6 +69,24 @@ export const adminDiscordRoutes: FastifyPluginAsync<{
     }
   });
 
+  /**
+   * Historique des salons de retours (31/10) : le bot renvoie les anciens posts et messages de
+   * #bugs, #suggestions, #bêta-retours et #bêta-bugs (rejouable, sans doublon).
+   */
+  app.post('/admin/discord/feedback-backfill', guard, async (_req, reply) => {
+    try {
+      return await botControl<{ feedback: number; messages: number; channels: string[] }>(
+        bot,
+        'POST',
+        '/feedback-backfill',
+        {},
+        300_000,
+      );
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
   /** Rôles d'un joueur (Discord ID) ou de tout le monde, recalculés par le bot. */
   app.post('/admin/discord/roles-sync', guard, async (req, reply) => {
     const b = z

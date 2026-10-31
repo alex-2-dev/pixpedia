@@ -19,6 +19,8 @@ export interface ControlTarget {
   ): Promise<{ changes: unknown[]; summary: string }>;
   syncRoles(discordId: string): Promise<boolean>;
   syncAllRoles(): Promise<number>;
+  /** Historique des salons de retours renvoyé au jeu (bouton du dashboard, 31/10). */
+  feedbackBackfill(): Promise<{ feedback: number; messages: number; channels: string[] }>;
 }
 
 export interface HttpConfig {
@@ -94,6 +96,9 @@ export function createHttpServer(
           if (req.method === 'POST' && path === '/control/setup') {
             const mode = body.mode === 'apply' ? 'apply' : 'preview';
             return json(res, 200, await control.setup(mode, body.prune === true));
+          }
+          if (req.method === 'POST' && path === '/control/feedback-backfill') {
+            return json(res, 200, await control.feedbackBackfill());
           }
           if (req.method === 'POST' && path === '/control/roles-sync') {
             if (typeof body.discordId === 'string') {

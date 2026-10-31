@@ -411,6 +411,8 @@ export function Feedback() {
   const [error, setError] = useState<string | null>(null);
   const [mergeOf, setMergeOf] = useState<number | null>(null);
   const [mergeInto, setMergeInto] = useState('');
+  const [pulling, setPulling] = useState(false);
+  const [pulled, setPulled] = useState<string | null>(null);
   const load = useCallback(
     () => api<{ feedback: FeedbackItem[] }>('/admin/feedback').then((r) => setItems(r.feedback)),
     [],
@@ -425,12 +427,47 @@ export function Feedback() {
       },
       (err) => setError(errorMessage(err)),
     );
+  const backfill = async () => {
+    setPulling(true);
+    setError(null);
+    setPulled(null);
+    try {
+      const r = await api<{ feedback: number; messages: number; channels: string[] }>(
+        '/admin/discord/feedback-backfill',
+        { method: 'POST', body: {} },
+      );
+      setPulled(
+        `${r.feedback} retour(s) et ${r.messages} réponse(s) récupérés depuis ${r.channels.join(', ')}.`,
+      );
+      void load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPulling(false);
+    }
+  };
   if (!items) return <p className="muted">Chargement…</p>;
-  if (!items.length) return <p className="muted">Aucun retour pour l’instant.</p>;
   const closed = (s: FeedbackStatus) => s === 'done' || s === 'rejected' || s === 'duplicate';
   return (
     <>
+      <div className="row-actions admin-action">
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={pulling}
+          onClick={() => void backfill()}
+          data-testid="feedback-backfill"
+        >
+          {pulling ? 'Récupération en cours…' : 'Récupérer l’historique Discord'}
+        </button>
+        <span className="muted small">
+          Anciens posts et messages de #bugs, #suggestions, #bêta-retours et #bêta-bugs (sans
+          doublon).
+        </span>
+      </div>
+      {pulled && <p className="success">{pulled}</p>}
       {error && <p className="error">{error}</p>}
+      {!items.length && <p className="muted">Aucun retour pour l’instant.</p>}
       <ul className="admin-list" data-testid="feedback-list">
         {items.map((f) => (
           <li

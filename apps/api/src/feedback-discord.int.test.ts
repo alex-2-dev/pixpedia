@@ -91,7 +91,7 @@ describe.skipIf(!url)('Retours Discord → dashboard (intégration)', () => {
     'base64',
   ).toString('base64');
 
-  it('signature, un retour par fil, captures, 5 posts par jour', async () => {
+  it('signature, un retour par fil, captures, sans limite par jour', async () => {
     expect((await post(bug('100'), false)).statusCode).toBe(401);
     const first = await post(
       bug('100', { attachments: [{ name: 'a.png', mime: 'image/png', data: png }] }),
@@ -113,13 +113,10 @@ describe.skipIf(!url)('Retours Discord → dashboard (intégration)', () => {
       (await post(bug('102', { attachments: [{ name: 'b.png', mime: 'image/png', data: big }] })))
         .statusCode,
     ).toBe(413);
-    for (const t of ['103', '104', '105', '106']) {
+    // Pas de limite par membre (31/10) : tout remonte.
+    for (const t of ['103', '104', '105', '106', '107', '108']) {
       expect((await post(bug(t))).statusCode).toBe(200);
     }
-    expect((await post(bug('107'))).json()).toMatchObject({ error: 'feedback_daily_limit' });
-    // Le lendemain, c'est reparti.
-    now = new Date('2026-10-26T10:30:00Z');
-    expect((await post(bug('108'))).statusCode).toBe(200);
     const { rows } = await db.execute(
       sql`select source, tags, user_id from feedback where discord_thread_id = '100'`,
     );
