@@ -1,4 +1,5 @@
 import { announcementMessage } from './announce';
+import { conversationRoot } from './feedback';
 import { describe, expect, it, vi } from 'vitest';
 import { GameApiError, type Accounts, type GameApi } from './api';
 import { rateLimited } from './bot';
@@ -76,6 +77,7 @@ function fakeApi(over: Partial<GameApi> = {}): GameApi {
     cardPng: async () => Buffer.from('png'),
     profilePng: async () => Buffer.from('png'),
     submitFeedback: async () => ({ id: 1, replayed: false }),
+    submitFeedbackMessage: async () => ({ id: 1, feedbackId: 1 }),
     ...over,
   };
 }
@@ -444,7 +446,7 @@ describe('retours du forum #bugs (D6)', () => {
         new DropFeedLimiter(5),
       ),
     ).toBe('statut du retour');
-    expect(calls).toEqual([['9', ['iPhone', 'corrigé'], '✅ Corrigé !']]);
+    expect(calls).toEqual([['9', ['iPhone', 'corrigé'], '✅ Corrigé !', undefined]]);
   });
 });
 
@@ -527,5 +529,47 @@ describe('mention dans #drops (26/10)', () => {
     expect(await run(false, false)).toBe('🔥 Un joueur vient de tirer **Boss final** !');
     expect(await run(true, false)).toBe('🔥 **Zyo95** vient de tirer **Boss final** !');
     expect(await run(true, true)).toBe('🔥 <@362> (Zyo95) vient de tirer **Boss final** !');
+  });
+});
+
+describe('conversations des retours (31/10)', () => {
+  const forum = (parentName: string) => ({ id: '100', parentName, parentIsForum: true });
+  it('fil de #bugs ou #suggestions : réponses rattachées, message de départ exclu', () => {
+    expect(
+      conversationRoot({ id: '101', thread: forum('bugs'), channelName: null, replyTo: null }),
+    ).toBe('100');
+    expect(
+      conversationRoot({
+        id: '102',
+        thread: forum('suggestions'),
+        channelName: null,
+        replyTo: null,
+      }),
+    ).toBe('100');
+    expect(
+      conversationRoot({ id: '100', thread: forum('bugs'), channelName: null, replyTo: null }),
+    ).toBeNull();
+    expect(
+      conversationRoot({ id: '103', thread: forum('fan-art'), channelName: null, replyTo: null }),
+    ).toBeNull();
+  });
+  it('salons bêta : réponse à un message, ou fil ouvert depuis ce message', () => {
+    expect(
+      conversationRoot({ id: '5', thread: null, channelName: 'bêta-retours', replyTo: '4' }),
+    ).toBe('4');
+    expect(
+      conversationRoot({ id: '5', thread: null, channelName: 'bêta-retours', replyTo: null }),
+    ).toBeNull();
+    expect(
+      conversationRoot({ id: '5', thread: null, channelName: 'général', replyTo: '4' }),
+    ).toBeNull();
+    expect(
+      conversationRoot({
+        id: '7',
+        thread: { id: '4', parentName: 'bêta-bugs', parentIsForum: false },
+        channelName: null,
+        replyTo: null,
+      }),
+    ).toBe('4');
   });
 });

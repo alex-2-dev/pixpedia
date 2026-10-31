@@ -2,6 +2,7 @@ import {
   FEEDBACK_ATTACHMENT_MAX_BYTES,
   FEEDBACK_ATTACHMENTS_MAX,
   FEEDBACK_IMAGE_TYPES,
+  isFeedbackChannel,
 } from '@pixpedia/shared';
 import type { FeedbackSubmission } from './api';
 
@@ -40,8 +41,10 @@ export function feedbackSubmission(o: {
   authorId: string;
   authorName: string;
   files: { name: string; mime: string; data: Buffer }[];
+  channel?: string;
 }): FeedbackSubmission {
   return {
+    ...(o.channel ? { channel: o.channel } : {}),
     threadId: o.threadId,
     title: o.title.slice(0, 200) || 'Sans titre',
     body: o.content.slice(0, 4000),
@@ -54,6 +57,30 @@ export function feedbackSubmission(o: {
       data: f.data.toString('base64'),
     })),
   };
+}
+
+/**
+ * Message qui fait partie d'une conversation de retour (31/10) : réponse dans un fil des
+ * forums #bugs / #suggestions (hors message de départ), ou réponse à un message d'un salon bêta.
+ * Renvoie l'identifiant du retour (fil ou message de départ), sinon `null`.
+ */
+export function conversationRoot(m: {
+  id: string;
+  /** Fil du forum où le message est posté (avec son salon parent). */
+  thread: { id: string; parentName: string | null; parentIsForum: boolean } | null;
+  channelName: string | null;
+  /** Message auquel il répond (salons bêta). */
+  replyTo: string | null;
+}): string | null {
+  if (m.thread) {
+    if (m.id === m.thread.id) return null; // message de départ : c'est le retour lui-même
+    if (m.thread.parentIsForum && isFeedbackChannel(m.thread.parentName)) return m.thread.id;
+    // Fil ouvert depuis un message d'un salon bêta : le fil porte l'id du message de départ.
+    if (!m.thread.parentIsForum && isFeedbackChannel(m.thread.parentName)) return m.thread.id;
+    return null;
+  }
+  if (isFeedbackChannel(m.channelName) && m.replyTo) return m.replyTo;
+  return null;
 }
 
 /** Réponse du bot dans le fil après l'envoi. */

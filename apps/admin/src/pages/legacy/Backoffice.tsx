@@ -395,10 +395,15 @@ interface FeedbackItem {
   discordThreadId: string | null;
   mergedInto: number | null;
   attachments: number[];
+  /** Salon Discord d'origine (31/10). */
+  discordChannel: string | null;
+  /** Conversation Discord : réponses du fil, dans l'ordre. */
+  messages: { username: string; body: string; attachments: string[]; at: string }[];
 }
 
 /**
- * Retours de la bêta (D6) : bouton du jeu et forum #bugs de Discord. Le statut est renvoyé au
+ * Retours de la bêta (D6, 31/10) : bouton du jeu, forums #bugs et #suggestions, salons
+ * #bêta-retours et #bêta-bugs, avec toute la conversation Discord. Le statut est renvoyé au
  * post Discord (tag et réponse dans le fil) ; « Fusionner avec… » pour les doublons.
  */
 export function Feedback() {
@@ -436,7 +441,7 @@ export function Feedback() {
             <p className="px-label muted">
               n° {f.id} ·{' '}
               <span className={`feedback-source is-${f.source}`}>
-                {f.source === 'discord' ? 'Discord' : 'Jeu'}
+                {f.source === 'discord' ? `Discord #${f.discordChannel ?? 'bugs'}` : 'Jeu'}
               </span>{' '}
               · {FEEDBACK_KIND_LABELS[f.kind]} · {f.username ?? '—'}
               {f.discordUsername ? ` (Discord : ${f.discordUsername})` : ''} · {date(f.createdAt)}
@@ -470,6 +475,27 @@ export function Feedback() {
                   </a>
                 ))}
               </p>
+            )}
+            {f.messages.length > 0 && (
+              <details className="feedback-conversation" data-testid={`feedback-conv-${f.id}`}>
+                <summary>
+                  Conversation Discord ({f.messages.length} réponse
+                  {f.messages.length > 1 ? 's' : ''})
+                </summary>
+                <ol>
+                  {f.messages.map((m, i) => (
+                    <li key={i}>
+                      <p className="px-label muted">
+                        {m.username} · {date(m.at)}
+                      </p>
+                      <p className="admin-feedback-text">{m.body || '(sans texte)'}</p>
+                      {m.attachments.length > 0 && (
+                        <p className="muted small">📎 {m.attachments.join(', ')}</p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </details>
             )}
             {f.status === 'duplicate' && f.mergedInto && (
               <p className="muted small">Doublon du retour n° {f.mergedInto}.</p>

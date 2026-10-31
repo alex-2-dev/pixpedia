@@ -13,6 +13,7 @@ import {
   type Guild,
   type GuildMember,
   type Interaction,
+  type Message,
   type TextChannel,
 } from 'discord.js';
 import { GameApiError, type GameApi } from './api';
@@ -27,7 +28,8 @@ import {
   type BotReply,
   type CommandInput,
 } from './commands';
-import { feedbackReceipt, feedbackSubmission, keptAttachments } from './feedback';
+import { conversationRoot, feedbackReceipt, feedbackSubmission, keptAttachments } from './feedback';
+import { FEEDBACK_CHANNELS, feedbackTitleFromMessage, isFeedbackChannel } from '@pixpedia/shared';
 import { managedRoleNames, roleName, rulesPasteText, withRules, type Layout } from './layout';
 import { announcementMessage, type AnnouncePayload } from './announce';
 import { applySetup, previewSetup } from './setup-apply';
@@ -125,8 +127,9 @@ export class PixpediaBot {
       (r, u) => void this.onReaction(r.message.id, r.emoji.name, u.id, false),
     );
     this.client.on(Events.ThreadCreate, (thread, newly) => {
-      if (newly) void this.onBugPost(thread);
+      if (newly) void this.onForumPost(thread);
     });
+    this.client.on(Events.MessageCreate, (m) => void this.onFeedbackMessage(m));
     this.client.on(Events.Error, (e) => recordError(e.message));
   }
 
@@ -158,32 +161,39 @@ export class PixpediaBot {
     return ch && ch.isTextBased() ? (ch as TextChannel) : null;
   }
 
+  /** Images d'un message (5 Mo au plus, 4 au plus), téléchargées pour l'API. */
+  private async messageFiles(m: Message) {
+    const { kept, skipped } = keptAttachments(
+      [...m.attachments.values()].map((a) => ({
+        name: a.name,
+        contentType: a.contentType,
+        size: a.size,
+        url: a.url,
+      })),
+    );
+    const files = await Promise.all(
+      kept.map(async (a) => ({
+        name: a.name,
+        mime: a.contentType!,
+        data: Buffer.from(await (await fetch(a.url)).arrayBuffer()),
+      })),
+    );
+    return { files, skipped };
+  }
+
   /**
-   * Nouveau post du forum #bugs (retours D6) : envoyé à l'API (signé), tag « nouveau », et
-   * réponse dans le fil avec le numéro du retour. Rien ne touche la base directement.
+   * Nouveau post des forums #bugs et #suggestions (retours D6, 31/10) : envoyé à l'API (signé),
+   * tag « nouveau » sur #bugs, et réponse dans le fil avec le numéro du retour.
    */
-  private async onBugPost(thread: AnyThreadChannel) {
+  private async onForumPost(thread: AnyThreadChannel) {
     const parent = thread.parent;
-    if (!parent || parent.type !== ChannelType.GuildForum || parent.name !== 'bugs') return;
+    if (!parent || parent.type !== ChannelType.GuildForum || !isFeedbackChannel(parent.name))
+      return;
     try {
       const starter = await thread.fetchStarterMessage().catch(() => null);
       if (!starter || starter.author.bot) return;
       const names = new Map(parent.availableTags.map((t) => [t.id, t.name]));
-      const { kept, skipped } = keptAttachments(
-        [...starter.attachments.values()].map((a) => ({
-          name: a.name,
-          contentType: a.contentType,
-          size: a.size,
-          url: a.url,
-        })),
-      );
-      const files = await Promise.all(
-        kept.map(async (a) => ({
-          name: a.name,
-          mime: a.contentType!,
-          data: Buffer.from(await (await fetch(a.url)).arrayBuffer()),
-        })),
-      );
+      const { files, skipped } = await this.messageFiles(starter);
       const input = feedbackSubmission({
         threadId: thread.id,
         title: thread.name,
@@ -192,21 +202,92 @@ export class PixpediaBot {
         authorId: starter.author.id,
         authorName: starter.author.username,
         files,
+        channel: parent.name,
       });
       const res = await this.api
         .submitFeedback(input)
         .catch((err: unknown) => ({ error: err instanceof GameApiError ? err.code : 'error' }));
-      if (!('error' in res)) await this.feedbackStatus(thread.id, [...input.tags, 'nouveau'], '');
+      if (!('error' in res) && parent.name === 'bugs') {
+        await this.feedbackStatus(thread.id, [...input.tags, 'nouveau'], '');
+      }
       await thread.send(feedbackReceipt(res, skipped));
     } catch (err) {
       recordError((err as Error).message);
     }
   }
 
+  /**
+   * Messages des retours (31/10) : un message d'un salon bêta (#bêta-retours, #bêta-bugs) crée
+   * un retour ; une réponse dans un fil de #bugs / #suggestions, ou à un message d'un salon
+   * bêta, rejoint la conversation du retour dans le dashboard.
+   */
+  private async onFeedbackMessage(m: Message) {
+    if (m.author.bot || !m.inGuild()) return;
+    const ch = m.channel;
+    const thread = ch.isThread()
+      ? {
+          id: ch.id,
+          parentName: ch.parent?.name ?? null,
+          parentIsForum: ch.parent?.type === ChannelType.GuildForum,
+        }
+      : null;
+    const channelName = ch.isThread() ? null : 'name' in ch ? ch.name : null;
+    try {
+      const root = conversationRoot({
+        id: m.id,
+        thread,
+        channelName,
+        replyTo: m.reference?.messageId ?? null,
+      });
+      if (root) {
+        await this.api
+          .submitFeedbackMessage({
+            rootId: root,
+            messageId: m.id,
+            discordId: m.author.id,
+            username: m.author.username,
+            body: m.content.slice(0, 4000),
+            attachments: [...m.attachments.values()].map((a) => a.name),
+          })
+          .catch(() => undefined); // fil d'avant la synchro : ignoré
+        return;
+      }
+      // Nouveau message d'un salon bêta (pas une réponse) : un nouveau retour.
+      if (!thread && isFeedbackChannel(channelName) && !FEEDBACK_CHANNELS[channelName].forum) {
+        if (!m.content.trim() && !m.attachments.size) return;
+        const { files, skipped } = await this.messageFiles(m);
+        const res = await this.api
+          .submitFeedback(
+            feedbackSubmission({
+              threadId: m.id,
+              title: feedbackTitleFromMessage(m.content),
+              content: m.content,
+              tagNames: [],
+              authorId: m.author.id,
+              authorName: m.author.username,
+              files,
+              channel: channelName,
+            }),
+          )
+          .catch((err: unknown) => ({ error: err instanceof GameApiError ? err.code : 'error' }));
+        if ('error' in res) await m.reply(feedbackReceipt(res, skipped)).catch(() => undefined);
+        else await m.react('📥').catch(() => undefined);
+      }
+    } catch (err) {
+      recordError((err as Error).message);
+    }
+  }
+
   /** Statut changé dans le dashboard : tags du post (ceux connus du forum) et message. */
-  async feedbackStatus(threadId: string, tags: string[], message: string) {
+  async feedbackStatus(threadId: string, tags: string[], message: string, channel?: string) {
     const thread = await this.client.channels.fetch(threadId).catch(() => null);
-    if (!thread || !thread.isThread()) return;
+    if (!thread || !thread.isThread()) {
+      // Retour d'un salon bêta (31/10) : réponse au message de départ.
+      const ch = channel ? this.channel(channel) : null;
+      const msg = ch && message ? await ch.messages.fetch(threadId).catch(() => null) : null;
+      if (msg) await msg.reply({ content: message, allowedMentions: { parse: [] } });
+      return;
+    }
     const parent = thread.parent;
     if (parent && parent.type === ChannelType.GuildForum) {
       const ids = tags

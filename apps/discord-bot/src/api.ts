@@ -96,6 +96,19 @@ export interface GameApi {
   profilePng(userId: number): Promise<Buffer>;
   /** Post du forum #bugs → retour du dashboard (corps signé en HMAC). */
   submitFeedback(input: FeedbackSubmission): Promise<{ id: number; replayed: boolean }>;
+  /** Réponse dans la conversation d'un retour (31/10), signée. */
+  submitFeedbackMessage(
+    input: FeedbackMessageSubmission,
+  ): Promise<{ id: number; feedbackId: number }>;
+}
+
+export interface FeedbackMessageSubmission {
+  rootId: string;
+  messageId: string;
+  discordId: string;
+  username: string;
+  body: string;
+  attachments: string[];
 }
 
 export interface FeedbackSubmission {
@@ -106,6 +119,8 @@ export interface FeedbackSubmission {
   discordId: string;
   username: string;
   attachments: { name: string; mime: string; data: string }[];
+  /** Salon d'origine : `bugs`, `suggestions`, `bêta-retours`, `bêta-bugs` (31/10). */
+  channel?: string;
 }
 
 export function createGameApi(
@@ -172,5 +187,6 @@ export function createGameApi(
     cardPng: (copyId) => call('GET', `/render/card/${copyId}.png`),
     profilePng: (userId) => call('GET', `/render/profile/${userId}.png`),
     submitFeedback: (input) => call('POST', '/feedback', input, true),
+    submitFeedbackMessage: (input) => call('POST', '/feedback/message', input, true),
   };
 }

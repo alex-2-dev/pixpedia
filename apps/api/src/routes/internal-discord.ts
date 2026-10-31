@@ -4,6 +4,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { botCommandsLog, verifyBotSignature, type Db, type Settings } from '@pixpedia/db';
 import { ApiError, sendInvalid } from '../errors';
+import { FEEDBACK_CHANNEL_NAMES, type FeedbackChannel } from '@pixpedia/shared';
 import {
   botAccounts,
   botCardSearch,
@@ -18,7 +19,7 @@ import {
   renderCardData,
   setBotActive,
 } from '../services/bot-api';
-import { recordDiscordFeedback } from '../services/feedback-discord';
+import { recordDiscordFeedback, recordDiscordFeedbackMessage } from '../services/feedback-discord';
 import { setPrimary } from '../services/linked-accounts';
 import { markProfileUsed } from '../services/quests';
 import { currentRules } from '../services/discord-rules';
@@ -155,6 +156,9 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
         .array(z.object({ name: z.string().max(200), mime: z.string().max(60), data: z.string() }))
         .max(10),
     })
+    .extend({
+      channel: z.enum(FEEDBACK_CHANNEL_NAMES as [FeedbackChannel, ...FeedbackChannel[]]).optional(),
+    })
     .strict();
   app.post(
     '/internal/discord/feedback',
@@ -175,6 +179,39 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
       const b = parse(feedbackBody, req.body, reply);
       if (!b) return reply;
       return recordDiscordFeedback(db, b, now());
+    }),
+  );
+
+  /** Réponse dans la conversation d'un retour (31/10), signée comme les retours. */
+  const feedbackMessageBody = z
+    .object({
+      rootId: z.string().regex(/^\d{1,20}$/),
+      messageId: z.string().regex(/^\d{1,20}$/),
+      discordId: z.string().regex(/^\d{1,20}$/),
+      username: z.string().min(1).max(60),
+      body: z.string().max(4000),
+      attachments: z.array(z.string().max(200)).max(10),
+    })
+    .strict();
+  app.post(
+    '/internal/discord/feedback/message',
+    { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+    wrap(async (req, reply) => {
+      const signed =
+        !!internal.webhookSecret &&
+        verifyBotSignature(
+          internal.webhookSecret,
+          {
+            signature: req.headers['x-pixpedia-signature'] as string | undefined,
+            timestamp: req.headers['x-pixpedia-timestamp'] as string | undefined,
+            body: JSON.stringify(req.body),
+          },
+          now(),
+        );
+      if (!signed) return reply.code(401).send({ error: 'bad_signature' });
+      const b = parse(feedbackMessageBody, req.body, reply);
+      if (!b) return reply;
+      return recordDiscordFeedbackMessage(db, b, now());
     }),
   );
 

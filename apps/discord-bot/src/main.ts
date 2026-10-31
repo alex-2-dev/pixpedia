@@ -60,7 +60,8 @@ const server = createHttpServer(
     },
     syncRoles: (id) => bot.syncRoles(id),
     announce: (a) => bot.announce(a),
-    feedbackStatus: (threadId, tags, message) => bot.feedbackStatus(threadId, tags, message),
+    feedbackStatus: (threadId, tags, message, channel) =>
+      bot.feedbackStatus(threadId, tags, message, channel),
     dropKinds: parseDropFeed(env.DROP_FEED),
     log: (text) => bot.log(text),
   },

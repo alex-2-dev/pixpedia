@@ -151,10 +151,11 @@ export function Privacy() {
           navigateur (pour reproduire un bug).
         </li>
         <li>
-          Si tu signales un bug sur le forum #bugs de notre Discord : le titre, le texte, les tags,
-          tes captures d’écran (5 Mo au plus), ton pseudo et ton identifiant Discord, et ton compte
-          Pixpedia s’il est lié. Ils servent seulement à corriger le jeu ; tu peux en demander
-          l’effacement.
+          Si tu écris dans les salons de retours de notre Discord (#bugs, #suggestions,
+          #bêta-retours, #bêta-bugs) : le titre, le texte, les tags, tes captures d’écran (5 Mo au
+          plus), les réponses de la conversation, ton pseudo et ton identifiant Discord, et ton
+          compte Pixpedia s’il est lié. Ils servent seulement à améliorer le jeu ; tu peux en
+          demander l’effacement.
         </li>
         <li>
           Journaux techniques du serveur (adresse IP, date, page demandée), pour la sécurité et la

@@ -62,3 +62,39 @@ export function feedbackStatusMessage(status: FeedbackStatus, mergedInto?: numbe
 export function feedbackLimitReached(postsLast24h: number): boolean {
   return postsLast24h >= FEEDBACK_DAILY_LIMIT;
 }
+
+/**
+ * Salons Discord qui remontent dans les retours (31/10) : forums #bugs et #suggestions (un
+ * retour par post, réponses du fil en conversation), salons #bêta-retours et #bêta-bugs (un
+ * retour par message, réponses à ce message en conversation).
+ */
+export const FEEDBACK_CHANNELS = {
+  bugs: { kind: 'bug', forum: true, label: '#bugs', extraTags: [] },
+  suggestions: { kind: 'idea', forum: true, label: '#suggestions', extraTags: [] },
+  'bêta-retours': { kind: 'other', forum: false, label: '#bêta-retours', extraTags: ['bêta'] },
+  'bêta-bugs': { kind: 'bug', forum: false, label: '#bêta-bugs', extraTags: ['bêta'] },
+} as const;
+export type FeedbackChannel = keyof typeof FEEDBACK_CHANNELS;
+export const FEEDBACK_CHANNEL_NAMES = Object.keys(FEEDBACK_CHANNELS) as FeedbackChannel[];
+
+export const isFeedbackChannel = (name: string | null | undefined): name is FeedbackChannel =>
+  !!name && name in FEEDBACK_CHANNELS;
+
+/** Type du retour : celui du salon ; une suggestion taguée « équilibrage » devient `balance`. */
+export function feedbackKindFor(
+  channel: FeedbackChannel,
+  tags: readonly string[],
+): 'bug' | 'idea' | 'balance' | 'other' {
+  if (channel === 'suggestions' && tags.includes('équilibrage')) return 'balance';
+  return FEEDBACK_CHANNELS[channel].kind;
+}
+
+/** Titre d'un retour venu d'un message (salons bêta) : sa première ligne, 80 caractères. */
+export function feedbackTitleFromMessage(content: string): string {
+  const line =
+    content
+      .split('\n')
+      .find((l) => l.trim())
+      ?.trim() ?? '';
+  return (line.length > 80 ? `${line.slice(0, 79)}…` : line) || 'Sans titre';
+}

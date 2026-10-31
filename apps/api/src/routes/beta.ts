@@ -102,7 +102,14 @@ export const betaRoutes: FastifyPluginAsync<{
         tags: feedback.tags,
         discordUsername: feedback.discordUsername,
         discordThreadId: feedback.discordThreadId,
+        discordChannel: feedback.discordChannel,
         mergedInto: feedback.mergedInto,
+        /** Conversation Discord (31/10) : réponses du fil, dans l'ordre. */
+        messages: sql<
+          { username: string; body: string; attachments: string[]; at: string }[]
+        >`coalesce((select json_agg(json_build_object('username', m.discord_username, 'body', m.body,
+            'attachments', m.attachments, 'at', m.created_at) order by m.created_at, m.id)
+          from feedback_messages m where m.feedback_id = ${feedback.id}), '[]')`,
         attachments: sql<
           number[]
         >`coalesce((select array_agg(a.id order by a.id) from feedback_attachments a where a.feedback_id = ${feedback.id}), '{}')`,

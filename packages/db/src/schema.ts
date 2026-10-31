@@ -403,8 +403,13 @@ export const feedback = pgTable(
       .default(sql`'{}'::text[]`),
     discordUserId: text('discord_user_id'),
     discordUsername: text('discord_username'),
-    /** Fil du forum #bugs (un retour par fil). */
+    /**
+     * Fil du forum (#bugs, #suggestions) ou message de départ (#bêta-retours, #bêta-bugs) :
+     * un retour par fil ou par message.
+     */
     discordThreadId: text('discord_thread_id').unique(),
+    /** Salon Discord d'origine (`bugs`, `suggestions`, `bêta-retours`, `bêta-bugs`). */
+    discordChannel: text('discord_channel'),
     /** Doublon : le retour qui le remplace (« Fusionner avec… »). */
     mergedInto: bigint('merged_into', { mode: 'number' }),
   },
@@ -1094,6 +1099,27 @@ export const jobRuns = pgTable(
       .on(t.job)
       .where(sql`${t.status} = 'running' and not ${t.dryRun}`),
   ],
+);
+
+/**
+ * Conversation d'un retour Discord (31/10) : chaque réponse du fil (ou réponse au message de
+ * départ dans un salon bêta) remonte dans le dashboard, dans l'ordre. Images : leurs noms.
+ */
+export const feedbackMessages = pgTable(
+  'feedback_messages',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    feedbackId: bigint('feedback_id', { mode: 'number' })
+      .notNull()
+      .references(() => feedback.id, { onDelete: 'cascade' }),
+    discordMessageId: text('discord_message_id').notNull().unique(),
+    discordUserId: text('discord_user_id').notNull(),
+    discordUsername: text('discord_username').notNull(),
+    body: text('body').notNull(),
+    attachments: text('attachments').array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('feedback_messages_feedback_idx').on(t.feedbackId, t.createdAt)],
 );
 
 /**

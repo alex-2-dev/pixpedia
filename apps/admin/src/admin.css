@@ -589,3 +589,12 @@ html[data-admin] body {
   max-width: 100%;
   margin: 8px 0;
 }
+/* Conversation Discord d'un retour (31/10). */
+.feedback-conversation ol {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  list-style: none;
+  border-left: 2px solid var(--shadow);
+}

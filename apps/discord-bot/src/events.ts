@@ -15,7 +15,12 @@ export interface EventTarget {
   announce(a: AnnouncePayload): Promise<void>;
   log(text: string): Promise<void>;
   /** Retour du forum #bugs (D6) : tags du post et réponse dans le fil. */
-  feedbackStatus?(threadId: string, tags: string[], message: string): Promise<void>;
+  feedbackStatus?(
+    threadId: string,
+    tags: string[],
+    message: string,
+    channel?: string,
+  ): Promise<void>;
   /** Fil des drops : types annoncés (`DROP_FEED`, défaut : tous). */
   dropKinds?: ReadonlySet<DropKind>;
 }
@@ -207,6 +212,7 @@ export async function handleEvent(
         d.threadId,
         Array.isArray(d.tags) ? d.tags.map(String) : [],
         String(d.message ?? ''),
+        typeof d.channel === 'string' ? d.channel : undefined,
       );
       return 'statut du retour';
     case 'announcement':

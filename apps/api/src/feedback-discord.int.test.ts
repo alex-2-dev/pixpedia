@@ -61,12 +61,12 @@ describe.skipIf(!url)('Retours Discord → dashboard (intégration)', () => {
     await db.execute(sql`truncate users, feedback, bot_webhooks restart identity cascade`);
   });
 
-  const post = (payload: object, sign = true) => {
+  const post = (payload: object, sign = true, path = '/internal/discord/feedback') => {
     const body = JSON.stringify(payload);
     const ts = Math.floor(now.getTime() / 1000);
     return app.inject({
       method: 'POST',
-      url: '/internal/discord/feedback',
+      url: path,
       headers: {
         authorization: `Bearer ${TOKEN}`,
         'content-type': 'application/json',
@@ -182,5 +182,47 @@ describe.skipIf(!url)('Retours Discord → dashboard (intégration)', () => {
       sql`select status, merged_into::int as merged_into from feedback where id = 2`,
     );
     expect(merged).toEqual([{ status: 'duplicate', merged_into: 1 }]);
+  });
+
+  it('suggestions, salons bêta et conversations (31/10)', async () => {
+    // Forum #suggestions : idée (ou équilibrage) ; salon #bêta-retours : un message = un retour.
+    const idea = await post(
+      bug('500', { title: 'Un mode draft', tags: ['équilibrage'], channel: 'suggestions' }),
+    );
+    expect(idea.statusCode).toBe(200);
+    const beta = await post(
+      bug('600', { title: 'Le duel rame', tags: [], channel: 'bêta-retours' }),
+    );
+    expect(beta.statusCode).toBe(200);
+    const { rows } = await db.execute<{ kind: string; discord_channel: string; tags: string[] }>(
+      sql`select kind, discord_channel, tags from feedback order by id`,
+    );
+    expect(rows).toEqual([
+      { kind: 'balance', discord_channel: 'suggestions', tags: ['équilibrage'] },
+      { kind: 'other', discord_channel: 'bêta-retours', tags: ['bêta'] },
+    ]);
+    // Conversation : réponses rattachées, rejouées sans doublon ; fil inconnu = 404 ; signature.
+    const reply = (rootId: string, messageId: string, body: string, sign = true) =>
+      post(
+        {
+          rootId,
+          messageId,
+          discordId: '43',
+          username: 'modo',
+          body,
+          attachments: ['capture.png'],
+        },
+        sign,
+        '/internal/discord/feedback/message',
+      );
+    expect((await reply('600', '601', 'Sur quel appareil ?')).statusCode).toBe(200);
+    expect((await reply('600', '602', 'iPhone 13')).statusCode).toBe(200);
+    expect((await reply('600', '602', 'iPhone 13 (modifié)')).statusCode).toBe(200);
+    expect((await reply('999', '603', 'perdu')).statusCode).toBe(404);
+    expect((await reply('600', '604', 'pirate', false)).statusCode).toBe(401);
+    const { rows: conv } = await db.execute<{ body: string }>(
+      sql`select body from feedback_messages order by id`,
+    );
+    expect(conv.map((r) => r.body)).toEqual(['Sur quel appareil ?', 'iPhone 13 (modifié)']);
   });
 });
