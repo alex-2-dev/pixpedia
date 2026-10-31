@@ -62,6 +62,16 @@ export function feedbackSubmission(o: {
 }
 
 /**
+ * Message écrit par un membre (texte ou réponse), avec du contenu (retour #18 du 31/10) : les
+ * messages système de Discord (« fil créé », épinglage, message de départ d'un fil…) et les
+ * messages vides ne deviennent ni un retour ni une réponse. `type` : `MessageType` de discord.js.
+ */
+export function isMemberMessage(m: { type: number; content: string; attachmentCount: number }) {
+  // 0 = Default, 19 = Reply.
+  return (m.type === 0 || m.type === 19) && (!!m.content.trim() || m.attachmentCount > 0);
+}
+
+/**
  * Message qui fait partie d'une conversation de retour (31/10) : réponse dans un fil des
  * forums #bugs / #suggestions (hors message de départ), ou réponse à un message d'un salon bêta.
  * Renvoie l'identifiant du retour (fil ou message de départ), sinon `null`.

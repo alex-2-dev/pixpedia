@@ -16,7 +16,7 @@ export const chanceLine = (c: SceneProps['chance']) =>
 /** Dos de carte à la taille du design (240 × 336), le composant existant. */
 export function DropBack() {
   return (
-    <div style={{ position: 'relative', width: 240, height: 336 }}>
+    <div style={{ position: 'relative', width: 240, height: 336 }} translate="no">
       <CardBack />
     </div>
   );

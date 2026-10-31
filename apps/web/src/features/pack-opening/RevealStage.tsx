@@ -39,6 +39,7 @@ export function RevealStage(props: RevealStageProps) {
         <div data-testid="reveal-down">
           <div
             className="op-card op-rv op-rv-breath"
+            translate="no"
             role="button"
             tabIndex={0}
             aria-label="Retourner la carte"

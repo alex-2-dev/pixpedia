@@ -28,7 +28,13 @@ import {
   type BotReply,
   type CommandInput,
 } from './commands';
-import { conversationRoot, feedbackReceipt, feedbackSubmission, keptAttachments } from './feedback';
+import {
+  conversationRoot,
+  feedbackReceipt,
+  feedbackSubmission,
+  isMemberMessage,
+  keptAttachments,
+} from './feedback';
 import {
   FEEDBACK_CHANNEL_NAMES,
   FEEDBACK_CHANNELS,
@@ -97,6 +103,9 @@ export function toMessage(reply: BotReply) {
       : [],
   };
 }
+
+const memberMessage = (m: Message) =>
+  isMemberMessage({ type: m.type, content: m.content, attachmentCount: m.attachments.size });
 
 export class PixpediaBot {
   readonly client: Client;
@@ -239,6 +248,7 @@ export class PixpediaBot {
     let messages = 0;
     const seen: string[] = [];
     const sendReply = async (root: string, m: Message) => {
+      if (!memberMessage(m)) return;
       const ok = await this.api
         .submitFeedbackMessage({
           rootId: root,
@@ -292,7 +302,7 @@ export class PixpediaBot {
       }
       if (ch.type !== ChannelType.GuildText) continue;
       for (const m of await history(ch)) {
-        if (m.author.bot || (!m.content.trim() && !m.attachments.size)) continue;
+        if (m.author.bot || !memberMessage(m)) continue;
         if (m.reference?.messageId) {
           await sendReply(m.reference.messageId, m);
           continue;
@@ -337,7 +347,7 @@ export class PixpediaBot {
    * bêta, rejoint la conversation du retour dans le dashboard.
    */
   private async onFeedbackMessage(m: Message) {
-    if (m.author.bot || !m.inGuild()) return;
+    if (m.author.bot || !m.inGuild() || !memberMessage(m)) return;
     const ch = m.channel;
     const thread = ch.isThread()
       ? {
@@ -369,7 +379,6 @@ export class PixpediaBot {
       }
       // Nouveau message d'un salon bêta (pas une réponse) : un nouveau retour.
       if (!thread && isFeedbackChannel(channelName) && !FEEDBACK_CHANNELS[channelName].forum) {
-        if (!m.content.trim() && !m.attachments.size) return;
         const { files, skipped } = await this.messageFiles(m);
         const res = await this.api
           .submitFeedback(

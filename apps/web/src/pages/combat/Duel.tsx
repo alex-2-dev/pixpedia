@@ -202,7 +202,14 @@ export function Duel() {
   }, [duelId, load, game?.status]);
 
   useEffect(() => {
-    const onResize = () => setFieldW(baseFieldWidth());
+    // Seulement si la largeur change : sur iPhone, la barre d'adresse qui apparaît et disparaît
+    // change la hauteur à chaque défilement et relançait la mise à l'échelle en boucle (retour #3).
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      setFieldW(baseFieldWidth());
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);

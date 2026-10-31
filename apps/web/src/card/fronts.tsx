@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { nameFit } from './nameFit';
 import { cardLayersOf, getCardBack } from '@pixpedia/shared';
 import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
@@ -110,7 +111,9 @@ const starter: Front = (d, R) => {
           {p.stamp}
           {p.tags}
         </div>
-        <div className="f-name">{p.name}</div>
+        <div className="f-name" style={nameFit(d.name)}>
+          {p.name}
+        </div>
         <div className="f-meta">{p.meta}</div>
         <div className="f-grow" />
         {p.stats}
@@ -156,7 +159,9 @@ const bonus: Front = (d, R) => {
           {p.stamp}
           {p.tags}
         </div>
-        <div className="f-name">{p.name}</div>
+        <div className="f-name" style={nameFit(d.name)}>
+          {p.name}
+        </div>
         <div className="f-meta" style={{ color: R.meta }}>
           {p.meta}
         </div>
@@ -215,7 +220,7 @@ const combo: Front = (d, R) => {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Px name="combo" color="#3D8BFF" scale={1.5} />
-          <span className="f-name" style={{ fontSize: 16 }}>
+          <span className="f-name" style={nameFit(d.name, 16)}>
             {p.name}
           </span>
         </div>
@@ -271,16 +276,11 @@ const boss: Front = (d, R, slot) => {
           {p.stamp}
           {p.tags}
         </div>
-        <div
-          className="f-name"
-          style={{
-            fontSize: 18,
-            letterSpacing: 2,
-            borderBottom: '2px solid #A05CFF',
-            paddingBottom: 4,
-          }}
-        >
-          {p.name}
+        {/* Bordure sur l'enveloppe : la 3e ligne coupée ne passe plus dans la marge (retour #11). */}
+        <div style={{ borderBottom: '2px solid #A05CFF', paddingBottom: 4 }}>
+          <div className="f-name" style={{ ...nameFit(d.name, 18), letterSpacing: 2 }}>
+            {p.name}
+          </div>
         </div>
         <div className="f-meta" style={{ color: R.meta }}>
           {p.meta}
@@ -373,7 +373,7 @@ const final: Front = (d, R, slot) => {
             padding: '3px 14px',
             fontFamily: 'Cinzel, serif',
             fontWeight: 700,
-            fontSize: 15,
+            ...nameFit(d.name, 15),
             letterSpacing: 2,
             maxWidth: '100%',
             textAlign: 'center',
@@ -520,7 +520,7 @@ const hof: Front = (d, R, slot) => {
             style={{
               fontFamily: 'Cinzel, serif',
               fontWeight: 700,
-              fontSize: 17,
+              ...nameFit(d.name, 17),
               letterSpacing: 1,
               textAlign: 'center',
               color: '#FFF6D8',
@@ -613,7 +613,7 @@ function vip(d: CardData, R: RarityStyle) {
           </div>
           <div className="f-tags">{d.isNew && <span className="f-new">NEW</span>}</div>
         </div>
-        <div className="f-name" style={{ color: '#FFF1C2', textAlign: 'center' }}>
+        <div className="f-name" style={{ ...nameFit(d.name), color: '#FFF1C2', textAlign: 'center' }}>
           {d.name.toUpperCase()}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -716,7 +716,10 @@ function eventFront(d: CardData) {
             <BookMark size={16} col="#EADFC8" acc="#FF8A3D" />
           </div>
         </div>
-        <div className="f-name" style={{ fontSize: 18, letterSpacing: 2, textAlign: 'center' }}>
+        <div
+          className="f-name"
+          style={{ ...nameFit(d.name, 18), letterSpacing: 2, textAlign: 'center' }}
+        >
           {d.name.toUpperCase()}
         </div>
         <div className="f-meta" style={{ color: '#FFC48F', textAlign: 'center', fontSize: 7 }}>

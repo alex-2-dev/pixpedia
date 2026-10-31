@@ -111,6 +111,7 @@ export function Card({
     <div className="pxcard-box" style={{ width, height: width * (CARD_H / CARD_W) }}>
       <div
         className="pxcard"
+        translate="no"
         data-rarity={front ? data.rarity : undefined}
         data-face={shown}
         role="button"

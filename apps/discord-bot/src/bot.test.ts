@@ -1,5 +1,5 @@
 import { announcementMessage } from './announce';
-import { conversationRoot } from './feedback';
+import { conversationRoot, isMemberMessage } from './feedback';
 import { describe, expect, it, vi } from 'vitest';
 import { GameApiError, type Accounts, type GameApi } from './api';
 import { rateLimited } from './bot';
@@ -572,5 +572,21 @@ describe('conversations des retours (31/10)', () => {
         replyTo: null,
       }),
     ).toBe('4');
+  });
+});
+
+describe('isMemberMessage (retour #18)', () => {
+  it('garde les messages et réponses des membres, avec du contenu', () => {
+    expect(isMemberMessage({ type: 0, content: 'Bug du passe', attachmentCount: 0 })).toBe(true);
+    expect(isMemberMessage({ type: 19, content: '', attachmentCount: 1 })).toBe(true);
+  });
+  it('ignore les messages système de Discord et les messages vides', () => {
+    // 18 = fil créé, 21 = message de départ d'un fil, 6 = épinglage.
+    for (const type of [18, 21, 6]) {
+      expect(isMemberMessage({ type, content: 'forge et boutique pack', attachmentCount: 0 })).toBe(
+        false,
+      );
+    }
+    expect(isMemberMessage({ type: 0, content: '  ', attachmentCount: 0 })).toBe(false);
   });
 });

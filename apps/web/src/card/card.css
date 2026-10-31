@@ -20,6 +20,16 @@
   --gold: linear-gradient(135deg, #ffe7a0, #d9a93b 35%, #fff1c2 50%, #b8862a 70%, #ffe7a0);
 }
 
+/* Une carte ne se sélectionne pas et ne se traduit pas (retour #12 : surlignage, Opera). */
+.pxcard,
+.c-card,
+.f-body,
+.op-card {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* ---------- Mise à l'échelle ---------- */
 .pxcard-box {
   position: relative;
@@ -222,6 +232,8 @@
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  /* Safari laissait dépasser le haut d'une 3e ligne (retour #11). */
+  max-height: 2.2em;
 }
 .f-meta {
   font-size: 8px;

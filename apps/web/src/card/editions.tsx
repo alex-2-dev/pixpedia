@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { nameFit } from './nameFit';
 import { BookMark, Px, Scene, Wordmark } from './pixel';
 import { FAMILY_TEXT, RARITY_STYLE, type CardData } from './types';
 
@@ -60,7 +61,8 @@ export function HoloOverlay() {
             position: 'absolute',
             inset: 0,
             mixBlendMode: 'color-dodge',
-            opacity: 0.55,
+            // Retour #16 (bêta) : arc-en-ciel adouci, l'illustration reste lisible.
+            opacity: 0.38,
             background:
               'linear-gradient(var(--card-sheen-angle),rgba(46,230,255,0) 15%,rgba(46,230,255,.55) 30%,rgba(160,92,255,.5) 42%,rgba(255,79,176,.55) 54%,rgba(255,210,63,.55) 66%,rgba(255,210,63,0) 80%)',
             backgroundSize: '260% 260%',
@@ -71,7 +73,7 @@ export function HoloOverlay() {
             position: 'absolute',
             inset: 0,
             mixBlendMode: 'overlay',
-            opacity: 0.35,
+            opacity: 0.22,
             background:
               'repeating-linear-gradient(135deg,rgba(255,255,255,.0) 0 6px,rgba(255,255,255,.35) 6px 7px)',
           }}
@@ -238,7 +240,7 @@ export function FullArtFront({ d }: { d: CardData }): ReactNode {
             style={{
               fontFamily: 'Cinzel, serif',
               fontWeight: 700,
-              fontSize: 19,
+              ...nameFit(d.name, 19),
               letterSpacing: 1,
               color: '#fff',
               textShadow: '2px 2px 0 rgba(0,0,0,.6)',
@@ -503,7 +505,7 @@ export function ArenaFront({ d }: { d: CardData }): ReactNode {
           style={{
             fontFamily: 'Cinzel, serif',
             fontWeight: 700,
-            fontSize: 17,
+            ...nameFit(d.name, 17),
             letterSpacing: 1,
             color: '#fff',
             textShadow: '0 0 10px rgba(255,79,176,.6)',

@@ -3149,6 +3149,7 @@ button.duel-tile:disabled {
 
 /* Écran de duel. */
 .duel {
+  overflow-anchor: none;
   max-width: 640px;
   margin: 0 auto;
   width: 100%;
@@ -3203,7 +3204,8 @@ button.duel-tile:disabled {
 .duel-center {
   display: grid;
   gap: 6px;
-  min-height: 64px;
+  /* Hauteur fixe : un long résumé de tour ne fait plus bouger l'écran (retour #3). */
+  height: 112px;
   align-content: center;
 }
 .duel-timer {
@@ -3227,6 +3229,9 @@ button.duel-tile:disabled {
 .duel-result {
   list-style: none;
   margin: 0;
+  max-height: 74px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 10px;
   border: 2px solid #c98a2b;
   background: var(--ink);
