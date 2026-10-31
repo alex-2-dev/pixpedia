@@ -68,6 +68,17 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
               {n.payload.coins ? ` et ${n.payload.coins} coins` : ''} !
             </>
           ))}
+        {n.kind === 'season_packs' && (
+          <>
+            +{n.payload.amount ?? 1} pack{(n.payload.amount ?? 1) > 1 ? 's' : ''} de saison
+            {n.payload.source === 'pixels'
+              ? ' (boutique Pixels)'
+              : n.payload.tier
+                ? ` (palier ${n.payload.tier} du passe)`
+                : ''}{' '}
+            : <Link to="/saison">ouvre-{(n.payload.amount ?? 1) > 1 ? 'les' : 'le'}</Link>.
+          </>
+        )}
         {n.kind === 'beta_reset_soon' && (
           <>
             Fin de la bêta le{' '}

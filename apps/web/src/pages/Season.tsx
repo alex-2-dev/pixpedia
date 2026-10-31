@@ -84,6 +84,19 @@ export function Season() {
   const [busy, setBusy] = useState(false);
   const currentTier = useRef<HTMLLIElement>(null);
   const tierList = useRef<HTMLOListElement>(null);
+  // Retour #10 : un pack bonus arrive (passe, Pixels) → le bloc des packs s'allume.
+  const bonusSeen = useRef<number | null>(null);
+  const [packsNew, setPacksNew] = useState(false);
+  const bonusPacks = view?.bonusPacks ?? null;
+  useEffect(() => {
+    if (bonusPacks === null) return;
+    const before = bonusSeen.current;
+    bonusSeen.current = bonusPacks;
+    if (before === null || bonusPacks <= before) return;
+    setPacksNew(true);
+    const t = window.setTimeout(() => setPacksNew(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [bonusPacks]);
 
   const load = useCallback(async () => {
     try {
@@ -168,7 +181,7 @@ export function Season() {
     setBusy(true);
     try {
       await api('/season/pixel-pack', { method: 'POST' });
-      setNotice('Un pack classique a rejoint ton stock.');
+      setNotice('+1 pack de saison : il t’attend juste au-dessus.');
       await load();
     } catch (err) {
       setNotice(errorMessage(err));
@@ -244,7 +257,7 @@ export function Season() {
       )}
 
       <div className="season-grid">
-        <div className="season-packs">
+        <div className={`season-packs${packsNew ? ' is-new' : ''}`} data-testid="season-packs">
           <div className="season-packs__art">
             <SeasonPackArt season={{ ...seal, name: season.name }} width={150} />
           </div>
@@ -339,7 +352,7 @@ export function Season() {
                 className="season-shop"
                 disabled={readOnly || !canBuyPixels || busy}
                 onClick={buyPixelPack}
-                title={`Un pack classique pour ${view.pixels.packCost} Pixels`}
+                title={`Un pack de saison pour ${view.pixels.packCost} Pixels`}
               >
                 BOUTIQUE PIXELS · {view.pixels.packCost} ({pixelsLeft}/{view.pixels.weeklyLimit})
               </button>

@@ -25,7 +25,11 @@ test('boutique : rayons, À la une, recherche, filtre et prix', async ({ page })
   for (const aisle of ['Époques', 'Genres', 'Thèmes', 'Plateformes', 'Franchises', 'Studios']) {
     await expect(page.getByRole('heading', { name: new RegExp(`^${aisle}`) })).toBeVisible();
   }
-  await expect(page.getByTestId('shop-shards')).toHaveText('◆ 0 éclats');
+  // Éclats de bienvenue selon les réglages du moment (lot 2) : on lit le solde.
+  await expect(page.getByTestId('shop-shards')).toHaveText(/^◆ \d+ éclats/);
+  const shards = Number(
+    (await page.getByTestId('shop-shards').textContent())!.match(/◆ (\d+)/)![1],
+  );
   await page.screenshot({ path: 'captures/shop.png' });
 
   // Recherche sans accents : « pokemon » trouve la franchise Pokémon.
@@ -36,9 +40,11 @@ test('boutique : rayons, À la une, recherche, filtre et prix', async ({ page })
     .filter({ hasText: /Pokémon/ })
     .first();
   await expect(tile).toBeVisible();
-  // Petit set ciblé (franchise) : 150 éclats ; sans éclats, achat impossible.
+  // Achat possible seulement avec assez d'éclats.
   const buy = tile.getByRole('button', { name: /pour \d+ éclats/ });
-  await expect(buy).toBeDisabled();
+  const unit = Number((await buy.getAttribute('aria-label'))!.match(/pour (\d+) éclats/)![1]);
+  if (unit > shards) await expect(buy).toBeDisabled();
+  else await expect(buy).toBeEnabled();
   await page.reload();
   await expect(page.getByLabel('Chercher un pack (zelda, ps1, horreur…)')).toHaveValue('pokemon');
   await page.screenshot({ path: 'captures/shop-search.png' });
@@ -48,4 +54,22 @@ test('boutique : rayons, À la une, recherche, filtre et prix', async ({ page })
   await page.getByLabel('Packs où il me manque des cartes').click();
   await expect(page.getByTestId('shop-count')).toHaveText(before!);
   await expect.poll(() => new URL(page.url()).searchParams.get('missing')).toBe('1');
+
+  // Retour #13 : ×1 / ×5 / ×10, prix total sur chaque pack.
+  await page.getByTestId('shop-qty-10').click();
+  await expect(page.getByTestId('shop-qty-10')).toHaveAttribute('aria-pressed', 'true');
+  const many = tile.getByRole('button', {
+    name: `Ouvrir 10 ${await tile
+      .locator('.shop-pack-name')
+      .textContent()
+      .then((t) => `Pack ${t}`)} pour ${unit * 10} éclats`,
+  });
+  await expect(many).toContainText(`×10 · ◆ ${(unit * 10).toLocaleString('fr-FR')}`);
+  if (unit * 10 > shards) await expect(many).toBeDisabled();
+  await page.screenshot({ path: 'captures/shop-qty.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByTestId('shop-qty-5').click();
+  await expect(page.getByTestId('shop-qty-5')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: 'captures/shop-qty-mobile.png' });
 });

@@ -336,6 +336,17 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     );
     await openSeason(cookie);
     expect(await progress(id)).toMatchObject({ xp: 141, tier: 1, tokens: 50 });
+    // Palier 3 = un pack de saison : notification pour le toast et la cloche (retour #10).
+    await db.execute(
+      sql`update user_seasons set xp = 415, tier = 2 where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    const before = (await progress(id))!.bonus_packs;
+    await openSeason(cookie);
+    expect(await progress(id)).toMatchObject({ tier: 3, bonus_packs: before + 1 });
+    const { rows: notes } = await db.execute<{ payload: unknown }>(
+      sql`select payload from notifications where user_id = ${id} and kind = 'season_packs'`,
+    );
+    expect(notes.map((n) => n.payload)).toEqual([{ amount: 1, source: 'pass', tier: 3 }]);
   });
 
   it('passe : 10 XP par mission du jour, 40 par mission de la semaine', async () => {
@@ -428,7 +439,7 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     expect(rows).toHaveLength(1);
   });
 
-  it('Pixels : un pack classique pour 100, 3 par semaine', async () => {
+  it('Pixels : un pack de saison pour 100, 3 par semaine, avec notification', async () => {
     const { cookie, id } = await register();
     await app.inject({ url: '/season', headers: { cookie } });
     await db.execute(
@@ -440,10 +451,28 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     await buy();
     await buy();
     expect((await buy()).json()).toEqual({ error: 'pixel_weekly_limit' });
-    const { rows } = await db.execute<{ packs_available: number }>(
-      sql`select packs_available from users where id = ${id}`,
+    // Retour #10 : des packs de saison (bonus), plus des packs classiques.
+    const { rows } = await db.execute<{ packs_available: number; bonus_packs: number }>(sql`
+      select u.packs_available, s.bonus_packs from users u
+      join user_seasons s on s.user_id = u.id and s.season_id = ${seasonId}
+      where u.id = ${id}
+    `);
+    expect(rows[0]).toMatchObject({ packs_available: 10, bonus_packs: 3 });
+    const { rows: notes } = await db.execute<{ payload: { source: string; amount: number } }>(
+      sql`select payload from notifications where user_id = ${id} and kind = 'season_packs'`,
     );
-    expect(rows[0]!.packs_available).toBe(13);
+    expect(notes.filter((n) => n.payload.source === 'pixels')).toHaveLength(3);
+    // Toast du jeu : les packs reçus passent par la même route que les succès.
+    const recent = await app.inject({
+      url: `/achievements/recent?since=${encodeURIComponent('2000-01-01T00:00:00Z')}`,
+      headers: { cookie },
+    });
+    expect(recent.json().items).toContainEqual({
+      kind: 'season_packs',
+      label: '+1 pack de saison',
+      shards: 0,
+      source: 'pixels',
+    });
     // La semaine suivante, ça repart.
     now = new Date('2026-10-19T08:00:00Z');
     expect((await buy()).json()).toEqual({ pixels: 50, boughtThisWeek: 1 });

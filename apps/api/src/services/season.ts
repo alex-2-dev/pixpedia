@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   currencyLedger,
+  notifications,
   pixelWeekly,
   seasons,
   userSeasons,
@@ -134,6 +135,15 @@ export async function addSeasonXp(
       overflowPacks: Math.max(row.overflowPacks, overflow),
     })
     .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, season.id)));
+  // Retour #10 (bêta) : le joueur est prévenu qu'un pack l'attend (toast et cloche).
+  if (bonus) {
+    await tx.insert(notifications).values({
+      userId,
+      kind: 'season_packs',
+      payload: { amount: bonus, source: 'pass', tier },
+      createdAt: now,
+    });
+  }
   if (shards) {
     await tx
       .update(users)
@@ -260,14 +270,18 @@ export async function buyPixelPack(
       .update(pixelWeekly)
       .set({ packs: usage!.packs + 1 })
       .where(and(eq(pixelWeekly.userId, userId), eq(pixelWeekly.week, week)));
+    // Retour #10 (bêta) : un pack de saison (bonus), plus un pack classique. La clé de réglage
+    // garde son nom `pixels.classicPackCost` pour ne pas perdre les valeurs déjà enregistrées.
     await tx
       .update(userSeasons)
-      .set({ pixels: row.pixels - cost })
+      .set({ pixels: row.pixels - cost, bonusPacks: row.bonusPacks + 1 })
       .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, season.id)));
-    await tx
-      .update(users)
-      .set({ packsAvailable: sql`${users.packsAvailable} + 1` })
-      .where(eq(users.id, userId));
+    await tx.insert(notifications).values({
+      userId,
+      kind: 'season_packs',
+      payload: { amount: 1, source: 'pixels' },
+      createdAt: now,
+    });
     return { pixels: row.pixels - cost, boughtThisWeek: usage!.packs + 1 };
   });
 }

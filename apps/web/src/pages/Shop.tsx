@@ -39,19 +39,25 @@ const ACCENT: Record<SetType, string> = {
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+/** Achat de plusieurs packs d'un coup (retour #13) : chaque pack reste payé et tiré à part. */
+const QUANTITIES = [1, 5, 10] as const;
+
 function PackTile({
   pack,
   shards,
+  qty,
   pending,
   onBuy,
 }: {
   pack: ShopPack;
   shards: number;
+  qty: number;
   pending: boolean;
   onBuy: () => void;
 }) {
   const label = pack.name.replace(/^Pack /, '');
-  const affordable = shards >= pack.cost;
+  const total = pack.cost * qty;
+  const affordable = shards >= total;
   return (
     <li
       className="panel shop-pack"
@@ -79,9 +85,13 @@ function PackTile({
           className="btn btn-small"
           disabled={!affordable || pending}
           onClick={onBuy}
-          aria-label={`Ouvrir le ${pack.name} pour ${pack.cost} éclats`}
+          aria-label={
+            qty > 1
+              ? `Ouvrir ${qty} ${pack.name} pour ${total} éclats`
+              : `Ouvrir le ${pack.name} pour ${total} éclats`
+          }
         >
-          ◆ {pack.cost}
+          {qty > 1 && `×${qty} · `}◆ {total.toLocaleString('fr-FR')}
         </button>
       </div>
     </li>
@@ -101,12 +111,18 @@ export function Shop() {
   const [data, setData] = useState<ShopResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [qty, setQty] = useState<number>(1);
 
   useEffect(() => {
     api<ShopResponse>('/shop').then(setData, (err) => setError(errorMessage(err)));
   }, []);
 
   const shards = me?.shards ?? 0;
+  // Plafond de la semaine : on ne propose pas plus de packs qu'il n'en reste.
+  const weekLeft = me?.economy?.shop
+    ? Math.max(0, me.economy.shop.limit - me.economy.shop.packs)
+    : Infinity;
+  const quantity = Math.min(qty, Math.max(1, weekLeft));
   const visible = useMemo(() => {
     if (!data) return [];
     const q = fold(state.q ?? '');
@@ -122,13 +138,20 @@ export function Shop() {
     }
     if (pending) return;
     setPending(true);
-    navigate('/ouverture', { state: openPackState(pack.id, { paid: true }) });
+    navigate('/ouverture', { state: openPackState(pack.id, { paid: true, count: quantity }) });
   };
 
   const tiles = (packs: ShopPack[]) => (
     <ul className="shop-grid">
       {packs.map((p) => (
-        <PackTile key={p.id} pack={p} shards={shards} pending={pending} onBuy={() => buy(p)} />
+        <PackTile
+          key={p.id}
+          pack={p}
+          shards={shards}
+          qty={quantity}
+          pending={pending}
+          onBuy={() => buy(p)}
+        />
       ))}
     </ul>
   );
@@ -175,6 +198,21 @@ export function Shop() {
       </div>
       <div className="filters-chips">
         <ResetButton disabled={list.isDefault} onReset={list.reset} />
+        <span className="shop-qty" role="group" aria-label="Nombre de packs à acheter">
+          {QUANTITIES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`btn btn-small${quantity === n ? '' : ' btn-ghost'}`}
+              aria-pressed={quantity === n}
+              disabled={n > weekLeft && n > 1}
+              onClick={() => setQty(n)}
+              data-testid={`shop-qty-${n}`}
+            >
+              ×{n}
+            </button>
+          ))}
+        </span>
         {data && (
           <span className="px-label muted" data-testid="shop-count">
             {visible.length} pack{visible.length > 1 ? 's' : ''}

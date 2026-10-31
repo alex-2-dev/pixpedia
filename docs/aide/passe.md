@@ -18,4 +18,4 @@ Le passe de saison est gratuit : chaque palier débloque une récompense (packs 
 
 L'XP vient des packs ouverts, des missions, des quêtes de saison, des bons pronostics et des duels gagnés.
 
-Après le dernier palier, ton XP continue de rapporter des packs de saison bonus.
+Après le dernier palier, ton XP continue de rapporter des packs de saison bonus. Chaque pack gagné s'annonce par une notification et t'attend en haut de la page Saison.

@@ -495,7 +495,7 @@ export const seasonRoutes: FastifyPluginAsync<{
     }
   });
 
-  /** Un pack classique contre des Pixels (3 par semaine au plus). */
+  /** Un pack de saison contre des Pixels (3 par semaine au plus ; retour #10). */
   app.post('/season/pixel-pack', { preHandler: guard }, async (req, reply) => {
     try {
       return await buyPixelPack(db, req.user!.id, await context(), now());

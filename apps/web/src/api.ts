@@ -682,9 +682,13 @@ export interface NotificationItem {
     | 'event_rewards'
     | 'referral'
     | 'reaction'
-    | 'beta_reset_soon';
+    | 'beta_reset_soon'
+    | 'season_packs';
   payload: {
     from?: string;
+    amount?: number;
+    source?: string;
+    tier?: number;
     challengeId?: number;
     clan?: string;
     reaction?: string;

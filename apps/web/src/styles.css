@@ -5551,6 +5551,12 @@ button.duel-tile:disabled {
   box-shadow: 4px 4px 0 0 var(--hard);
   animation: ach-toast-in 0.25s ease-out both;
 }
+.achievement-toast--pack {
+  border-color: #3fb27f;
+}
+.achievement-toast--pack a {
+  color: #3fb27f;
+}
 @keyframes ach-toast-in {
   from {
     opacity: 0;
@@ -5636,4 +5642,28 @@ button.duel-tile:disabled {
 .forgot-link {
   justify-self: end;
   margin-top: -4px;
+}
+
+/* Retour #10 : le bloc des packs s'allume quand un pack bonus arrive. */
+.season-packs.is-new {
+  animation: season-packs-glow 1.2s ease-out 3;
+}
+@keyframes season-packs-glow {
+  50% {
+    box-shadow:
+      0 0 0 3px #3fb27f,
+      4px 4px 0 0 var(--hard);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-packs.is-new {
+    animation: none;
+    outline: 3px solid #3fb27f;
+  }
+}
+
+/* Boutique : nombre de packs achetés d'un coup (retour #13). */
+.shop-qty {
+  display: inline-flex;
+  gap: 4px;
 }
