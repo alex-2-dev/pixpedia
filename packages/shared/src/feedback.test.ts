@@ -22,8 +22,8 @@ describe('retours de la bêta (D6)', () => {
     expect(feedbackStatusMessage('duplicate', 12)).toContain('n° 12');
   });
   it('5 posts par jour au plus', () => {
-    expect(feedbackLimitReached(4)).toBe(false);
-    expect(feedbackLimitReached(5)).toBe(true);
+    expect(feedbackLimitReached(49)).toBe(false);
+    expect(feedbackLimitReached(50)).toBe(true);
   });
 });
 

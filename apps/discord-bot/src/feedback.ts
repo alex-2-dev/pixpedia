@@ -42,9 +42,11 @@ export function feedbackSubmission(o: {
   authorName: string;
   files: { name: string; mime: string; data: Buffer }[];
   channel?: string;
+  backfill?: boolean;
 }): FeedbackSubmission {
   return {
     ...(o.channel ? { channel: o.channel } : {}),
+    ...(o.backfill ? { backfill: true } : {}),
     threadId: o.threadId,
     title: o.title.slice(0, 200) || 'Sans titre',
     body: o.content.slice(0, 4000),
@@ -87,7 +89,7 @@ export function conversationRoot(m: {
 export function feedbackReceipt(r: { id: number } | { error: string }, skipped: number): string {
   if ('error' in r) {
     return r.error === 'feedback_daily_limit'
-      ? '⏳ Tu as déjà envoyé 5 signalements aujourd’hui : celui-ci n’est pas transmis. Réessaie demain.'
+      ? '⏳ Tu as déjà envoyé 50 retours aujourd’hui : celui-ci n’est pas transmis. Réessaie demain.'
       : '⚠️ Ce signalement n’a pas pu être transmis à l’équipe. Un modérateur va le relayer.';
   }
   return `📥 Bien reçu : retour n° ${r.id} transmis à l’équipe.${

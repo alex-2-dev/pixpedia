@@ -209,6 +209,7 @@ export class PixpediaBot {
         authorName: starter.author.username,
         files,
         channel: parent.name,
+        backfill,
       });
       const res = await this.api
         .submitFeedback(input)
@@ -308,6 +309,7 @@ export class PixpediaBot {
               authorName: m.author.username,
               files,
               channel: name,
+              backfill: true,
             }),
           )
           .catch(() => null);

@@ -121,6 +121,8 @@ export interface FeedbackSubmission {
   attachments: { name: string; mime: string; data: string }[];
   /** Salon d'origine : `bugs`, `suggestions`, `bêta-retours`, `bêta-bugs` (31/10). */
   channel?: string;
+  /** Historique (bouton du dashboard) : hors garde-fou quotidien. */
+  backfill?: boolean;
 }
 
 export function createGameApi(

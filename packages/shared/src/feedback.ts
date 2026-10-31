@@ -23,8 +23,12 @@ export const FEEDBACK_STATUS_TAGS: Record<FeedbackStatus, string> = {
   duplicate: 'doublon',
 };
 
-/** Anti-spam : 5 posts par jour et par membre ; captures de 5 Mo au plus, 4 par retour. */
-export const FEEDBACK_DAILY_LIMIT = 5;
+/**
+ * Garde-fou anti-spam : 50 nouveaux retours par jour et par membre (relevé le 31/10, les vrais
+ * joueurs ne l'atteignent jamais ; l'historique récupéré n'est pas compté). Captures de 5 Mo
+ * au plus, 4 par retour.
+ */
+export const FEEDBACK_DAILY_LIMIT = 50;
 export const FEEDBACK_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 export const FEEDBACK_ATTACHMENTS_MAX = 4;
 export const FEEDBACK_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;

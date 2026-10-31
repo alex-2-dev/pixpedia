@@ -158,6 +158,7 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
     })
     .extend({
       channel: z.enum(FEEDBACK_CHANNEL_NAMES as [FeedbackChannel, ...FeedbackChannel[]]).optional(),
+      backfill: z.boolean().optional(),
     })
     .strict();
   app.post(

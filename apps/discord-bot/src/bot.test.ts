@@ -429,7 +429,7 @@ describe('retours du forum #bugs (D6)', () => {
     });
     expect(s).toMatchObject({ threadId: '9', tags: ['iPhone'], attachments: [{ data: 'eA==' }] });
     expect(feedbackReceipt({ id: 12 }, 1)).toContain('n° 12');
-    expect(feedbackReceipt({ error: 'feedback_daily_limit' }, 0)).toContain('5 signalements');
+    expect(feedbackReceipt({ error: 'feedback_daily_limit' }, 0)).toContain('50 retours');
   });
   it('statut changé : tags et message transmis au bot', async () => {
     const t = target();

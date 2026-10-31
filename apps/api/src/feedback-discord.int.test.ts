@@ -91,7 +91,7 @@ describe.skipIf(!url)('Retours Discord → dashboard (intégration)', () => {
     'base64',
   ).toString('base64');
 
-  it('signature, un retour par fil, captures, sans limite par jour', async () => {
+  it('signature, un retour par fil, captures, 50 posts par jour', async () => {
     expect((await post(bug('100'), false)).statusCode).toBe(401);
     const first = await post(
       bug('100', { attachments: [{ name: 'a.png', mime: 'image/png', data: png }] }),
@@ -113,10 +113,10 @@ describe.skipIf(!url)('Retours Discord → dashboard (intégration)', () => {
       (await post(bug('102', { attachments: [{ name: 'b.png', mime: 'image/png', data: big }] })))
         .statusCode,
     ).toBe(413);
-    // Pas de limite par membre (31/10) : tout remonte.
-    for (const t of ['103', '104', '105', '106', '107', '108']) {
-      expect((await post(bug(t))).statusCode).toBe(200);
-    }
+    // Garde-fou large : 50 par jour et par membre ; l'historique récupéré n'est pas compté.
+    for (let t = 103; t < 152; t++) expect((await post(bug(String(t)))).statusCode).toBe(200);
+    expect((await post(bug('152'))).json()).toMatchObject({ error: 'feedback_daily_limit' });
+    expect((await post(bug('153', { backfill: true }))).statusCode).toBe(200);
     const { rows } = await db.execute(
       sql`select source, tags, user_id from feedback where discord_thread_id = '100'`,
     );

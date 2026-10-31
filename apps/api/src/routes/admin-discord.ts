@@ -73,15 +73,21 @@ export const adminDiscordRoutes: FastifyPluginAsync<{
    * Historique des salons de retours (31/10) : le bot renvoie les anciens posts et messages de
    * #bugs, #suggestions, #bêta-retours et #bêta-bugs (rejouable, sans doublon).
    */
-  app.post('/admin/discord/feedback-backfill', guard, async (_req, reply) => {
+  app.post('/admin/discord/feedback-backfill', guard, async (req, reply) => {
     try {
-      return await botControl<{ feedback: number; messages: number; channels: string[] }>(
+      const r = await botControl<{ feedback: number; messages: number; channels: string[] }>(
         bot,
         'POST',
         '/feedback-backfill',
         {},
         300_000,
       );
+      // Résultat journalisé (en plus de la ligne de la requête admin).
+      await db.execute(sql`
+        insert into moderation_log (admin_id, action, details, created_at)
+        values (${req.staff!.id}, 'discord_feedback_backfill', ${JSON.stringify(r)}::jsonb, ${now()})
+      `);
+      return r;
     } catch (err) {
       return fail(reply, err);
     }

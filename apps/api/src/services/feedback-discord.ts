@@ -8,6 +8,7 @@ import {
   forumTagsFor,
   feedbackStatusMessage,
   feedbackKindFor,
+  feedbackLimitReached,
   FEEDBACK_CHANNELS,
   type FeedbackChannel,
   type FeedbackStatus,
@@ -25,6 +26,8 @@ export interface DiscordFeedbackInput {
   attachments: { name: string; mime: string; data: string }[];
   /** Salon d'origine (31/10) ; absent = forum #bugs (ancien bot). */
   channel?: FeedbackChannel;
+  /** Historique récupéré par le bouton du dashboard : hors garde-fou quotidien. */
+  backfill?: boolean;
 }
 
 export interface DiscordFeedbackMessage {
@@ -65,7 +68,7 @@ export async function recordDiscordFeedbackMessage(
 
 /**
  * Post du forum #bugs → retour du dashboard (retours D6). Un retour par fil (rejoué = même
- * numéro), sans limite par membre (31/10), captures de 5 Mo au plus, compte en jeu lié
+ * numéro), 50 par jour et par membre au plus (hors historique), captures de 5 Mo au plus, compte en jeu lié
  * (principal du groupe) s'il existe.
  */
 export async function recordDiscordFeedback(
@@ -77,7 +80,15 @@ export async function recordDiscordFeedback(
     sql`select id from feedback where discord_thread_id = ${input.threadId}`,
   );
   if (existing[0]) return { id: Number(existing[0].id), replayed: true };
-  // Pas de limite par membre (décision du 31/10) : tout ce qui est posté remonte.
+  // Garde-fou large (50 par jour et par membre) ; l'historique récupéré n'est pas compté.
+  if (!input.backfill) {
+    const { rows: recent } = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n from feedback
+      where discord_user_id = ${input.discordId}
+        and created_at > ${now.toISOString()}::timestamptz - interval '1 day'
+    `);
+    if (feedbackLimitReached(recent[0]!.n)) throw new ApiError(429, 'feedback_daily_limit');
+  }
   const files = input.attachments.slice(0, FEEDBACK_ATTACHMENTS_MAX).map((a) => ({
     ...a,
     bytes: Buffer.from(a.data, 'base64'),
