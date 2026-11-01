@@ -1,8 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { enqueueBotEvent, type Db } from '@pixpedia/db';
-import { USER_ROLES } from '@pixpedia/shared';
+import { enqueueBotEvent, type Db, type Settings } from '@pixpedia/db';
+import { averageOdds, dropStats, USER_ROLES, type Rarity, type SlotOdds } from '@pixpedia/shared';
 import { closeOtherSessions } from '../auth/admin';
 import { requireAdmin } from '../auth/plugin';
 import { sendInvalid } from '../errors';
@@ -17,10 +17,11 @@ const idParams = z.object({ id: z.coerce.number().int().positive() });
  * connexions) et actions. Toute action a une raison et va au journal (`moderation_log`) ;
  * bannir, corriger un solde et changer un rôle redemandent un code de double authentification.
  */
-export const adminPlayerRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> = async (
-  app,
-  { db, now },
-) => {
+export const adminPlayerRoutes: FastifyPluginAsync<{
+  db: Db;
+  settings: Settings;
+  now: () => Date;
+}> = async (app, { db, settings, now }) => {
   const guard = { preHandler: requireAdmin };
   const log = (adminId: number, action: string, userId: number, details: object) =>
     db.execute(sql`
@@ -109,6 +110,24 @@ export const adminPlayerRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> 
       join pack_types t on t.id = o.pack_type_id
       where o.user_id = ${id} order by o.opened_at desc limit 30
     `);
+    // Taux de drop par famille de packs, sur toutes ses ouvertures (cartes tirées, révélées ou non).
+    const { rows: drawn } = await db.execute<{ category: string; rarity: Rarity; n: number }>(sql`
+      select case when t.filter ? 'set' then 'shop' else t.code end as category,
+             c->>'rarity' as rarity, count(*)::int as n
+      from pack_openings o join pack_types t on t.id = o.pack_type_id,
+           jsonb_array_elements(o.cards) c
+      where o.user_id = ${id} group by 1, 2
+    `);
+    const { rows: standard } = await db.execute<{ odds: SlotOdds[] }>(
+      sql`select odds from pack_types where code = 'standard'`,
+    );
+    const eco = await settings.economy(null);
+    const classic = standard[0] ? averageOdds(standard[0].odds) : undefined;
+    const drops = dropStats(drawn, {
+      ...(classic ? { standard: classic, shop: classic } : {}),
+      season: averageOdds([eco['seasonPack.odds']]),
+      combat: averageOdds([eco.combatPack.odds]),
+    });
     const { rows: trades } = await db.execute<{
       id: number;
       status: string;
@@ -152,6 +171,7 @@ export const adminPlayerRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> 
         : null,
       twitch: twitch[0] ?? null,
       collection,
+      drops,
       openings: openings.map((o) => ({
         id: o.id,
         pack: o.pack,

@@ -598,3 +598,45 @@ html[data-admin] body {
   list-style: none;
   border-left: 2px solid var(--shadow);
 }
+
+/* Fiche joueur : taux de drop par famille de packs. */
+.drops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.drops-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.drops-table caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 4px;
+}
+.drops-table th,
+.drops-table td {
+  padding: 4px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--shadow);
+}
+.drops-table th:first-child,
+.drops-table td:first-child {
+  text-align: left;
+}
+.drops-table th {
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  color: var(--ash);
+}
+.drops-table tr.is-high td {
+  color: var(--danger);
+  font-weight: 700;
+}
+.rarity-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  vertical-align: middle;
+}

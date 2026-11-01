@@ -82,6 +82,8 @@ describe.skipIf(!url)('Dashboard admin : joueurs (intégration)', () => {
       await app.inject({ url: `/admin/players/${a.id}`, headers: { cookie: admin } })
     ).json();
     expect(sheet.user).toMatchObject({ username: 'Alice', shards: expect.any(Number) });
+    // Taux de drop par famille de packs (aucun pack ouvert ici).
+    expect(sheet.drops).toEqual([]);
     expect(sheet.logins).toMatchObject([{ method: 'password', user_agent: 'Chrome · Android' }]);
     // L'adresse n'est jamais gardée, seulement son empreinte.
     expect(sheet.logins[0].ip_hash).toMatch(/^[0-9a-f]{16}$/);

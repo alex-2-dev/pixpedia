@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ROLE_LABELS, USER_ROLES, type UserRole } from '@pixpedia/shared';
+import { RARITIES, ROLE_LABELS, USER_ROLES, type DropStats, type UserRole } from '@pixpedia/shared';
 import { api, errorMessage } from '../api';
 import { DataTable } from '../components/DataTable';
 import { useDialogs } from '../components/Dialogs';
@@ -16,6 +16,22 @@ const when = (iso: string | null | undefined) =>
         timeZone: 'Europe/Paris',
       })
     : '—';
+
+/** Familles de packs des taux de drop (fiche joueur). */
+const PACK_FAMILY: Record<string, string> = {
+  standard: 'Pack classique',
+  season: 'Pack de saison',
+  shop: 'Packs de la boutique',
+  combat: 'Pack de combat',
+  collection: 'Pack collection',
+  event: 'Pack d’événement',
+  referral: 'Pack de parrainage',
+  welcome: 'Pack de bienvenue',
+  clan: 'Pack de clan',
+};
+
+const pct = (x: number) =>
+  `${x.toLocaleString('fr-FR', { maximumFractionDigits: x < 1 ? 2 : 1 })} %`;
 
 interface Row {
   id: number;
@@ -188,6 +204,7 @@ interface Sheet {
   } | null;
   twitch: { twitch_id: string; username: string } | null;
   collection: { rarity: string; cards: number; copies: number }[];
+  drops: DropStats[];
   openings: { id: number; pack: string; openedAt: string; rarities: string[] }[];
   trades: { id: number; status: string; other: string; outgoing: boolean; created_at: string }[];
   sanctions: {
@@ -370,6 +387,55 @@ export function PlayerSheet() {
                 </div>
               ))}
           </dl>
+        </div>
+      </div>
+
+      <div className="panel" data-testid="player-drops">
+        <h2>Taux de drop</h2>
+        <p className="muted small">
+          Cartes tirées par rareté sur toutes ses ouvertures, comparées au taux attendu. La pitié et
+          les garanties écartent un peu le réel ; sur peu de cartes, l’écart ne veut rien dire.
+        </p>
+        {sheet.drops.length === 0 && <p className="muted">Aucun pack ouvert.</p>}
+        <div className="drops-grid">
+          {sheet.drops.map((d) => (
+            <table key={d.category} className="drops-table">
+              <caption>
+                {PACK_FAMILY[d.category] ?? d.category} · {d.total.toLocaleString('fr-FR')} cartes
+              </caption>
+              <thead>
+                <tr>
+                  <th>Rareté</th>
+                  <th>Tirées</th>
+                  <th>Réel</th>
+                  <th>Attendu</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.rarities.map((r) => {
+                  // Écart notable : au moins 30 cartes, et 1,5 fois l'attendu (ou plus d'1 point au-dessus).
+                  const high =
+                    d.total >= 30 &&
+                    r.expected !== null &&
+                    r.pct > Math.max(r.expected * 1.5, r.expected + 1);
+                  return (
+                    <tr key={r.rarity} className={high ? 'is-high' : undefined}>
+                      <td>
+                        <span
+                          className="rarity-dot"
+                          style={{ background: RARITIES[r.rarity].color ?? '#4FE3D1' }}
+                        />{' '}
+                        {RARITIES[r.rarity].label}
+                      </td>
+                      <td>{r.n.toLocaleString('fr-FR')}</td>
+                      <td>{pct(r.pct)}</td>
+                      <td>{r.expected === null ? '—' : pct(r.expected)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ))}
         </div>
       </div>
 

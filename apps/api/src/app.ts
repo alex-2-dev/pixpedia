@@ -220,7 +220,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
   });
   await app.register(adminHomeRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
-  await app.register(adminPlayerRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
+  await app.register(adminPlayerRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+  });
   await app.register(adminCatalogueRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
   await app.register(adminSiteRoutes, {
     db: deps.db,

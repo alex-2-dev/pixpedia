@@ -141,12 +141,21 @@ for (const vp of [VIEWPORTS[0], VIEWPORTS[2]]) {
       `insert into discord_links (discord_id, user_id, is_primary) values ($1, $2, true), ($1, $3, false)`,
       [discordId, a.userId, b.userId],
     );
+    // Un pack classique déjà ouvert : taux de drop dans la fiche.
+    await pool.query(
+      `insert into pack_openings (user_id, pack_type_id, idempotency_key, cards)
+       select $1, id, gen_random_uuid(),
+         '[{"rarity":"starter"},{"rarity":"starter"},{"rarity":"bonus"},{"rarity":"combo"},{"rarity":"hof"}]'::jsonb
+       from pack_types where code = 'standard'`,
+      [a.userId],
+    );
     try {
       await page.goto(`${ADMIN}joueurs?recherche=${a.username}`);
       await page.getByRole('link', { name: a.username }).click();
       const sheet = page.getByTestId('player-sheet');
       await expect(sheet).toContainText('Comptes liés');
       await expect(sheet).toContainText(b.username);
+      await expect(page.getByTestId('player-drops')).toContainText('Pack classique · 5 cartes');
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `captures/admin-player-${vp.name}.png`, fullPage: true });
       if (vp.name === 'mobile') {

@@ -48,3 +48,4 @@ export * from './quests';
 export * from './pix';
 export * from './help-search';
 export * from './discord-announce';
+export * from './drop-stats';
