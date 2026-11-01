@@ -18,6 +18,7 @@ import { setSeasonEconomy } from './services/season-planner';
  * sans toucher la base à la main :
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> event events/BETA-CHASSE.json …
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-quests S2 seasons/S2-console-wars.json
+ *   tsx apps/api/src/content-cli.ts --admin <pseudo> announce-draft annonces/brouillons.json
  * Un événement importé est toujours un brouillon (liste de contrôle et 2 validations ensuite).
  */
 const { values, positionals } = parseArgs({
@@ -124,6 +125,41 @@ try {
         `);
       });
       console.log(`« ${a.title} » publiée vers #annonces.`);
+    }
+  } else if (action === 'announce-draft') {
+    // Brouillons d'annonces (01/11) : même travail que « Enregistrer en brouillon » du
+    // dashboard. Fichier : une annonce, ou une liste, chacune avec `flags` (lots à ouvrir).
+    const [file] = rest;
+    if (!file) throw new Error('announce-draft <brouillons.json>');
+    const raw = read(file);
+    const list = (Array.isArray(raw) ? raw : [raw]).map((x) => {
+      const { flags, ...a } = x as { flags?: string[] };
+      return { ...announcementSchema.parse(a), flags: flags ?? [] };
+    });
+    for (const d of list) {
+      if (values['dry-run']) {
+        console.log(`[essai] brouillon « ${d.title} » (${d.body.length} caractères)`);
+        continue;
+      }
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`
+          insert into announcement_drafts (title, body, image_url, button, mention, everyone, flags, updated_by)
+          values (${d.title}, ${d.body}, ${d.imageUrl}, ${d.button ? JSON.stringify(d.button) : null}::jsonb,
+            ${d.mention}, ${d.everyone}, ${sql.param(d.flags)}::text[], ${values.admin})
+        `);
+        await tx.execute(sql`
+          insert into moderation_log (admin_id, action, details, actor_role, target_type, created_at)
+          values (${adminId}, 'admin_request', ${JSON.stringify({
+            method: 'POST',
+            route: '/admin/discord/announcements/drafts',
+            body: { title: d.title, flags: d.flags },
+            status: 200,
+            via: 'content-cli',
+          })}::jsonb, 'admin', 'announcement', ${now.toISOString()}::timestamptz)
+        `);
+      });
+      console.log(`Brouillon « ${d.title} » enregistré.`);
     }
   } else if (action === 'invite') {
     // Même travail que « Créer un code » du dashboard (page Bêta), journal compris.

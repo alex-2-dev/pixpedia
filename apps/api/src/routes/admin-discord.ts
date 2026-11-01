@@ -117,6 +117,72 @@ export const adminDiscordRoutes: FastifyPluginAsync<{
     z.object({ at: z.coerce.date().optional() }),
   );
 
+  // Brouillons d'annonces (01/11) : préparés à l'avance, chargés dans l'éditeur pour le test.
+  const draftBody = announcementSchema.and(
+    z.object({ flags: z.array(z.string().max(60)).max(20).default([]) }),
+  );
+  app.get('/admin/discord/announcements/drafts', guard, async () => {
+    const { rows } = await db.execute<{
+      id: number;
+      title: string;
+      body: string;
+      image_url: string | null;
+      button: { label: string; url: string } | null;
+      mention: boolean;
+      everyone: boolean;
+      flags: string[];
+      updated_by: string | null;
+      updated_at: Date;
+    }>(sql`select * from announcement_drafts order by id`);
+    return {
+      drafts: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        body: r.body,
+        imageUrl: r.image_url,
+        button: r.button,
+        mention: r.mention,
+        everyone: r.everyone,
+        flags: r.flags,
+        updatedBy: r.updated_by,
+        updatedAt: r.updated_at,
+      })),
+    };
+  });
+  app.post('/admin/discord/announcements/drafts', guard, async (req, reply) => {
+    const b = draftBody.safeParse(req.body);
+    if (!b.success) return sendInvalid(reply, b.error);
+    const d = b.data;
+    const { rows } = await db.execute<{ id: number }>(sql`
+      insert into announcement_drafts (title, body, image_url, button, mention, everyone, flags, updated_by)
+      values (${d.title}, ${d.body}, ${d.imageUrl}, ${d.button ? JSON.stringify(d.button) : null}::jsonb,
+        ${d.mention}, ${d.everyone}, ${sql.param(d.flags)}::text[], ${req.staff!.username})
+      returning id
+    `);
+    return { id: Number(rows[0]!.id) };
+  });
+  app.put('/admin/discord/announcements/drafts/:id', guard, async (req, reply) => {
+    const id = Number((req.params as { id: string }).id);
+    const b = draftBody.safeParse(req.body);
+    if (!b.success) return sendInvalid(reply, b.error);
+    if (!Number.isInteger(id)) return reply.code(404).send({ error: 'draft_not_found' });
+    const d = b.data;
+    const { rows } = await db.execute(sql`
+      update announcement_drafts set title = ${d.title}, body = ${d.body}, image_url = ${d.imageUrl},
+        button = ${d.button ? JSON.stringify(d.button) : null}::jsonb, mention = ${d.mention},
+        everyone = ${d.everyone}, flags = ${sql.param(d.flags)}::text[],
+        updated_by = ${req.staff!.username}, updated_at = now()
+      where id = ${id} returning id
+    `);
+    if (!rows.length) return reply.code(404).send({ error: 'draft_not_found' });
+    return { id };
+  });
+  app.delete('/admin/discord/announcements/drafts/:id', guard, async (req) => {
+    const id = Number((req.params as { id: string }).id);
+    await db.execute(sql`delete from announcement_drafts where id = ${id}`);
+    return { ok: true };
+  });
+
   app.get('/admin/discord/announcements', guard, async () => {
     const { rows } = await db.execute<{
       id: number;

@@ -267,6 +267,22 @@ test('Discord : aperçu puis application de la création du serveur (bot simulé
   await page.getByLabel('Message').fill('Rendez-vous lundi à 18 h pour PRESS START.');
   await expect(page.getByTestId('announce-preview')).toContainText('La saison 1 arrive');
   await page.screenshot({ path: 'captures/admin-discord-announce-desktop.png', fullPage: true });
+  // Brouillon (01/11) : enregistré, listé, rechargé avec le rappel des lots.
+  await page.getByTestId('announce-save-draft').click();
+  const drafts = page.getByTestId('announce-drafts');
+  await expect(drafts).toContainText('La saison 1 arrive');
+  await page.getByLabel('Titre').fill('');
+  await drafts
+    .locator('li', { hasText: 'La saison 1 arrive' })
+    .getByRole('button', { name: 'Charger' })
+    .click();
+  await expect(page.getByLabel('Titre')).toHaveValue('La saison 1 arrive');
+  await page.screenshot({ path: 'captures/admin-announce-drafts-desktop.png', fullPage: true });
+  await drafts
+    .locator('li', { hasText: 'La saison 1 arrive' })
+    .getByRole('button', { name: 'Supprimer' })
+    .click();
+  await expect(drafts.locator('li', { hasText: 'La saison 1 arrive' })).toHaveCount(0);
   await ctx.close();
 });
 

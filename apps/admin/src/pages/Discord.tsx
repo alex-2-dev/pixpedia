@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { announcementHash, type Announcement as AnnouncementDraft } from '@pixpedia/shared';
+
+/** Brouillon d'annonce enregistré (01/11). */
+interface Draft extends AnnouncementDraft {
+  id: number;
+  flags: string[];
+  updatedBy: string | null;
+  updatedAt: string;
+}
 import { GAME_URL, api, errorMessage } from '../api';
 import { DataTable } from '../components/DataTable';
 import { useDialogs } from '../components/Dialogs';
@@ -205,6 +213,29 @@ function Announcements() {
   const [at, setAt] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Brouillons (01/11) : préparés à l'avance, chargés ici pour le test puis la publication.
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [draftId, setDraftId] = useState<number | null>(null);
+  const [draftFlags, setDraftFlags] = useState<string[]>([]);
+  const loadDrafts = useCallback(() => {
+    api<{ drafts: Draft[] }>('/admin/discord/announcements/drafts').then(
+      (r) => setDrafts(r.drafts),
+      () => setDrafts([]),
+    );
+  }, []);
+  useEffect(loadDrafts, [loadDrafts]);
+  const loadInto = (d: Draft) => {
+    setTitle(d.title);
+    setBody(d.body);
+    setImageUrl(d.imageUrl ?? '');
+    setButtonLabel(d.button?.label ?? '');
+    setButtonUrl(d.button?.url ?? '/');
+    setMention(d.mention);
+    setEveryone(d.everyone);
+    setDraftId(d.id);
+    setDraftFlags(d.flags);
+    setDone(`Brouillon « ${d.title} » chargé`);
+  };
   const load = useCallback(() => {
     api<{ announcements: Announcement[]; tests: { hash: string }[] }>(
       '/admin/discord/announcements',
@@ -226,6 +257,32 @@ function Announcements() {
     everyone,
   };
   const isTested = tested.has(announcementHash(draft));
+  const saveDraft = async () => {
+    setError(null);
+    try {
+      const body = { ...draft, flags: draftFlags };
+      if (draftId) {
+        await api(`/admin/discord/announcements/drafts/${draftId}`, { method: 'PUT', body });
+      } else {
+        const r = await api<{ id: number }>('/admin/discord/announcements/drafts', {
+          method: 'POST',
+          body,
+        });
+        setDraftId(r.id);
+      }
+      setDone('Brouillon enregistré');
+      loadDrafts();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  const removeDraft = async (id: number) => {
+    await api(`/admin/discord/announcements/drafts/${id}`, { method: 'DELETE' }).catch(
+      () => undefined,
+    );
+    if (draftId === id) setDraftId(null);
+    loadDrafts();
+  };
   const sendTest = async () => {
     setError(null);
     try {
@@ -245,6 +302,9 @@ function Announcements() {
         body: { ...draft, ...(at ? { at: new Date(at).toISOString() } : {}) },
       });
       setDone(at ? 'Annonce programmée' : 'Annonce envoyée au bot');
+      // Brouillon publié : il quitte la liste.
+      if (draftId) await removeDraft(draftId);
+      setDraftFlags([]);
       setTitle('');
       setBody('');
       setAt('');
@@ -256,6 +316,40 @@ function Announcements() {
   return (
     <section className="panel" data-testid="discord-announcements">
       <h2>Annonces (#annonces)</h2>
+      {drafts.length > 0 && (
+        <div className="announce-drafts" data-testid="announce-drafts">
+          <p className="px-label muted">Brouillons</p>
+          <ul>
+            {drafts.map((d) => (
+              <li key={d.id} className={draftId === d.id ? 'is-on' : undefined}>
+                <strong>{d.title}</strong>
+                {d.flags.length > 0 && (
+                  <span className="muted small">Lots à ouvrir avant : {d.flags.join(', ')}</span>
+                )}
+                {can('discord.write') && (
+                  <span className="combat-actions" data-action>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      onClick={() => loadInto(d)}
+                      data-testid={`draft-load-${d.id}`}
+                    >
+                      Charger
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => void removeDraft(d.id)}
+                    >
+                      Supprimer
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {can('discord.write') && (
         <div className="announce-grid" data-action>
           <form className="form" onSubmit={submit}>
@@ -334,7 +428,22 @@ function Announcements() {
                 onChange={(e) => setAt(e.target.value)}
               />
             </label>
+            {draftFlags.length > 0 && (
+              <p className="small" data-testid="draft-flags">
+                Avant de publier, ouvre ces lots aux joueurs (Lots et réglages) :{' '}
+                <strong>{draftFlags.join(', ')}</strong>
+              </p>
+            )}
             <div className="combat-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                disabled={draft.title.length < 3 || draft.body.length < 3}
+                onClick={() => void saveDraft()}
+                data-testid="announce-save-draft"
+              >
+                {draftId ? 'Mettre à jour le brouillon' : 'Enregistrer en brouillon'}
+              </button>
               <button
                 type="button"
                 className="btn btn-ghost btn-small"

@@ -2918,3 +2918,24 @@ export const announcementTests = pgTable('announcement_tests', {
   testedBy: text('tested_by').notNull(),
   testedAt: timestamptz('tested_at').notNull().defaultNow(),
 });
+
+/**
+ * Brouillons d'annonces (01/11) : préparés à l'avance dans le dashboard (ou par
+ * `content-cli announce-draft`), chargés dans l'éditeur pour le test puis la publication.
+ * `flags` : lots à ouvrir aux joueurs avant de publier (rappel affiché).
+ */
+export const announcementDrafts = pgTable('announcement_drafts', {
+  id: serial('id').primaryKey(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  imageUrl: text('image_url'),
+  button: jsonb('button').$type<{ label: string; url: string } | null>(),
+  mention: boolean('mention').notNull().default(false),
+  everyone: boolean('everyone').notNull().default(false),
+  flags: text('flags')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});

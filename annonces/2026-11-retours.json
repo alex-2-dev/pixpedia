@@ -1,0 +1,41 @@
+[
+  {
+    "title": "🛠️ Mise à jour : plus pratique, plus généreux",
+    "body": "Merci pour vos retours sur #bugs et #suggestions ! Voici la première vague.\n\n**Corrections**\n• Les noms de jeux trop longs ne sont plus coupés sur les cartes.\n• Le texte des cartes ne se surligne plus et ne se traduit plus tout seul.\n• L'écran de duel ne saute plus sur téléphone.\n• Le reflet holo est plus doux : l'illustration se voit mieux.\n• Le menu tient sans barre de défilement.\n• La page Saison détaille tout ce que rapporte chaque palier.\n\n**Nouveautés**\n• 🔔 **Plus de pack oublié** : une notification quand le passe te donne un pack de saison.\n• ⚡ **Ouvre plus vite** : achète 1, 5 ou 10 packs d'un coup en boutique ; à l'accueil, « Ouvrir 5 » et « Ouvrir 10 ».\n• 📦 **Stock plein ?** Avec les rappels en message privé, Pix te prévient à 18 h quand ton stock de packs est plein.\n• 📚 **Paliers de collection** : 20 éclats toutes les 100 cartes différentes, jusqu'à 1 000 (page Succès).\n• 🟩 **Pixels** : la boutique Pixels du passe donne maintenant des **packs de saison** (100 Pixels, 3 par semaine).",
+    "imageUrl": "https://alex2-server.fr/pixpedia/brand/pixpedia-logo-fond-sombre.png",
+    "button": { "label": "Ouvrir mes packs", "url": "/" },
+    "mention": true,
+    "everyone": false,
+    "flags": [
+      "FEATURE_PACK_NOTICES",
+      "FEATURE_SHOP_MULTI",
+      "FEATURE_STOCK_REMINDER",
+      "FEATURE_COLLECTION_MILESTONES",
+      "FEATURE_PIXEL_SEASON_PACKS"
+    ]
+  },
+  {
+    "title": "⭐ Mise à jour : souhaits, forge et fidélité",
+    "body": "Deuxième vague : on récompense ceux qui reviennent.\n\n• ⭐ **Tes souhaits t'entendent** : les cartes de ta liste de souhaits tombent **×1,5** plus souvent dans le pack classique (à rareté égale).\n• ⚒️ **La forge s'ouvre à tout le catalogue** : forge une carte que tu n'as jamais tirée, au double du prix. Ta liste de souhaits accepte toutes les cartes. Merci fireblaze pour l'idée !\n• 🔥 **Série de connexion** : cadeaux au jour 3 (20 éclats), 7 (1 pack de saison), 10 (30 éclats), 14 (1 pack), 21 (50 éclats + 1 pack) et 30 (100 éclats + 2 packs), puis ça recommence. Un jour manqué est pardonné une fois par semaine.\n• ★ **Ta franchise, ta signature** : ses cartes tombent **deux fois plus** dans le pack classique, badge « Fan de … » sur ton profil, et tu peux en changer une fois par saison.\n• 🏅 **L'Or paie la saison suivante** : finis le set de saison en Or et ton stock de packs passe à **11** toute la saison suivante, **12** en Or rapide.",
+    "imageUrl": "https://alex2-server.fr/pixpedia/brand/pixpedia-logo-fond-sombre.png",
+    "button": { "label": "Voir la saison", "url": "/saison" },
+    "mention": true,
+    "everyone": false,
+    "flags": [
+      "FEATURE_WISHLIST_BOOST",
+      "FEATURE_FORGE_ANY",
+      "FEATURE_LOGIN_STREAK",
+      "FEATURE_FAVORITE_BOOST",
+      "FEATURE_GOLD_STOCK"
+    ]
+  },
+  {
+    "title": "⚔️ Grosse mise à jour : boutique, Forge et combat",
+    "body": "La grosse vague est là !\n\n🛒 **La boutique fait peau neuve**\n• 12 **packs de la semaine** au prix de base, de tous les rayons, renouvelés chaque lundi.\n• 3 **packs du jour** en promo, de **−5 à −50 %**, renouvelés chaque nuit. Repasse tous les jours !\n\n⚒️ **La Forge a son atelier** (dans le menu)\n• **Forge mystère** : un Hall of Fame tiré au hasard, 6 000 éclats, un par saison. Il reste de dos jusqu'au refroidissement…\n• Ta liste de souhaits prête à forger, le barème et tes dernières créations. Chaque Boss final ou Hall of Fame forgé est annoncé ici.\n\n⚔️ **Le combat change tout**\n• **Trois postures** : l'Attaque bat la Charge, la Parade bat l'Attaque, la Charge brise la Parade. Choix secrets.\n• **Élan** : rejouer la même posture l'affaiblit. Fini le spam.\n• **Relève** : rappelle une carte abîmée et pose-en une autre.\n• **5 KO pour gagner**, **mort subite** dès le tour 12 : environ 3 minutes par duel.\n• **Aperçu des dégâts** avant de valider, bots qui lisent tes habitudes, tutoriel refait avec Pix.\n\nLance le tutoriel pour découvrir tout ça !",
+    "imageUrl": "https://alex2-server.fr/pixpedia/brand/pixpedia-logo-fond-sombre.png",
+    "button": { "label": "Combattre", "url": "/combat" },
+    "mention": true,
+    "everyone": true,
+    "flags": ["FEATURE_SHOP_ROTATION", "FEATURE_FORGE_PAGE", "FEATURE_DUEL (à rouvrir)"]
+  }
+]

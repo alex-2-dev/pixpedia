@@ -640,3 +640,21 @@ html[data-admin] body {
   height: 9px;
   vertical-align: middle;
 }
+
+/* Brouillons d'annonces (01/11). */
+.announce-drafts ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.announce-drafts li {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--shadow);
+}
+.announce-drafts li.is-on {
+  border-color: var(--rune);
+}
