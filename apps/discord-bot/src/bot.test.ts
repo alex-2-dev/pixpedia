@@ -202,6 +202,22 @@ describe('automatismes', () => {
     expect(t.posts[0]!.reply.file?.name).toBe('hall-of-fame.png');
     expect(await handleEvent(t, e, feed)).toBe('limite du fil des drops');
   });
+  it('carte forgée (01/11) : annoncée comme un tirage, forge mystère dans #hall-of-fame', async () => {
+    const t = target();
+    const feed = new DropFeedLimiter(10);
+    const ev = (id: number, data: Record<string, unknown>) =>
+      handleEvent(t, { id, event: 'card_forged', createdAt: '', data }, feed);
+    expect(await ev(1, { userId: 1, cardId: 7, copyId: 99, rarity: 'hof', mystery: true })).toBe(
+      'annoncé',
+    );
+    expect(t.posts.map((p) => p.channel)).toEqual(['drops', 'hall-of-fame']);
+    expect(t.posts[0]!.reply.content).toContain('forge mystère');
+    expect(t.posts[0]!.reply.content).toContain('**Hall of Fame**');
+    expect(t.posts[0]!.reply.file?.name).toBe('forge.png');
+    await ev(2, { userId: 1, cardId: 8, rarity: 'final', mystery: false });
+    expect(t.posts.at(-1)).toMatchObject({ channel: 'drops' });
+    expect(t.posts.at(-1)!.reply.content).toContain('vient de forger un **Boss final**');
+  });
   it('Boss final, Full art, set terminé, compte à rebours ; fil réglable par DROP_FEED', async () => {
     const t = target();
     const feed = new DropFeedLimiter(10);

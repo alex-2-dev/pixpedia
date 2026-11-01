@@ -117,6 +117,27 @@ export async function handleEvent(
       await t.post('drops', reply);
       return 'annoncé';
     }
+    case 'card_forged': {
+      // Sortie de la forge (01/11) : mêmes règles que le fil des drops (type, débit).
+      const kind: DropKind = d.rarity === 'hof' ? 'hof' : 'final';
+      if (!wants(kind)) return 'fil des drops : type coupé';
+      if (!feed.allow()) return 'limite du fil des drops';
+      const label = d.rarity === 'hof' ? '**Hall of Fame**' : '**Boss final**';
+      const reply = await withImage(
+        {
+          content: d.mystery
+            ? `⚒️ ${await who(Number(d.userId))} a allumé la forge mystère : un ${label} en sort !`
+            : `⚒️ ${await who(Number(d.userId))} vient de forger un ${label} !`,
+          buttons: [{ label: 'Voir la carte', url: url(t, `/carte/${Number(d.cardId)}`) }],
+          ephemeral: false,
+        },
+        d.copyId,
+        'forge.png',
+      );
+      await t.post('drops', reply);
+      if (d.rarity === 'hof') await t.post('hall-of-fame', reply);
+      return 'annoncé';
+    }
     case 'set_completed': {
       if (!wants('set')) return 'fil des drops : type coupé';
       if (!feed.allow()) return 'limite du fil des drops';

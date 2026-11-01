@@ -1,5 +1,13 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { cards, currencyLedger, forgeLog, games, users, type Db } from '@pixpedia/db';
+import {
+  cards,
+  currencyLedger,
+  enqueueBotEvent,
+  forgeLog,
+  games,
+  users,
+  type Db,
+} from '@pixpedia/db';
 import { parisParts, type Rarity } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
@@ -162,12 +170,39 @@ export async function forgeCard(
       do update set quantity = user_cards.quantity + 1
     `);
     await trackMissions(tx, userId, [{ type: 'forged', rarity: s.rarity }], rules, now);
+    await announceForge(tx, userId, cardId, s.rarity, false, now);
     return {
       cost: s.cost,
       shards: shards + (await missionBonus(tx, userId, shards)),
       replayed: false,
     };
   });
+}
+
+/**
+ * Forge d'un Boss final ou d'un Hall of Fame : annoncée sur Discord comme un tirage (#drops, et
+ * #hall-of-fame pour un Hall of Fame), avec l'image de l'exemplaire forgé.
+ */
+async function announceForge(
+  tx: Tx,
+  userId: number,
+  cardId: number,
+  rarity: Rarity,
+  mystery: boolean,
+  now: Date,
+) {
+  if (rarity !== 'final' && rarity !== 'hof') return;
+  const { rows } = await tx.execute<{ id: number }>(sql`
+    select id from user_cards where user_id = ${userId} and card_id = ${cardId} and forged
+      and season_id is null
+    order by id desc limit 1
+  `);
+  await enqueueBotEvent(
+    tx,
+    'card_forged',
+    { userId, cardId, rarity, mystery, copyId: rows[0] ? Number(rows[0].id) : null },
+    now,
+  );
 }
 
 /** Hall of Fame du jeu que la forge mystère peut tirer (ceux du pack classique). */
@@ -261,6 +296,7 @@ export async function forgeRandomHof(
       do update set quantity = user_cards.quantity + 1
     `);
     await trackMissions(tx, userId, [{ type: 'forged', rarity: 'hof' }], rules, now);
+    await announceForge(tx, userId, cardId, 'hof', true, now);
     return {
       cardId,
       cost,

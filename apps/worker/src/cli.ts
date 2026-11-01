@@ -54,6 +54,8 @@ const USAGE = `Usage : cli <commande> [options]
                                 Crédite des packs de combat (inscrit au journal)
   grant coins <pseudo> --count 500
                                 Crédite des coins de test du marché (inscrit au journal)
+  grant shards <pseudo> --count 10000
+                                Crédite des éclats (tests, compensation ; inscrit aux journaux)
   reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
   duel reset-ratings [--confirm "COMBAT V2"]
                                 Remet l'Elo de duel à zéro (passage au combat v2, inscrit au journal)
@@ -331,6 +333,33 @@ async function main(): Promise<void> {
             return rows[0]!;
           });
           log(`${done.username} : +${n} coins (${done.coins} au total).`);
+          break;
+        }
+        if (kind === 'shards') {
+          // Éclats offerts par l'équipe (tests de la forge, compensation) : 100 000 au plus,
+          // inscrits au journal des monnaies et au journal admin.
+          if (!username || n < 1 || n > 100_000) {
+            throw new Error('Usage : cli grant shards <pseudo> --count 10000 (100 000 au plus)');
+          }
+          const done = await db.transaction(async (tx) => {
+            const rows = await tx
+              .update(users)
+              .set({ shards: sql`${users.shards} + ${n}` })
+              .where(sql`lower(${users.username}) = lower(${username})`)
+              .returning({ id: users.id, username: users.username, shards: users.shards });
+            if (!rows.length) throw new Error(`Aucun joueur « ${username} ».`);
+            await tx.execute(sql`
+              insert into currency_ledger (user_id, currency, delta, reason)
+              values (${rows[0]!.id}, 'shards', ${n}, 'admin_grant')
+            `);
+            await tx.insert(moderationLog).values({
+              adminId: null,
+              action: 'grant',
+              details: { kind: 'shards', userId: rows[0]!.id, count: n, by: 'cli' },
+            });
+            return rows[0]!;
+          });
+          log(`${done.username} : +${n} éclats (${done.shards} au total).`);
           break;
         }
         if (kind !== 'combat-pack' || !username || n < 1 || n > 20) {

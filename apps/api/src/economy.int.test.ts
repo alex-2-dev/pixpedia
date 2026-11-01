@@ -408,6 +408,13 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
         select is_bound, forged from user_cards where user_id = ${id} and card_id = ${first.cardId}
       `);
       expect(rows).toEqual([{ is_bound: true, forged: true }]);
+      // Annoncée sur Discord comme un tirage (file des webhooks du bot).
+      const { rows: hooks } = await db.execute<{ payload: { cardId: number; mystery: boolean } }>(
+        sql`select payload from bot_webhooks where event = 'card_forged'`,
+      );
+      expect(hooks.map((h) => h.payload)).toContainEqual(
+        expect.objectContaining({ cardId: first.cardId, mystery: true, rarity: 'hof' }),
+      );
       const again = await app.inject({
         method: 'POST',
         url: '/forge/hof-random',

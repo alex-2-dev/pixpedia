@@ -13,6 +13,8 @@ export const BOT_EVENTS = [
   'card_drop_hof',
   /** Boss final ou Full art révélé (le fil des drops du bot choisit lesquels annoncer). */
   'card_drop',
+  /** Boss final ou Hall of Fame sorti de la forge (01/11), annoncé comme un tirage. */
+  'card_forged',
   /** Set du classeur terminé. */
   'set_completed',
   /** Compte à rebours hebdomadaire de la saison en cours (#saison). */
