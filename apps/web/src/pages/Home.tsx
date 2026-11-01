@@ -152,6 +152,7 @@ function PackHome() {
   const [packs, setPacks] = useState<PackType[]>([]);
   const [extraCost, setExtraCost] = useState(50);
   const economy = useFeature('FEATURE_ECONOMY');
+  const shopMulti = useFeature('FEATURE_SHOP_MULTI');
   const [opening, setOpening] = useState(false);
   useEffect(() => {
     api<PacksResponse>('/packs').then(
@@ -164,6 +165,7 @@ function PackHome() {
   }, []);
   if (!me) return null;
   const standard = packs.find((p) => p.code === 'standard');
+  const multi = shopMulti;
   const canOpen = me.packsAvailable > 0 && standard;
   /** `paid` : pack payé en éclats, l'écran d'ouverture ne propose pas d'en rouvrir un. */
   // Une seule ouverture par clic : le pack et les boutons sont désactivés dès le premier
@@ -217,6 +219,23 @@ function PackHome() {
             >
               Ouvrir 1
             </button>
+            {/* Retour #13 : 5 ou 10 d'un coup (lot FEATURE_SHOP_MULTI), ou tout le stock. */}
+            {multi &&
+              standard &&
+              [5, 10]
+                .filter((n) => n < me.packsAvailable)
+                .map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={opening}
+                    onClick={() => go(standard.id, false, false, n)}
+                    data-testid={`open-${n}`}
+                  >
+                    Ouvrir {n}
+                  </button>
+                ))}
             {me.packsAvailable > 1 && standard && (
               <button
                 type="button"
@@ -229,14 +248,21 @@ function PackHome() {
             )}
           </div>
         ) : (
-          <button
-            type="button"
-            className="btn"
-            disabled={me.shards < extraCost}
-            onClick={() => go(standard.id, true)}
-          >
-            Acheter un pack · {extraCost} éclats
-          </button>
+          <div className="pack-buttons">
+            {(multi ? [1, 5, 10] : [1]).map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={n === 1 ? 'btn' : 'btn btn-ghost'}
+                disabled={me.shards < extraCost * n || opening}
+                onClick={() => go(standard.id, true, true, n)}
+                data-testid={`buy-standard-${n}`}
+              >
+                {n === 1 ? 'Acheter un pack' : `Acheter ${n} packs`} ·{' '}
+                {(extraCost * n).toLocaleString('fr-FR')} éclats
+              </button>
+            ))}
+          </div>
         )}
         <p className="muted small">
           <span className="px-label shards">{me.shards} éclats</span> · gagnés en recyclant tes
