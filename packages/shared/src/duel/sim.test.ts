@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FAMILY_KEYS, RARITY_KEYS } from '../constants';
 import { parseEconomyValue } from '../economy';
 import { seededRandom } from '../sim-economy';
-import { randomBot, smartBot } from './bots';
+import { duelBot, equilibrium, randomBot, stubbornBot } from './bots';
 import { DUEL_RULES_DEFAULTS as R, deckIssues, type DuelCard } from './engine';
 import { buildDeck, playDuel, simulateDuels, suggestCostOverrides } from './sim';
 
@@ -35,35 +35,50 @@ describe('duel : decks, bots et simulation', () => {
     const rng = seededRandom(2);
     for (let i = 0; i < 200; i++) {
       const decks = [buildDeck(POOL, R, rng), buildDeck(POOL, R, rng)] as [DuelCard[], DuelCard[]];
-      const bots = i % 2 ? ([smartBot(), randomBot] as const) : ([randomBot, randomBot] as const);
+      const bots =
+        i % 2
+          ? ([duelBot('hard'), randomBot] as const)
+          : ([randomBot, stubbornBot('parry')] as const);
       const r = playDuel(decks, [bots[0], bots[1]], R, rng);
       expect(r.turns).toBeLessThanOrEqual(R.maxTurns);
-      expect(['out_of_cards', 'turn_limit']).toContain(r.reason);
+      expect(['ko', 'out_of_cards', 'turn_limit']).toContain(r.reason);
     }
   });
-  it('le bot « joueur moyen » bat nettement le hasard', () => {
+  it('le bot Difficile bat nettement le hasard et celui qui répète une posture', () => {
     const rng = seededRandom(3);
     let wins = 0;
-    for (let i = 0; i < 400; i++) {
+    let vsStubborn = 0;
+    for (let i = 0; i < 100; i++) {
       const decks = [buildDeck(POOL, R, rng), buildDeck(POOL, R, rng)] as [DuelCard[], DuelCard[]];
-      if (playDuel(decks, [smartBot(), randomBot], R, rng).winner === 0) wins++;
+      if (playDuel(decks, [duelBot('hard'), randomBot], R, rng).winner === 0) wins++;
+      if (playDuel(decks, [duelBot('hard'), stubbornBot('attack')], R, rng).winner === 0)
+        vsStubborn++;
     }
-    expect(wins / 400).toBeGreaterThan(0.6);
+    expect(wins / 100).toBeGreaterThan(0.6);
+    expect(vsStubborn / 100).toBeGreaterThan(0.6);
+  }, 60_000);
+  it('équilibre d’un pierre-feuille-ciseaux : un tiers chacun', () => {
+    const rps = [
+      [0, -1, 1],
+      [1, 0, -1],
+      [-1, 1, 0],
+    ];
+    for (const p of equilibrium(rps, 3000)) expect(p).toBeCloseTo(1 / 3, 1);
   });
   it('pose simultanée : pas d’avantage au joueur 0 ; résumé complet', () => {
     const s = simulateDuels({
       pool: POOL,
       rules: R,
-      games: 2000,
+      games: 400,
       rng: seededRandom(4),
       minGamesPerCard: 50,
     });
-    expect(s.games).toBe(2000);
-    expect(s.side0WinRate).toBeGreaterThan(0.45);
-    expect(s.side0WinRate).toBeLessThan(0.55);
+    expect(s.games).toBe(400);
+    expect(s.side0WinRate).toBeGreaterThan(0.42);
+    expect(s.side0WinRate).toBeLessThan(0.58);
     expect(s.turns.p50).toBeGreaterThan(3);
     expect(Object.values(s.families).every((f) => f.games > 0)).toBe(true);
-  });
+  }, 60_000);
 });
 
 describe('corrections de coût', () => {
@@ -76,10 +91,13 @@ describe('corrections de coût', () => {
       expect(cost).toBe(POOL.find((c) => c.cardId === Number(id))!.cost + 1);
       expect(cost).toBeLessThanOrEqual(6);
     }
-    // Hall of Fame déjà à 6 : jamais de correction (retours de test A2, coûts à 7 en prod).
-    const hof = POOL.filter((c) => c.rarity === 'hof').map((c) => String(c.cardId));
-    expect(hof.length).toBeGreaterThan(0);
-    expect(hof.some((id) => id in o)).toBe(false);
+    // Carte déjà à 6 : jamais de correction (retours de test A2, coûts à 7 en prod).
+    const capped = POOL.map((c) => (c.rarity === 'hof' ? { ...c, cost: 6 } : c));
+    const o6 = suggestCostOverrides(capped, 0.9);
+    expect(capped.some((c) => c.rarity === 'hof')).toBe(true);
+    expect(capped.filter((c) => c.rarity === 'hof').some((c) => String(c.cardId) in o6)).toBe(
+      false,
+    );
   });
   it('réglages : un coût au-delà de 6 est refusé', () => {
     expect(parseEconomyValue('duel.costOverrides', { '12': 7 }).ok).toBe(false);

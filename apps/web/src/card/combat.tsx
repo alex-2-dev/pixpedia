@@ -339,3 +339,32 @@ const SHIELD: [number, number][] = [
 export function ShieldIcon({ size = 24, color = '#8CB8FF' }: { size?: number; color?: string }) {
   return <Pixels cells={SHIELD} grid={10} size={size} color={color} />;
 }
+
+/** Éclair de la Charge (combat v2) : même grille de pixels que le bouclier. */
+const BOLT: [number, number][] = [
+  [5, 0],
+  [6, 0],
+  [4, 1],
+  [5, 1],
+  [3, 2],
+  [4, 2],
+  [2, 3],
+  [3, 3],
+  [4, 3],
+  [5, 3],
+  [6, 3],
+  [7, 3],
+  [5, 4],
+  [6, 4],
+  [4, 5],
+  [5, 5],
+  [3, 6],
+  [4, 6],
+  [2, 7],
+  [3, 7],
+  [2, 8],
+];
+
+export function ChargeIcon({ size = 24, color = '#FFD23F' }: { size?: number; color?: string }) {
+  return <Pixels cells={BOLT} grid={10} size={size} color={color} />;
+}

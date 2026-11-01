@@ -1,19 +1,19 @@
 ---
 titre: La forge
 questions:
-  - Comment fabriquer une carte ?
-  - Pourquoi je ne peux pas forger cette carte ?
-  - C'est quoi la liste de souhaits ?
+- Comment fabriquer une carte ?
+- Pourquoi je ne peux pas forger cette carte ?
+- C'est quoi la liste de souhaits ?
 mots:
-  - forge
-  - fabriquer
-  - craft
-  - souhaits
-  - wishlist
+- forge
+- fabriquer
+- craft
+- souhaits
+- wishlist
 pages:
-  - /catalogue
-  - /carte
-  - /codex
+- /catalogue
+- /carte
+- /codex
 ---
 
 La forge fabrique contre des éclats la carte de ton choix, sans attendre le hasard : pour finir un set, renforcer ton deck de combat ou t'offrir la carte de tes rêves. Plus elle est rare, plus elle coûte.

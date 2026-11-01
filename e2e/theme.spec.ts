@@ -160,12 +160,12 @@ test('pack de combat (retours B3) : l’ouverture suit le thème, éléments aci
   const bubble = page.getByTestId('tuto-bubble');
   const end = page.getByTestId('duel-end');
   await expect(bubble).toBeVisible();
-  for (let turn = 1; turn <= 10; turn++) {
+  for (let turn = 1; turn <= 5; turn++) {
     while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
     const free = page.getByTestId('my-hand').locator('button.duel-tile:not([disabled])');
     if (await free.count()) await free.first().click();
     await page.getByTestId('duel-submit').click();
-    if (turn < 10) await expect(page.locator('.duel-bar')).toContainText(`Tour ${turn + 1}`);
+    if (turn < 5) await expect(page.locator('.duel-bar')).toContainText(`Tour ${turn + 1}`);
   }
   await expect(end).toContainText('Tutoriel terminé');
   await end.getByRole('button', { name: 'Ouvrir' }).click();

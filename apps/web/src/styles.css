@@ -3194,7 +3194,7 @@ button.duel-tile:disabled {
   place-items: center;
   border: 2px dashed var(--shadow);
 }
-.duel-slot.is-defense .duel-tile {
+.duel-slot.is-parry .duel-tile {
   border-style: double;
   border-width: 4px;
 }
@@ -3205,7 +3205,7 @@ button.duel-tile:disabled {
   display: grid;
   gap: 6px;
   /* Hauteur fixe : un long résumé de tour ne fait plus bouger l'écran (retour #3). */
-  height: 112px;
+  height: 84px;
   align-content: center;
 }
 .duel-timer {
@@ -3229,7 +3229,7 @@ button.duel-tile:disabled {
 .duel-result {
   list-style: none;
   margin: 0;
-  max-height: 74px;
+  max-height: 56px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px 10px;
@@ -3250,7 +3250,8 @@ button.duel-tile:disabled {
 }
 .duel-pos-btn {
   min-height: 44px;
-  min-width: 120px;
+  flex: 1 1 0;
+  min-width: 0;
   border: 2px solid var(--shadow);
   background: var(--stone);
   color: var(--ash);
@@ -3628,8 +3629,8 @@ button.duel-tile:disabled {
   background: rgba(0, 0, 0, 0.25);
   min-height: 0;
 }
-.duel-arena .duel-slot.is-defense .pxcard,
-.duel-arena .duel-slot.is-defense > div:first-child {
+.duel-arena .duel-slot.is-parry .pxcard,
+.duel-arena .duel-slot.is-parry > div:first-child {
   filter: saturate(0.85) brightness(0.92);
 }
 .duel-hp {
@@ -3666,7 +3667,7 @@ button.duel-tile:disabled {
   border-color: #e2423f;
   background: rgba(226, 66, 63, 0.15);
 }
-.duel-pos-chip.is-defense {
+.duel-pos-chip.is-parry {
   color: #b8d4ff;
   border-color: #3d8bff;
   background: rgba(61, 139, 255, 0.15);
@@ -3793,7 +3794,7 @@ button.duel-tile:disabled {
   border-color: #e2423f;
   color: #fff3ef;
 }
-.duel-pos-btn.is-defense.is-on {
+.duel-pos-btn.is-parry.is-on {
   background: #3d8bff;
   border-color: #3d8bff;
   color: #f0f6ff;
@@ -5924,4 +5925,172 @@ button.duel-tile:disabled {
   border: 2px solid #ff4fb0;
   color: #ff4fb0;
   text-decoration: none;
+}
+
+/* ---------- Combat v2 (retour #14) : charge, élan, KO, aperçu, relève, mort subite ---------- */
+.duel-pos-chip.is-charge {
+  color: #ffe9a8;
+  border-color: #ffd23f;
+  background: rgba(255, 210, 63, 0.15);
+}
+.duel-pos-btn.is-charge.is-on {
+  background: #ffd23f;
+  border-color: #ffd23f;
+  color: var(--ink);
+}
+.duel-pos-btn {
+  position: relative;
+  gap: 6px;
+  padding: 4px 6px;
+}
+.duel-pos-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Coût et élan en pastilles : la hauteur du bouton ne bouge jamais (écran sans défilement). */
+.duel-pos-cost,
+.duel-pos-elan {
+  position: absolute;
+  top: -9px;
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 14px;
+  background: var(--ink);
+  border: 1px solid currentColor;
+}
+.duel-pos-cost {
+  right: 4px;
+  color: #ffd23f;
+}
+.duel-pos-elan {
+  left: 4px;
+  color: #ff8a3d;
+}
+.duel-preview {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+}
+.duel-preview li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 2px solid var(--shadow);
+  background: rgba(0, 0, 0, 0.3);
+}
+.duel-preview li.is-win {
+  border-color: #3fb27f;
+}
+.duel-preview li.is-lose {
+  border-color: #e2423f;
+}
+.duel-preview-vs {
+  display: inline-flex;
+  color: var(--ash);
+}
+.duel-preview-dealt {
+  color: #3fb27f;
+}
+.duel-preview-taken {
+  color: #ff8f8a;
+}
+.duel-preview-note {
+  margin: 6px 0 0;
+  font-size: 10px;
+}
+.duel-ko {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+.duel-ko span {
+  width: 9px;
+  height: 9px;
+  border: 2px solid #e2423f;
+}
+.duel-ko span.is-on {
+  background: #e2423f;
+}
+.duel-last {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  color: var(--ash);
+}
+.duel-sudden {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 2px solid #ff8a3d;
+  color: #ff8a3d;
+  animation: duel-sudden-pulse 1s steps(2) infinite;
+}
+@keyframes duel-sudden-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duel-sudden {
+    animation: none;
+  }
+}
+.duel-retreat {
+  min-height: 32px;
+  padding: 2px 8px;
+  font-family: Silkscreen, monospace;
+  font-size: 11px;
+}
+.duel-retreat.is-on {
+  background: #ff8a3d;
+  border-color: #ff8a3d;
+  color: var(--ink);
+}
+
+/* Posture en badge par-dessus la carte (combat v2) : le duel tient sur un écran de téléphone. */
+.duel-slot {
+  position: relative;
+}
+.duel-slot > .duel-pos-chip {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.duel-slot > .duel-pos-chip.is-attack {
+  background: #3a1416;
+}
+.duel-slot > .duel-pos-chip.is-parry {
+  background: #10203a;
+}
+.duel-slot > .duel-pos-chip.is-charge {
+  background: #3a3010;
+}
+
+/* Barre de PV par-dessus le bas de la carte en jeu (combat v2, place sur mobile). */
+.duel-slot > .duel-hp {
+  position: absolute;
+  z-index: 3;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 8px);
+}
+@media (max-width: 480px) {
+  .duel-arena {
+    padding-block: 8px;
+    gap: 6px;
+  }
 }

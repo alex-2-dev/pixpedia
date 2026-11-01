@@ -6,6 +6,7 @@ import {
   FAMILY_LABELS,
   parseEconomyValue,
   seededRandom,
+  duelHealth,
   suggestCostOverrides,
   simulateDuels,
   type DuelCard,
@@ -22,6 +23,7 @@ import {
  *   --rules '{"fatigueFromTurn":6}'   (réglages de duel.rules à essayer, sans rien enregistrer)
  *   --suggest-costs                 (+1 de coût aux cartes les plus fortes : plusieurs seuils comparés)
  *   --apply-costs 0.9               (enregistre duel.costOverrides pour ce centile, global)
+ *   --health                        (bilan du combat v2 : postures, durée, rareté, familles)
  */
 const { values } = parseArgs({
   options: {
@@ -31,6 +33,7 @@ const { values } = parseArgs({
     rules: { type: 'string' },
     'suggest-costs': { type: 'boolean', default: false },
     'apply-costs': { type: 'string' },
+    health: { type: 'boolean', default: false },
   },
 });
 
@@ -106,6 +109,48 @@ try {
         );
       }
     }
+    process.exit(0);
+  }
+  if (values.health) {
+    const pct = (x: number) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
+    const started = Date.now();
+    const h = duelHealth({
+      pool: cards,
+      rules,
+      games: Number(values.games),
+      rng: seededRandom(Number(values.seed)),
+    });
+    const ok = (good: boolean) => (good ? '✓' : '✗');
+    const stub = Math.max(h.stubborn.attack, h.stubborn.parry, h.stubborn.charge);
+    const share = Object.values(h.positionShare);
+    console.log(
+      `Bilan du combat v2 : ${values.games} duels par mesure (${Math.round((Date.now() - started) / 1000)} s)`,
+    );
+    console.log(
+      `${ok(stub < 0.35)} Une seule posture contre le Difficile (< 35 %) : attaque ${pct(h.stubborn.attack)} · parade ${pct(h.stubborn.parry)} · charge ${pct(h.stubborn.charge)}`,
+    );
+    console.log(
+      `${ok(share.every((x) => x >= 0.25 && x <= 0.45))} Postures du Difficile (25 à 45 %) : attaque ${pct(h.positionShare.attack)} · parade ${pct(h.positionShare.parry)} · charge ${pct(h.positionShare.charge)}`,
+    );
+    console.log(
+      `${ok(h.turns.p50 >= 10 && h.turns.p50 <= 13)} Tours (médiane 10 à 13) : moyenne ${h.turns.mean.toFixed(1).replace('.', ',')}, médiane ${h.turns.p50}, 90 % ${h.turns.p90} · environ ${Math.round(h.durationSeconds / 60)} min`,
+    );
+    console.log(
+      `${ok(h.turnLimitShare < 0.05)} Au dernier tour (< 5 %) : ${pct(h.turnLimitShare)}`,
+    );
+    console.log(`${ok(h.drawShare < 0.03)} Matchs nuls (< 3 %) : ${pct(h.drawShare)}`);
+    console.log(
+      `${ok(Math.abs(h.mirrorSide0 - 0.5) <= 0.02)} Miroir, joueur 0 (50 % ± 2) : ${pct(h.mirrorSide0)}`,
+    );
+    console.log(
+      `${ok(h.strongVsStarter >= 0.6 && h.strongVsStarter <= 0.7)} Deck Boss+ contre deck Bonus et Combo (60 à 70 %) : ${pct(h.strongVsStarter)}`,
+    );
+    console.log(
+      `${ok(h.familyEdge >= 0.58 && h.familyEdge <= 0.6)} Avantage de famille (58 à 60 %) : ${pct(h.familyEdge)}`,
+    );
+    console.log(
+      `${ok(h.retreatGames >= 0.2 && h.retreatGames <= 0.4)} Duels avec une relève (20 à 40 %) : ${pct(h.retreatGames)}`,
+    );
     process.exit(0);
   }
   const games = Number(values.games);

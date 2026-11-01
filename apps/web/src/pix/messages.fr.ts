@@ -41,25 +41,24 @@ export const PIX_MESSAGES_FR = {
   // Tutoriel du duel (§23.0 bis).
   'pix.tuto.again': 'Content de te revoir\u00a0! On refait un tour d’entraînement\u00a0?',
   'pix.tuto.1':
-    'Chaque carte est un vrai jeu\u00a0: PV, ATK, DEF, VIT et son coût en haut. Touche une stat pour voir.',
-  'pix.tuto.2': 'Pas de points de vie de joueur ici. Celui qui n’a plus de cartes perd\u00a0!',
-  'pix.tuto.3': 'Tu gagnes 2 d’énergie par tour. Pose Rock Band 3 (coût 2) en attaque.',
+    'Chaque carte est un vrai jeu. PV = sa vie, ATK = ses dégâts, DEF = sa parade, VIT = qui frappe en premier.',
+  'pix.tuto.2':
+    'Mets 4 cartes adverses KO pour gagner (5 en vrai duel). Tu gagnes 2 d’énergie par tour.',
+  'pix.tuto.3':
+    'Attaque bat Charge, Parade bat Attaque, Charge bat Parade. Pose Rock Band 3 en Attaque.',
   'pix.tuto.4':
-    'Rock Band 3 était plus rapide\u00a0: il a frappé en premier. Attaque Metal Slug Advance\u00a0!',
-  'pix.tuto.5':
-    'Une carte en défense prend moins de dégâts et ne riposte pas. À toi de te défendre.',
+    'Ton attaque a coupé sa charge, avec +30 % de famille\u00a0: KO\u00a0! Attaque encore.',
+  'pix.tuto.5': 'Aïe, il a paré et riposté. Charge pour briser sa garde, ça coûte 1 énergie.',
   'pix.tuto.6':
-    'Deux défenses\u00a0: rien ne se passe. C’est tout l’art du bluff, reste en défense.',
-  'pix.tuto.7': 'Rock Band 3 a tenu bon avec ses PV abîmés. Repasse-le en attaque\u00a0!',
-  'pix.tuto.8': 'Action fait +20 % de dégâts à Stratégie. Attaque L.A. Noire, tu verras le bonus.',
-  'pix.tuto.9':
-    'Tu as gardé ton énergie\u00a0: pose Super Mario World, ta carte Hall of Fame\u00a0!',
-  'pix.tuto.10':
-    'Dès le tour 6, chacun défausse une carte par tour. Le bot pose sa dernière\u00a0: achève-la\u00a0!',
+    'Garde brisée, KO\u00a0! Rejouer la même posture l’affaiblit. Metal Slug arrive, très rapide\u00a0: pare\u00a0!',
+  'pix.tuto.7':
+    'Rock Band 3 est presque KO. Fais la relève\u00a0: James Bond le remplace, Rock Band revient en main.',
+  'pix.tuto.8':
+    'Pare encore pour le 4ᵉ KO\u00a0! En vrai duel, dès le tour 12, les dégâts montent à chaque tour.',
   'pix.tuto.destroyed': 'Bien joué\u00a0! Tu viens de battre {carte}.',
   'pix.tuto.win': 'Victoire\u00a0! Ton pack de combat t’attend, ouvre-le vite.',
   'pix.tuto.win_again': 'Victoire\u00a0! Tu maîtrises le duel comme un pro du speedrun.',
-  'pix.tuto.lose': 'Aïe, Game Over… Garde ton énergie pour tes grosses cartes et retente\u00a0!',
+  'pix.tuto.lose': 'Aïe, Game Over… Lis bien les postures adverses et retente\u00a0!',
 
   // Demande à Pix.
   'pix.help.title': 'Demande à Pix',

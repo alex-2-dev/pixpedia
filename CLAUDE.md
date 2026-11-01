@@ -41,7 +41,11 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Roue Action > Stratégie > Réflexion > Tir > Course > RPG > Action, +20 % de dégâts. Égalité : la plus petite famille.
 - **Duel** (lot 4, `FEATURE_DUEL`) : moteur pur `packages/shared/src/duel` (`resolveTurn`, `playerView`, bots,
   `simulateDuels`, tutoriel imposé), réglages `duel.rules`, `duel.costOverrides` (on équilibre par le coût, jamais par
-  les stats ; coût toujours entre 1 et 6, `DUEL_COST_MAX`), `duel.ranking`, `combatPack`. `pnpm sim:duel [--rules '{…}']` avant tout changement. Serveur
+  les stats ; coût toujours entre 1 et 6, `DUEL_COST_MAX`), `duel.ranking`, `combatPack`. `pnpm sim:duel [--rules '{…}']` avant tout changement. **Combat v2** (31/10) :
+  postures `attack` / `parry` / `charge` en triangle (`BEATS`), élan (`momentum`), relève (`retreat`), victoire à
+  `koToWin` KO, mort subite (`suddenDeathFrom`), plus de fatigue ; ancienne « defense » = parade (`normalizePosition`).
+  Bots `duelBot('easy'|'medium'|'hard')` (Difficile : équilibre du 3 × 3 sur les vrais dégâts, jamais la main adverse),
+  aperçu des dégâts `previewClash`. Toute retouche passe par `pnpm sim:duel --health` (cibles affichées ✓/✗). Serveur
   `services/duel.ts` : état, choix verrouillés et échéance en base (`duels`), balayage `tickDuels` chaque seconde,
   replays `duel_turns`, Elo `duel_ratings` par saison ; le WebSocket ne fait que prévenir. Jamais la main ni le choix
   adverse dans une réponse. Decks = collection classique. Pack de combat : `openCombatPack`, Édition Combat =

@@ -242,9 +242,11 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     expect(await tickDuels(db, settings, now)).toEqual([duelId]);
     const v = (await call(a.cookie, 'GET', `/duels/${duelId}`)).json();
     expect(v.view.turn).toBe(2);
-    // Choix par défaut : la carte la moins chère, posée en défense (le bot peut l'avoir détruite
+    // Choix par défaut : la carte la moins chère, posée en parade (le bot peut l'avoir détruite
     // dans le même tour : on lit les événements, pas le terrain).
-    expect(v.last.events).toContainEqual({ type: 'position', side: 0, position: 'defense' });
+    expect(v.last.events).toContainEqual(
+      expect.objectContaining({ type: 'position', side: 0, position: 'parry' }),
+    );
     expect(
       v.last.events.some((e: { type: string; side?: number }) => e.type === 'pose' && e.side === 0),
     ).toBe(true);
@@ -408,10 +410,11 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     const finish = async () => {
       const id = (await call(a.cookie, 'POST', '/duels', { mode: 'tutorial' })).json().duelId;
       const v = (await call(a.cookie, 'GET', `/duels/${id}`)).json();
-      expect(v.tutorialSteps).toHaveLength(10);
+      expect(v.tutorialSteps).toHaveLength(8);
       expect(v.deadline).toBeNull();
-      for (let t = 0; t < 10; t++) {
-        // Même un choix « faux » suit le scénario.
+      expect(v.view.koToWin).toBe(4);
+      for (let t = 0; t < 5; t++) {
+        // Même un choix « faux » (ou à l'ancienne, « defense ») suit le scénario.
         await call(a.cookie, 'POST', `/duels/${id}/choice`, { turn: t + 1, position: 'defense' });
       }
       return (await call(a.cookie, 'GET', `/duels/${id}`)).json();

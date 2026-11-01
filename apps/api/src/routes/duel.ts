@@ -4,7 +4,12 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import websocket from '@fastify/websocket';
 import { z } from 'zod';
 import { deckCards, decks, duels, users, type Db, type Settings } from '@pixpedia/db';
-import { TUTORIAL_CARDS, TUTORIAL_STEPS, type DuelState } from '@pixpedia/shared';
+import {
+  normalizePosition,
+  TUTORIAL_CARDS,
+  TUTORIAL_STEPS,
+  type DuelState,
+} from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { applyLooks, loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
@@ -61,7 +66,9 @@ const choiceBody = z
   .object({
     turn: z.number().int().positive(),
     play: z.number().int().positive().nullable().optional(),
-    position: z.enum(['attack', 'defense']),
+    // Combat v2 (31/10) : trois postures et la relève ; « defense » (ancien écran) = parade.
+    position: z.enum(['attack', 'parry', 'charge', 'defense']).transform(normalizePosition),
+    retreat: z.boolean().optional(),
   })
   .strict();
 
@@ -355,7 +362,12 @@ export const duelRoutes: FastifyPluginAsync<{
   app.get('/duels/:id', { preHandler: guard }, async (req, reply) => {
     try {
       const duel = await findDuel(Number((req.params as { id: string }).id));
-      const view = await duelView(db, duel, req.user!.id);
+      const view = await duelView(
+        db,
+        duel,
+        req.user!.id,
+        (await settings.economy(null))['duel.rules'],
+      );
       const side = sideOf(duel, req.user!.id)!;
       if (duel.status === 'active') await touchDuel(db, duel, side, now());
       const state = duel.state as DuelState;
@@ -425,7 +437,11 @@ export const duelRoutes: FastifyPluginAsync<{
         settings,
         id,
         req.user!.id,
-        { play: body.data.play ?? null, position: body.data.position },
+        {
+          play: body.data.play ?? null,
+          position: body.data.position,
+          ...(body.data.retreat ? { retreat: true } : {}),
+        },
         now(),
         body.data.turn,
       );

@@ -6,12 +6,16 @@ import {
   deckIssues,
   defaultChoice,
   newDuel,
+  normalizePosition,
   playerView,
   resolveTurn,
+  suddenDeath,
   type DuelCard,
+  type DuelEvent,
   type DuelSide,
   type DuelState,
   type DuelUnit,
+  type Position,
 } from './engine';
 
 let id = 0;
@@ -42,9 +46,19 @@ const state = (a: Partial<DuelSide>, b: Partial<DuelSide>, turn = 1): DuelState 
   sides: [side(a), side(b)],
   over: null,
 });
-const onField = (c: DuelCard, position: 'attack' | 'defense' = 'attack', hp?: number) => ({
+const onField = (c: DuelCard, position: Position = 'attack', hp?: number) => ({
   field: { unit: unit(c, hp), position },
 });
+const hits = (events: DuelEvent[]) =>
+  events.flatMap((e) =>
+    e.type === 'hit' ? [{ from: e.from, damage: e.damage, kind: e.kind }] : [],
+  );
+// Deux cartes de référence : A plus rapide, B plus solide.
+const A = () => card({ atk: 60, def: 20, hp: 99, spd: 50 });
+const B = () => card({ atk: 60, def: 40, hp: 99, spd: 40 });
+const duelOf = (a: Partial<DuelSide>, b: Partial<DuelSide>, turn = 1) => state(a, b, turn);
+const play = (s: DuelState, p0: Position, p1: Position) =>
+  resolveTurn(s, [{ position: p0 }, { position: p1 }], R);
 
 describe('duel : mise en place', () => {
   it('deck réglementaire : 15 cartes, budget 40, 2 exemplaires au plus', () => {
@@ -74,14 +88,147 @@ describe('duel : mise en place', () => {
   });
 });
 
+describe('duel v2 : le triangle des postures (retour #14)', () => {
+  it('attaque contre attaque : la plus rapide frappe d’abord, l’autre riposte', () => {
+    const { events } = play(duelOf(onField(A()), onField(B())), 'attack', 'attack');
+    // A : 60 − 40/2 = 40 ; B : 60 − 20/2 = 50.
+    expect(hits(events)).toEqual([
+      { from: 0, damage: 40, kind: 'attack' },
+      { from: 1, damage: 50, kind: 'riposte' },
+    ]);
+    expect(events).toContainEqual({ type: 'clash', positions: ['attack', 'attack'], winner: null });
+  });
+  it('parade bat attaque : l’attaque passe à 20 %, la parade riposte avec sa DEF', () => {
+    const { events } = play(duelOf(onField(A()), onField(B())), 'attack', 'parry');
+    // 40 × 0,2 = 8 ; riposte (40 − 20/2) × 1,3 = 39.
+    expect(hits(events)).toEqual([
+      { from: 0, damage: 8, kind: 'attack' },
+      { from: 1, damage: 39, kind: 'riposte' },
+    ]);
+    expect(events).toContainEqual({ type: 'clash', positions: ['attack', 'parry'], winner: 1 });
+  });
+  it('charge bat parade : garde brisée, ×1,5 sans la DEF, 1 d’énergie payée', () => {
+    const s = duelOf({ ...onField(A()), energy: 3 }, onField(B()));
+    const { state: next, events } = play(s, 'charge', 'parry');
+    expect(hits(events)).toEqual([{ from: 0, damage: 90, kind: 'charge' }]);
+    expect(next.sides[0].energy).toBe(3 - 1 + R.energyPerTurn);
+    expect(events).toContainEqual({ type: 'clash', positions: ['charge', 'parry'], winner: 0 });
+  });
+  it('attaque bat charge : la charge est interrompue, l’attaque frappe +45 %', () => {
+    const { events } = play(
+      duelOf({ ...onField(A()), energy: 3 }, onField(B())),
+      'charge',
+      'attack',
+    );
+    // B : 50 × 1,45 = 72,5 → 73 ; la charge ne frappe pas.
+    expect(hits(events)).toEqual([{ from: 1, damage: 73, kind: 'interrupt' }]);
+  });
+  it('parade contre parade : personne ne frappe, +1 d’énergie chacun', () => {
+    const { events } = play(duelOf(onField(A()), onField(B())), 'parry', 'parry');
+    expect(hits(events)).toEqual([]);
+    expect(events.filter((e) => e.type === 'energy')).toHaveLength(2);
+  });
+  it('charge contre charge : les deux frappent ×1,5, la plus rapide d’abord', () => {
+    const s = duelOf({ ...onField(A()), energy: 3 }, { ...onField(B()), energy: 3 });
+    expect(hits(play(s, 'charge', 'charge').events)).toEqual([
+      { from: 0, damage: 60, kind: 'charge' },
+      { from: 1, damage: 75, kind: 'charge' },
+    ]);
+  });
+  it('charge sans énergie : devient une attaque', () => {
+    const s = duelOf({ ...onField(A()), energy: 0 }, onField(B()));
+    const { events } = play(s, 'charge', 'parry');
+    expect(events).toContainEqual({ type: 'position', side: 0, position: 'attack', momentum: 1 });
+  });
+  it('même vitesse : les deux frappent en même temps, même si l’un tombe', () => {
+    const s = duelOf(onField(card({ atk: 99, hp: 99 })), onField(card({ atk: 99 }), 'attack', 10));
+    const { state: next, events } = play(s, 'attack', 'attack');
+    expect(hits(events).map((h) => h.from)).toEqual([0, 1]);
+    expect(next.sides[1].field).toBeNull();
+    // 99 − (99 − 20/2) = 10 : la carte tombée a quand même frappé.
+    expect(next.sides[0].field?.unit.hp).toBe(10);
+  });
+  it('dégâts : 5 au minimum, +30 % contre la famille suivante de la roue', () => {
+    const weak = card({ atk: 10 });
+    const wall = card({ def: 99 });
+    expect(damage(weak, wall, R).damage).toBe(5);
+    const action = card({ atk: 60, family: 'action' });
+    const strat = card({ def: 20, family: 'strategie' as Family });
+    expect(damage(action, strat, R)).toEqual({ damage: 65, familyBonus: true });
+    expect(damage(strat, action, R).familyBonus).toBe(false);
+  });
+});
+
+describe('duel v2 : élan, relève, mort subite', () => {
+  it('élan : la même posture rejouée perd 15 %, puis 30 %', () => {
+    const s = duelOf({ ...onField(A()), history: ['attack'] }, onField(B()));
+    const first = hits(play(s, 'attack', 'attack').events)[0]!;
+    expect(first).toEqual({ from: 0, damage: 34, kind: 'attack' });
+    const s3 = duelOf({ ...onField(A()), history: ['parry', 'attack', 'attack'] }, onField(B()));
+    expect(hits(play(s3, 'attack', 'attack').events)[0]!.damage).toBe(28);
+    // Changer de posture remet l'élan à zéro.
+    const s4 = duelOf({ ...onField(A()), history: ['parry', 'parry'] }, onField(B()));
+    expect(hits(play(s4, 'attack', 'attack').events)[0]!.damage).toBe(40);
+  });
+  it('relève : la carte revient en main avec ses PV, la remplaçante est posée (coût + 1)', () => {
+    const fresh = card({ cost: 2 });
+    const hurt = A();
+    const s = duelOf(
+      { field: { unit: unit(hurt, 12), position: 'parry' }, hand: [unit(fresh)], energy: 4 },
+      onField(B()),
+    );
+    const uid = s.sides[0].hand[0]!.uid;
+    const { state: next, events } = resolveTurn(
+      s,
+      [{ play: uid, retreat: true, position: 'parry' }, { position: 'parry' }],
+      R,
+    );
+    expect(events[0]).toMatchObject({ type: 'retreat', side: 0 });
+    expect(next.sides[0].field?.unit.card.cardId).toBe(fresh.cardId);
+    expect(next.sides[0].hand.find((u) => u.card.cardId === hurt.cardId)?.hp).toBe(12);
+    // 4 − (2 + 1) + 1 (parade contre parade) + 2 (tour suivant).
+    expect(next.sides[0].energy).toBe(4);
+  });
+  it('relève trop chère : ignorée, la carte reste en jeu', () => {
+    const s = duelOf({ ...onField(A()), hand: [unit(card({ cost: 4 }))], energy: 4 }, onField(B()));
+    const uid = s.sides[0].hand[0]!.uid;
+    const { events } = resolveTurn(
+      s,
+      [{ play: uid, retreat: true, position: 'parry' }, { position: 'parry' }],
+      R,
+    );
+    expect(events.some((e) => e.type === 'retreat')).toBe(false);
+  });
+  it('mort subite : +20 % par tour à partir du tour 12', () => {
+    expect(suddenDeath(11, R)).toBe(1);
+    expect(suddenDeath(12, R)).toBeCloseTo(1.2);
+    expect(suddenDeath(15, R)).toBeCloseTo(1.8);
+    const s = duelOf(onField(A()), onField(B()), 12);
+    expect(hits(play(s, 'attack', 'attack').events)[0]!.damage).toBe(48);
+  });
+  it('sans carte adverse en jeu : l’attaque fait défausser 1 carte, la charge 2, la parade rien', () => {
+    const empty = () => ({ hand: [], energy: 0 });
+    let r = resolveTurn(duelOf(onField(A()), empty()), [{ position: 'attack' }, null], R);
+    expect(r.events.filter((e) => e.type === 'discard')).toHaveLength(1);
+    r = resolveTurn(
+      duelOf({ ...onField(A()), energy: 2 }, empty()),
+      [{ position: 'charge' }, null],
+      R,
+    );
+    expect(r.events.filter((e) => e.type === 'discard')).toHaveLength(2);
+    r = resolveTurn(duelOf(onField(A()), empty()), [{ position: 'parry' }, null], R);
+    expect(r.events.filter((e) => e.type === 'discard')).toHaveLength(0);
+  });
+});
+
 describe('duel : un tour', () => {
   it('poser paie l’énergie et pioche une carte ; l’énergie remonte de 2, plafonnée à 10', () => {
     const c = card({ cost: 2 });
     const s = state({ hand: [unit(c)], energy: 2 }, { energy: 10 });
-    const play = s.sides[0].hand[0]!.uid;
+    const playUid = s.sides[0].hand[0]!.uid;
     const { state: next } = resolveTurn(
       s,
-      [{ play, position: 'defense' }, { position: 'defense' }],
+      [{ play: playUid, position: 'attack' }, { position: 'attack' }],
       R,
     );
     expect(next.sides[0].field?.unit.card.cardId).toBe(c.cardId);
@@ -96,91 +243,19 @@ describe('duel : un tour', () => {
     resolveTurn(s, [null, null], R);
     expect(JSON.stringify(s)).toBe(before);
   });
-  it('attaque contre attaque : la plus rapide frappe d’abord, la détruite ne riposte pas', () => {
-    const fast = card({ atk: 80, spd: 90 });
-    const slow = card({ atk: 80, def: 20, hp: 50, spd: 10 });
-    const s = state(onField(fast), onField(slow));
-    const { state: next, events } = resolveTurn(
-      s,
-      [{ position: 'attack' }, { position: 'attack' }],
-      R,
-    );
-    expect(events.filter((e) => e.type === 'hit')).toEqual([
-      { type: 'hit', from: 0, damage: 70, familyBonus: false, riposte: false },
-    ]);
-    expect(next.sides[1].field).toBeNull();
-    expect(next.sides[1].destroyed).toBe(1);
-  });
-  it('la carte qui survit riposte, et reste en jeu avec ses PV abîmés', () => {
-    const a = card({ atk: 30, spd: 90, hp: 60 });
-    const b = card({ atk: 40, def: 20, hp: 99, spd: 10 });
-    const { state: next, events } = resolveTurn(
-      state(onField(a), onField(b)),
-      [{ position: 'attack' }, { position: 'attack' }],
-      R,
-    );
-    expect(
-      events.filter((e) => e.type === 'hit').map((e) => e.type === 'hit' && e.riposte),
-    ).toEqual([false, true]);
-    expect(next.sides[1].field?.unit.hp).toBe(99 - 20);
-    expect(next.sides[0].field?.unit.hp).toBe(60 - 30);
-  });
-  it('même vitesse : les deux frappent en même temps', () => {
-    const a = card({ atk: 99, spd: 50, hp: 10 });
-    const b = card({ atk: 99, spd: 50, hp: 10 });
-    const { state: next } = resolveTurn(
-      state(onField(a), onField(b)),
-      [{ position: 'attack' }, { position: 'attack' }],
-      R,
-    );
-    expect(next.sides[0].field).toBeNull();
-    expect(next.sides[1].field).toBeNull();
-  });
-  it('attaque contre défense : dégâts réduits (ATK − DEF), pas de riposte ; défense contre défense : rien', () => {
-    const a = card({ atk: 60 });
-    const b = card({ atk: 99, def: 40, hp: 99 });
-    let r = resolveTurn(
-      state(onField(a), onField(b)),
-      [{ position: 'attack' }, { position: 'defense' }],
-      R,
-    );
-    expect(r.events.filter((e) => e.type === 'hit')).toEqual([
-      { type: 'hit', from: 0, damage: 20, familyBonus: false, riposte: false },
-    ]);
-    expect(r.state.sides[0].field?.unit.hp).toBe(a.hp);
-    r = resolveTurn(
-      state(onField(a), onField(b)),
-      [{ position: 'defense' }, { position: 'defense' }],
-      R,
-    );
-    expect(r.events.some((e) => e.type === 'hit')).toBe(false);
-  });
-  it('dégâts : 5 au minimum, +20 % contre la famille suivante de la roue', () => {
-    const weak = card({ atk: 10 });
-    const wall = card({ def: 99 });
-    expect(damage(weak, wall, 'defense', R)).toEqual({ damage: 5, familyBonus: false });
-    const action = card({ atk: 60, family: 'action' });
-    const strat = card({ def: 20, family: 'strategie' as Family });
-    expect(damage(action, strat, 'attack', R)).toEqual({ damage: 60, familyBonus: true });
-    expect(damage(strat, action, 'attack', R).familyBonus).toBe(false);
-  });
-  it('attaquer un joueur sans carte en jeu lui fait défausser le dessus de son deck', () => {
-    const big = card({ cost: 6 });
-    const s = state(onField(card()), { hand: [unit(big)], energy: 2 });
-    const top = s.sides[1].deck[0]!.uid;
-    const { state: next, events } = resolveTurn(s, [{ position: 'attack' }, null], R);
-    expect(events).toContainEqual({ type: 'pass', side: 1 });
-    expect(events).toContainEqual({ type: 'discard', side: 1, reason: 'undefended', uid: top });
-    expect(next.sides[1].deck).toHaveLength(2);
+  it('ancien duel (v1) : la « défense » se lit comme une parade', () => {
+    expect(normalizePosition('defense')).toBe('parry');
+    const s = duelOf(onField(A()), { field: { unit: unit(B()), position: 'defense' as Position } });
+    expect(playerView(s, 0).opponent.field?.position).toBe('parry');
   });
 });
 
 describe('duel : choix par défaut et triche', () => {
-  it('temps écoulé : la carte en jeu garde sa position, sinon la moins chère en défense', () => {
+  it('temps écoulé : la carte en jeu garde sa posture (charge → parade), sinon la moins chère en parade', () => {
     const cheap = card({ cost: 1 });
-    const s = state({ hand: [unit(card({ cost: 2 })), unit(cheap)] }, onField(card(), 'attack'));
-    expect(defaultChoice(s, 0)).toEqual({ play: s.sides[0].hand[1]!.uid, position: 'defense' });
-    expect(defaultChoice(s, 1)).toEqual({ position: 'attack' });
+    const s = state({ hand: [unit(card({ cost: 2 })), unit(cheap)] }, onField(card(), 'charge'));
+    expect(defaultChoice(s, 0)).toEqual({ play: s.sides[0].hand[1]!.uid, position: 'parry' });
+    expect(defaultChoice(s, 1)).toEqual({ position: 'parry' });
   });
   it('une carte hors de la main ou trop chère n’est jamais posée', () => {
     const pricey = card({ cost: 5 });
@@ -189,59 +264,55 @@ describe('duel : choix par défaut et triche', () => {
       s,
       [
         { play: s.sides[0].hand[0]!.uid, position: 'attack' },
-        { play: 999_999, position: 'defense' },
+        { play: 999_999, position: 'parry' },
       ],
       R,
     );
     expect(next.sides[0].field?.unit.card.cost).toBe(1);
     expect(next.sides[0].field?.position).toBe('attack');
   });
-  it('la vue d’un joueur ne montre jamais la main adverse', () => {
-    const s = state({}, { hand: [unit(card({ atk: 77 }))] });
+  it('la vue d’un joueur ne montre jamais la main adverse, mais ses postures et les KO', () => {
+    const s = state({ destroyed: 2 }, { hand: [unit(card({ atk: 77 }))], history: ['charge'] });
     const v = playerView(s, 0);
     expect(v.opponent.hand).toBe(1);
+    expect(v.opponent.history).toEqual(['charge']);
+    expect(v.opponent.ko).toBe(2);
     expect(JSON.stringify(v.opponent)).not.toContain('"atk":77');
   });
 });
 
 describe('duel : fin', () => {
-  it('fatigue (à partir du tour fatigueFromTurn) : chacun défausse le dessus de son deck', () => {
-    const s = state(
-      { field: { unit: unit(card()), position: 'defense' } },
-      { field: { unit: unit(card()), position: 'defense' } },
-      9,
-    );
-    const { state: next, events } = resolveTurn(s, [null, null], R);
-    expect(next.turn).toBe(10);
-    expect(events.filter((e) => e.type === 'discard' && e.reason === 'fatigue')).toHaveLength(2);
-    expect(next.sides[0].deck).toHaveLength(2);
+  it('5 KO infligés : victoire', () => {
+    const s = duelOf(onField(card({ atk: 99, spd: 99 })), {
+      ...onField(card({ hp: 10 })),
+      destroyed: 4,
+    });
+    const { state: next, events } = play(s, 'attack', 'attack');
+    expect(next.over).toEqual({ winner: 0, reason: 'ko' });
+    expect(events.at(-1)).toEqual({ type: 'end', winner: 0, reason: 'ko' });
   });
   it('plus aucune carte : défaite', () => {
     const a = card({ atk: 99, spd: 99 });
     const s = state(onField(a), { ...onField(card({ hp: 10 })), hand: [], deck: [] });
-    const { state: next, events } = resolveTurn(
-      s,
-      [{ position: 'attack' }, { position: 'attack' }],
-      R,
-    );
+    const { state: next } = play(s, 'attack', 'attack');
     expect(next.over).toEqual({ winner: 0, reason: 'out_of_cards' });
-    expect(events.at(-1)).toEqual({ type: 'end', winner: 0, reason: 'out_of_cards' });
   });
-  it('après le dernier tour : le plus de cartes, puis le plus de PV, sinon match nul', () => {
-    const def = (hp: number) => ({
-      field: { unit: unit(card({ hp: 99 }), hp), position: 'defense' as const },
+  it('pas de fatigue : aucune carte défaussée en début de tour', () => {
+    const s = state(onField(card(), 'parry'), onField(card(), 'parry'), 15);
+    const { events } = play(s, 'parry', 'parry');
+    expect(events.filter((e) => e.type === 'discard')).toHaveLength(0);
+  });
+  it('après le dernier tour : le moins de KO subis, puis la plus grande part de PV, sinon nul', () => {
+    const at = (hp: number) => ({
+      field: { unit: unit(card({ hp: 99 }), hp), position: 'parry' as const },
     });
-    let r = resolveTurn(
-      state({ ...def(50) }, { ...def(50), deck: [] }, R.maxTurns),
-      [null, null],
-      R,
-    );
+    let r = play(state({ ...at(50) }, { ...at(50), destroyed: 1 }, R.maxTurns), 'parry', 'parry');
     expect(r.state.over).toEqual({ winner: 0, reason: 'turn_limit' });
-    r = resolveTurn(state(def(40), def(50), R.maxTurns), [null, null], R);
+    r = play(state(at(40), at(50), R.maxTurns), 'parry', 'parry');
     expect(r.state.over).toEqual({ winner: 1, reason: 'turn_limit' });
     const twin = state({}, {}, R.maxTurns);
     twin.sides[1] = structuredClone(twin.sides[0]);
-    r = resolveTurn(twin, [{ position: 'defense' }, { position: 'defense' }], R);
+    r = play(twin, 'parry', 'parry');
     expect(r.state.over).toEqual({ winner: null, reason: 'turn_limit' });
   });
 });

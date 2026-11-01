@@ -3,8 +3,13 @@ import { useMyPix } from '../../pix/useMyPix';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  DUEL_RULES_DEFAULTS,
+  POSITIONS,
   RARITIES,
   destroyedThisTurn,
+  momentumFactor,
+  normalizePosition,
+  previewClash,
   type DestroyedUnit,
   type DuelEvent,
   type DuelUnit,
@@ -12,7 +17,7 @@ import {
   type Position,
 } from '@pixpedia/shared';
 import { api, errorMessage } from '../../api';
-import { CombatPackArt, ShieldIcon, SwordsIcon } from '../../card/combat';
+import { ChargeIcon, CombatPackArt, ShieldIcon, SwordsIcon } from '../../card/combat';
 import { toCardData } from '../../card/adapt';
 import { Card } from '../../card/Card';
 import { useReducedMotionPref } from '../../useReducedMotion';
@@ -24,31 +29,70 @@ import { PixBubble } from '../../pix/PixBubble';
 import { t } from '../../pix/i18n';
 import type { PixKey } from '../../pix/messages.fr';
 
+/** Noms des postures (combat v2) ; une ancienne « défense » se lit comme une parade. */
+export const POSITION_LABEL: Record<Position, string> = {
+  attack: 'Attaque',
+  parry: 'Parade',
+  charge: 'Charge',
+};
+
+export function PositionIcon({ position, size = 14 }: { position: Position; size?: number }) {
+  if (position === 'attack') return <SwordsIcon size={size} color="currentColor" />;
+  if (position === 'charge') return <ChargeIcon size={size} color="currentColor" />;
+  return <ShieldIcon size={size} color="currentColor" />;
+}
+
 /** Phrases du résultat d'un tour, du point de vue du joueur (`me`). */
 export function describeEvents(
   events: DuelEvent[],
   me: 0 | 1,
   /** Nom (et rareté) d'une carte détruite, pour « Tu as détruit Halo 3 (Boss) ». */
   named: (uid: number) => string | null = () => null,
+  familyPct = Math.round(DUEL_RULES_DEFAULTS.familyBonus * 100),
 ): string[] {
   const who = (s: 0 | 1) => (s === me ? 'Toi' : 'L’adversaire');
   const whose = (s: 0 | 1) => (s === me ? 'Ta carte' : 'Sa carte');
   const lines: string[] = [];
+  const HIT: Record<string, string> = {
+    attack: 'frappe',
+    riposte: 'riposte',
+    charge: 'charge',
+    interrupt: 'coupe la charge',
+  };
   for (const e of events) {
     if (e.type === 'pass') lines.push(`${who(e.side)} : pas assez d’énergie, pas de carte posée.`);
-    if (e.type === 'hit') {
+    if (e.type === 'retreat')
       lines.push(
-        `${whose(e.from)} ${e.riposte ? 'riposte' : 'frappe'} : −${e.damage} PV${e.familyBonus ? ' (+20 % de famille)' : ''}.`,
+        e.side === me ? 'Relève : ta carte revient en main.' : 'L’adversaire fait la relève.',
+      );
+    if (e.type === 'clash') {
+      const mine = normalizePosition(e.positions[me]);
+      const theirs = normalizePosition(e.positions[me === 0 ? 1 : 0]);
+      lines.push(
+        e.winner === null
+          ? `${POSITION_LABEL[mine]} contre ${POSITION_LABEL[theirs]}.`
+          : e.winner === me
+            ? `Ta ${POSITION_LABEL[mine]} bat sa ${POSITION_LABEL[theirs]} !`
+            : `Sa ${POSITION_LABEL[theirs]} bat ta ${POSITION_LABEL[mine]}.`,
       );
     }
+    if (e.type === 'hit') {
+      const verb = HIT[e.kind ?? (e.riposte ? 'riposte' : 'attack')] ?? 'frappe';
+      lines.push(
+        `${whose(e.from)} ${verb} : −${e.damage} PV${e.familyBonus ? ` (+${familyPct} % de famille)` : ''}.`,
+      );
+    }
+    if (e.type === 'energy' && e.side === me) lines.push(`Deux parades : +${e.amount} d’énergie.`);
     if (e.type === 'destroyed') {
       const name = named(e.uid);
       lines.push(
         name
           ? e.side === me
-            ? `Ta carte ${name} est détruite.`
-            : `Tu as détruit ${name}.`
-          : `${whose(e.side)} est détruite.`,
+            ? `Ta carte ${name} est KO.`
+            : `KO ! Tu as battu ${name}.`
+          : e.side === me
+            ? 'Ta carte est KO.'
+            : 'KO ! Sa carte est battue.',
       );
     }
     if (e.type === 'discard') {
@@ -59,34 +103,38 @@ export function describeEvents(
       );
     }
   }
+  // Anciens duels (v1, sans « clash ») : deux défenses.
   const positions = events.filter((e) => e.type === 'position');
   if (
+    !events.some((e) => e.type === 'clash') &&
     positions.length === 2 &&
-    positions.every((p) => p.type === 'position' && p.position === 'defense')
+    positions.every((p) => p.type === 'position' && normalizePosition(p.position) === 'parry')
   ) {
     lines.push('Deux défenses : rien ne se passe.');
   }
   return lines;
 }
 
-/** Astuce des premiers duels contre un bot (§23.0 bis). */
+/** Astuce des premiers duels contre un bot (§23.0 bis, combat v2). */
 function tipFor(game: DuelGame): string | null {
   const mine = game.view.me.field;
   const theirs = game.view.opponent.field;
+  const last = game.view.opponent.history.at(-1);
   if (!mine && game.view.me.playable.length) return 'Choisis une carte de ta main à poser.';
   if (mine && !theirs)
-    return 'L’adversaire n’a pas de carte en jeu : attaque, il défausse une carte.';
+    return 'Pas de carte en face : attaque (1 carte défaussée) ou charge (2 cartes).';
   if (mine && theirs) {
-    if (theirs.position === 'defense')
-      return 'Sa carte se défend : attaque, elle ne ripostera pas.';
-    if (mine.unit.card.spd > theirs.unit.card.spd) return 'Ta carte est plus rapide : attaque !';
-    if (mine.unit.hp < theirs.unit.card.atk)
-      return 'Sa carte peut détruire la tienne : la défense limite les dégâts.';
+    if (last === 'parry') return 'Il a paré au dernier tour : une charge brise sa garde.';
+    if (last === 'charge') return 'Il a chargé : une attaque coupe la charge.';
+    if (last === 'attack') return 'Il a attaqué : la parade bloque et riposte.';
+    if (mine.unit.hp / mine.unit.card.hp < 0.3 && game.view.me.retreatable.length)
+      return 'Ta carte est presque KO : la relève la ramène en main.';
   }
   return null;
 }
 
 const REASON: Record<string, string> = {
+  ko: 'KO',
   out_of_cards: 'plus de cartes',
   turn_limit: 'limite de tours atteinte',
   forfeit: 'abandon ou déconnexion',
@@ -107,6 +155,8 @@ export function Duel() {
   const [error, setError] = useState<string | null>(null);
   const [play, setPlay] = useState<number | null>(null);
   const [position, setPosition] = useState<Position>('attack');
+  // Relève (combat v2) : la carte en jeu revient en main, `play` la remplace.
+  const [retreat, setRetreat] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
     turn: number;
@@ -124,6 +174,7 @@ export function Duel() {
   // État d'avant la résolution et cartes déjà vues : une carte détruite reste montrable.
   const before = useRef<DuelGame | null>(null);
   const known = useRef<Record<string, DuelCardView>>({});
+  const familyPct = useRef(Math.round(DUEL_RULES_DEFAULTS.familyBonus * 100));
   const [now, setNow] = useState(() => Date.now());
   const [rulesOpen, setRulesOpen] = useState(false);
   // Étape du tutoriel dans le tour en cours (repart à 0 à chaque tour).
@@ -152,7 +203,7 @@ export function Duel() {
               const v = d && known.current[String(d.cardId)];
               return v ? `${v.name} (${RARITIES[v.rarity].label})` : null;
             };
-            const lines = describeEvents(g.last.events, g.side, named);
+            const lines = describeEvents(g.last.events, g.side, named, familyPct.current);
             if (shownTurn.current > 0 || g.view.turn > 1) {
               setResult({
                 turn: g.last.turn,
@@ -166,6 +217,7 @@ export function Duel() {
             }
             shownTurn.current = g.last.turn;
             setPlay(null);
+            setRetreat(false);
           }
           before.current = g;
         },
@@ -176,7 +228,13 @@ export function Duel() {
 
   useEffect(() => {
     load();
-    api<DuelHub>('/duel').then(setHub, () => undefined);
+    api<DuelHub>('/duel').then(
+      (h) => {
+        familyPct.current = Math.round(h.rules.familyBonus * 100);
+        setHub(h);
+      },
+      () => undefined,
+    );
   }, [load]);
 
   // Temps réel : le WebSocket prévient d'un changement ; relecture de secours toutes les 3 s.
@@ -222,7 +280,7 @@ export function Duel() {
     const ro = new ResizeObserver(() => {
       const over = document.documentElement.scrollHeight - window.innerHeight;
       // Deux cartes empilées (1,4 de haut pour 1 de large).
-      if (over > 2) setFieldW((w) => Math.max(MIN_FIELD_W, w - Math.ceil(over / 2.8)));
+      if (over > 0) setFieldW((w) => Math.max(MIN_FIELD_W, w - Math.ceil(over / 2.8)));
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -272,10 +330,28 @@ export function Duel() {
     ? Math.max(0, Math.ceil((Date.parse(game.deadline) - now) / 1000))
     : null;
   const mustPose = !me.field;
+  const rules = hub?.rules ?? DUEL_RULES_DEFAULTS;
+  const retreating = retreat && !mustPose && play !== null;
   const canSubmit =
     !game.myChoiceLocked &&
     game.status === 'active' &&
-    (!mustPose || play !== null || !me.playable.length);
+    (!mustPose || play !== null || !me.playable.length) &&
+    (!retreat || mustPose || play !== null);
+  // Énergie qui restera pour charger, après la pose ou la relève.
+  const pickedCost = me.hand.find((u) => u.uid === play)?.card.cost ?? 0;
+  const energyLeft =
+    me.energy - (mustPose ? pickedCost : retreating ? pickedCost + rules.retreatCost : 0);
+  const canCharge = energyLeft >= rules.chargeCost;
+  const chosen: Position = position === 'charge' && !canCharge ? 'attack' : position;
+  const myHistory = me.history.map(normalizePosition);
+  const streak = (p: Position) => {
+    let n = 1;
+    for (let i = myHistory.length - 1; i >= 0 && myHistory[i] === p; i--) n++;
+    return n;
+  };
+  const posing = mustPose || retreating ? (me.hand.find((u) => u.uid === play) ?? null) : null;
+  const preview = previewClash(view, chosen, rules, posing);
+  const theirLast = them.history.map(normalizePosition).slice(-3);
   const stepIdx = stepAt.turn === view.turn ? stepAt.idx : 0;
   const setStepIdx = (idx: number) => setStepAt({ turn: view.turn, idx });
   const step = steps[stepIdx];
@@ -286,7 +362,12 @@ export function Duel() {
     try {
       await api(`/duels/${duelId}/choice`, {
         method: 'POST',
-        body: { turn: view.turn, play: mustPose ? play : null, position },
+        body: {
+          turn: view.turn,
+          play: mustPose || retreating ? play : null,
+          position: chosen,
+          ...(retreating ? { retreat: true } : {}),
+        },
       });
       await load();
     } catch (err) {
@@ -430,7 +511,7 @@ export function Duel() {
     }
     return f ? (
       <div
-        className={`duel-slot is-${f.position}${hit ? ' is-hit' : ''}`}
+        className={`duel-slot is-${normalizePosition(f.position)}${hit ? ' is-hit' : ''}`}
         data-testid={mine ? 'my-field' : 'their-field'}
         key={`${f.unit.uid}-${result?.turn ?? 0}`}
       >
@@ -449,13 +530,9 @@ export function Duel() {
             PV {f.unit.hp} / {f.unit.card.hp}
           </span>
         </span>
-        <span className={`duel-pos-chip is-${f.position}`}>
-          {f.position === 'attack' ? (
-            <SwordsIcon size={12} color="currentColor" />
-          ) : (
-            <ShieldIcon size={12} color="currentColor" />
-          )}
-          <span className="px-label">{f.position === 'attack' ? 'Attaque' : 'Défense'}</span>
+        <span className={`duel-pos-chip is-${normalizePosition(f.position)}`}>
+          <PositionIcon position={normalizePosition(f.position)} size={12} />
+          <span className="px-label">{POSITION_LABEL[normalizePosition(f.position)]}</span>
         </span>
         {hit > 0 && (
           <span className="duel-dmg" aria-hidden="true">
@@ -481,6 +558,19 @@ export function Duel() {
     </span>
   );
 
+  /** KO infligés (●) sur le nombre à atteindre. */
+  const koPips = (ko: number, label: string, testId: string) => (
+    <span
+      className="duel-ko"
+      aria-label={`${label} : ${ko} KO sur ${view.koToWin}`}
+      data-testid={testId}
+    >
+      {Array.from({ length: view.koToWin }, (_, i) => (
+        <span key={i} className={i < ko ? 'is-on' : undefined} />
+      ))}
+    </span>
+  );
+
   return (
     <section className="duel" data-testid="duel" ref={duelRef}>
       <header className="duel-bar">
@@ -493,6 +583,11 @@ export function Duel() {
                 ? 'Duel amical'
                 : 'Entraînement'}
           <span className="duel-turn">Tour {view.turn}</span>
+          {view.suddenDeath > 1 && (
+            <span className="duel-sudden" data-testid="duel-sudden">
+              Mort subite ×{view.suddenDeath.toFixed(1).replace('.', ',')}
+            </span>
+          )}
         </span>
         <span className="duel-bar-actions">
           <button
@@ -531,9 +626,22 @@ export function Duel() {
               {(game.opponent ?? 'B').slice(0, 1).toUpperCase()}
             </span>
             <span className="duel-plate-text">
-              <strong>{game.opponent ?? 'Bot'}</strong>
+              <strong>
+                {game.opponent ?? 'Bot'} {koPips(them.ko, 'Ses KO', 'their-ko')}
+              </strong>
               <span className="px-label muted">
                 {them.left} cartes · {them.hand} en main
+                {theirLast.length > 0 && (
+                  <span
+                    className="duel-last"
+                    data-testid="their-last"
+                    title="Ses dernières postures"
+                  >
+                    {theirLast.map((p, i) => (
+                      <PositionIcon key={i} position={p} size={10} />
+                    ))}
+                  </span>
+                )}
               </span>
             </span>
             {pips(them.energy)}
@@ -564,9 +672,11 @@ export function Duel() {
           </div>
         )}
         <div className="duel-center" data-tuto={step?.highlight === 'result' ? 'hl' : undefined}>
-          <span className="duel-vs" aria-hidden="true">
-            VS
-          </span>
+          {!result && !(preview && !game.myChoiceLocked) && (
+            <span className="duel-vs" aria-hidden="true">
+              VS
+            </span>
+          )}
           {result ? (
             <ul className="duel-result" data-testid="duel-result" aria-live="polite">
               {result.lines.length ? (
@@ -592,7 +702,48 @@ export function Duel() {
           ) : (
             <span className="px-label muted">Prends ton temps.</span>
           )}
-          {tip && <p className="duel-tip px-label">{tip}</p>}
+          {/* Aperçu des dégâts (combat v2) : dans la zone centrale, hors résultat du tour. */}
+          {!result && preview && !game.myChoiceLocked && (
+            <ul className="duel-preview" data-testid="duel-preview" aria-label="Dégâts prévus">
+              {preview.map((x) => (
+                <li
+                  key={x.theirs}
+                  className={`is-${x.outcome}`}
+                  title={`S’il ${x.theirs === 'attack' ? 'attaque' : x.theirs === 'parry' ? 'pare' : 'charge'}`}
+                >
+                  <span
+                    className="duel-preview-vs"
+                    aria-label={`Contre ${POSITION_LABEL[x.theirs]}`}
+                  >
+                    <PositionIcon position={x.theirs} size={11} />
+                  </span>
+                  {x.dealt > 0 && (
+                    <span className="duel-preview-dealt">
+                      +{x.dealt}
+                      {x.koThem && <b> KO</b>}
+                    </span>
+                  )}
+                  {x.taken > 0 && (
+                    <span className="duel-preview-taken">
+                      −{x.taken}
+                      {x.koMe && <b> tombe</b>}
+                    </span>
+                  )}
+                  {!x.dealt && !x.taken && (
+                    <span className="muted">{x.energy ? `+${x.energy} ⚡` : 'rien'}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!result && !preview && me.field && !them.field && !game.myChoiceLocked && (
+            <p className="duel-preview-note px-label muted">
+              {them.hand > 0 && them.energy > 0
+                ? 'Il va poser une carte, tu ne sais pas laquelle : choisis ta posture.'
+                : 'Pas de carte en face : l’attaque fait défausser 1 carte, la charge 2.'}
+            </p>
+          )}
+          {!result && !preview && tip && <p className="duel-tip px-label">{tip}</p>}
         </div>
 
         <div className="duel-side duel-me" data-testid="my-side">
@@ -611,28 +762,31 @@ export function Duel() {
           <div
             className="duel-position"
             role="radiogroup"
-            aria-label="Position"
+            aria-label="Posture"
             data-tuto={step?.highlight === 'position' ? 'hl' : undefined}
           >
-            {(['attack', 'defense'] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={position === p}
-                className={`duel-pos-btn is-${p}${position === p ? ' is-on' : ''}`}
-                disabled={game.myChoiceLocked}
-                onClick={() => setPosition(p)}
-                data-testid={`pos-${p}`}
-              >
-                {p === 'attack' ? (
-                  <SwordsIcon size={14} color="currentColor" />
-                ) : (
-                  <ShieldIcon size={14} color="currentColor" />
-                )}
-                {p === 'attack' ? 'Attaque' : 'Défense'}
-              </button>
-            ))}
+            {POSITIONS.map((p) => {
+              const loss = Math.round((1 - momentumFactor(streak(p), rules)) * 100);
+              const off = p === 'charge' && !canCharge;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={chosen === p}
+                  className={`duel-pos-btn is-${p}${chosen === p ? ' is-on' : ''}`}
+                  disabled={game.myChoiceLocked || off}
+                  onClick={() => setPosition(p)}
+                  data-testid={`pos-${p}`}
+                  title={off ? `La charge coûte ${rules.chargeCost} énergie` : undefined}
+                >
+                  <PositionIcon position={p} />
+                  {POSITION_LABEL[p]}
+                  {p === 'charge' && <span className="duel-pos-cost">⚡{rules.chargeCost}</span>}
+                  {loss > 0 && <span className="duel-pos-elan">élan −{loss} %</span>}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -652,8 +806,23 @@ export function Duel() {
             className="px-label duel-deckinfo"
             data-tuto={step?.highlight === 'deck' ? 'hl' : undefined}
           >
-            {me.left} cartes restantes · {me.deck} dans le deck
+            {koPips(me.ko, 'Tes KO', 'my-ko')} {me.left} cartes · {me.deck} dans le deck
           </span>
+          {!mustPose && !game.myChoiceLocked && me.retreatable.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-small duel-retreat${retreat ? ' is-on' : ' btn-ghost'}`}
+              aria-pressed={retreat}
+              onClick={() => {
+                setRetreat(!retreat);
+                setPlay(null);
+              }}
+              data-testid="duel-retreat"
+              data-tuto={step?.highlight === 'field' ? 'hl' : undefined}
+            >
+              {retreat ? 'Annuler la relève' : `Relève · ⚡${rules.retreatCost} + coût`}
+            </button>
+          )}
         </div>
         <ul
           className="duel-hand"
@@ -665,7 +834,10 @@ export function Duel() {
           }
         >
           {me.hand.map((u) => {
-            const can = mustPose && me.playable.includes(u.uid) && !game.myChoiceLocked;
+            const can =
+              !game.myChoiceLocked &&
+              ((mustPose && me.playable.includes(u.uid)) ||
+                (retreat && me.retreatable.includes(u.uid)));
             return (
               <li key={u.uid}>
                 <DuelTile
@@ -696,7 +868,9 @@ export function Duel() {
             ? 'Choix verrouillé'
             : mustPose && play === null && me.playable.length
               ? 'Choisis une carte'
-              : 'Valider'}
+              : retreat && play === null
+                ? 'Choisis la remplaçante'
+                : `Valider · ${POSITION_LABEL[chosen]}`}
         </button>
       </div>
 
@@ -736,23 +910,42 @@ export function Duel() {
         >
           <h2>Règles du duel</h2>
           <ul>
-            <li>Ton deck, c’est ta vie : celui qui n’a plus de cartes perd.</li>
-            <li>Chaque tour, les deux joueurs choisissent en même temps, face cachée.</li>
-            <li>+2 d’énergie par tour (10 au plus) ; poser une carte coûte son coût.</li>
             <li>
-              Attaque contre attaque : la plus rapide (VIT) frappe d’abord, l’autre riposte si elle
-              survit. Dégâts : ATK − DEF ÷ 2, 5 au moins.
+              Mets {view.koToWin} cartes adverses KO pour gagner. Chaque tour, les deux joueurs
+              choisissent en même temps, face cachée.
             </li>
             <li>
-              Attaque contre défense : ATK − DEF, pas de riposte. Défense contre défense : rien.
+              +{rules.energyPerTurn} d’énergie par tour ({rules.energyMax} au plus) ; poser une
+              carte coûte son coût.
+            </li>
+            <li>
+              <strong>Attaque</strong> bat Charge (la charge est coupée, +
+              {Math.round(rules.interruptBonus * 100)} %). <strong>Parade</strong> bat Attaque
+              (l’attaque passe à {Math.round(rules.parryBlock * 100)} %, la parade riposte avec sa
+              DEF). <strong>Charge</strong> ({rules.chargeCost} énergie) bat Parade (×
+              {String(rules.chargeMultiplier).replace('.', ',')}, DEF ignorée).
+            </li>
+            <li>
+              Même posture des deux côtés : deux attaques ou deux charges, la plus rapide (VIT)
+              frappe d’abord ; deux parades, +{rules.parryEnergy} énergie chacun. Dégâts : ATK − DEF
+              ÷ 2, {rules.minDamage} au moins.
+            </li>
+            <li>
+              Élan : rejouer la même posture l’affaiblit (−{Math.round(rules.momentum[0] * 100)} %,
+              puis −{Math.round(rules.momentum[1] * 100)} %).
+            </li>
+            <li>
+              Relève : ta carte revient en main avec ses PV, une autre la remplace (
+              {rules.retreatCost} énergie + son coût).
             </li>
             <li>
               Familles en roue : Action → Stratégie → Réflexion → Tir → Course & Sport → RPG &
-              Aventure → Action, +20 % de dégâts à la suivante.
+              Aventure → Action, +{Math.round(rules.familyBonus * 100)} % de dégâts à la suivante.
             </li>
             <li>
-              À partir du tour {hub?.rules.fatigueFromTurn ?? 6}, chacun défausse une carte par
-              tour. Après {hub?.rules.maxTurns ?? 24} tours, le plus de cartes restantes gagne.
+              Mort subite dès le tour {rules.suddenDeathFrom} : +
+              {Math.round(rules.suddenDeathStep * 100)} % de dégâts par tour. Après {rules.maxTurns}{' '}
+              tours, le moins de KO subis gagne, puis le plus de PV.
             </li>
           </ul>
           <button type="button" className="btn btn-small" onClick={() => setRulesOpen(false)}>

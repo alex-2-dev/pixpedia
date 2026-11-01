@@ -1,18 +1,36 @@
 import { FAMILY_BEATS, type Family, type Rarity } from '../constants';
 
 /**
- * Moteur du duel 1 contre 1 (spec §23.0, règles validées le 14/10/2026), en fonctions pures.
+ * Moteur du duel 1 contre 1 (spec §23.0), en fonctions pures. Version 2 (retour #14 du 31/10) :
+ * trois postures qui se battent en triangle, élan, victoire par KO, relève et mort subite.
  * Le serveur est seul juge : il appelle `resolveTurn` avec les choix verrouillés des deux
  * joueurs. Aucune horloge ni hasard ici, sauf le mélange des decks au départ (`rng` fourni).
  *
- * Un tour : chaque joueur sans carte en jeu en pose une de sa main (s'il peut la payer), puis
- * chacun choisit la position de sa carte (attaque ou défense) ; les deux choix sont révélés en
- * même temps et le combat est résolu. Ta vie, c'est ton deck : celui qui n'a plus de cartes
- * (en jeu, en main, dans le deck) perd.
+ * Un tour : chaque joueur sans carte en jeu en pose une de sa main (s'il peut la payer), ou
+ * fait la relève de sa carte ; puis chacun choisit sa posture. Les deux choix sont révélés en
+ * même temps et le combat est résolu :
+ * - Attaque bat Charge (la charge est interrompue, l'attaque frappe plus fort) ;
+ * - Parade bat Attaque (l'attaque passe à peine, la parade riposte avec sa DEF) ;
+ * - Charge bat Parade (garde brisée : ×1,5, la DEF est ignorée).
+ * Répéter la même posture l'affaiblit (élan). Le premier qui met `koToWin` cartes adverses KO
+ * gagne ; à partir de `suddenDeathFrom`, les dégâts montent à chaque tour.
  */
 
-export type Position = 'attack' | 'defense';
+export type Position = 'attack' | 'parry' | 'charge';
+export const POSITIONS: readonly Position[] = ['attack', 'parry', 'charge'];
 export type Side = 0 | 1;
+
+/** Posture d'un ancien duel (v1 : « defense ») ou d'une entrée inconnue : la parade. */
+export function normalizePosition(p: unknown): Position {
+  return p === 'attack' || p === 'charge' ? p : 'parry';
+}
+
+/** Posture qui bat chaque posture (triangle). */
+export const BEATS: Record<Position, Position> = {
+  attack: 'charge',
+  parry: 'attack',
+  charge: 'parry',
+};
 
 /** Réglages du duel (`economy_config`, clé `duel.rules`). */
 export interface DuelRules {
@@ -25,11 +43,32 @@ export interface DuelRules {
   costs: Record<Rarity, number>;
   familyBonus: number;
   minDamage: number;
+  /** Ancienne fatigue (v1) : 0 = coupée. */
   fatigueFromTurn: number;
   maxTurns: number;
   poseSeconds: number;
   resultSeconds: number;
   disconnectSeconds: number;
+  /** KO à infliger pour gagner. */
+  koToWin: number;
+  /** Énergie payée pour charger, et multiplicateur de la charge. */
+  chargeCost: number;
+  chargeMultiplier: number;
+  /** Part des dégâts d'une attaque qui passe une parade. */
+  parryBlock: number;
+  /** Riposte de la parade : (DEF − DEF adverse / 2) × ceci. */
+  riposte: number;
+  /** Bonus de l'attaque qui interrompt une charge. */
+  interruptBonus: number;
+  /** Énergie gagnée par chacun quand les deux parent. */
+  parryEnergy: number;
+  /** Élan : perte d'efficacité au 2ᵉ tour d'affilée, puis à partir du 3ᵉ. */
+  momentum: [number, number];
+  /** Mort subite : à partir de ce tour, +`suddenDeathStep` de dégâts par tour. */
+  suddenDeathFrom: number;
+  suddenDeathStep: number;
+  /** Énergie payée pour rappeler sa carte (en plus du coût de la remplaçante). */
+  retreatCost: number;
 }
 
 export interface DuelCard {
@@ -57,11 +96,14 @@ export interface DuelSide {
   hand: DuelUnit[];
   field: { unit: DuelUnit; position: Position } | null;
   energy: number;
+  /** Cartes de ce joueur détruites (= KO subis). */
   destroyed: number;
   discarded: number;
+  /** Postures jouées, la plus récente en dernier (5 au plus, publiques). */
+  history?: Position[];
 }
 
-export type EndReason = 'out_of_cards' | 'turn_limit' | 'forfeit';
+export type EndReason = 'ko' | 'out_of_cards' | 'turn_limit' | 'forfeit';
 
 export interface DuelState {
   /** Tour en cours (1 = premier), en phase de pose tant que `over` est nul. */
@@ -70,17 +112,33 @@ export interface DuelState {
   over: { winner: Side | null; reason: EndReason } | null;
 }
 
-/** Choix d'un joueur pour le tour : carte posée (uid dans sa main) et position. */
+/**
+ * Choix d'un joueur pour le tour : carte posée (uid dans sa main), posture, et relève (sa carte
+ * en jeu revient en main, `play` la remplace).
+ */
 export interface DuelChoice {
   play?: number | null;
   position: Position;
+  retreat?: boolean;
 }
+
+export type HitKind = 'attack' | 'riposte' | 'charge' | 'interrupt';
 
 export type DuelEvent =
   | { type: 'pose'; side: Side; uid: number; cardId: number }
+  | { type: 'retreat'; side: Side; uid: number }
   | { type: 'pass'; side: Side }
-  | { type: 'position'; side: Side; position: Position }
-  | { type: 'hit'; from: Side; damage: number; familyBonus: boolean; riposte: boolean }
+  | { type: 'position'; side: Side; position: Position; momentum: number }
+  | { type: 'clash'; positions: [Position, Position]; winner: Side | null }
+  | {
+      type: 'hit';
+      from: Side;
+      damage: number;
+      familyBonus: boolean;
+      riposte: boolean;
+      kind?: HitKind;
+    }
+  | { type: 'energy'; side: Side; amount: number }
   | { type: 'destroyed'; side: Side; uid: number }
   | { type: 'discard'; side: Side; reason: 'fatigue' | 'undefended'; uid: number }
   | { type: 'end'; winner: Side | null; reason: EndReason };
@@ -95,16 +153,27 @@ export const DUEL_RULES_DEFAULTS: DuelRules = {
   handSize: 4,
   energyPerTurn: 2,
   energyMax: 10,
-  costs: { starter: 1, bonus: 2, combo: 3, boss: 4, final: 5, hof: 6 },
-  familyBonus: 0.2,
+  // v2 : Hall of Fame à 5 (au lieu de 6) pour que la rareté aide (pnpm sim:duel --health).
+  costs: { starter: 1, bonus: 2, combo: 3, boss: 4, final: 5, hof: 5 },
+  familyBonus: 0.3,
   minDamage: 5,
-  // 16/10 : fatigue au tour 6 et limite à 24 tours (au lieu de 10 et 20) : la moitié des duels
-  // se gagnent en vidant le deck adverse, plutôt qu'aux points (pnpm sim:duel).
-  fatigueFromTurn: 6,
-  maxTurns: 24,
+  // v2 (31/10) : plus de fatigue ; victoire par KO, mort subite dès le tour 12, 20 tours au plus.
+  fatigueFromTurn: 0,
+  maxTurns: 20,
   poseSeconds: 10,
   resultSeconds: 3.5,
   disconnectSeconds: 30,
+  koToWin: 5,
+  chargeCost: 1,
+  chargeMultiplier: 1.5,
+  parryBlock: 0.2,
+  riposte: 1.3,
+  interruptBonus: 0.45,
+  parryEnergy: 1,
+  momentum: [0.15, 0.3],
+  suddenDeathFrom: 12,
+  suddenDeathStep: 0.2,
+  retreatCost: 1,
 };
 
 const other = (s: Side): Side => (s === 0 ? 1 : 0);
@@ -121,6 +190,13 @@ export function hpLeft(side: DuelSide): number {
     side.hand.reduce((a, u) => a + u.hp, 0) +
     (side.field?.unit.hp ?? 0)
   );
+}
+
+/** Part des PV de départ qu'il reste (départage au dernier tour). */
+function hpShare(side: DuelSide): number {
+  const units = [...side.deck, ...side.hand, ...(side.field ? [side.field.unit] : [])];
+  const max = units.reduce((a, u) => a + u.card.hp, 0);
+  return max ? hpLeft(side) / max : 0;
 }
 
 /** Deck réglementaire : taille, budget de coût, exemplaires d'un même jeu. */
@@ -157,19 +233,20 @@ export function newDuel(
       energy: 0,
       destroyed: 0,
       discarded: 0,
+      history: [] as Position[],
     } satisfies DuelSide;
   }) as [DuelSide, DuelSide];
   const state: DuelState = { turn: 0, sides, over: null };
   return beginTurn(state, rules, []);
 }
 
-/** Ouverture d'un tour : énergie, puis fatigue à partir du tour `fatigueFromTurn`. */
+/** Ouverture d'un tour : énergie, puis l'ancienne fatigue si elle est réglée (v1). */
 function beginTurn(state: DuelState, rules: DuelRules, events: DuelEvent[]): DuelState {
   state.turn += 1;
   for (const side of [0, 1] as const) {
     const s = state.sides[side];
     s.energy = Math.min(rules.energyMax, s.energy + rules.energyPerTurn);
-    if (state.turn >= rules.fatigueFromTurn) {
+    if (rules.fatigueFromTurn > 0 && state.turn >= rules.fatigueFromTurn) {
       const top = s.deck.shift();
       if (top) {
         s.discarded++;
@@ -188,49 +265,103 @@ export function playable(state: DuelState, side: Side): DuelUnit[] {
   return s.hand.filter((u) => u.card.cost <= s.energy);
 }
 
+/** Cartes de la main qui peuvent remplacer la carte en jeu par une relève (énergie comprise). */
+export function retreatable(state: DuelState, side: Side, rules: DuelRules): DuelUnit[] {
+  const s = state.sides[side];
+  if (!s.field) return [];
+  return s.hand.filter((u) => u.card.cost + rules.retreatCost <= s.energy);
+}
+
+/** Combien de fois d'affilée la posture aura été jouée si on la rejoue ce tour. */
+export function streakOf(side: DuelSide, position: Position): number {
+  const h = side.history ?? [];
+  let n = 1;
+  for (let i = h.length - 1; i >= 0 && h[i] === position; i--) n++;
+  return n;
+}
+
+/** Efficacité d'une posture selon l'élan (1 au 1er tour, puis −15 %, puis −30 %). */
+export function momentumFactor(streak: number, rules: DuelRules): number {
+  if (streak <= 1) return 1;
+  return 1 - (streak === 2 ? rules.momentum[0] : rules.momentum[1]);
+}
+
+/** Multiplicateur de la mort subite pour le tour (1 avant `suddenDeathFrom`). */
+export function suddenDeath(turn: number, rules: DuelRules): number {
+  if (turn < rules.suddenDeathFrom) return 1;
+  return 1 + rules.suddenDeathStep * (turn - rules.suddenDeathFrom + 1);
+}
+
 /**
- * Choix par défaut (temps écoulé, déconnexion) : la carte en jeu garde sa position ; sans carte
- * en jeu, la moins chère qu'il peut payer est posée en défense.
+ * Choix par défaut (temps écoulé, déconnexion) : la carte en jeu garde sa posture (une charge
+ * devient une parade) ; sans carte en jeu, la moins chère qu'il peut payer est posée en parade.
  */
 export function defaultChoice(state: DuelState, side: Side): DuelChoice {
   const s = state.sides[side];
-  if (s.field) return { position: s.field.position };
+  if (s.field) {
+    const kept = normalizePosition(s.field.position);
+    return { position: kept === 'charge' ? 'parry' : kept };
+  }
   const cheapest = [...playable(state, side)].sort(
     (a, b) => a.card.cost - b.card.cost || a.uid - b.uid,
   )[0];
-  return { play: cheapest?.uid ?? null, position: 'defense' };
+  return { play: cheapest?.uid ?? null, position: 'parry' };
 }
 
 /**
  * Corrige un choix invalide : on ne pose que si sa carte en jeu manque, une carte de sa main
  * qu'on peut payer ; poser n'est pas facultatif quand c'est possible (sinon la moins chère).
+ * Une relève n'est gardée que si elle est payable ; une charge sans énergie devient une attaque.
  */
 export function sanitizeChoice(
   state: DuelState,
   side: Side,
   choice: DuelChoice | null,
+  rules: DuelRules = DUEL_RULES_DEFAULTS,
 ): DuelChoice {
   if (!choice) return defaultChoice(state, side);
-  const position: Position = choice.position === 'attack' ? 'attack' : 'defense';
-  if (state.sides[side].field) return { position };
+  const position = normalizePosition(choice.position);
+  const s = state.sides[side];
+  if (s.field) {
+    if (choice.retreat) {
+      const pick = retreatable(state, side, rules).find((u) => u.uid === choice.play);
+      if (pick) {
+        const left = s.energy - rules.retreatCost - pick.card.cost;
+        return {
+          play: pick.uid,
+          retreat: true,
+          position: position === 'charge' && left < rules.chargeCost ? 'attack' : position,
+        };
+      }
+    }
+    return { position: position === 'charge' && s.energy < rules.chargeCost ? 'attack' : position };
+  }
   const options = playable(state, side);
   const pick = options.find((u) => u.uid === choice.play) ?? null;
-  if (pick) return { play: pick.uid, position };
-  return { ...defaultChoice(state, side), position };
+  const base = pick ? { play: pick.uid } : { play: defaultChoice(state, side).play ?? null };
+  const unit = s.hand.find((u) => u.uid === base.play);
+  const left = s.energy - (unit?.card.cost ?? 0);
+  return {
+    ...base,
+    position: position === 'charge' && left < rules.chargeCost ? 'attack' : position,
+  };
 }
 
-/** Dégâts d'une frappe : `max(min, ATK − DEF/2)` contre une attaque, `− DEF` contre une défense. */
+/**
+ * Dégâts d'une frappe d'`attacker` sur `defender` (avant élan et mort subite) :
+ * `max(min, ATK − DEF/2)`, +20 % contre la famille suivante de la roue. Une charge qui brise une
+ * parade ignore la DEF (`ignoreDef`).
+ */
 export function damage(
   attacker: DuelCard,
   defender: DuelCard,
-  defenderPosition: Position,
   rules: DuelRules,
+  opts: { ignoreDef?: boolean } = {},
 ): { damage: number; familyBonus: boolean } {
-  const base =
-    defenderPosition === 'attack' ? attacker.atk - defender.def / 2 : attacker.atk - defender.def;
+  const base = opts.ignoreDef ? attacker.atk : attacker.atk - defender.def / 2;
   const familyBonus = FAMILY_BEATS[attacker.family] === defender.family;
   const raw = Math.max(rules.minDamage, base) * (familyBonus ? 1 + rules.familyBonus : 1);
-  return { damage: Math.round(raw), familyBonus };
+  return { damage: raw, familyBonus };
 }
 
 /**
@@ -246,13 +377,24 @@ export function resolveTurn(
   if (previous.over) return { state: previous, events: [] };
   const state = structuredClone(previous);
   const events: DuelEvent[] = [];
-  const picks = ([0, 1] as const).map((side) => sanitizeChoice(state, side, choices[side]));
+  const picks = ([0, 1] as const).map((side) => sanitizeChoice(state, side, choices[side], rules));
 
-  // 1. Pose (énergie payée, une carte piochée) et positions, révélées en même temps.
+  // 1. Relève et pose (énergie payée, une carte piochée à la pose), puis postures révélées.
+  const momentum: [number, number] = [1, 1];
   for (const side of [0, 1] as const) {
     const s = state.sides[side];
+    s.history ??= [];
     const pick = picks[side]!;
-    if (!s.field) {
+    if (s.field && pick.retreat) {
+      const back = s.field.unit;
+      const i = s.hand.findIndex((u) => u.uid === pick.play);
+      const [unit] = s.hand.splice(i, 1);
+      s.hand.push(back);
+      s.energy -= rules.retreatCost + unit!.card.cost;
+      s.field = { unit: unit!, position: pick.position };
+      events.push({ type: 'retreat', side, uid: back.uid });
+      events.push({ type: 'pose', side, uid: unit!.uid, cardId: unit!.card.cardId });
+    } else if (!s.field) {
       const i = s.hand.findIndex((u) => u.uid === pick.play);
       if (i < 0) {
         events.push({ type: 'pass', side });
@@ -265,50 +407,117 @@ export function resolveTurn(
       if (drawn) s.hand.push(drawn);
       events.push({ type: 'pose', side, uid: unit!.uid, cardId: unit!.card.cardId });
     }
+    const streak = streakOf(s, pick.position);
+    momentum[side] = momentumFactor(streak, rules);
     s.field!.position = pick.position;
-    events.push({ type: 'position', side, position: pick.position });
+    s.history = [...s.history, pick.position].slice(-5);
+    if (pick.position === 'charge') s.energy -= rules.chargeCost;
+    events.push({ type: 'position', side, position: pick.position, momentum: momentum[side] });
   }
 
   // 2. Combat.
-  const [a, b] = state.sides;
-  const hit = (from: Side, riposte: boolean) => {
-    const atk = state.sides[from].field!;
-    const def = state.sides[other(from)].field!;
-    const d = damage(atk.unit.card, def.unit.card, def.position, rules);
-    def.unit.hp = Math.max(0, def.unit.hp - d.damage);
-    events.push({ type: 'hit', from, damage: d.damage, familyBonus: d.familyBonus, riposte });
+  const fury = suddenDeath(state.turn, rules);
+  /** Dégâts d'une frappe (élan et mort subite compris), sans les appliquer. */
+  const strike = (from: Side, kind: HitKind, factor: number, ignoreDef = false) => {
+    const atk = state.sides[from].field!.unit.card;
+    const def = state.sides[other(from)].field!.unit.card;
+    const d = damage(atk, def, rules, { ignoreDef });
+    const dealt = Math.max(1, Math.round(d.damage * factor * momentum[from] * fury));
+    return { from, kind, dealt, familyBonus: d.familyBonus };
   };
+  const apply = (h: ReturnType<typeof strike>) => {
+    const target = state.sides[other(h.from)].field!.unit;
+    target.hp = Math.max(0, target.hp - h.dealt);
+    events.push({
+      type: 'hit',
+      from: h.from,
+      damage: h.dealt,
+      familyBonus: h.familyBonus,
+      riposte: h.kind === 'riposte',
+      kind: h.kind,
+    });
+  };
+  const hit = (from: Side, kind: HitKind, factor: number, ignoreDef = false) =>
+    apply(strike(from, kind, factor, ignoreDef));
+  const alive = (s: Side) => (state.sides[s].field?.unit.hp ?? 0) > 0;
+  const [a, b] = state.sides;
   if (a.field && b.field) {
-    const pa = a.field.position;
-    const pb = b.field.position;
-    if (pa === 'attack' && pb === 'attack') {
-      const va = a.field.unit.card.spd;
-      const vb = b.field.unit.card.spd;
-      if (va === vb) {
-        // Même vitesse : les deux frappent en même temps (dégâts calculés avant les PV).
-        hit(0, false);
-        hit(1, false);
-      } else {
-        const first: Side = va > vb ? 0 : 1;
-        hit(first, false);
-        if (state.sides[other(first)].field!.unit.hp > 0) hit(other(first), true);
+    const pos: [Position, Position] = [a.field.position, b.field.position];
+    const winner: Side | null = BEATS[pos[0]] === pos[1] ? 0 : BEATS[pos[1]] === pos[0] ? 1 : null;
+    events.push({ type: 'clash', positions: pos, winner });
+    const faster = (): Side | null =>
+      a.field!.unit.card.spd === b.field!.unit.card.spd
+        ? null
+        : a.field!.unit.card.spd > b.field!.unit.card.spd
+          ? 0
+          : 1;
+    /** Les deux frappent : le plus rapide d'abord, l'autre s'il tient encore ; même VIT : ensemble. */
+    const exchange = (kind: HitKind, factor: number) => {
+      const first = faster();
+      if (first === null) {
+        // Même VIT : les deux coups partent ensemble (dégâts calculés avant les PV).
+        const both = [strike(0, kind, factor), strike(1, kind, factor)];
+        both.forEach(apply);
+        return;
       }
-    } else if (pa === 'attack') {
-      hit(0, false);
-    } else if (pb === 'attack') {
-      hit(1, false);
+      hit(first, kind, factor);
+      if (alive(other(first))) hit(other(first), kind === 'attack' ? 'riposte' : kind, factor);
+    };
+    if (pos[0] === pos[1]) {
+      if (pos[0] === 'attack') exchange('attack', 1);
+      else if (pos[0] === 'charge') exchange('charge', rules.chargeMultiplier);
+      else {
+        for (const side of [0, 1] as const) {
+          const s = state.sides[side];
+          const before = s.energy;
+          s.energy = Math.min(rules.energyMax, s.energy + rules.parryEnergy);
+          if (s.energy > before) events.push({ type: 'energy', side, amount: s.energy - before });
+        }
+      }
+    } else {
+      const w = winner!;
+      const l = other(w);
+      if (pos[w] === 'parry') {
+        // Parade contre attaque : l'attaque passe à peine (moins si la parade a de l'élan),
+        // puis la parade riposte avec sa DEF.
+        const blocked = (1 - rules.parryBlock) * momentum[w];
+        hit(l, 'attack', 1 - blocked);
+        if (alive(w)) {
+          const p = state.sides[w].field!.unit.card;
+          const t = state.sides[l].field!.unit.card;
+          const familyBonus = FAMILY_BEATS[p.family] === t.family;
+          const base = Math.max(rules.minDamage, p.def - t.def / 2) * rules.riposte;
+          apply({
+            from: w,
+            kind: 'riposte',
+            dealt: Math.max(
+              1,
+              Math.round(base * (familyBonus ? 1 + rules.familyBonus : 1) * momentum[w] * fury),
+            ),
+            familyBonus,
+          });
+        }
+      } else if (pos[w] === 'attack') {
+        // Attaque contre charge : la charge est interrompue, l'attaque frappe plus fort.
+        hit(w, 'interrupt', 1 + rules.interruptBonus);
+      } else {
+        // Charge contre parade : garde brisée, DEF ignorée.
+        hit(w, 'charge', rules.chargeMultiplier, true);
+      }
     }
   } else {
-    // Une carte attaque un joueur sans carte en jeu : il défausse le dessus de son deck.
+    // Une carte attaque (ou charge) un joueur sans carte en jeu : il défausse le dessus de son
+    // deck (deux cartes pour une charge).
     for (const side of [0, 1] as const) {
       const me = state.sides[side];
       const them = state.sides[other(side)];
-      if (me.field?.position === 'attack' && !them.field) {
+      if (!me.field || them.field || me.field.position === 'parry') continue;
+      const n = me.field.position === 'charge' ? 2 : 1;
+      for (let i = 0; i < n; i++) {
         const top = them.deck.shift();
-        if (top) {
-          them.discarded++;
-          events.push({ type: 'discard', side: other(side), reason: 'undefended', uid: top.uid });
-        }
+        if (!top) break;
+        them.discarded++;
+        events.push({ type: 'discard', side: other(side), reason: 'undefended', uid: top.uid });
       }
     }
   }
@@ -326,7 +535,7 @@ export function resolveTurn(
   return { state, events };
 }
 
-/** Plus de cartes, ou limite de tours atteinte (après le dernier tour). */
+/** KO à infliger, plus de cartes, ou limite de tours atteinte (après le dernier tour). */
 function checkEnd(
   state: DuelState,
   rules: DuelRules,
@@ -335,15 +544,19 @@ function checkEnd(
 ): boolean {
   if (state.over) return true;
   const out = state.sides.map((s) => cardsLeft(s) === 0);
+  const koed = state.sides.map((s) => s.destroyed >= rules.koToWin);
   let end: DuelState['over'] = null;
-  if (out[0] || out[1]) {
+  if (koed[0] || koed[1]) {
+    const [d0, d1] = state.sides.map((s) => s.destroyed) as [number, number];
+    end = { winner: koed[0] && koed[1] && d0 === d1 ? null : d0 > d1 ? 1 : 0, reason: 'ko' };
+  } else if (out[0] || out[1]) {
     end = { winner: out[0] && out[1] ? null : out[0] ? 1 : 0, reason: 'out_of_cards' };
   } else if (afterResolution && state.turn >= rules.maxTurns) {
-    // Le plus de cartes restantes, puis le plus de PV restants, sinon match nul.
-    const [ca, cb] = state.sides.map(cardsLeft) as [number, number];
-    const [ha, hb] = state.sides.map(hpLeft) as [number, number];
+    // Le moins de KO subis, puis la plus grande part de PV restants, sinon match nul.
+    const [d0, d1] = state.sides.map((s) => s.destroyed) as [number, number];
+    const [h0, h1] = state.sides.map(hpShare) as [number, number];
     const winner: Side | null =
-      ca !== cb ? (ca > cb ? 0 : 1) : ha !== hb ? (ha > hb ? 0 : 1) : null;
+      d0 !== d1 ? (d0 < d1 ? 0 : 1) : Math.abs(h0 - h1) > 1e-9 ? (h0 > h1 ? 0 : 1) : null;
     end = { winner, reason: 'turn_limit' };
   }
   if (!end) return false;
@@ -365,28 +578,39 @@ export function forfeit(
 
 /**
  * Vue d'un joueur : tout son côté, et de l'adversaire seulement ce qui est public (carte en jeu
- * et sa position, nombre de cartes en main et dans le deck, énergie). Jamais sa main.
+ * et sa posture, postures jouées, KO, nombre de cartes en main et dans le deck, énergie).
+ * Jamais sa main.
  */
-export function playerView(state: DuelState, side: Side) {
+export function playerView(state: DuelState, side: Side, rules: DuelRules = DUEL_RULES_DEFAULTS) {
   const me = state.sides[side];
   const them = state.sides[other(side)];
+  const field = (f: DuelSide['field']) =>
+    f ? { unit: f.unit, position: normalizePosition(f.position) } : null;
   return {
     turn: state.turn,
     over: state.over,
+    koToWin: rules.koToWin,
+    suddenDeath: suddenDeath(state.turn, rules),
     me: {
       hand: me.hand,
-      field: me.field,
+      field: field(me.field),
       energy: me.energy,
       deck: me.deck.length,
       left: cardsLeft(me),
       playable: playable(state, side).map((u) => u.uid),
+      retreatable: retreatable(state, side, rules).map((u) => u.uid),
+      history: (me.history ?? []).map(normalizePosition),
+      /** KO infligés à l'adversaire. */
+      ko: them.destroyed,
     },
     opponent: {
-      field: them.field,
+      field: field(them.field),
       energy: them.energy,
       hand: them.hand.length,
       deck: them.deck.length,
       left: cardsLeft(them),
+      history: (them.history ?? []).map(normalizePosition),
+      ko: me.destroyed,
     },
   };
 }

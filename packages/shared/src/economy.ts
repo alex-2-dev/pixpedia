@@ -262,11 +262,31 @@ export const ECONOMY_SCHEMAS = {
       costs: perRarity(z.number().int().min(1).max(DUEL_COST_MAX)),
       familyBonus: z.number().min(0).max(1),
       minDamage: z.number().int().min(0).max(50),
-      fatigueFromTurn: z.number().int().min(1).max(100),
+      /** 0 = pas de fatigue (combat v2). */
+      fatigueFromTurn: z.number().int().min(0).max(100),
       maxTurns: z.number().int().min(1).max(100),
       poseSeconds: z.number().int().min(3).max(60),
       resultSeconds: z.number().min(0).max(10),
       disconnectSeconds: z.number().int().min(5).max(300),
+      // Combat v2 (retour #14, 31/10) : valeurs par défaut pour les réglages déjà enregistrés.
+      koToWin: z.number().int().min(1).max(15).default(DUEL_RULES_DEFAULTS.koToWin),
+      chargeCost: z.number().int().min(0).max(5).default(DUEL_RULES_DEFAULTS.chargeCost),
+      chargeMultiplier: z.number().min(1).max(3).default(DUEL_RULES_DEFAULTS.chargeMultiplier),
+      parryBlock: z.number().min(0).max(1).default(DUEL_RULES_DEFAULTS.parryBlock),
+      riposte: z.number().min(0).max(2).default(DUEL_RULES_DEFAULTS.riposte),
+      interruptBonus: z.number().min(0).max(2).default(DUEL_RULES_DEFAULTS.interruptBonus),
+      parryEnergy: z.number().int().min(0).max(5).default(DUEL_RULES_DEFAULTS.parryEnergy),
+      momentum: z
+        .tuple([z.number().min(0).max(0.9), z.number().min(0).max(0.9)])
+        .default(DUEL_RULES_DEFAULTS.momentum),
+      suddenDeathFrom: z
+        .number()
+        .int()
+        .min(1)
+        .max(100)
+        .default(DUEL_RULES_DEFAULTS.suddenDeathFrom),
+      suddenDeathStep: z.number().min(0).max(2).default(DUEL_RULES_DEFAULTS.suddenDeathStep),
+      retreatCost: z.number().int().min(0).max(5).default(DUEL_RULES_DEFAULTS.retreatCost),
     })
     .strict(),
   /**

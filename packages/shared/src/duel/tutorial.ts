@@ -1,22 +1,23 @@
 import { DUEL_RULES_DEFAULTS, type DuelCard, type DuelChoice, type DuelRules } from './engine';
 
 /**
- * Tutoriel du duel (spec §23.0 bis) : deck imposé, scénario toujours le même (decks non mélangés,
- * pas de minuteur). Cartes du tutoriel : ids négatifs, jamais dans une collection.
+ * Tutoriel du duel (spec §23.0 bis, combat v2 du 31/10) : deck imposé, scénario toujours le même
+ * (decks non mélangés, pas de minuteur). Cartes du tutoriel : ids négatifs, jamais dans une
+ * collection.
  *
- * Tours : 1 la plus rapide gagne · 2 attaque contre défense · 3 défense contre défense ·
- * 4 la carte survit, abîmée · 5 elle repasse en attaque · 6 +20 % de famille · 7 énergie gardée,
- * grosse carte · 8 et 9 elle enchaîne · 10 le bot n'a plus de cartes (fatigue depuis le tour 6).
+ * Tours : 1 attaque contre charge (interrompue, +30 % de famille), KO · 2 attaque contre parade
+ * (la parade riposte) · 3 charge contre parade (garde brisée), KO · 4 parade contre attaque
+ * (riposte), KO · 5 relève de la carte abîmée, parade et riposte (élan), 4ᵉ KO : victoire.
  */
 
 /**
  * Règles du tutoriel, figées : le scénario ne bouge pas si on retouche `duel.rules` pendant la
- * bêta (fatigue au tour 6, comme en duel au 16/10).
+ * bêta (4 KO pour gagner au lieu de 5, pour un tutoriel court).
  */
 export const TUTORIAL_RULES: DuelRules = {
   ...DUEL_RULES_DEFAULTS,
-  fatigueFromTurn: 6,
-  maxTurns: 24,
+  koToWin: 4,
+  maxTurns: 12,
 };
 export interface TutorialCard extends DuelCard {
   /** Jeu IGDB (nom et jaquette du catalogue). */
@@ -200,30 +201,20 @@ export const TUTORIAL_DECKS = {
 
 /** Les `uid` suivent l'ordre des decks : joueur 1 à 7, bot 8 à 13. */
 export const TUTORIAL_BOT_CHOICES: DuelChoice[] = [
-  { play: 8, position: 'attack' },
-  { play: 9, position: 'defense' },
-  { position: 'defense' },
-  { position: 'attack' },
-  { position: 'defense' },
-  { play: 10, position: 'attack' },
-  { position: 'attack' },
-  { play: 11, position: 'defense' },
+  { play: 11, position: 'charge' },
+  { play: 8, position: 'parry' },
+  { position: 'parry' },
+  { play: 9, position: 'attack' },
   { play: 12, position: 'attack' },
-  { play: 13, position: 'attack' },
 ];
 
 /** Choix attendu du joueur à chaque tour (seul permis pendant le tutoriel). */
 export const TUTORIAL_PLAYER_CHOICES: DuelChoice[] = [
   { play: 1, position: 'attack' },
   { position: 'attack' },
-  { position: 'defense' },
-  { position: 'defense' },
-  { position: 'attack' },
-  { position: 'attack' },
-  { play: 4, position: 'attack' },
-  { position: 'attack' },
-  { position: 'attack' },
-  { position: 'attack' },
+  { position: 'charge' },
+  { position: 'parry' },
+  { play: 2, retreat: true, position: 'parry' },
 ];
 
 export type TutorialHighlight =
@@ -252,7 +243,7 @@ export interface TutorialStep {
   key: string;
 }
 
-/** Les 10 étapes du §23.0 bis, une bulle courte chacune. */
+/** Les 8 étapes du tutoriel v2, une bulle courte chacune. */
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     turn: 1,
@@ -260,78 +251,62 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     highlight: 'stats',
     mood: 'neutral',
     key: 'pix.tuto.1',
-    text: 'Chaque carte est un vrai jeu. PV : sa vie. ATK : ses dégâts. DEF : réduit les dégâts reçus. VIT : qui frappe en premier. Le chiffre en haut : son coût en énergie.',
+    text: 'Chaque carte est un vrai jeu. PV : sa vie. ATK : ses dégâts. DEF : sa parade. VIT : qui frappe en premier. Le chiffre en haut : son coût en énergie.',
   },
   {
     turn: 1,
-    title: 'Ton deck, c’est ta vie',
+    title: 'Le but : des KO',
     highlight: 'deck',
     mood: 'thinking',
     key: 'pix.tuto.2',
-    text: 'Pas de points de vie de joueur : celui qui n’a plus aucune carte perd.',
+    text: 'Mets 4 cartes adverses KO pour gagner (5 en vrai duel). Tu gagnes 2 d’énergie par tour.',
   },
   {
     turn: 1,
-    title: 'Pose et énergie',
-    highlight: 'energy',
+    title: 'Trois postures',
+    highlight: 'position',
     mood: 'neutral',
     key: 'pix.tuto.3',
-    text: 'Tu gagnes 2 d’énergie par tour. Pose Rock Band 3 (coût 2) en attaque.',
+    text: 'Attaque bat Charge, Parade bat Attaque, Charge bat Parade. Les choix sont secrets. Pose Rock Band 3 en Attaque.',
   },
   {
     turn: 2,
-    title: 'Attaque contre attaque',
-    highlight: 'speed',
+    title: 'Attaque contre charge',
+    highlight: 'family',
     mood: 'happy',
     key: 'pix.tuto.4',
-    text: 'Rock Band 3 était plus rapide : il a frappé le premier et détruit Sticky Business avant sa riposte. Attaque Metal Slug Advance.',
+    text: 'Ton attaque a coupé sa charge, avec +30 % de famille (Action bat Stratégie) : KO ! Attaque encore.',
   },
   {
     turn: 3,
-    title: 'Attaque contre défense',
-    highlight: 'position',
-    mood: 'wink',
+    title: 'Parade contre attaque',
+    highlight: 'result',
+    mood: 'surprised',
     key: 'pix.tuto.5',
-    text: 'Metal Slug Advance se défendait : dégâts réduits (ATK − DEF), et pas de riposte. Cette fois, mets-toi en défense.',
+    text: 'Aïe : il a paré. Ton attaque est passée à peine et sa parade a riposté. Charge pour briser sa garde (1 énergie).',
   },
   {
     turn: 4,
-    title: 'Défense contre défense',
+    title: 'Charge contre parade',
     highlight: 'position',
-    mood: 'thinking',
+    mood: 'wink',
     key: 'pix.tuto.6',
-    text: 'Deux défenses : rien ne se passe. C’est tout l’intérêt du bluff. Reste en défense.',
+    text: 'Garde brisée, KO ! Il a paré deux fois de suite : rejouer la même posture l’affaiblit (élan). Metal Slug, très rapide, arrive : pare !',
   },
   {
     turn: 5,
-    title: 'Ta carte survit',
+    title: 'La relève',
     highlight: 'field',
-    mood: 'happy',
+    mood: 'thinking',
     key: 'pix.tuto.7',
-    text: 'Rock Band 3 a encaissé, il reste en jeu avec ses PV abîmés. Repasse-le en attaque.',
+    text: 'Rock Band 3 est presque KO. Fais la relève : il revient en main avec ses PV, James Bond le remplace (1 énergie + son coût).',
   },
   {
-    turn: 6,
-    title: 'Les familles',
-    highlight: 'family',
-    mood: 'surprised',
-    key: 'pix.tuto.8',
-    text: 'Action fait +20 % de dégâts à Stratégie. L.A. Noire arrive : attaque quand même, tu verras le bonus.',
-  },
-  {
-    turn: 7,
-    title: 'Garder de l’énergie',
+    turn: 5,
+    title: 'Mort subite',
     highlight: 'budget',
-    mood: 'wink',
-    key: 'pix.tuto.9',
-    text: 'Tu as gardé ton énergie (jusqu’à 10) : pose Super Mario World, ta carte Hall of Fame.',
-  },
-  {
-    turn: 10,
-    title: 'Fatigue et fin',
-    highlight: 'deck',
     mood: 'happy',
-    key: 'pix.tuto.10',
-    text: 'Depuis le tour 6, chacun défausse une carte de son deck par tour : un duel ne s’éternise jamais. Le bot pose sa dernière carte : achève-la !',
+    key: 'pix.tuto.8',
+    text: 'Pare encore pour le 4ᵉ KO ! En vrai duel, dès le tour 12, les dégâts montent à chaque tour : ça ne s’éternise jamais.',
   },
 ];

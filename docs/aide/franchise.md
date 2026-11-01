@@ -1,20 +1,20 @@
 ---
 titre: La franchise favorite
 questions:
-  - C'est quoi la franchise favorite ?
-  - Comment changer de franchise favorite ?
-  - À quoi sert le set de début ?
+- C'est quoi la franchise favorite ?
+- Comment changer de franchise favorite ?
+- À quoi sert le set de début ?
 mots:
-  - franchise
-  - favorite
-  - fan
-  - set de debut
-  - zelda
-  - mario
-  - pokemon
+- franchise
+- favorite
+- fan
+- set de debut
+- zelda
+- mario
+- pokemon
 pages:
-  - /profil
-  - /sets
+- /profil
+- /sets
 ---
 
 À ton arrivée, tu choisis une franchise favorite (Zelda, Mario, Pokémon…). Ton premier pack contient un de ses jeux.

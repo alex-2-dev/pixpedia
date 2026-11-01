@@ -55,6 +55,8 @@ const USAGE = `Usage : cli <commande> [options]
   grant coins <pseudo> --count 500
                                 Crédite des coins de test du marché (inscrit au journal)
   reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
+  duel reset-ratings [--confirm "COMBAT V2"]
+                                Remet l'Elo de duel à zéro (passage au combat v2, inscrit au journal)
   beta-reset [--dry-run] [--confirm "REMISE A ZERO"]
                                 Remise à zéro de la bêta (une fois, avant S1). Sauvegarde d'abord !
   translate [--limit 500] [--all] [--concurrency 3] [--dry-run]
@@ -459,6 +461,31 @@ async function main(): Promise<void> {
           return rows[0]!;
         });
         log(`${done.username} : tutoriel du duel remis à zéro.`);
+        break;
+      }
+      case 'duel': {
+        // Combat v2 (31/10) : les cotes du combat v1 ne veulent plus rien dire, on repart à 1000.
+        if (positionals[1] !== 'reset-ratings') {
+          throw new Error('Usage : cli duel reset-ratings [--confirm "COMBAT V2"]');
+        }
+        const { rows } = await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from duel_ratings`,
+        );
+        if (values.confirm !== 'COMBAT V2') {
+          log(
+            `${rows[0]!.n} cote(s) de duel seraient remises à zéro. Relance avec --confirm "COMBAT V2".`,
+          );
+          break;
+        }
+        await db.transaction(async (tx) => {
+          await tx.execute(sql`delete from duel_ratings`);
+          await tx.insert(moderationLog).values({
+            adminId: null,
+            action: 'duel_ratings_reset',
+            details: { ratings: rows[0]!.n, reason: 'combat v2', by: 'cli' },
+          });
+        });
+        log(`${rows[0]!.n} cote(s) de duel remises à zéro (combat v2).`);
         break;
       }
       case 'beta-reset': {

@@ -26,8 +26,7 @@ import {
   rankOf,
   resolveTurn,
   seededRandom,
-  randomBot,
-  smartBot,
+  duelBot,
   softResetRating,
   eloDelta,
   type DuelCard,
@@ -392,14 +391,12 @@ type Pending = Partial<Record<'0' | '1', DuelChoice>>;
 /** Choix du bot pour ce tour (il ne voit que ce qu'un joueur voit). */
 function botChoice(duel: DuelRow, state: DuelState, rules: DuelRules): DuelChoice {
   if (duel.bot === 'tutorial') {
-    return TUTORIAL_BOT_CHOICES[state.turn - 1] ?? { position: 'defense' };
+    return TUTORIAL_BOT_CHOICES[state.turn - 1] ?? { position: 'parry' };
   }
   const rng = seededRandom(Number(duel.id) * 1000 + state.turn);
-  // Facile : un coup sur deux au hasard ; Difficile : presque jamais de bluff raté.
-  if (duel.bot === 'easy') {
-    return rng() < 0.5 ? randomBot(state, 1, rules, rng) : smartBot(0.3)(state, 1, rules, rng);
-  }
-  return smartBot(duel.bot === 'hard' ? 0.03 : 0.15)(state, 1, rules, rng);
+  // Combat v2 : Facile au hasard, Normal contre les habitudes, Difficile en stratégie mixte.
+  const level = duel.bot === 'easy' ? 'easy' : duel.bot === 'hard' ? 'hard' : 'medium';
+  return duelBot(level)(state, 1, rules, rng);
 }
 
 /**
@@ -679,7 +676,7 @@ async function finishDuel(
 // Vues.
 
 /** Vue d'un duel pour un joueur : son côté, ce qui est public de l'autre, l'échéance. */
-export async function duelView(db: Exec, duel: DuelRow, userId: number) {
+export async function duelView(db: Exec, duel: DuelRow, userId: number, rules?: DuelRules) {
   const side = sideOf(duel, userId);
   if (side === null) throw new ApiError(404, 'duel_not_found');
   const state = duel.state as DuelState;
@@ -704,7 +701,7 @@ export async function duelView(db: Exec, duel: DuelRow, userId: number) {
     deadline: duel.turnDeadline,
     myChoiceLocked: !!pending[String(side) as '0' | '1'],
     opponentLocked: !!pending[String(side === 0 ? 1 : 0) as '0' | '1'],
-    view: playerView(state, side),
+    view: playerView(state, side, duel.mode === 'tutorial' ? TUTORIAL_RULES : rules),
     last: last ? { turn: last.turn, events: last.events as DuelEvent[] } : null,
     winner: duel.winner,
     reason: duel.reason,

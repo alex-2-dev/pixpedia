@@ -51,6 +51,9 @@ export interface DuelGame {
   view: {
     turn: number;
     over: { winner: 0 | 1 | null; reason: string } | null;
+    /** Combat v2 : KO à infliger, multiplicateur de mort subite du tour. */
+    koToWin: number;
+    suddenDeath: number;
     me: {
       hand: DuelUnit[];
       field: { unit: DuelUnit; position: Position } | null;
@@ -58,6 +61,9 @@ export interface DuelGame {
       deck: number;
       left: number;
       playable: number[];
+      retreatable: number[];
+      history: Position[];
+      ko: number;
     };
     opponent: {
       field: { unit: DuelUnit; position: Position } | null;
@@ -65,6 +71,8 @@ export interface DuelGame {
       hand: number;
       deck: number;
       left: number;
+      history: Position[];
+      ko: number;
     };
   };
   last: { turn: number; events: DuelEvent[] } | null;

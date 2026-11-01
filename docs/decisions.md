@@ -589,3 +589,11 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - Docker de dev : image `node:22-bookworm-slim`, dépôt monté, `pnpm install` sur l'hôte. Ports hôte liés à 127.0.0.1.
 - TypeScript 6.0 (et pas 7) : typescript-eslint ne supporte pas encore TS 7.
 - Icône PWA en SVG seulement pour l'instant ; PNG 192/512 à ajouter avant la mise en ligne.
+
+## Retours bêta du 31/10
+
+- **Forge (retour #17, option a)** : toute carte se forge ; jamais tirée en classique = coût × `forge.undiscoveredMultiplier` (2). Limites par saison inchangées (1 Hall of Fame, 3 Boss finals), donc pas plus de cartes rares en jeu (`sim:economy`, pire cas tout au double : moins de forges). Liste de souhaits ouverte à toutes les cartes.
+- **Pixels** : la boutique Pixels donne des packs de saison (bonus), plus des packs classiques. Paliers et achats notifiés (`season_packs`).
+- **Franchise favorite** : ×2 (`favorite.drawWeight`) à rareté égale dans le pack classique, taux de rareté inchangés ; libre la 1re semaine puis un changement par saison ; badge « Fan de … ». Le « +50 % d'éclats sur les paliers du set » est abandonné : les sets classiques n'ont pas de paliers.
+- **Combat v2 (retour #14)** : trois postures (Attaque > Charge > Parade > Attaque), élan, relève, 5 KO pour gagner, mort subite dès le tour 12, 20 tours au plus, plus de fatigue. Valeurs retenues après `pnpm sim:duel --health` (600 à 800 duels par mesure) : riposte 1,3, parade 20 %, charge ×1,5, interruption +45 %, famille +30 %, Hall of Fame à 5 d'énergie. Résultat : une seule posture contre le Difficile ≤ 27 %, médiane 12 à 13 tours, ~1 % au dernier tour, ~1,7 % de nuls, miroir 50 %, deck Boss+ contre Bonus/Combo 60 à 64 %, famille 58,5 %, relève dans 32 à 34 % des duels. Seul écart : le Difficile charge 24,4 % du temps (cible 25 %), à cause du coût en énergie ; accepté. La mesure « deck rare contre deck Starter » a été remplacée (un deck Starter n'utilise que 15 points de budget sur 40).
+- **Elo** : remis à zéro au passage au combat v2 (`cli duel reset-ratings --confirm "COMBAT V2"`, inscrit au journal).

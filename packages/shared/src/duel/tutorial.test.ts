@@ -10,41 +10,52 @@ import {
 } from './tutorial';
 
 describe('tutoriel du duel', () => {
-  it('le scénario montre chaque règle, puis le joueur gagne au tour 10', () => {
+  it('le scénario montre chaque règle, puis le joueur gagne au tour 5 (4 KO)', () => {
     let state = newDuel([TUTORIAL_DECKS.player, TUTORIAL_DECKS.bot], R, () => 0.999_999);
     expect(state.sides[0].hand.map((u) => u.uid)).toEqual([1, 2, 3, 4]);
     const turns: DuelEvent[][] = [];
-    for (let t = 0; t < 10 && !state.over; t++) {
+    for (let t = 0; t < TUTORIAL_PLAYER_CHOICES.length && !state.over; t++) {
       const r = resolveTurn(state, [TUTORIAL_PLAYER_CHOICES[t]!, TUTORIAL_BOT_CHOICES[t]!], R);
       turns.push(r.events);
       state = r.state;
     }
+    const clash = (t: number) => turns[t - 1]!.find((e) => e.type === 'clash');
     const hits = (t: number) => turns[t - 1]!.filter((e) => e.type === 'hit');
-    // 1 : Éclair plus rapide détruit la Tortue, sans riposte.
-    expect(hits(1)).toHaveLength(1);
-    expect(turns[0]).toContainEqual({ type: 'destroyed', side: 1, uid: 8 });
-    // 2 : attaque contre défense, pas de riposte.
-    expect(hits(2)).toMatchObject([{ type: 'hit', from: 0, familyBonus: false, riposte: false }]);
-    // 3 : défense contre défense, rien.
-    expect(hits(3)).toEqual([]);
-    // 4 : Éclair encaisse et survit.
-    expect(hits(4)).toMatchObject([{ type: 'hit', from: 1, familyBonus: false, riposte: false }]);
-    // 5 : la carte repasse en attaque et achève la défense adverse.
-    expect(turns[4]).toContainEqual({ type: 'destroyed', side: 1, uid: 9 });
-    // 6 : bonus de famille sur le Colosse, puis Éclair tombe à la riposte.
-    expect(hits(6)[0]).toMatchObject({ from: 0, familyBonus: true });
-    expect(turns[5]).toContainEqual({ type: 'destroyed', side: 0, uid: 1 });
-    // 7 : le Géant est posé avec l'énergie gardée.
-    expect(turns[6]).toContainEqual({ type: 'pose', side: 0, uid: 4, cardId: -4 });
-    // Fatigue à l'ouverture du tour 6 (événements de fin du tour 5), puis victoire au tour 10.
-    expect(turns[4]!.some((e) => e.type === 'discard' && e.reason === 'fatigue')).toBe(true);
-    expect(state.over).toEqual({ winner: 0, reason: 'out_of_cards' });
-    expect(state.turn).toBe(10);
+    // 1 : attaque contre charge, interrompue, bonus de famille, KO.
+    expect(clash(1)).toMatchObject({ positions: ['attack', 'charge'], winner: 0 });
+    expect(hits(1)).toMatchObject([{ from: 0, kind: 'interrupt', familyBonus: true }]);
+    expect(turns[0]).toContainEqual({ type: 'destroyed', side: 1, uid: 11 });
+    // 2 : attaque contre parade : à peine, et riposte.
+    expect(clash(2)).toMatchObject({ positions: ['attack', 'parry'], winner: 1 });
+    expect(hits(2)).toMatchObject([
+      { from: 0, kind: 'attack' },
+      { from: 1, kind: 'riposte' },
+    ]);
+    // 3 : charge contre parade : garde brisée, KO.
+    expect(clash(3)).toMatchObject({ positions: ['charge', 'parry'], winner: 0 });
+    expect(turns[2]).toContainEqual({ type: 'destroyed', side: 1, uid: 8 });
+    // 4 : parade contre attaque : riposte, KO.
+    expect(clash(4)).toMatchObject({ positions: ['parry', 'attack'], winner: 0 });
+    expect(turns[3]).toContainEqual({ type: 'destroyed', side: 1, uid: 9 });
+    // 5 : relève de Rock Band 3 (abîmé, revient en main), James Bond pare avec élan, 4ᵉ KO.
+    expect(turns[4]).toContainEqual({ type: 'retreat', side: 0, uid: 1 });
+    expect(turns[4]).toContainEqual({
+      type: 'position',
+      side: 0,
+      position: 'parry',
+      momentum: 0.85,
+    });
+    expect(turns[4]).toContainEqual({ type: 'destroyed', side: 1, uid: 12 });
+    expect(state.over).toEqual({ winner: 0, reason: 'ko' });
+    expect(state.turn).toBe(5);
+    // Le joueur ne perd jamais de carte pendant le tutoriel.
+    expect(state.sides[0].destroyed).toBe(0);
   });
-  it('dix étapes, dans l’ordre des tours', () => {
-    expect(TUTORIAL_STEPS).toHaveLength(10);
+  it('huit étapes, dans l’ordre des tours, sur les tours du scénario', () => {
+    expect(TUTORIAL_STEPS).toHaveLength(8);
     const turns = TUTORIAL_STEPS.map((s) => s.turn);
     expect([...turns].sort((a, b) => a - b)).toEqual(turns);
+    expect(Math.max(...turns)).toBeLessThanOrEqual(TUTORIAL_PLAYER_CHOICES.length);
   });
 });
 

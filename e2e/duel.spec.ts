@@ -120,13 +120,27 @@ for (const vp of VIEWPORTS) {
     await expect(bubble).toContainText('Chaque carte est un vrai jeu');
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `captures/tutorial-${vp.name}.png` });
-    for (let turn = 1; turn <= 10; turn++) {
+    // Combat v2 : 5 tours, 4 KO (attaque, parade, charge, élan, relève).
+    for (let turn = 1; turn <= 5; turn++) {
       // Bulles du tour, puis le choix (le scénario est imposé par le serveur).
       while (await bubble.isVisible()) await bubble.getByRole('button').first().click();
       const free = page.getByTestId('my-hand').locator('button.duel-tile:not([disabled])');
       if (await free.count()) await free.first().click();
+      if (turn === 3) {
+        // Aperçu des dégâts et trois postures avant de valider.
+        await expect(page.getByTestId('pos-charge')).toBeVisible();
+        await expect(page.getByTestId('duel-preview')).toBeVisible();
+        await expect(page.getByTestId('their-ko')).toBeVisible();
+        // Résultat du tour, aperçu et relève : tout tient sans défilement (retours B2).
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: `captures/duel-v2-choice-${vp.name}.png` });
+        const fits = await page.evaluate(
+          () => document.documentElement.scrollHeight <= window.innerHeight,
+        );
+        expect(fits).toBe(true);
+      }
       await page.getByTestId('duel-submit').click();
-      if (turn < 10) await expect(page.locator('.duel-bar')).toContainText(`Tour ${turn + 1}`);
+      if (turn < 5) await expect(page.locator('.duel-bar')).toContainText(`Tour ${turn + 1}`);
     }
     await expect(page.getByTestId('duel-end')).toContainText('Tutoriel terminé');
     await expect(page.getByTestId('tuto-end-pix').locator('[data-mood="happy"]')).toBeVisible();
@@ -233,10 +247,10 @@ test('tutoriel (retours A3) : la carte adverse détruite reste visible 1,2 s, jo
       const out = timing.find((a) => a.name.startsWith('duel-gone') && a.delay > 0);
       expect(out?.delay).toBeGreaterThanOrEqual(1500);
       await page.screenshot({ path: 'captures/duel-destroyed-mobile.png' });
-      await expect(page.getByTestId('duel-result')).toContainText('Tu as détruit');
+      await expect(page.getByTestId('duel-result')).toContainText('Tu as battu');
       // Le journal garde le tour après coup.
       await page.getByTestId('duel-log-toggle').click();
-      await expect(page.getByTestId('duel-log')).toContainText('Tu as détruit');
+      await expect(page.getByTestId('duel-log')).toContainText('Tu as battu');
       await page.getByTestId('duel-log-toggle').click();
     }
     await expect(page.getByTestId('duel-result')).toHaveCount(0, { timeout: 6000 });
@@ -280,8 +294,8 @@ for (const vp of [
         ),
       );
     }
-    expect(size.scroll).toBeLessThanOrEqual(size.view);
     await page.screenshot({ path: `captures/duel-fit-${vp.name}.png` });
+    expect(size.scroll).toBeLessThanOrEqual(size.view);
   });
 }
 
