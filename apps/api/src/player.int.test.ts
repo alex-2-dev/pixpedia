@@ -757,6 +757,60 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
     });
   });
 
+  describe('boutique en rotation (01/11, FEATURE_SHOP_ROTATION)', () => {
+    afterEach(async () => {
+      await db.execute(sql`
+        delete from pack_openings where pack_type_id in (select id from pack_types where code like 'rot-%')
+      `);
+      await db.execute(sql`delete from pack_types where code like 'rot-%'`);
+      await db.execute(
+        sql`delete from feature_flags where key in ('FEATURE_SHOP_ROTATION', 'FEATURE_ECONOMY')`,
+      );
+      await db.execute(sql`delete from economy_config where key = 'shop.rotation'`);
+    });
+    it('seuls les packs de la semaine et du jour s’achètent, ceux du jour remisés', async () => {
+      // Trois packs du même set ; rotation : 1 de la semaine, 1 du jour.
+      for (const c of ['rot-a', 'rot-b', 'rot-c']) {
+        await db.execute(sql`insert into pack_types (code, name, filter, cost, odds, category, size)
+          values (${c}, ${c}, '{"set":{"type":"genre","key":"bonus"}}', 100,
+                  ${JSON.stringify(DEFAULT_PACK_ODDS)}::jsonb, 'genre', 6)`);
+      }
+      // Réglages d'économie lus quand le lot 2 est ouvert (comme en prod).
+      await db.execute(sql`insert into feature_flags (key, enabled)
+        values ('FEATURE_SHOP_ROTATION', true), ('FEATURE_ECONOMY', true)
+        on conflict (key) do update set enabled = true`);
+      await db.execute(sql`insert into economy_config (season_id, key, value)
+        values (null, 'shop.rotation', '{"weekly":1,"daily":1,"minDiscount":50,"maxDiscount":50}')`);
+      const cookie = await register();
+      await db.execute(sql`update users set shards = 1000`);
+      const shop = (await app.inject({ url: '/shop', headers: { cookie } })).json();
+      expect(shop.rotation.weekly).toHaveLength(1);
+      expect(shop.rotation.daily).toEqual([
+        { code: expect.stringMatching(/^rot-/), discount: 50, cost: 50 },
+      ]);
+      const ids = (
+        await db.execute<{ id: number; code: string }>(
+          sql`select id, code from pack_types where code like 'rot-%'`,
+        )
+      ).rows;
+      const idOf = (code: string) => ids.find((r) => r.code === code)!.id;
+      const daily = shop.rotation.daily[0].code as string;
+      const weekly = shop.rotation.weekly[0] as string;
+      const other = ids.map((r) => r.code).find((c) => c !== daily && c !== weekly)!;
+      expect((await open(cookie, randomUUID(), idOf(other))).json()).toEqual({
+        error: 'shop_pack_unavailable',
+      });
+      expect((await open(cookie, randomUUID(), idOf(daily))).statusCode).toBe(200);
+      expect((await open(cookie, randomUUID(), idOf(weekly))).statusCode).toBe(200);
+      // Débits : 50 pour le pack du jour (−50 %), 100 pour celui de la semaine (missions à part).
+      const { rows: paid } = await db.execute<{ delta: number }>(sql`
+        select delta from currency_ledger
+        where currency = 'shards' and reason = 'pack_purchase' order by id desc limit 2
+      `);
+      expect(paid.map((p) => p.delta)).toEqual([-100, -50]);
+    });
+  });
+
   describe('modération (phase 6)', () => {
     afterEach(async () => {
       await db.execute(

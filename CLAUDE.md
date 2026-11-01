@@ -208,6 +208,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   (Lots et réglages) : `FEATURE_FORGE_ANY`, `FEATURE_FAVORITE_BOOST`, `FEATURE_PIXEL_SEASON_PACKS`, `FEATURE_SHOP_MULTI`,
   `FEATURE_PACK_NOTICES`. Côté serveur, `featureFor` / `featureForTx` (`services/feature-access.ts`) : lot ouvert ou
   joueur admin ; coupé = l'ancien fonctionnement. Le combat v2 se teste avec `FEATURE_DUEL` coupé (admins seulement).
+  **Boutique en rotation** (01/11, `FEATURE_SHOP_ROTATION`) : `shopRotation` (shared `shop.ts`, réglage `shop.rotation`),
+  `currentRotation` (`services/shop-rotation.ts`) : packs de la semaine au prix de base (un par rayon à tour de rôle,
+  lundi heure de Paris) et packs du jour remisés (minuit) ; `openPack` refuse un pack hors sélection
+  (`shop_pack_unavailable`) et applique la remise.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

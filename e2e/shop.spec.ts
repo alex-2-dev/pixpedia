@@ -25,6 +25,62 @@ test.afterAll(async () => {
   await pool.end();
 });
 
+test('boutique en rotation (01/11) : 3 packs du jour remisés, 12 packs de la semaine', async ({
+  page,
+  request,
+}) => {
+  await pool.query(
+    `insert into feature_flags (key, enabled) values ('FEATURE_SHOP_ROTATION', true)
+     on conflict (key) do update set enabled = true`,
+  );
+  try {
+    await expect
+      .poll(
+        async () => (await (await request.get('/api/flags')).json()).flags.FEATURE_SHOP_ROTATION,
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+    const id = randomUUID().slice(0, 8);
+    const res = await page.request.post('/api/auth/register', {
+      headers: { 'cf-connecting-ip': `10.${Math.floor(Math.random() * 250)}.77.1` },
+      data: {
+        username: `rot_${id}`,
+        email: `rot_${id}@example.fr`,
+        password: 'motdepasse-solide-42',
+        countryCode: 'FR',
+        ageConfirmed: true,
+        termsAccepted: true,
+      },
+    });
+    expect(res.ok()).toBe(true);
+    for (const vp of [
+      { name: 'desktop', width: 1280, height: 900 },
+      { name: 'mobile', width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/boutique');
+      const daily = page.locator('.shop-daily');
+      await expect(daily.getByRole('heading', { name: /Packs du jour/ })).toBeVisible();
+      await expect(daily.getByTestId('shop-deal')).toHaveCount(3);
+      await expect(page.getByRole('heading', { name: /Packs de la semaine/ })).toBeVisible();
+      await expect(page.locator('[data-testid^="shop-pack-"]')).toHaveCount(15);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `captures/shop-rotation-${vp.name}.png` });
+    }
+  } finally {
+    await pool.query(
+      `update feature_flags set enabled = false where key = 'FEATURE_SHOP_ROTATION'`,
+    );
+    // Cache des réglages de l'API (5 s) : la boutique classique pour le test suivant.
+    await expect
+      .poll(
+        async () => (await (await request.get('/api/flags')).json()).flags.FEATURE_SHOP_ROTATION,
+        { timeout: 15_000 },
+      )
+      .toBe(false);
+  }
+});
+
 /** Boutique sur l'API de dev réelle (packs générés par `pnpm worker:shop`). */
 test('boutique : rayons, À la une, recherche, filtre et prix', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

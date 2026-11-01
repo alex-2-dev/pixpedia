@@ -62,6 +62,16 @@ export const ECONOMY_SCHEMAS = {
    * la franchise pèse autant que ceci de cartes (1 = aucun effet). Les taux de rareté ne bougent pas.
    */
   'favorite.drawWeight': z.number().int().min(1).max(5),
+  /** Boutique en rotation (01/11) : packs de la semaine et packs du jour remisés. */
+  'shop.rotation': z
+    .object({
+      weekly: z.number().int().min(1).max(60),
+      daily: z.number().int().min(0).max(20),
+      minDiscount: z.number().int().min(0).max(90),
+      maxDiscount: z.number().int().min(0).max(90),
+    })
+    .strict()
+    .refine((r) => r.minDiscount <= r.maxDiscount, 'Remise minimale au-dessus de la maximale'),
   /** Retour #17 (bêta) : une carte jamais tirée se forge aussi, au coût multiplié par ceci (par rareté). */
   'forge.undiscoveredMultiplier': perRarity(z.number().min(1).max(10)),
   /** §26.3 : packs de saison (heures d'arrivée, heure de Paris), taux et jetons. */
@@ -552,6 +562,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'forge.costs': rarities([20, 50, 150, 600, 2000, 6000]),
   'forge.seasonLimits': { hof: 1, final: 3 },
   'forge.wishlistSize': 5,
+  'shop.rotation': { weekly: 12, daily: 3, minDiscount: 5, maxDiscount: 50 },
   // Hall of Fame au prix normal (6 000) pour l'instant (décision du 01/11).
   'forge.undiscoveredMultiplier': rarities([2, 2, 2, 2, 2, 1]),
   'favorite.drawWeight': 2,

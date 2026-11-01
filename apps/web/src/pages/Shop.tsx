@@ -2,7 +2,7 @@ import { PixLoading } from '../pix/PixMoments';
 import { useFeature } from '../flags';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { SHOP_CATEGORIES, type SetType } from '@pixpedia/shared';
+import { formatRemaining, SHOP_CATEGORIES, type SetType } from '@pixpedia/shared';
 import { api, errorMessage } from '../api';
 import { ResetButton, SearchField } from '../components/ListControls';
 import { PackArt } from '../features/pack-opening/PackStack';
@@ -24,6 +24,13 @@ interface ShopResponse {
   shards: number;
   featured: string[];
   packs: ShopPack[];
+  /** Boutique en rotation (01/11, `FEATURE_SHOP_ROTATION`) : sinon tous les rayons. */
+  rotation?: {
+    weekly: string[];
+    daily: { code: string; discount: number; cost: number }[];
+    dayEndsAt: string;
+    weekEndsAt: string;
+  } | null;
 }
 
 /** Couleur de chaque rayon (bordure et bandes du pack). */
@@ -49,22 +56,31 @@ function PackTile({
   qty,
   pending,
   onBuy,
+  deal,
 }: {
   pack: ShopPack;
   shards: number;
   qty: number;
   pending: boolean;
   onBuy: () => void;
+  /** Pack du jour : remise et prix remisé. */
+  deal?: { discount: number; cost: number };
 }) {
   const label = pack.name.replace(/^Pack /, '');
-  const total = pack.cost * qty;
+  const unit = deal?.cost ?? pack.cost;
+  const total = unit * qty;
   const affordable = shards >= total;
   return (
     <li
-      className="panel shop-pack"
+      className={`panel shop-pack${deal ? ' is-deal' : ''}`}
       style={{ '--pack-accent': ACCENT[pack.category] } as CSSProperties}
       data-testid={`shop-pack-${pack.code}`}
     >
+      {deal && (
+        <span className="shop-deal-badge" data-testid="shop-deal">
+          −{deal.discount} %
+        </span>
+      )}
       <div className="shop-pack-art" aria-hidden="true">
         <div className="shop-pack-scale">
           <PackArt label={`${label.toUpperCase()} · 5 CARTES`} />
@@ -94,6 +110,11 @@ function PackTile({
         >
           {qty > 1 && `×${qty} · `}◆ {total.toLocaleString('fr-FR')}
         </button>
+        {deal && (
+          <s className="px-label muted shop-deal-old">
+            ◆ {(pack.cost * qty).toLocaleString('fr-FR')}
+          </s>
+        )}
       </div>
     </li>
   );
@@ -113,6 +134,12 @@ export function Shop() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [qty, setQty] = useState<number>(1);
+  // Horloge des comptes à rebours (packs du jour, de la semaine), mise à jour chaque seconde.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
   // Achat par 5 ou 10 (`FEATURE_SHOP_MULTI`, retour #13) : un à la fois si le lot est coupé.
   const multi = useFeature('FEATURE_SHOP_MULTI');
 
@@ -144,6 +171,9 @@ export function Shop() {
     navigate('/ouverture', { state: openPackState(pack.id, { paid: true, count: quantity }) });
   };
 
+  const rotation = data?.rotation ?? null;
+  const byCode = (codes: string[]) =>
+    codes.flatMap((c) => data?.packs.find((p) => p.code === c) ?? []);
   const tiles = (packs: ShopPack[]) => (
     <ul className="shop-grid">
       {packs.map((p) => (
@@ -154,10 +184,12 @@ export function Shop() {
           qty={quantity}
           pending={pending}
           onBuy={() => buy(p)}
+          deal={rotation?.daily.find((d) => d.code === p.code)}
         />
       ))}
     </ul>
   );
+
   const filtered = Boolean(state.q || state.missing);
   const featured = data
     ? data.featured.map((c) => visible.find((p) => p.code === c)).filter((p) => p !== undefined)
@@ -184,23 +216,30 @@ export function Shop() {
         éclats se gagnent en transformant tes doublons ; les cartes obtenues sont libres.
       </p>
 
-      <div className="filters filters-2" role="search">
-        <SearchField
-          label="Chercher un pack (zelda, ps1, horreur…)"
-          value={state.q ?? ''}
-          onChange={(q) => update({ q: q || undefined })}
-        />
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={state.missing ?? false}
-            onChange={(e) => update({ missing: e.target.checked || undefined })}
+      {rotation && (
+        <p className="muted small" data-testid="shop-rotation-note">
+          Chaque jour, 3 packs en promo ; chaque lundi, une nouvelle sélection de la semaine.
+        </p>
+      )}
+      {!rotation && (
+        <div className="filters filters-2" role="search">
+          <SearchField
+            label="Chercher un pack (zelda, ps1, horreur…)"
+            value={state.q ?? ''}
+            onChange={(q) => update({ q: q || undefined })}
           />
-          Packs où il me manque des cartes
-        </label>
-      </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={state.missing ?? false}
+              onChange={(e) => update({ missing: e.target.checked || undefined })}
+            />
+            Packs où il me manque des cartes
+          </label>
+        </div>
+      )}
       <div className="filters-chips">
-        <ResetButton disabled={list.isDefault} onReset={list.reset} />
+        {!rotation && <ResetButton disabled={list.isDefault} onReset={list.reset} />}
         {multi && (
           <span className="shop-qty" role="group" aria-label="Nombre de packs à acheter">
             {QUANTITIES.map((n) => (
@@ -218,7 +257,7 @@ export function Shop() {
             ))}
           </span>
         )}
-        {data && (
+        {data && !rotation && (
           <span className="px-label muted" data-testid="shop-count">
             {visible.length} pack{visible.length > 1 ? 's' : ''}
           </span>
@@ -232,24 +271,53 @@ export function Shop() {
       )}
       {!data && !error && <PixLoading />}
 
-      {featured.length > 0 && (
-        <section className="shop-aisle shop-featured" aria-labelledby="aisle-featured">
-          <h2 id="aisle-featured">À la une cette semaine</h2>
-          {tiles(featured)}
-        </section>
-      )}
-      {SHOP_CATEGORIES.map((cat) => {
-        const packs = visible.filter((p) => cat.types.includes(p.category));
-        if (!packs.length) return null;
-        return (
-          <section key={cat.label} className="shop-aisle" aria-labelledby={`aisle-${cat.label}`}>
-            <h2 id={`aisle-${cat.label}`}>
-              {cat.label} <span className="px-label muted">{packs.length}</span>
+      {rotation ? (
+        <>
+          <section className="shop-aisle shop-daily" aria-labelledby="aisle-daily">
+            <h2 id="aisle-daily">
+              Packs du jour{' '}
+              <span className="px-label muted">
+                nouveaux dans {formatRemaining(Date.parse(rotation.dayEndsAt) - clock)}
+              </span>
             </h2>
-            {tiles(packs)}
+            {tiles(byCode(rotation.daily.map((d) => d.code)))}
           </section>
-        );
-      })}
+          <section className="shop-aisle" aria-labelledby="aisle-weekly">
+            <h2 id="aisle-weekly">
+              Packs de la semaine{' '}
+              <span className="px-label muted">
+                renouvelés dans {formatRemaining(Date.parse(rotation.weekEndsAt) - clock)}
+              </span>
+            </h2>
+            {tiles(byCode(rotation.weekly))}
+          </section>
+        </>
+      ) : (
+        <>
+          {featured.length > 0 && (
+            <section className="shop-aisle shop-featured" aria-labelledby="aisle-featured">
+              <h2 id="aisle-featured">À la une cette semaine</h2>
+              {tiles(featured)}
+            </section>
+          )}
+          {SHOP_CATEGORIES.map((cat) => {
+            const packs = visible.filter((p) => cat.types.includes(p.category));
+            if (!packs.length) return null;
+            return (
+              <section
+                key={cat.label}
+                className="shop-aisle"
+                aria-labelledby={`aisle-${cat.label}`}
+              >
+                <h2 id={`aisle-${cat.label}`}>
+                  {cat.label} <span className="px-label muted">{packs.length}</span>
+                </h2>
+                {tiles(packs)}
+              </section>
+            );
+          })}
+        </>
+      )}
       {data && visible.length === 0 && (
         <p className="muted">
           {filtered ? 'Aucun pack ne correspond.' : 'Aucun pack pour l’instant.'}

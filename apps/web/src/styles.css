@@ -6094,3 +6094,26 @@ button.duel-tile:disabled {
     gap: 6px;
   }
 }
+
+/* Boutique en rotation (01/11) : packs du jour remisés. */
+.shop-pack {
+  position: relative;
+}
+.shop-pack.is-deal {
+  border-color: #ffd23f;
+}
+.shop-deal-badge {
+  position: absolute;
+  z-index: 2;
+  top: -10px;
+  right: 10px;
+  padding: 2px 8px;
+  font-family: Silkscreen, monospace;
+  font-size: 12px;
+  color: var(--ink);
+  background: #ffd23f;
+  box-shadow: 3px 3px 0 0 var(--hard);
+}
+.shop-deal-old {
+  font-size: 10px;
+}

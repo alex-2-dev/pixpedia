@@ -60,3 +60,68 @@ export function featuredPacks(codes: readonly string[], week: number): string[] 
     .sort((a, b) => hash(`${week}:${a}`) - hash(`${week}:${b}`) || a.localeCompare(b))
     .slice(0, FEATURED_COUNT);
 }
+
+/** Réglages de la rotation de la boutique (`economy_config`, clé `shop.rotation`). */
+export interface ShopRotationRules {
+  /** Packs de la semaine, au prix de base, renouvelés chaque lundi (heure de Paris). */
+  weekly: number;
+  /** Packs du jour, en promo, renouvelés chaque jour à minuit (heure de Paris). */
+  daily: number;
+  /** Remise des packs du jour, en %, par pas de 5. */
+  minDiscount: number;
+  maxDiscount: number;
+}
+
+export interface ShopRotation {
+  weekly: string[];
+  daily: { code: string; discount: number }[];
+}
+
+/** Prix remisé d'un pack du jour (1 éclat au moins). */
+export function discountedCost(cost: number, discount: number): number {
+  return Math.max(1, Math.round((cost * (100 - discount)) / 100));
+}
+
+/**
+ * Boutique en rotation (refonte du 01/11, `FEATURE_SHOP_ROTATION`) : chaque semaine, une
+ * sélection de packs au prix de base, un par rayon à tour de rôle pour que tous soient
+ * représentés ; chaque jour, quelques autres packs avec une remise entre `minDiscount` et
+ * `maxDiscount` %. Tirage stable à partir des clés de semaine et de jour : le même pour tous.
+ */
+export function shopRotation(
+  packs: readonly { code: string; category: string }[],
+  weekKey: string,
+  dayKey: string,
+  rules: ShopRotationRules,
+): ShopRotation {
+  const byHash = (salt: string) => (a: { code: string }, b: { code: string }) =>
+    hash(`${salt}:${a.code}`) - hash(`${salt}:${b.code}`) || a.code.localeCompare(b.code);
+  // Semaine : rayons dans un ordre tiré, puis un pack de chaque rayon à tour de rôle.
+  const aisles = new Map<string, { code: string }[]>();
+  for (const p of [...packs].sort(byHash(`w:${weekKey}`))) {
+    aisles.set(p.category, [...(aisles.get(p.category) ?? []), p]);
+  }
+  const queues = [...aisles.values()];
+  const weekly: string[] = [];
+  for (
+    let round = 0;
+    weekly.length < rules.weekly && queues.some((q) => q.length > round);
+    round++
+  ) {
+    for (const q of queues) {
+      if (weekly.length >= rules.weekly) break;
+      const p = q[round];
+      if (p) weekly.push(p.code);
+    }
+  }
+  const steps = Math.max(0, Math.floor((rules.maxDiscount - rules.minDiscount) / 5));
+  const daily = packs
+    .filter((p) => !weekly.includes(p.code))
+    .sort(byHash(`d:${dayKey}`))
+    .slice(0, rules.daily)
+    .map((p) => ({
+      code: p.code,
+      discount: rules.minDiscount + (hash(`r:${dayKey}:${p.code}`) % (steps + 1)) * 5,
+    }));
+  return { weekly, daily };
+}

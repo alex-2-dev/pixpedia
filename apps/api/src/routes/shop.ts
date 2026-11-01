@@ -4,13 +4,18 @@ import { z } from 'zod';
 import { packTypes, users, type Db, type Settings } from '@pixpedia/db';
 import {
   EXTRA_STANDARD_PACK_SHARDS,
+  addParisDays,
   featuredPacks,
+  startOfParisDay,
+  startOfParisWeek,
   perCardSlots,
   shopWeek,
 } from '@pixpedia/shared';
 import { sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
+import { featureFor } from '../services/feature-access';
 import { trackMissionsNow } from '../services/missions';
+import { currentRotation } from '../services/shop-rotation';
 import { seasonContext } from '../services/season';
 import { SEASON_PACK_CODE } from '../services/season-pack';
 import { COLLECTION_PACK_CODE } from '../services/collection-pack';
@@ -75,9 +80,22 @@ export const shopRoutes: FastifyPluginAsync<{
     const [user] = req.user
       ? await db.select({ shards: users.shards }).from(users).where(eq(users.id, req.user.id))
       : [];
+    // Boutique en rotation (01/11) : packs de la semaine et du jour, prix remisés.
+    const rules = settings ? await economyRules(settings, db, now()) : null;
+    const rotation =
+      rules && settings && (await featureFor(db, settings, req.user?.id, 'FEATURE_SHOP_ROTATION'))
+        ? await currentRotation(db, rules, now())
+        : null;
     return {
       shards: user?.shards ?? 0,
       extraStandardPackShards: EXTRA_STANDARD_PACK_SHARDS,
+      rotation: rotation && {
+        weekly: rotation.weekly,
+        daily: rotation.daily.map((d) => ({ ...d, cost: rotation.dailyCost[d.code] })),
+        // Prochain renouvellement : minuit, et le lundi suivant (heure de Paris).
+        dayEndsAt: startOfParisDay(addParisDays(now(), 1)).toISOString(),
+        weekEndsAt: addParisDays(startOfParisWeek(now()), 7).toISOString(),
+      },
       featured: featuredPacks(
         rows.map((r) => r.code),
         shopWeek(now()),

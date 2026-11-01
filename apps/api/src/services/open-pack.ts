@@ -15,6 +15,7 @@ import {
   PACK_SIZE,
   applyPity,
   computePackStock,
+  discountedCost,
   favoritePick,
   favoriteSlots,
   rarityFallbackOrder,
@@ -31,6 +32,7 @@ import {
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { ECONOMY_OFF, ShopLimitError, takeShopSlot, type EconomyRules } from './economy';
+import { currentRotation } from './shop-rotation';
 import { trackMissions } from './missions';
 import { addSeasonXp } from './season';
 
@@ -134,7 +136,21 @@ export async function openPack(
     // Pack gratuit : pris sur le stock, ou payé en éclats si le joueur le demande (spec §5.6).
     // Les éclats se gagnent en jouant : aucun argent réel, les cartes restent libres.
     const fromStock = type.cost === 0 && stock.available > 0 && !useShards;
-    const shardCost = fromStock ? 0 : type.cost === 0 ? EXTRA_STANDARD_PACK_SHARDS : type.cost;
+    let shardCost = fromStock ? 0 : type.cost === 0 ? EXTRA_STANDARD_PACK_SHARDS : type.cost;
+    // Boutique en rotation (01/11, `FEATURE_SHOP_ROTATION`, admins d'abord) : seulement les packs
+    // de la semaine (prix de base) et du jour (remisés).
+    const rotRules = deps.rules ?? ECONOMY_OFF;
+    if (
+      (type.filter as { set?: unknown }).set &&
+      (rotRules.flags.FEATURE_SHOP_ROTATION || user.role === 'admin')
+    ) {
+      const rot = await currentRotation(tx, rotRules, now);
+      const daily = rot.daily.find((d) => d.code === type.code);
+      if (!daily && !rot.weekly.includes(type.code)) {
+        throw new ApiError(409, 'shop_pack_unavailable');
+      }
+      if (daily) shardCost = discountedCost(type.cost, daily.discount);
+    }
     if (type.cost === 0 && stock.available < 1 && !useShards) {
       throw new ApiError(409, 'no_packs_available');
     }

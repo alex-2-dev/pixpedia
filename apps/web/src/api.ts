@@ -34,6 +34,7 @@ const MESSAGES: Record<string, string> = {
   not_enough_duplicates: 'Pas assez de doublons à recycler.',
   pack_type_not_found: 'Ce pack n’est plus disponible.',
   not_enough_shards: 'Pas assez d’éclats.',
+  shop_pack_unavailable: 'Ce pack n’est plus en boutique : la sélection a changé.',
   unauthenticated: 'Connecte-toi pour continuer.',
   rate_limited: 'Trop de tentatives, réessaie dans un moment.',
   network: 'Le serveur ne répond pas. Vérifie ta connexion.',
