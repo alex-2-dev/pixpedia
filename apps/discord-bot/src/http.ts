@@ -54,6 +54,8 @@ export function createHttpServer(
     const h = req.headers.authorization ?? '';
     return !!expected && h.startsWith('Bearer ') && timingSafeEqual(sha(h.slice(7)), expected);
   };
+  /** Événements déjà reçus (500 derniers) : résultat, ou traitement en cours. */
+  const handled = new Map<number, Promise<string>>();
   return createServer((req, res) => {
     void (async () => {
       try {
@@ -77,7 +79,18 @@ export function createHttpServer(
           health.webhooks.received++;
           const event = JSON.parse(body) as GameEvent;
           // Traité avant de répondre : un échec côté Discord fait réessayer le jeu plus tard.
-          const result = await handleEvent(events, event, feed);
+          // Un même événement n'est jamais annoncé deux fois (01/11) : si le jeu le renvoie
+          // parce que la réponse a tardé (image de carte longue à dessiner), on rend le
+          // résultat du premier envoi, terminé ou en cours.
+          let run = handled.get(event.id);
+          if (!run) {
+            run = handleEvent(events, event, feed);
+            handled.set(event.id, run);
+            if (handled.size > 500) handled.delete(handled.keys().next().value!);
+            // Un échec libère l'événement : le prochain envoi du jeu le retente.
+            run.catch(() => handled.delete(event.id));
+          }
+          const result = await run;
           return json(res, 200, { ok: true, result });
         }
         if (path.startsWith('/control/')) {

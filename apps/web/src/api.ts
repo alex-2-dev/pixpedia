@@ -580,6 +580,8 @@ export interface SeasonRewards {
     percent: number;
     beforeWeek: number | null;
     collectionPacks: number;
+    cosmetics?: string[];
+    title?: string | null;
     claimed: boolean;
   }[];
   collectionPacks: number;

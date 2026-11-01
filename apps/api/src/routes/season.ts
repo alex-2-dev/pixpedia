@@ -229,6 +229,9 @@ export const seasonRoutes: FastifyPluginAsync<{
         percent: t.percent,
         beforeWeek: t.beforeWeek,
         collectionPacks: t.collectionPacks,
+        // Tout ce que rapporte le palier (01/11) : l'Or et l'Or rapide se voient en entier.
+        cosmetics: t.cosmetics,
+        title: t.title ? t.title.replace('{season}', ctx.season.code) : null,
         claimed: claimed.has(t.key),
       })),
       collectionPacks: packs[0]?.n ?? 0,

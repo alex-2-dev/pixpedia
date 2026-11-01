@@ -3,7 +3,7 @@ import { useFeature } from '../flags';
 import { PlayerLink } from '../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { formatRemaining } from '@pixpedia/shared';
+import { formatRemaining, kindLabel } from '@pixpedia/shared';
 import {
   api,
   errorMessage,
@@ -481,10 +481,16 @@ function SeasonRewardsPanel({
                 ? `100 % avant la fin de la semaine ${t.beforeWeek}`
                 : `${t.percent} % du set`}
             </span>
-            <span className="season-xs">
-              {t.collectionPacks
-                ? `${t.collectionPacks} pack${t.collectionPacks > 1 ? 's' : ''} collection`
-                : 'Fond de profil'}
+            <span className="season-xs season-tier-rewards">
+              {[
+                t.collectionPacks
+                  ? `${t.collectionPacks} pack${t.collectionPacks > 1 ? 's' : ''} collection`
+                  : null,
+                ...(t.cosmetics ?? []).map((c) => kindLabel(c)),
+                t.title ? `titre « ${t.title} »` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
             <span className="season-amber season-xs">{t.claimed ? '✓ OBTENU' : ''}</span>
           </li>

@@ -136,7 +136,8 @@ export async function deliverBotWebhooks(
           'x-pixpedia-signature': signBotPayload(o.secret, ts, body),
         },
         body,
-        signal: AbortSignal.timeout(10_000),
+        // 30 s : le bot dessine parfois l'image de la carte avant de répondre (annonces de drops).
+        signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) error = `HTTP ${res.status}`;
     } catch (err) {

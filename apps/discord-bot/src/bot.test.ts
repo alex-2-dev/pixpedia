@@ -389,6 +389,18 @@ describe('serveur HTTP du bot', () => {
         },
       });
       expect(await good.json()).toEqual({ ok: true, result: 'annoncé' });
+      // Renvoi du même événement (réponse trop lente côté jeu) : pas de deuxième annonce.
+      const posted = t.posts.length;
+      const again = await fetch(`${base}/webhooks`, {
+        method: 'POST',
+        body,
+        headers: {
+          'x-pixpedia-signature': signPayload('secret', now, body),
+          'x-pixpedia-timestamp': String(now),
+        },
+      });
+      expect(await again.json()).toEqual({ ok: true, result: 'annoncé' });
+      expect(t.posts.length).toBe(posted);
       expect((await fetch(`${base}/control/health`)).status).toBe(401);
       const auth = { authorization: 'Bearer jeton' };
       expect(await (await fetch(`${base}/control/health`, { headers: auth })).json()).toMatchObject(

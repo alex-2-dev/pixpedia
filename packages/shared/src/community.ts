@@ -112,7 +112,8 @@ const DUEL_LABEL: Record<string, string> = {
   master: 'Maître',
   legend: 'Légende',
 };
-const kindLabel = (k: string | undefined) => (k && KIND_LABEL[k]) || 'Cosmétique';
+/** Nom d'un type de cosmétique (« Cadre », « Fond de profil »…). */
+export const kindLabel = (k: string | undefined) => (k && KIND_LABEL[k]) || 'Cosmétique';
 const MONTHS = [
   'janvier',
   'février',
