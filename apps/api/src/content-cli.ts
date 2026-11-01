@@ -28,6 +28,8 @@ const { values, positionals } = parseArgs({
     'dry-run': { type: 'boolean' },
     uses: { type: 'string' },
     days: { type: 'string' },
+    /** announce-publish : programmer (date ISO), 60 jours au plus comme le dashboard. */
+    at: { type: 'string' },
   },
 });
 const read = (file: string) =>
@@ -103,8 +105,13 @@ try {
     const hash = announcementHash(a);
     const { rows } = await db.execute(sql`select 1 from announcement_tests where hash = ${hash}`);
     if (!rows.length) throw new Error('announcement_test_required : envoie d’abord un test');
-    if (values['dry-run']) console.log(`[essai] publication « ${a.title} » → #annonces`);
-    else {
+    const at = values.at ? new Date(values.at) : undefined;
+    if (at && (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 60 * 86_400_000)) {
+      throw new Error('--at : date ISO dans les 60 prochains jours');
+    }
+    if (values['dry-run']) {
+      console.log(`[essai] « ${a.title} » → #annonces ${at ? at.toISOString() : 'tout de suite'}`);
+    } else {
       const now = new Date();
       await db.transaction(async (tx) => {
         await enqueueBotEvent(
@@ -112,7 +119,11 @@ try {
           'announcement',
           { ...a, channel: 'annonces', by: values.admin },
           now,
+          undefined,
+          at,
         );
+        // Comme le dashboard : le brouillon publié quitte la liste.
+        await tx.execute(sql`delete from announcement_drafts where title = ${a.title}`);
         await tx.execute(sql`
           insert into moderation_log (admin_id, action, details, actor_role, target_type, created_at)
           values (${adminId}, 'admin_request', ${JSON.stringify({
@@ -124,7 +135,35 @@ try {
           })}::jsonb, 'admin', 'announcement', ${now.toISOString()}::timestamptz)
         `);
       });
-      console.log(`« ${a.title} » publiée vers #annonces.`);
+      console.log(
+        `« ${a.title} » ${at ? `programmée le ${at.toISOString()}` : 'publiée'} vers #annonces.`,
+      );
+    }
+  } else if (action === 'announce-cancel') {
+    // Même travail que « Annuler » du dashboard : seulement une annonce pas encore envoyée.
+    const id = Number(rest[0]);
+    if (!Number.isInteger(id)) throw new Error('announce-cancel <id de l’annonce programmée>');
+    const { rows } = await db.execute<{ title: string }>(sql`
+      select payload->>'title' as title from bot_webhooks
+      where id = ${id} and event = 'announcement' and sent_at is null
+    `);
+    if (!rows[0]) throw new Error('announcement_not_found : déjà envoyée ou inconnue');
+    if (values['dry-run']) console.log(`[essai] annulation de « ${rows[0].title} »`);
+    else {
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`delete from bot_webhooks where id = ${id} and sent_at is null`);
+        await tx.execute(sql`
+          insert into moderation_log (admin_id, action, details, actor_role, target_type, created_at)
+          values (${adminId}, 'admin_request', ${JSON.stringify({
+            method: 'POST',
+            route: `/admin/discord/announcements/${id}/cancel`,
+            status: 200,
+            via: 'content-cli',
+          })}::jsonb, 'admin', 'announcement', ${now.toISOString()}::timestamptz)
+        `);
+      });
+      console.log(`« ${rows[0].title} » annulée.`);
     }
   } else if (action === 'announce-draft') {
     // Brouillons d'annonces (01/11) : même travail que « Enregistrer en brouillon » du
