@@ -6342,3 +6342,18 @@ button.duel-tile:disabled {
 .sidebar:not(.is-collapsed):not(.is-drawer) .sb-bottom .sb-discord {
   flex-basis: 100%;
 }
+
+/* Série de connexion (01/11). */
+.streak-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  border-color: #ff8a3d;
+}
+.streak-flame {
+  font-size: 22px;
+}
+.streak-toast {
+  top: 64px;
+}

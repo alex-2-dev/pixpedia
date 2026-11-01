@@ -253,6 +253,15 @@ export interface Me {
   hofSeen: boolean;
   /** Éclats de connexion versés à cet appel (économie ouverte), `null` sinon. */
   dailyReward?: number | null;
+  /** Cadeau de série versé à l'instant (01/11). */
+  streakReward?: { days: number; shards: number; seasonPacks: number } | null;
+  /** Série de connexion (01/11, `FEATURE_LOGIN_STREAK`), `null` si le lot est fermé. */
+  streak?: {
+    days: number;
+    today: { day: number; shards: number; seasonPacks: number } | null;
+    next: { day: number; shards: number; seasonPacks: number } | null;
+    inDays: number | null;
+  } | null;
   /** Jauges de la semaine (économie ouverte), `null` sinon. */
   economy?: {
     shop: { packs: number; limit: number } | null;
@@ -279,12 +288,7 @@ export interface ForgeStatus {
   discovered: boolean;
   allowed: boolean;
   reason:
-    | 'not_discovered'
-    | 'hof_random'
-    | 'season_limit'
-    | 'not_enough_shards'
-    | 'not_eligible'
-    | null;
+    'not_discovered' | 'hof_random' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
   used: number;
   limit: number | null;
 }

@@ -443,6 +443,7 @@ function SeasonRewardsPanel({
   seal: { code: string; number: number; cards: number };
 }) {
   const navigate = useNavigate();
+  const goldStock = useFeature('FEATURE_GOLD_STOCK');
   const [board, setBoard] = useState<SeasonLeaderboard | null>(null);
   useEffect(() => {
     api<SeasonLeaderboard>(`/season/leaderboard${q}`).then(setBoard, () => setBoard(null));
@@ -488,6 +489,8 @@ function SeasonRewardsPanel({
                   : null,
                 ...(t.cosmetics ?? []).map((c) => kindLabel(c)),
                 t.title ? `titre « ${t.title} »` : null,
+                goldStock && t.key === 'gold' ? '+1 pack de stock la saison suivante' : null,
+                goldStock && t.key === 'goldFast' ? '+2 packs de stock la saison suivante' : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

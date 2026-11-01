@@ -1,3 +1,4 @@
+import { featureFor } from './feature-access';
 import { sql } from 'drizzle-orm';
 import { currencyLedger, userAchievements, users, type Db, type Settings } from '@pixpedia/db';
 import {
@@ -12,6 +13,13 @@ import {
 import { notify, playerStats } from './community';
 import { seasonContext } from './season';
 
+/** Paliers des succès du joueur : sans les paliers de collection si leur lot est fermé. */
+async function achievementsConfig(db: Db, settings: Settings, userId: number) {
+  const cfg = (await settings.economy(null)).achievements;
+  if (await featureFor(db, settings, userId, 'FEATURE_COLLECTION_MILESTONES')) return cfg;
+  return { ...cfg, milestones: [] };
+}
+
 /**
  * Succès (lot 6, `FEATURE_TRADES`, §5.8) : paliers permanents calculés depuis les statistiques
  * du joueur, vérifiés après les actions qui les font avancer (révélation, forge, échange, ami,
@@ -19,7 +27,7 @@ import { seasonContext } from './season';
  */
 export async function checkAchievements(db: Db, settings: Settings, userId: number, now: Date) {
   if (!(await settings.flags()).FEATURE_TRADES) return [];
-  const cfg = (await settings.economy(null)).achievements;
+  const cfg = await achievementsConfig(db, settings, userId);
   const stats = await playerStats(db, userId);
   const { rows } = await db.execute<{ metric: string; tier: number }>(
     sql`select metric, tier from user_achievements where user_id = ${userId}`,
@@ -120,7 +128,7 @@ export async function settleAchievements() {
 /** Page Succès : chaque mesure, ses paliers (atteints avec leur date), le prochain à viser. */
 export async function achievementsOf(db: Db, settings: Settings, userId: number, now: Date) {
   await checkAchievements(db, settings, userId, now);
-  const cfg = (await settings.economy(null)).achievements;
+  const cfg = await achievementsConfig(db, settings, userId);
   const stats = await playerStats(db, userId);
   const { rows } = await db.execute<{ metric: string; tier: number; achieved_at: Date }>(
     sql`select metric, tier, achieved_at from user_achievements where user_id = ${userId}`,

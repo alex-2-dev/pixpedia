@@ -30,6 +30,15 @@ export const FEATURE_FLAGS = {
   FEATURE_SHOP_ROTATION:
     'Boutique : 12 packs de la semaine au prix de base et 3 packs du jour en promo (01/11)',
   FEATURE_FORGE_PAGE: 'Forge : page dédiée, Hall of Fame forgé au hasard (6 000 éclats) (01/11)',
+  // Rétention (01/11).
+  FEATURE_LOGIN_STREAK: 'Série de connexion : cadeaux aux jours 3, 7, 10, 14, 21 et 30 (01/11)',
+  FEATURE_WISHLIST_BOOST:
+    'Liste de souhaits : ses cartes tombent ×1,5 dans le pack classique (01/11)',
+  FEATURE_STOCK_REMINDER: 'Rappel Discord « stock de packs plein » à 18 h (01/11)',
+  FEATURE_GOLD_STOCK:
+    'Set de saison en Or : +1 pack de stock la saison suivante, +2 en Or rapide (01/11)',
+  FEATURE_COLLECTION_MILESTONES:
+    'Paliers de collection : toutes les 100 cartes, éclats et titres (01/11)',
   FEATURE_PACK_NOTICES: 'Notification des packs de saison gagnés (passe et Pixels) (31/10)',
 } as const;
 

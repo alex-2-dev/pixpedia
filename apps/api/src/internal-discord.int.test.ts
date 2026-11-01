@@ -146,6 +146,38 @@ describe.skipIf(!url)('API interne du bot Discord (intégration)', () => {
     expect((await bot('GET', '/internal/discord/accounts/999')).statusCode).toBe(404);
   });
 
+  it('rappel de 18 h « stock plein » (01/11) : option activée, stock plein, lot ouvert', async () => {
+    const a = await player('Alice');
+    const b = await player('Bruno');
+    await db.execute(sql`
+      insert into discord_accounts (discord_id, username, dm_season_reminder)
+      values ('51', 'alice', true), ('52', 'bruno', false)
+    `);
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary) values ('51', ${a}, true), ('52', ${b}, true)
+    `);
+    // Lot fermé : personne.
+    expect((await bot('GET', '/internal/discord/reminders/stock')).json()).toEqual({
+      reminders: [],
+    });
+    await db.execute(sql`
+      insert into feature_flags (key, enabled) values ('FEATURE_STOCK_REMINDER', true)
+      on conflict (key) do update set enabled = true
+    `);
+    try {
+      // Stock plein (10/10 à l'inscription) et option activée : Alice seulement.
+      expect((await bot('GET', '/internal/discord/reminders/stock')).json()).toEqual({
+        reminders: [{ discordId: '51', username: 'Alice', available: 10, max: 10 }],
+      });
+      await db.execute(
+        sql`update users set packs_available = 3, packs_updated_at = now() where id = ${a}`,
+      );
+      expect((await bot('GET', '/internal/discord/reminders/stock')).json().reminders).toEqual([]);
+    } finally {
+      await db.execute(sql`delete from feature_flags where key = 'FEATURE_STOCK_REMINDER'`);
+    }
+  });
+
   it('aucune action de jeu possible par l’API interne', async () => {
     for (const [method, path] of [
       ['POST', '/internal/discord/packs/open'],

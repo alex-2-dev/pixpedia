@@ -13,6 +13,7 @@ import {
   type Rarity,
 } from '@pixpedia/shared';
 
+import { claimStreakReward } from './retention';
 import { seasonContext, type SeasonContext } from './season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -158,7 +159,10 @@ export async function claimDailyLogin(
   createdAt: Date,
   rules: EconomyRules,
   now: Date,
-): Promise<number | null> {
+): Promise<{
+  amount: number;
+  streak: Awaited<ReturnType<typeof claimStreakReward>>;
+} | null> {
   if (!rules.enabled) return null;
   const daily = rules.config['shards.daily'];
   const accountDay = parisDaysBetween(createdAt, now);
@@ -182,6 +186,8 @@ export async function claimDailyLogin(
     await tx.execute(sql`
       insert into currency_ledger (user_id, currency, delta, reason) values (${userId}, 'shards', ${amount}, 'daily_login')
     `);
-    return amount;
+    // Série de connexion (01/11) : cadeau du jour de série, s'il y en a un.
+    const streak = await claimStreakReward(tx, userId, rules, now);
+    return { amount, streak };
   });
 }

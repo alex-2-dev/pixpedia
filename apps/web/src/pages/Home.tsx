@@ -5,7 +5,7 @@ import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { RARITIES, RARITY_KEYS, sharedSlotOdds } from '@pixpedia/shared';
-import { api, type OpenResult, type PackType, type PacksResponse } from '../api';
+import { api, type Me, type OpenResult, type PackType, type PacksResponse } from '../api';
 import { HomePack } from '../components/HomePack';
 import { FirstWeek } from '../components/economy/FirstWeek';
 import { HomeQuickBar } from '../components/HomeQuickBar';
@@ -38,6 +38,36 @@ function Landing() {
 }
 
 /** « +30 éclats de connexion », une fois par jour (spec §26.6). */
+const giftLabel = (g: { shards: number; seasonPacks: number }) =>
+  [
+    g.seasonPacks ? `${g.seasonPacks} pack${g.seasonPacks > 1 ? 's' : ''} de saison` : null,
+    g.shards ? `${g.shards} éclats` : null,
+  ]
+    .filter(Boolean)
+    .join(' + ');
+
+/** Série de connexion (01/11) : jours d'affilée et prochain cadeau. */
+function StreakBar({ streak }: { streak: NonNullable<Me['streak']> }) {
+  return (
+    <div className="panel streak-bar" data-testid="streak">
+      <span className="streak-flame" aria-hidden="true">
+        🔥
+      </span>
+      <span>
+        <strong className="px-label">
+          Série · {streak.days} jour{streak.days > 1 ? 's' : ''}
+        </strong>
+        <span className="muted small">
+          {streak.next && streak.inDays
+            ? ` Prochain cadeau dans ${streak.inDays} jour${streak.inDays > 1 ? 's' : ''} : ${giftLabel(streak.next)}.`
+            : ''}{' '}
+          Un jour manqué est pardonné une fois par semaine.
+        </span>
+      </span>
+    </div>
+  );
+}
+
 function DailyReward({ amount }: { amount: number | null }) {
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
@@ -182,6 +212,12 @@ function PackHome() {
       <EmailVerificationBanner />
       <PixDay />
       {economy && <DailyReward amount={me.dailyReward ?? null} />}
+      {economy && me.streakReward && (
+        <div className="pack-toast streak-toast" role="status" data-testid="streak-reward">
+          Série de {me.streakReward.days} jours : +{giftLabel(me.streakReward)} !
+        </div>
+      )}
+      {economy && me.streak && me.streak.days > 0 && <StreakBar streak={me.streak} />}
       {economy && <FirstWeek />}
       <PendingOpenings />
       <EventBanner />

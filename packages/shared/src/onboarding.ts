@@ -27,21 +27,33 @@ export const FIRST_WEEK_DAYS = 7;
 export const FIRST_WEEK_GIFT = { kind: 'season_packs', amount: 2, fromDay: 6 } as const;
 
 /**
- * Tirage pondéré par la franchise favorite (retours du 31/10), pour une rareté déjà tirée :
- * `roll` est un entier tiré uniformément dans [1, `favoriteSlots(n, favorites, weight)`]. Les
- * `n` premières valeurs désignent la case `roll` du pool ; les suivantes, une carte de la
- * franchise. Chaque carte de la franchise a ainsi `weight` fois plus de chances qu'une autre
- * carte de la même rareté ; les taux de rareté ne changent pas.
+ * Tirage pondéré, pour une rareté déjà tirée (franchise favorite ×2, souhaits ×1,5 ; 01/11) :
+ * chaque carte du pool vaut 2 cases ; une carte boostée de poids `w` en gagne `(w − 1) × 2` de
+ * plus (poids cumulés : franchise et souhait = ×3). `roll` est tiré uniformément dans
+ * [1, `boostedSlots`]. Les taux de rareté ne changent pas.
  */
-export function favoriteSlots(n: number, favorites: readonly number[], weight: number): number {
-  if (n <= 0) return 0;
-  return n + Math.max(0, weight - 1) * favorites.length;
+export interface DrawBoost {
+  cardId: number;
+  weight: number;
 }
 
-export function favoritePick(
+const extraOf = (w: number) => Math.max(0, Math.round((w - 1) * 2));
+
+export function boostedSlots(n: number, boosts: readonly DrawBoost[]): number {
+  if (n <= 0) return 0;
+  return 2 * n + boosts.reduce((a, b) => a + extraOf(b.weight), 0);
+}
+
+export function boostedPick(
   roll: number,
   n: number,
-  favorites: readonly number[],
+  boosts: readonly DrawBoost[],
 ): { poolIdx: number } | { cardId: number } {
-  return roll <= n ? { poolIdx: roll } : { cardId: favorites[(roll - n - 1) % favorites.length]! };
+  if (roll <= 2 * n) return { poolIdx: Math.ceil(roll / 2) };
+  let r = roll - 2 * n;
+  for (const b of boosts) {
+    r -= extraOf(b.weight);
+    if (r <= 0) return { cardId: b.cardId };
+  }
+  return { poolIdx: n };
 }

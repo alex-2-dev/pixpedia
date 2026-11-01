@@ -74,6 +74,7 @@ function fakeApi(over: Partial<GameApi> = {}): GameApi {
     roles: async () => ({ userId: 1, roles: ['verified'] }),
     discordOfUser: async () => ({ discordId: '42', isPrimary: true }),
     reminders: async () => ({ reminders: [] }),
+    stockReminders: async () => ({ reminders: [] }),
     cardPng: async () => Buffer.from('png'),
     profilePng: async () => Buffer.from('png'),
     submitFeedback: async () => ({ id: 1, replayed: false }),

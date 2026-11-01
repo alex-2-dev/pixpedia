@@ -215,6 +215,13 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   **Page Forge** (01/11, `FEATURE_FORGE_PAGE`, `/forge`, `pages/Forge.tsx`) : forge mystère d'un Hall of Fame au hasard
   parmi ceux du pack classique (`forgeRandomHof`, coût et limite du Hall of Fame, carte liée), un Hall of Fame précis ne
   se forge plus (`hof_random`) ; résumé `GET /forge` (`forgeOverview`), écran `ForgeScreen` en mode `mystery`.
+  **Rétention** (01/11) : série de connexion (`FEATURE_LOGIN_STREAK`, shared `streak.ts`, réglage `streak`, versée par
+  `claimStreakReward` dans `claimDailyLogin`, packs via `user_rewards`) ; souhaits ×`wishlist.drawWeight`
+  (`FEATURE_WISHLIST_BOOST`) et franchise dans le même tirage pondéré (`boostedSlots` / `boostedPick`) ; stock maximum
+  par joueur `packMaxFor` (`FEATURE_GOLD_STOCK`, `stock.seasonBonus` : Or +1, Or rapide +2 la saison suivante) — tout
+  calcul de stock passe par lui ; rappel Discord de 18 h « stock plein » (`FEATURE_STOCK_REMINDER`, même option que
+  celui de 23 h) ; paliers de collection = mesure de succès `milestones` (`FEATURE_COLLECTION_MILESTONES`), jamais
+  ajoutés dans `cards` (les succès sont notés par numéro de palier).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

@@ -31,6 +31,8 @@ describe('succès', () => {
     const fresh = newAchievements(cfg, { ...zero, cards: 120 }, new Set(['cards:1']));
     expect(fresh).toEqual([
       { metric: 'cards', tier: 2, shards: 30, label: '100 cartes différentes' },
+      // Paliers de collection (01/11) : mesure à part, sur le même nombre de cartes.
+      { metric: 'milestones', tier: 1, shards: 20, label: 'Palier des 100 cartes' },
     ]);
   });
 });

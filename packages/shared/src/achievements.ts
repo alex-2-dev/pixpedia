@@ -3,7 +3,10 @@ import type { EconomyConfig } from './economy';
 /** Succès (lot 6, §5.8) : paliers permanents. Réglages : clé `achievements` d'`economy_config`. */
 export type AchievementsConfig = EconomyConfig['achievements'];
 export type AchievementMetric = keyof AchievementsConfig;
-export type AchievementStats = Record<AchievementMetric, number>;
+/** Statistiques du joueur ; les paliers de collection se mesurent sur `cards`. */
+export type AchievementStats = Record<Exclude<AchievementMetric, 'milestones'>, number>;
+const valueOf = (stats: AchievementStats, metric: AchievementMetric) =>
+  metric === 'milestones' ? stats.cards : stats[metric];
 
 /** Ordre d'affichage et libellés (« 100 cartes », « Premier Hall of Fame »…). */
 export const ACHIEVEMENT_METRICS: {
@@ -12,6 +15,11 @@ export const ACHIEVEMENT_METRICS: {
   label: (n: number) => string;
 }[] = [
   { metric: 'cards', title: 'Collection', label: (n) => `${n} cartes différentes` },
+  {
+    metric: 'milestones',
+    title: 'Paliers de collection',
+    label: (n) => `Palier des ${n} cartes`,
+  },
   {
     metric: 'hof',
     title: 'Hall of Fame',
@@ -56,24 +64,27 @@ export interface AchievementTierView {
 
 /** Paliers de chaque mesure, atteints ou non, et le prochain à viser. */
 export function achievementView(cfg: AchievementsConfig, stats: AchievementStats) {
-  return ACHIEVEMENT_METRICS.map(({ metric, title, label }) => {
-    const tiers: AchievementTierView[] = [...cfg[metric]]
-      .sort((a, b) => a.target - b.target)
-      .map((t, i) => ({
-        tier: i + 1,
-        target: t.target,
-        shards: t.shards,
-        label: label(t.target),
-        done: stats[metric] >= t.target,
-      }));
-    return {
-      metric,
-      title,
-      value: stats[metric],
-      tiers,
-      next: tiers.find((t) => !t.done) ?? null,
-    };
-  });
+  // Une mesure sans palier (lot fermé, réglage vide) n'est pas montrée.
+  return ACHIEVEMENT_METRICS.filter(({ metric }) => (cfg[metric] ?? []).length).map(
+    ({ metric, title, label }) => {
+      const tiers: AchievementTierView[] = [...cfg[metric]]
+        .sort((a, b) => a.target - b.target)
+        .map((t, i) => ({
+          tier: i + 1,
+          target: t.target,
+          shards: t.shards,
+          label: label(t.target),
+          done: valueOf(stats, metric) >= t.target,
+        }));
+      return {
+        metric,
+        title,
+        value: valueOf(stats, metric),
+        tiers,
+        next: tiers.find((t) => !t.done) ?? null,
+      };
+    },
+  );
 }
 
 /** Paliers atteints mais pas encore enregistrés (`have` : `metric:tier` déjà notés). */

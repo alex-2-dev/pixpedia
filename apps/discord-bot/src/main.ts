@@ -118,6 +118,26 @@ setInterval(() => {
       })
       .catch((e) => recordError(`rappels : ${(e as Error).message}`));
   }
+  // 18 h : stock de packs classiques plein (01/11), même option que le rappel de 23 h.
+  if (hm === '18:00' && !done.has(`stock:${day}`)) {
+    done.add(`stock:${day}`);
+    void api
+      .stockReminders()
+      .then(async ({ reminders }) => {
+        let n = 0;
+        for (const r of reminders) {
+          const ok = await bot.dm(
+            r.discordId,
+            `📦 ${r.username} : ton stock de packs est plein (${r.available}/${r.max}). Les prochains packs sont perdus tant que tu ne l’ouvres pas !`,
+            { label: 'Ouvrir mes packs', path: '/' },
+          );
+          if (ok) n++;
+          await new Promise((res) => setTimeout(res, 500));
+        }
+        await bot.log(`📦 rappels « stock plein » de 18 h envoyés : ${n}`);
+      })
+      .catch((e) => recordError(`rappels stock : ${(e as Error).message}`));
+  }
   // 4 h 30 : recalcul complet des rôles.
   if (hm === '04:30' && !done.has(`roles:${day}`)) {
     done.add(`roles:${day}`);

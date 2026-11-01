@@ -426,6 +426,36 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
     expect(notes.items.filter((n: { kind: string }) => n.kind === 'achievement')).toHaveLength(2);
   });
 
+  it('paliers de collection (01/11) : seulement avec leur lot, à part des succès Collection', async () => {
+    await db.execute(sql`
+      insert into economy_config (season_id, key, value) values (null, 'achievements', ${JSON.stringify(
+        { ...ECONOMY_DEFAULTS.achievements, milestones: [{ target: 2, shards: 7 }] },
+      )}::jsonb)
+    `);
+    const a = await player('Alice', [
+      [1, 1],
+      [501, 1],
+    ]);
+    const off = (await call(a.cookie, 'GET', '/achievements')).json();
+    expect(off.metrics.some((m: { metric: string }) => m.metric === 'milestones')).toBe(false);
+    await db.execute(sql`
+      insert into feature_flags (key, enabled) values ('FEATURE_COLLECTION_MILESTONES', true)
+      on conflict (key) do update set enabled = true
+    `);
+    try {
+      const on = (await call(a.cookie, 'GET', '/achievements')).json();
+      const m = on.metrics.find((x: { metric: string }) => x.metric === 'milestones');
+      expect(m).toMatchObject({ title: 'Paliers de collection', value: 2 });
+      expect(m.tiers[0]).toMatchObject({ done: true, label: 'Palier des 2 cartes' });
+      const { rows } = await db.execute<{ delta: number }>(sql`
+        select delta from currency_ledger where user_id = ${a.id} and delta = 7
+      `);
+      expect(rows).toHaveLength(1);
+    } finally {
+      await db.execute(sql`delete from feature_flags where key = 'FEATURE_COLLECTION_MILESTONES'`);
+    }
+  });
+
   it('bandeau en direct : les Hall of Fame des autres, sans les siens, masqués ni bloqués', async () => {
     const a = await player('Alice');
     const b = await player('Bruno');

@@ -605,3 +605,11 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Forge mystère** (`FEATURE_FORGE_PAGE`) : les Hall of Fame se forgent au hasard parmi tous ceux du jeu (doublon possible), 6 000 éclats, 1 par saison, carte liée (règle JONUM : payé en éclats gagnés en jouant). Un Hall of Fame précis ne se choisit plus. Page Forge dédiée.
 - **Dashboard** : taux de drop par rareté et par famille de packs dans la fiche joueur.
 
+## Rétention (01/11)
+
+- **Série de connexion** : cadeaux aux jours 3 (20 éclats), 7 (1 pack de saison), 10 (30 éclats), 14 (1 pack), 21 (50 éclats + 1 pack), 30 (100 éclats + 2 packs), en cycle de 30 jours ; un jour manqué pardonné une fois par tranche de 7 jours.
+- **Souhaits ×1,5** dans le pack classique, à rareté égale (×3 si la carte est aussi de la franchise favorite).
+- **Stock** : finir le set de saison en Or donne 11 packs de stock maximum la saison suivante, 12 en Or rapide.
+- **Rappel « stock plein »** à 18 h en message privé, pour ceux qui ont activé les rappels.
+- **Paliers de collection** : 20 éclats toutes les 100 cartes différentes jusqu'à 1 000 (mesure à part des succès « Collection » ; les titres Collectionneur, Archiviste et Conservateur existaient déjà).
+

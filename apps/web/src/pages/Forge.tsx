@@ -8,6 +8,7 @@ import type { CardData } from '../card/types';
 import { CardGrid } from '../components/CardGrid';
 import { ForgeScreen } from '../components/economy/ForgeScreen';
 import { PixLoading } from '../pix/PixMoments';
+import { useFeature } from '../flags';
 import { useSession } from '../session';
 import { useGridCardWidth } from '../useCardWidth';
 
@@ -73,6 +74,7 @@ function ForgeHeroArt() {
 export function Forge() {
   const { me, refresh } = useSession();
   const width = useGridCardWidth(150);
+  const wishBoost = useFeature('FEATURE_WISHLIST_BOOST');
   const [overview, setOverview] = useState<ForgeOverview | null>(null);
   const [wish, setWish] = useState<Wishlist | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -196,6 +198,11 @@ export function Forge() {
       </article>
 
       <section className="forge-section" aria-labelledby="forge-wish">
+        {wishBoost && (
+          <p className="muted small" data-testid="wish-boost">
+            Bonus : les cartes de ta liste tombent ×1,5 plus souvent dans le pack classique.
+          </p>
+        )}
         <h2 id="forge-wish">
           Ta liste de souhaits{' '}
           <span className="px-label muted">

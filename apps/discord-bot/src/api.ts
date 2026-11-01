@@ -92,6 +92,10 @@ export interface GameApi {
       expiresAt: string | null;
     }[];
   }>;
+  /** Rappel de 18 h « stock plein » (01/11). */
+  stockReminders(): Promise<{
+    reminders: { discordId: string; username: string; available: number; max: number }[];
+  }>;
   cardPng(copyId: number): Promise<Buffer>;
   profilePng(userId: number): Promise<Buffer>;
   /** Post du forum #bugs → retour du dashboard (corps signé en HMAC). */
@@ -186,6 +190,7 @@ export function createGameApi(
     roles: (id) => call('GET', `/roles/${id}`),
     discordOfUser: (userId) => call('GET', `/by-user/${userId}`),
     reminders: () => call('GET', '/reminders'),
+    stockReminders: () => call('GET', '/reminders/stock'),
     cardPng: (copyId) => call('GET', `/render/card/${copyId}.png`),
     profilePng: (userId) => call('GET', `/render/profile/${userId}.png`),
     submitFeedback: (input) => call('POST', '/feedback', input, true),

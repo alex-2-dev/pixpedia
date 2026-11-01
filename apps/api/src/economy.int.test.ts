@@ -97,7 +97,7 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
     await settleAchievements();
     await db.execute(sql`truncate users, feature_flags restart identity cascade`);
     await db.execute(
-      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_FORGE_ANY', true), ('FEATURE_FAVORITE_BOOST', true), ('FEATURE_PIXEL_SEASON_PACKS', true), ('FEATURE_SHOP_MULTI', true), ('FEATURE_PACK_NOTICES', true)`,
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_FORGE_ANY', true), ('FEATURE_FAVORITE_BOOST', true), ('FEATURE_PIXEL_SEASON_PACKS', true), ('FEATURE_SHOP_MULTI', true), ('FEATURE_PACK_NOTICES', true), ('FEATURE_LOGIN_STREAK', true)`,
     );
     now = new Date('2026-10-12T08:00:00Z');
     counter = 0;
@@ -427,6 +427,33 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
     it('page Forge coupée : 404 pour un joueur', async () => {
       const { cookie } = await register();
       expect((await app.inject({ url: '/forge', headers: { cookie } })).statusCode).toBe(404);
+    });
+
+    it('série de connexion (01/11) : cadeau du 7e jour, un jour manqué pardonné', async () => {
+      const { cookie, id } = await register();
+      // Connecté les 6 jours d'avant, sauf le 3e (pardonné) : 7 jours de série aujourd'hui.
+      for (const d of [
+        '2026-10-05',
+        '2026-10-06',
+        '2026-10-08',
+        '2026-10-09',
+        '2026-10-10',
+        '2026-10-11',
+      ]) {
+        await db.execute(
+          sql`insert into daily_logins (user_id, day, shards) values (${id}, ${d}, 0) on conflict do nothing`,
+        );
+      }
+      const me = (await app.inject({ url: '/me', headers: { cookie } })).json();
+      expect(me.streak).toMatchObject({ days: 7, today: { day: 7, seasonPacks: 1 } });
+      expect(me.streakReward).toMatchObject({ days: 7, seasonPacks: 1 });
+      const { rows } = await db.execute<{ kind: string; amount: number }>(sql`
+        select kind, amount from user_rewards where user_id = ${id} and reason like 'streak:%'
+      `);
+      expect(rows).toEqual([{ kind: 'season_packs', amount: 1 }]);
+      // Deuxième passage le même jour : rien de plus.
+      const again = (await app.inject({ url: '/me', headers: { cookie } })).json();
+      expect(again.streakReward).toBeNull();
     });
 
     it('1 Hall of Fame et 3 Boss finals par saison', async () => {

@@ -62,6 +62,7 @@ import { COLLECTION_PACK_CODE, openCollectionPack } from '../services/collection
 import { COMBAT_PACK_CODE, openCombatPack } from '../services/combat-pack';
 import { revealOpening } from '../services/reveal';
 import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeekUsage } from '../services/economy';
+import { packMaxFor, streakStatus } from '../services/retention';
 import { listDuplicates, markForTrade, recycle } from '../services/recycle';
 
 export interface PlayerRouteOptions {
@@ -150,12 +151,14 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       .select({ createdAt: users.createdAt })
       .from(users)
       .where(eq(users.id, req.user!.id));
-    const dailyReward = await claimDailyLogin(db, req.user!.id, created!.createdAt, rules, at);
+    const daily = await claimDailyLogin(db, req.user!.id, created!.createdAt, rules, at);
     const [u] = await db.select().from(users).where(eq(users.id, req.user!.id));
+    // Stock maximum du joueur : bonus de la saison précédente finie en Or (01/11).
+    const max = await packMaxFor(db, u!.id, pack.max, rules, at);
     const stock = computePackStock(
       { available: u!.packsAvailable, updatedAt: u!.packsUpdatedAt },
       at,
-      pack,
+      { ...pack, max },
     );
     return {
       /** Heure du serveur : le front cale son décompte dessus (horloge du téléphone décalée). */
@@ -166,7 +169,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       countryCode: u!.countryCode,
       emailVerified: u!.emailVerifiedAt !== null,
       packsAvailable: stock.available,
-      packsMax: pack.max,
+      packsMax: max,
       nextPackAt: stock.nextPackAt,
       pityCounter: u!.pityCounter,
       shards: u!.shards,
@@ -180,7 +183,12 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       /** false tant que le joueur n'a jamais vu d'animation Hall of Fame. */
       hofSeen: u!.firstHofSeenAt !== null,
       /** Éclats de connexion versés à l'instant (toast), `null` sinon. */
-      dailyReward,
+      dailyReward: daily?.amount ?? null,
+      /** Cadeau de série versé à l'instant (toast), `null` sinon. */
+      streakReward:
+        daily?.streak && (daily.streak.shards || daily.streak.seasonPacks) ? daily.streak : null,
+      /** Série de connexion (01/11, `FEATURE_LOGIN_STREAK`), `null` si le lot est fermé. */
+      streak: await streakStatus(db, u!.id, rules, at),
       /** Jauges de la semaine (économie ouverte), `null` sinon. */
       economy: rules.enabled
         ? {

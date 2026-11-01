@@ -10,6 +10,9 @@ import {
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
 import { accountLevelOf } from './quests';
+import { economyRules } from './economy';
+import { featureForTx } from './feature-access';
+import { packMaxFor } from './retention';
 import { ApiError } from '../errors';
 import { nameMatches } from '../games';
 import { publicProfile } from './community';
@@ -151,10 +154,11 @@ export async function botPacks(
 ) {
   const [u] = await db.select().from(users).where(eq(users.id, userId));
   if (!u || u.bannedAt) throw new ApiError(404, 'player_not_found');
+  const max = await packMaxFor(db, userId, pack.max, await economyRules(settings, db, now), now);
   const stock = computePackStock(
     { available: u.packsAvailable, updatedAt: u.packsUpdatedAt },
     now,
-    pack,
+    { ...pack, max },
   );
   const ctx = await seasonContext(db, settings, now);
   let season = null;
@@ -178,7 +182,7 @@ export async function botPacks(
   }
   return {
     username: u.username,
-    classic: { available: stock.available, max: pack.max, nextAt: stock.nextPackAt },
+    classic: { available: stock.available, max, nextAt: stock.nextPackAt },
     season,
   };
 }
@@ -402,6 +406,47 @@ export async function botReminders(db: Db, settings: Settings, now: Date) {
         available: stock.available,
         expiresAt: stock.expiresAt,
       });
+    }
+  }
+  return { reminders: out };
+}
+
+/**
+ * Rappel de 18 h « stock plein » (01/11, `FEATURE_STOCK_REMINDER`) : mêmes Discord que le
+ * rappel de 23 h (option activée, compte principal), dont le stock de packs classiques est plein
+ * (chaque pack en plus serait perdu).
+ */
+export async function botStockReminders(
+  db: Db,
+  settings: Settings,
+  pack: { max: number; regenMs: number },
+  now: Date,
+) {
+  const rules = await economyRules(settings, db, now);
+  const { rows } = await db.execute<{
+    discord_id: string;
+    user_id: number;
+    username: string;
+    packs_available: number;
+    packs_updated_at: Date;
+  }>(sql`
+    select a.discord_id, l.user_id, u.username, u.packs_available, u.packs_updated_at
+    from discord_accounts a
+    join discord_links l on l.discord_id = a.discord_id and l.is_primary
+    join users u on u.id = l.user_id and u.banned_at is null
+    where a.dm_season_reminder
+  `);
+  const out = [];
+  for (const r of rows) {
+    if (!(await featureForTx(db, r.user_id, 'FEATURE_STOCK_REMINDER'))) continue;
+    const max = await packMaxFor(db, r.user_id, pack.max, rules, now);
+    const stock = computePackStock(
+      { available: r.packs_available, updatedAt: new Date(r.packs_updated_at) },
+      now,
+      { ...pack, max },
+    );
+    if (stock.available >= max) {
+      out.push({ discordId: r.discord_id, username: r.username, available: stock.available, max });
     }
   }
   return { reminders: out };

@@ -4,6 +4,7 @@ import { DEFAULT_MISSION_POOL, MISSIONS_BY_CODE } from './missions';
 import { SPECIAL_ACHIEVEMENTS } from './achievement-catalog';
 import { ACCOUNT_QUESTS, PRESS_START_QUESTS, seasonQuestsSchema } from './quests';
 import { DUEL_COST_MAX, DUEL_RULES_DEFAULTS } from './duel/engine';
+import { STREAK_DEFAULTS, streakRulesSchema } from './streak';
 
 /**
  * Réglages d'équilibrage (spec §26.12) : jamais en dur dans le code. Table `economy_config`,
@@ -62,6 +63,10 @@ export const ECONOMY_SCHEMAS = {
    * la franchise pèse autant que ceci de cartes (1 = aucun effet). Les taux de rareté ne bougent pas.
    */
   'favorite.drawWeight': z.number().int().min(1).max(5),
+  /** Rétention (01/11) : série de connexion, poids des souhaits, bonus de stock de l'Or. */
+  streak: streakRulesSchema,
+  'wishlist.drawWeight': z.number().min(1).max(5),
+  'stock.seasonBonus': z.object({ gold: count, goldFast: count }).strict(),
   /** Boutique en rotation (01/11) : packs de la semaine et packs du jour remisés. */
   'shop.rotation': z
     .object({
@@ -393,6 +398,7 @@ export const ECONOMY_SCHEMAS = {
       'trades',
       'friends',
       'forged',
+      'milestones',
     ]),
     z
       .array(z.object({ target: z.number().int().min(1), shards: count }).strict())
@@ -563,6 +569,10 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'forge.seasonLimits': { hof: 1, final: 3 },
   'forge.wishlistSize': 5,
   'shop.rotation': { weekly: 12, daily: 3, minDiscount: 5, maxDiscount: 50 },
+  streak: STREAK_DEFAULTS,
+  'wishlist.drawWeight': 1.5,
+  // Bonus du plus haut palier obtenu (Or rapide : +2, pas +3).
+  'stock.seasonBonus': { gold: 1, goldFast: 2 },
   // Hall of Fame au prix normal (6 000) pour l'instant (décision du 01/11).
   'forge.undiscoveredMultiplier': rarities([2, 2, 2, 2, 2, 1]),
   'favorite.drawWeight': 2,
@@ -779,6 +789,9 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
   achievements: {
+    // Paliers de collection (01/11, `FEATURE_COLLECTION_MILESTONES`) : toutes les 100 cartes
+    // différentes jusqu'à 1 000, en plus des succès « Collection ».
+    milestones: Array.from({ length: 10 }, (_, i) => ({ target: (i + 1) * 100, shards: 20 })),
     cards: [
       { target: 10, shards: 10 },
       { target: 100, shards: 30 },

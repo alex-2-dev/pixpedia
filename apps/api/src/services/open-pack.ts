@@ -16,8 +16,8 @@ import {
   applyPity,
   computePackStock,
   discountedCost,
-  favoritePick,
-  favoriteSlots,
+  boostedPick,
+  boostedSlots,
   rarityFallbackOrder,
   rarityRank,
   EXTRA_STANDARD_PACK_SHARDS,
@@ -32,6 +32,7 @@ import {
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { ECONOMY_OFF, ShopLimitError, takeShopSlot, type EconomyRules } from './economy';
+import { packMaxFor } from './retention';
 import { currentRotation } from './shop-rotation';
 import { trackMissions } from './missions';
 import { addSeasonXp } from './season';
@@ -104,10 +105,15 @@ export async function openPack(
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
     if (!user) throw new ApiError(401, 'unauthenticated');
 
+    // Stock maximum du joueur (bonus de l'Or de la saison précédente, 01/11).
+    const userPack = {
+      ...pack,
+      max: await packMaxFor(tx, userId, pack.max, deps.rules ?? ECONOMY_OFF, now),
+    };
     const stock = computePackStock(
       { available: user.packsAvailable, updatedAt: user.packsUpdatedAt },
       now,
-      pack,
+      userPack,
     );
 
     // 2. Rejeu de la même requête (double clic, réseau) : on renvoie le tirage déjà fait.
@@ -213,23 +219,44 @@ export async function openPack(
       return row;
     };
 
-    // Franchise favorite (retours du 31/10) : à rareté égale, chacune de ses cartes du pack
-    // classique pèse `favorite.drawWeight` cartes (shared `favoriteSlots`, `favoritePick`).
-    // Les taux de rareté ne changent pas.
+    // Cartes boostées du pack classique, à rareté égale (shared `boostedSlots`) : franchise
+    // favorite ×`favorite.drawWeight` (31/10) et liste de souhaits ×`wishlist.drawWeight` (01/11),
+    // chacun derrière son lot. Les taux de rareté ne changent pas.
     const rules = deps.rules ?? ECONOMY_OFF;
-    const boost = rules.flags.FEATURE_FAVORITE_BOOST || user.role === 'admin';
-    const weight = rules.enabled && boost && !setId ? rules.config['favorite.drawWeight'] : 1;
-    const favorites = new Map<Rarity, number[]>();
-    if (weight > 1 && user.favoriteFranchiseId) {
-      const { rows } = await tx.execute<{ card_id: number; rarity: Rarity }>(sql`
-        select dp.card_id, dp.rarity from draw_pool dp
-        join cards c on c.id = dp.card_id join games g on g.id = c.game_id
-        join game_franchises gf on gf.game_id = c.game_id and gf.franchise_id = ${user.favoriteFranchiseId}
-        where dp.pack_type_id = ${type.id} and g.status = 'eligible'
-        group by dp.card_id, dp.rarity order by dp.card_id
-      `);
-      for (const r of rows)
-        favorites.set(r.rarity, [...(favorites.get(r.rarity) ?? []), r.card_id]);
+    const isAdmin = user.role === 'admin';
+    const boosts = new Map<Rarity, Map<number, number>>();
+    const boost = (rarity: Rarity, cardId: number, w: number) => {
+      const m = boosts.get(rarity) ?? new Map<number, number>();
+      m.set(cardId, (m.get(cardId) ?? 1) * w);
+      boosts.set(rarity, m);
+    };
+    if (rules.enabled && !setId) {
+      const favWeight = rules.config['favorite.drawWeight'];
+      if (
+        favWeight > 1 &&
+        user.favoriteFranchiseId &&
+        (rules.flags.FEATURE_FAVORITE_BOOST || isAdmin)
+      ) {
+        const { rows } = await tx.execute<{ card_id: number; rarity: Rarity }>(sql`
+          select dp.card_id, dp.rarity from draw_pool dp
+          join cards c on c.id = dp.card_id join games g on g.id = c.game_id
+          join game_franchises gf on gf.game_id = c.game_id and gf.franchise_id = ${user.favoriteFranchiseId}
+          where dp.pack_type_id = ${type.id} and g.status = 'eligible'
+          group by dp.card_id, dp.rarity
+        `);
+        for (const r of rows) boost(r.rarity, Number(r.card_id), favWeight);
+      }
+      const wishWeight = rules.config['wishlist.drawWeight'];
+      if (wishWeight > 1 && (rules.flags.FEATURE_WISHLIST_BOOST || isAdmin)) {
+        const { rows } = await tx.execute<{ card_id: number; rarity: Rarity }>(sql`
+          select dp.card_id, dp.rarity from draw_pool dp
+          join wishlist w on w.card_id = dp.card_id and w.user_id = ${userId}
+          join cards c on c.id = dp.card_id join games g on g.id = c.game_id
+          where dp.pack_type_id = ${type.id} and g.status = 'eligible'
+          group by dp.card_id, dp.rarity
+        `);
+        for (const r of rows) boost(r.rarity, Number(r.card_id), wishWeight);
+      }
     }
 
     // 4. Tirage des 5 emplacements. Si une rareté manque au pool (ou n'a plus de carte
@@ -242,10 +269,13 @@ export async function openPack(
       let pick: { cardId: number; rarity: Rarity } | null = null;
       for (const rarity of rarityFallbackOrder(rolled)) {
         const n = counts.get(rarity) ?? 0;
-        const fav = favorites.get(rarity) ?? [];
-        const slots = favoriteSlots(n, fav, weight);
+        const list = [...(boosts.get(rarity) ?? [])].map(([cardId, weight]) => ({
+          cardId,
+          weight,
+        }));
+        const slots = boostedSlots(n, list);
         for (let attempt = 0; n > 0 && !pick && attempt < MAX_REDRAWS; attempt++) {
-          const p = favoritePick(randomInt(slots) + 1, n, fav);
+          const p = boostedPick(randomInt(slots) + 1, n, list);
           const row = 'poolIdx' in p ? await cardAt(rarity, p.poolIdx) : p;
           if (row && !drawn.some((d) => d.cardId === row.cardId))
             pick = { cardId: row.cardId, rarity };
@@ -357,7 +387,7 @@ export async function openPack(
           // Stock plein : computePackStock a déjà remis updatedAt à maintenant.
           { available: stock.available - 1, updatedAt: stock.updatedAt },
           now,
-          pack,
+          userPack,
         )
       : stock;
     const shards = user.shards - shardCost;

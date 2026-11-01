@@ -141,7 +141,7 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     await settleAchievements();
     await db.execute(sql`truncate users, feature_flags restart identity cascade`);
     await db.execute(
-      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_SEASONS', true), ('FEATURE_FORGE_ANY', true), ('FEATURE_FAVORITE_BOOST', true), ('FEATURE_PIXEL_SEASON_PACKS', true), ('FEATURE_SHOP_MULTI', true), ('FEATURE_PACK_NOTICES', true)`,
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_SEASONS', true), ('FEATURE_FORGE_ANY', true), ('FEATURE_FAVORITE_BOOST', true), ('FEATURE_PIXEL_SEASON_PACKS', true), ('FEATURE_SHOP_MULTI', true), ('FEATURE_PACK_NOTICES', true), ('FEATURE_GOLD_STOCK', true)`,
     );
     now = new Date('2026-10-12T08:00:00Z');
     counter = 0;
@@ -502,6 +502,25 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     expect(notes).toHaveLength(0);
   });
 
+  it('stock +1 pour l’Or, +2 pour l’Or rapide de la saison précédente (FEATURE_GOLD_STOCK)', async () => {
+    const { cookie, id } = await register();
+    const max = async () =>
+      (await app.inject({ url: '/me', headers: { cookie } })).json().packsMax as number;
+    expect(await max()).toBe(10);
+    // Palier Or rapide obtenu ; une fois la saison terminée, le bonus s'applique.
+    await db.execute(sql`
+      insert into season_tier_claims (user_id, season_id, tier)
+      values (${id}, ${seasonId}, 'gold'), (${id}, ${seasonId}, 'goldFast')
+    `);
+    expect(await max()).toBe(10);
+    now = new Date('2026-11-20T10:00:00Z');
+    expect(await max()).toBe(12);
+    await db.execute(
+      sql`update feature_flags set enabled = false where key = 'FEATURE_GOLD_STOCK'`,
+    );
+    expect(await max()).toBe(10);
+  });
+
   it('saison sans date de fin : les packs tombent toujours, la page n’affiche pas de fin', async () => {
     await db.execute(
       sql`update seasons set play_ends_at = null, ends_at = null where id = ${seasonId}`,
@@ -637,7 +656,8 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     );
     const forge = (await app.inject({ url: `/forge/${card}`, headers: { cookie } })).json();
     expect(forge.discovered).toBe(false);
-    expect(forge.cost).toBe(forge.baseCost * 2);
+    // Jamais tirée : coût multiplié selon la rareté (Hall of Fame : × 1 pour l'instant).
+    expect(forge.cost).toBeGreaterThanOrEqual(forge.baseCost);
     // Album : la carte y est, avec la progression de la saison.
     const albums = (await app.inject({ url: '/albums', headers: { cookie } })).json();
     expect(albums.albums[0]).toMatchObject({
