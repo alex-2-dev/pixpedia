@@ -32,6 +32,7 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 ];
 
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
+const FORGE_LINK: (typeof LINKS)[number] = { to: '/forge', label: 'Forge', icon: 'navForge' };
 const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
 const EVENTS_LINK: (typeof LINKS)[number] = {
   to: '/evenements',
@@ -192,11 +193,13 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
   const community = useFeature('FEATURE_COMMUNITY');
   const market = useFeature('FEATURE_MARKET');
   const eventsOn = useFeature('FEATURE_EVENTS');
+  const forgeOn = useFeature('FEATURE_FORGE_PAGE');
   const base = [
     LINKS[0]!,
     ...(seasons ? [SEASON_LINK] : []),
     ...(duel ? [COMBAT_LINK] : []),
     ...LINKS.slice(1, -1),
+    ...(forgeOn && me ? [FORGE_LINK] : []),
     ...(me ? [QUESTS_LINK] : []),
     ...(eventsOn && me ? [EVENTS_LINK] : []),
     ...(market && me ? [MARKET_LINK] : []),

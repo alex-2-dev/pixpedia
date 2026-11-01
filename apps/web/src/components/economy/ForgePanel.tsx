@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, errorMessage, type ForgeStatus } from '../../api';
 import type { CardData } from '../../card/types';
 import { useSession } from '../../session';
@@ -6,6 +7,7 @@ import { ForgeScreen } from './ForgeScreen';
 
 const REASON: Record<NonNullable<ForgeStatus['reason']>, string> = {
   not_discovered: 'Tire-la au moins une fois pour pouvoir la fabriquer.',
+  hof_random: 'Les Hall of Fame se forgent au hasard, dans la Forge.',
   season_limit: 'Limite de la saison atteinte pour cette rareté.',
   not_enough_shards: 'Pas encore assez d’éclats.',
   not_eligible: 'Cette carte ne peut pas être fabriquée.',
@@ -72,7 +74,11 @@ export function ForgePanel({
         <button
           type="button"
           className="btn btn-small"
-          disabled={status.reason === 'season_limit' || status.reason === 'not_discovered'}
+          disabled={
+            status.reason === 'season_limit' ||
+            status.reason === 'not_discovered' ||
+            status.reason === 'hof_random'
+          }
           onClick={() => setOpen(true)}
           data-testid="forge-open"
         >
@@ -88,7 +94,12 @@ export function ForgePanel({
           </button>
         )}
       </div>
-      {status.reason && <p className="muted small">{REASON[status.reason]}</p>}
+      {status.reason && (
+        <p className="muted small">
+          {REASON[status.reason]}{' '}
+          {status.reason === 'hof_random' && <Link to="/forge">Aller à la Forge</Link>}
+        </p>
+      )}
       {message && (
         <p className="small" role="status">
           {message}

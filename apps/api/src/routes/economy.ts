@@ -16,7 +16,14 @@ import { applyLooks, loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
 import { featureFor } from '../services/feature-access';
-import { forgeCard, forgeSeasonKey, forgeStatus } from '../services/forge';
+import {
+  forgeCard,
+  forgeOverview,
+  forgeRandomHof,
+  forgeSeasonKey,
+  forgeStatus,
+} from '../services/forge';
+import { randomInt } from 'node:crypto';
 import { listMissions, rerollMission, trackMissionsNow } from '../services/missions';
 import { requireFlag } from './settings';
 
@@ -32,6 +39,51 @@ export const economyRoutes: FastifyPluginAsync<{
   now: () => Date;
 }> = async (app, { db, settings, now }) => {
   const guard = [requireUser, requireFlag(settings, 'FEATURE_ECONOMY')];
+
+  // Page Forge (01/11, `FEATURE_FORGE_PAGE`, admins d'abord) : résumé et Hall of Fame au hasard.
+  const forgePage = [...guard, requireFlag(settings, 'FEATURE_FORGE_PAGE')];
+  app.get('/forge', { preHandler: forgePage }, async (req) => {
+    const o = await forgeOverview(db, req.user!.id, await economyRules(settings, db, now()), now());
+    // Dernières forges : la carte telle que le joueur la voit (« Afficher comme »).
+    const views = await applyLooks(
+      db,
+      req.user!.id,
+      await loadCardViews(
+        db,
+        o.recent.map((r) => r.cardId),
+      ),
+    );
+    return {
+      ...o,
+      recent: o.recent.flatMap((r) => {
+        const v = views.get(r.cardId);
+        return v ? [{ ...v, forgedAt: r.at }] : [];
+      }),
+    };
+  });
+  app.post(
+    '/forge/hof-random',
+    { preHandler: forgePage, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const body = forgeBody.safeParse(req.body);
+      if (!body.success) return sendInvalid(reply, body.error);
+      try {
+        const forged = await forgeRandomHof(
+          db,
+          req.user!.id,
+          body.data.idempotencyKey,
+          await economyRules(settings, db, now()),
+          now(),
+          randomInt,
+        );
+        checkAchievementsLater(db, settings, req.user!.id, now(), (e) => app.log.error(e));
+        return forged;
+      } catch (err) {
+        if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+        throw err;
+      }
+    },
+  );
 
   /** Coût et possibilité de fabriquer une carte (fiche carte). */
   app.get('/forge/:cardId', { preHandler: guard }, async (req, reply) => {

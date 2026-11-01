@@ -15,6 +15,7 @@ import { RenderCardPage, RenderProfilePage } from './pages/Render';
 import { MyProfile } from './pages/community/MyProfile';
 import { Profile } from './pages/community/Profile';
 import { ProfileEdit } from './pages/community/ProfileEdit';
+import { Forge } from './pages/Forge';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
@@ -352,6 +353,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 />
                 <Route path="catalogue" element={<Catalogue />} />
                 <Route path="boutique" element={<Shop />} />
+                <Route
+                  path="forge"
+                  element={
+                    <Private>
+                      <Forge />
+                    </Private>
+                  }
+                />
                 <Route path="verifier-email" element={<VerifyEmail />} />
                 <Route path="mentions-legales" element={<LegalNotice />} />
                 <Route path="confidentialite" element={<Privacy />} />

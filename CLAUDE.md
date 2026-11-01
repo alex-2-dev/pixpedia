@@ -212,6 +212,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `currentRotation` (`services/shop-rotation.ts`) : packs de la semaine au prix de base (un par rayon à tour de rôle,
   lundi heure de Paris) et packs du jour remisés (minuit) ; `openPack` refuse un pack hors sélection
   (`shop_pack_unavailable`) et applique la remise.
+  **Page Forge** (01/11, `FEATURE_FORGE_PAGE`, `/forge`, `pages/Forge.tsx`) : forge mystère d'un Hall of Fame au hasard
+  parmi ceux du pack classique (`forgeRandomHof`, coût et limite du Hall of Fame, carte liée), un Hall of Fame précis ne
+  se forge plus (`hof_random`) ; résumé `GET /forge` (`forgeOverview`), écran `ForgeScreen` en mode `mystery`.
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

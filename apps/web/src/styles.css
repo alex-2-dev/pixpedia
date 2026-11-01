@@ -6117,3 +6117,193 @@ button.duel-tile:disabled {
 .shop-deal-old {
   font-size: 10px;
 }
+
+/* ---------- Page Forge (01/11) : enclume, forge mystère, souhaits, barème ---------- */
+.forge-page {
+  display: grid;
+  gap: 18px;
+}
+.forge-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border: 2px solid #c98a2b;
+  box-shadow: 4px 4px 0 0 var(--hard);
+  background:
+    radial-gradient(ellipse 70% 90% at 15% 100%, rgba(255, 138, 61, 0.28), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 12px),
+    var(--ink);
+}
+.forge-hero h1 {
+  margin: 0;
+}
+.forge-hero p {
+  margin: 4px 0 0;
+}
+.forge-hero-art {
+  width: 120px;
+  height: 70px;
+}
+.forge-ember {
+  animation: forge-ember 1.6s steps(4) infinite;
+}
+.forge-ember.e2 {
+  animation-delay: 0.5s;
+}
+.forge-ember.e3 {
+  animation-delay: 1s;
+}
+@keyframes forge-ember {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.forge-kicker {
+  margin: 0;
+  color: #ff8a3d;
+  letter-spacing: 2px;
+}
+.forge-shards {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: var(--rune);
+}
+.forge-mystery {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px;
+  align-items: center;
+  border-color: #4fe3d1;
+  background:
+    radial-gradient(ellipse 60% 80% at 10% 50%, rgba(79, 227, 209, 0.14), transparent 70%),
+    var(--stone);
+}
+.forge-mystery h2 {
+  margin: 2px 0 6px;
+}
+.forge-mystery-card {
+  position: relative;
+}
+.forge-mystery-q {
+  position: absolute;
+  z-index: 10;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: Cinzel, serif;
+  font-size: 56px;
+  font-weight: 700;
+  color: #fff6d8;
+  text-shadow: 3px 3px 0 var(--hard);
+  animation: forge-q 2s steps(2) infinite;
+  pointer-events: none;
+}
+@keyframes forge-q {
+  50% {
+    opacity: 0.6;
+  }
+}
+.forge-mystery-info {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.forge-mystery-info p {
+  margin: 0;
+}
+.forge-facts {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+}
+.forge-facts dt {
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  color: var(--ash);
+  text-transform: uppercase;
+}
+.forge-facts dd {
+  margin: 0;
+  font-family: Silkscreen, monospace;
+  color: var(--parch);
+}
+.forge-gauge {
+  height: 8px;
+  border: 2px solid var(--shadow);
+  background: var(--ink);
+}
+.forge-gauge span {
+  display: block;
+  height: 100%;
+  background: #ff8a3d;
+}
+.forge-gauge span.is-ready {
+  background: #3fb27f;
+}
+.forge-section h2 {
+  margin: 0 0 10px;
+}
+.forge-wish {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.forge-wish .forge-gauge {
+  width: 100%;
+}
+.forge-prices {
+  width: 100%;
+  max-width: 520px;
+  border-collapse: collapse;
+}
+.forge-prices th,
+.forge-prices td {
+  padding: 6px 8px;
+  border-bottom: 2px solid var(--shadow);
+  text-align: left;
+}
+.forge-prices th {
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  color: var(--ash);
+}
+.forge-prices td + td {
+  font-family: Silkscreen, monospace;
+}
+.forge-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+@media (max-width: 560px) {
+  .forge-hero,
+  .forge-mystery {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .forge-shards {
+    position: static;
+  }
+  .forge-facts {
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forge-ember,
+  .forge-mystery-q {
+    animation: none;
+  }
+}

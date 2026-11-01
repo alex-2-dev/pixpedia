@@ -54,12 +54,18 @@ export function ForgeScreen({
   status,
   onClose,
   onForged,
+  mystery,
 }: {
   cardId: number;
   card: CardData;
   status: ForgeStatus;
   onClose: () => void;
   onForged: () => void;
+  /**
+   * Forge mystère (Hall of Fame au hasard, 01/11) : la carte reste de dos pendant la forge ;
+   * `forge` fabrique côté serveur et renvoie la carte tirée, retournée au refroidissement.
+   */
+  mystery?: { forge: (idempotencyKey: string) => Promise<CardData> };
 }) {
   const { me, refresh } = useSession();
   const reduced = useReducedMotionPref();
@@ -67,6 +73,8 @@ export function ForgeScreen({
   const [error, setError] = useState<string | null>(null);
   const [strike, setStrike] = useState(0);
   const [cooled, setCooled] = useState(false);
+  const [shown, setShown] = useState(card);
+  const [revealed, setRevealed] = useState(!mystery);
   const key = useRef(crypto.randomUUID());
   const timers = useRef<number[]>([]);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -94,6 +102,7 @@ export function ForgeScreen({
     timers.current.forEach((id) => window.clearTimeout(id));
     timers.current = [];
     setCooled(true);
+    setRevealed(true);
     setPhase('done');
     play('success');
   };
@@ -102,10 +111,13 @@ export function ForgeScreen({
     setError(null);
     setPhase('forging');
     try {
-      await api(`/forge/${cardId}`, {
-        method: 'POST',
-        body: { idempotencyKey: key.current },
-      });
+      if (mystery) setShown(await mystery.forge(key.current));
+      else {
+        await api(`/forge/${cardId}`, {
+          method: 'POST',
+          body: { idempotencyKey: key.current },
+        });
+      }
     } catch (err) {
       setError(errorMessage(err));
       setPhase('confirm');
@@ -123,7 +135,10 @@ export function ForgeScreen({
         play('anvil');
       }),
     );
-    at(REVEAL_MS, () => setCooled(true));
+    at(REVEAL_MS, () => {
+      setCooled(true);
+      setRevealed(true);
+    });
     at(DONE_MS, finish);
   };
 
@@ -144,13 +159,13 @@ export function ForgeScreen({
         data-phase={phase}
       >
         <h2 id="fg-title" className="fg-title">
-          {phase === 'done' ? 'Carte forgée !' : 'La forge'}
+          {phase === 'done' ? 'Carte forgée !' : mystery ? 'Forge mystère' : 'La forge'}
         </h2>
 
         <div className="fg-stage" aria-hidden={phase === 'forging'}>
           <span className="fg-embers" />
           <div className="fg-card" data-strike={strike}>
-            <Card data={card} width={168} tilt={false} />
+            <Card data={shown} width={168} tilt={false} flipped={!revealed} specialBack />
             {!cooled && <span className="fg-cold" />}
             {phase !== 'confirm' && <span className="fg-heat" />}
             {strike > 0 && !cooled && <span key={strike} className="fg-flash" />}
@@ -213,8 +228,9 @@ export function ForgeScreen({
               )}
             </dl>
             <p className="fg-why small muted">
-              La forge fabrique la carte de ton choix sans attendre le hasard : pour finir un set,
-              renforcer ton deck de combat ou t’offrir la carte de tes rêves. Elle est{' '}
+              {mystery
+                ? 'Les Hall of Fame se forgent au hasard : l’enclume choisit parmi tous les Hall of Fame du jeu, tu la découvres au refroidissement. Elle est '
+                : 'La forge fabrique la carte de ton choix sans attendre le hasard : pour finir un set, renforcer ton deck de combat ou t’offrir la carte de tes rêves. Elle est '}
               <strong>liée à ton compte</strong> et ne se transforme jamais en éclats.
             </p>
             {error && (
@@ -251,7 +267,7 @@ export function ForgeScreen({
         {phase === 'done' && (
           <>
             <p className="center small" role="status">
-              {card.name} rejoint ton codex, liée à ton compte.
+              {shown.name} rejoint ton codex, liée à ton compte.
             </p>
             <div className="pack-buttons">
               <button type="button" className="btn" onClick={close} autoFocus>

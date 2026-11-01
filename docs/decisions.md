@@ -597,3 +597,11 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Franchise favorite** : ×2 (`favorite.drawWeight`) à rareté égale dans le pack classique, taux de rareté inchangés ; libre la 1re semaine puis un changement par saison ; badge « Fan de … ». Le « +50 % d'éclats sur les paliers du set » est abandonné : les sets classiques n'ont pas de paliers.
 - **Combat v2 (retour #14)** : trois postures (Attaque > Charge > Parade > Attaque), élan, relève, 5 KO pour gagner, mort subite dès le tour 12, 20 tours au plus, plus de fatigue. Valeurs retenues après `pnpm sim:duel --health` (600 à 800 duels par mesure) : riposte 1,3, parade 20 %, charge ×1,5, interruption +45 %, famille +30 %, Hall of Fame à 5 d'énergie. Résultat : une seule posture contre le Difficile ≤ 27 %, médiane 12 à 13 tours, ~1 % au dernier tour, ~1,7 % de nuls, miroir 50 %, deck Boss+ contre Bonus/Combo 60 à 64 %, famille 58,5 %, relève dans 32 à 34 % des duels. Seul écart : le Difficile charge 24,4 % du temps (cible 25 %), à cause du coût en énergie ; accepté. La mesure « deck rare contre deck Starter » a été remplacée (un deck Starter n'utilise que 15 points de budget sur 40).
 - **Elo** : remis à zéro au passage au combat v2 (`cli duel reset-ratings --confirm "COMBAT V2"`, inscrit au journal).
+
+## Boutique et forge (01/11)
+
+- **Boutique en rotation** (`FEATURE_SHOP_ROTATION`) : 12 packs de la semaine au prix de base (un par rayon à tour de rôle, renouvelés le lundi, heure de Paris) et 3 packs du jour remisés de 5 à 50 % (minuit). Seuls ces packs s'achètent ; réglage `shop.rotation`.
+- **Achat ×5 / ×10** étendu aux packs classiques de l'accueil (ouvrir ou acheter), sous `FEATURE_SHOP_MULTI`.
+- **Forge mystère** (`FEATURE_FORGE_PAGE`) : les Hall of Fame se forgent au hasard parmi tous ceux du jeu (doublon possible), 6 000 éclats, 1 par saison, carte liée (règle JONUM : payé en éclats gagnés en jouant). Un Hall of Fame précis ne se choisit plus. Page Forge dédiée.
+- **Dashboard** : taux de drop par rareté et par famille de packs dans la fiche joueur.
+

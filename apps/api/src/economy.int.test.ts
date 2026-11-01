@@ -376,6 +376,52 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect((await forge(cookie, cardOf('boss'))).json()).toMatchObject({ cost: 1200 });
     });
 
+    it('page Forge (FEATURE_FORGE_PAGE) : Hall of Fame au hasard, jamais choisi, 1 par saison', async () => {
+      await db.execute(
+        sql`insert into feature_flags (key, enabled) values ('FEATURE_FORGE_PAGE', true)`,
+      );
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 20000 where id = ${id}`);
+      const overview = (await app.inject({ url: '/forge', headers: { cookie } })).json();
+      expect(overview).toMatchObject({
+        hofPool: 6,
+        limits: { hof: { used: 0, limit: 1 } },
+        costs: { hof: 6000 },
+      });
+      // Un Hall of Fame précis ne se forge plus.
+      expect((await forge(cookie, cardOf('hof'))).json().error).toBe('forge_hof_random');
+      const key = randomUUID();
+      const random = () =>
+        app.inject({
+          method: 'POST',
+          url: '/forge/hof-random',
+          headers: { cookie },
+          payload: { idempotencyKey: key },
+        });
+      const first = (await random()).json();
+      expect(first).toMatchObject({ cost: 6000, shards: 14000, replayed: false });
+      const hofIds = Array.from({ length: 6 }, (_, i) => cardOf('hof', i + 1));
+      expect(hofIds).toContain(first.cardId);
+      // Double clic : même carte, rien de plus.
+      expect((await random()).json()).toMatchObject({ cardId: first.cardId, replayed: true });
+      const { rows } = await db.execute<{ is_bound: boolean; forged: boolean }>(sql`
+        select is_bound, forged from user_cards where user_id = ${id} and card_id = ${first.cardId}
+      `);
+      expect(rows).toEqual([{ is_bound: true, forged: true }]);
+      const again = await app.inject({
+        method: 'POST',
+        url: '/forge/hof-random',
+        headers: { cookie },
+        payload: { idempotencyKey: randomUUID() },
+      });
+      expect(again.json().error).toBe('forge_season_limit');
+    });
+
+    it('page Forge coupée : 404 pour un joueur', async () => {
+      const { cookie } = await register();
+      expect((await app.inject({ url: '/forge', headers: { cookie } })).statusCode).toBe(404);
+    });
+
     it('1 Hall of Fame et 3 Boss finals par saison', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 100000 where id = ${id}`);

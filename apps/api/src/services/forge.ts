@@ -32,7 +32,8 @@ export interface ForgeStatus {
   discovered: boolean;
   /** Peut-on fabriquer maintenant ? Sinon, la raison. */
   allowed: boolean;
-  reason: 'not_discovered' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
+  reason:
+    'not_discovered' | 'hof_random' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
   /** Fabrications de la saison pour cette rareté, et la limite (`null` : pas de limite). */
   used: number;
   limit: number | null;
@@ -78,16 +79,21 @@ async function status(
   const base = { rarity, cost, baseCost, discovered, used: used[0]!.n, limit };
   // Lot coupé (`FEATURE_FORGE_ANY`, sauf admins) : seulement les cartes déjà tirées.
   const anyCard = discovered || (await featureForTx(tx, userId, 'FEATURE_FORGE_ANY'));
+  // Forge dédiée (01/11, `FEATURE_FORGE_PAGE`) : un Hall of Fame ne se choisit plus, il se forge
+  // au hasard (`forgeRandomHof`).
+  const hofRandom = rarity === 'hof' && (await featureForTx(tx, userId, 'FEATURE_FORGE_PAGE'));
   const reason =
     card.gameStatus !== 'eligible'
       ? 'not_eligible'
-      : !anyCard
-        ? 'not_discovered'
-        : limit !== null && base.used >= limit
-          ? 'season_limit'
-          : shards < cost
-            ? 'not_enough_shards'
-            : null;
+      : hofRandom
+        ? 'hof_random'
+        : !anyCard
+          ? 'not_discovered'
+          : limit !== null && base.used >= limit
+            ? 'season_limit'
+            : shards < cost
+              ? 'not_enough_shards'
+              : null;
   return { ...base, allowed: reason === null, reason };
 }
 
@@ -158,6 +164,106 @@ export async function forgeCard(
     await trackMissions(tx, userId, [{ type: 'forged', rarity: s.rarity }], rules, now);
     return {
       cost: s.cost,
+      shards: shards + (await missionBonus(tx, userId, shards)),
+      replayed: false,
+    };
+  });
+}
+
+/** Hall of Fame du jeu que la forge mystère peut tirer (ceux du pack classique). */
+async function hofPool(tx: Tx | Db): Promise<number[]> {
+  const { rows } = await tx.execute<{ card_id: number }>(sql`
+    select distinct dp.card_id from draw_pool dp
+    join pack_types t on t.id = dp.pack_type_id and t.code = 'standard'
+    join cards c on c.id = dp.card_id join games g on g.id = c.game_id
+    where dp.rarity = 'hof' and g.status = 'eligible'
+    order by dp.card_id
+  `);
+  return rows.map((r) => Number(r.card_id));
+}
+
+/** Résumé de la page Forge : coûts, limites de la saison, Hall of Fame tirables, dernières forges. */
+export async function forgeOverview(db: Db, userId: number, rules: EconomyRules, now: Date) {
+  const { rows: used } = await db.execute<{ rarity: string; n: number }>(sql`
+    select rarity, count(*)::int as n from forge_log
+    where user_id = ${userId} and season_key = ${forgeSeasonKey(now, rules)} group by rarity
+  `);
+  const { rows: recent } = await db.execute<{ card_id: number; created_at: Date }>(sql`
+    select card_id, created_at from forge_log where user_id = ${userId}
+    order by created_at desc limit 8
+  `);
+  const limits = rules.config['forge.seasonLimits'];
+  const count = (r: string) => used.find((u) => u.rarity === r)?.n ?? 0;
+  return {
+    costs: rules.config['forge.costs'],
+    undiscoveredMultiplier: rules.config['forge.undiscoveredMultiplier'],
+    limits: {
+      hof: { used: count('hof'), limit: limits.hof },
+      final: { used: count('final'), limit: limits.final },
+    },
+    hofPool: (await hofPool(db)).length,
+    recent: recent.map((r) => ({ cardId: Number(r.card_id), at: r.created_at })),
+  };
+}
+
+/**
+ * Forge mystère (01/11, `FEATURE_FORGE_PAGE`) : un Hall of Fame tiré au hasard parmi tous ceux du
+ * jeu (doublon possible), au coût d'un Hall of Fame, dans la limite de la saison ; carte liée,
+ * jamais recyclable. Payé en éclats gagnés en jouant, jamais en argent (règle JONUM). Une
+ * transaction, idempotente.
+ */
+export async function forgeRandomHof(
+  db: Db,
+  userId: number,
+  idempotencyKey: string,
+  rules: EconomyRules,
+  now: Date,
+  randomInt: (max: number) => number,
+): Promise<{ cardId: number; cost: number; shards: number; replayed: boolean }> {
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+    if (!user) throw new ApiError(401, 'unauthenticated');
+    const [done] = await tx
+      .select({ cost: forgeLog.cost, cardId: forgeLog.cardId })
+      .from(forgeLog)
+      .where(and(eq(forgeLog.userId, userId), eq(forgeLog.idempotencyKey, idempotencyKey)));
+    if (done) return { cardId: done.cardId, cost: done.cost, shards: user.shards, replayed: true };
+
+    const cost = rules.config['forge.costs'].hof;
+    const limit = rules.config['forge.seasonLimits'].hof;
+    const { rows: used } = await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from forge_log
+      where user_id = ${userId} and season_key = ${forgeSeasonKey(now, rules)} and rarity = 'hof'
+    `);
+    if (used[0]!.n >= limit) throw new ApiError(409, 'forge_season_limit');
+    if (user.shards < cost) throw new ApiError(409, 'forge_not_enough_shards');
+    const pool = await hofPool(tx);
+    if (!pool.length) throw new ApiError(503, 'forge_hof_unavailable');
+    const cardId = pool[randomInt(pool.length)]!;
+
+    const shards = user.shards - cost;
+    await tx.update(users).set({ shards }).where(eq(users.id, userId));
+    await tx
+      .insert(currencyLedger)
+      .values({ userId, currency: 'shards', delta: -cost, reason: 'forge', refId: cardId });
+    await tx.insert(forgeLog).values({
+      userId,
+      cardId,
+      rarity: 'hof',
+      seasonKey: forgeSeasonKey(now, rules),
+      cost,
+      idempotencyKey,
+    });
+    await tx.execute(sql`
+      insert into user_cards (user_id, card_id, finish, is_bound, forged, first_obtained_at)
+      values (${userId}, ${cardId}, 'normal', true, true, ${now})
+      on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
+      do update set quantity = user_cards.quantity + 1
+    `);
+    await trackMissions(tx, userId, [{ type: 'forged', rarity: 'hof' }], rules, now);
+    return {
+      cardId,
+      cost,
       shards: shards + (await missionBonus(tx, userId, shards)),
       replayed: false,
     };

@@ -10,7 +10,12 @@ process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
 const { pool } = createDb(process.env.DATABASE_URL);
 
 // Lot 2, et les lots des retours du 31/10 testés ici (forge, franchise favorite).
-const FLAGS = ['FEATURE_ECONOMY', 'FEATURE_FORGE_ANY', 'FEATURE_FAVORITE_BOOST'];
+const FLAGS = [
+  'FEATURE_ECONOMY',
+  'FEATURE_FORGE_ANY',
+  'FEATURE_FAVORITE_BOOST',
+  'FEATURE_FORGE_PAGE',
+];
 const setFlag = (enabled: boolean) =>
   pool.query(
     `insert into feature_flags (key, enabled) select unnest($1::text[]), $2
@@ -188,5 +193,25 @@ for (const vp of VIEWPORTS) {
     await page.goto('/boutique');
     await expect(page.getByTestId('shop-week')).toContainText('0/10 packs cette semaine');
     await page.screenshot({ path: `captures/eco-shop-${vp.name}.png` });
+  });
+
+  test(`page Forge (01/11, ${vp.name}) : forge mystère d'un Hall of Fame`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    const userId = await register(page);
+    await pool.query('update users set shards = 7000 where id = $1', [userId]);
+    await page.goto('/forge');
+    await expect(page.getByTestId('forge-page')).toBeVisible();
+    await expect(page.getByTestId('forge-mystery')).toContainText('Un Hall of Fame au hasard');
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `captures/forge-page-${vp.name}.png`, fullPage: true });
+    await page.getByTestId('forge-mystery-go').click();
+    const screen = page.getByTestId('forge-screen');
+    await expect(screen).toContainText('Forge mystère');
+    await screen.getByTestId('forge-go').click();
+    await expect(screen).toHaveAttribute('data-phase', 'done', { timeout: 8000 });
+    await page.screenshot({ path: `captures/forge-mystery-done-${vp.name}.png` });
+    await screen.getByRole('button', { name: 'Voir ma carte' }).click();
+    await expect(page.getByTestId('forge-recent')).toBeVisible();
+    await expect(page.getByTestId('forge-mystery-go')).toHaveText('Déjà forgé cette saison');
   });
 }
