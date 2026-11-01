@@ -19,6 +19,13 @@ export const FEATURE_FLAGS = {
   FEATURE_LINKED_ACCOUNTS:
     'Comptes liés : jusqu’à 5 comptes par Discord, changement de compte direct',
   FEATURE_EMAIL_VERIFICATION: 'Vérification de l’adresse email à l’inscription',
+  // Retours bêta du 31/10 : chacun s'ouvre aux joueurs quand on veut (les admins les voient déjà).
+  FEATURE_FORGE_ANY: 'Forge : cartes jamais tirées (au double) et liste de souhaits ouverte (31/10)',
+  FEATURE_FAVORITE_BOOST:
+    'Franchise favorite : cartes ×2, badge « Fan de », un changement par saison (31/10)',
+  FEATURE_PIXEL_SEASON_PACKS: 'Boutique Pixels : packs de saison au lieu de packs classiques (31/10)',
+  FEATURE_SHOP_MULTI: 'Boutique : acheter 5 ou 10 packs d’un coup (31/10)',
+  FEATURE_PACK_NOTICES: 'Notification des packs de saison gagnés (passe et Pixels) (31/10)',
 } as const;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS;

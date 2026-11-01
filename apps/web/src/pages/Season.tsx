@@ -1,4 +1,5 @@
 import { PixLoading } from '../pix/PixMoments';
+import { useFeature } from '../flags';
 import { PlayerLink } from '../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -68,6 +69,7 @@ const days = (ms: number) => Math.max(0, Math.ceil(ms / DAY_MS));
  * combat (40 paliers gratuits, jetons, Pixels), set de la saison et fabrication par jetons.
  */
 export function Season() {
+  const pixelSeason = useFeature('FEATURE_PIXEL_SEASON_PACKS');
   const navigate = useNavigate();
   // Aperçu « jour J » d'une saison du planificateur (admins) : lecture seule.
   const [search] = useSearchParams();
@@ -180,8 +182,12 @@ export function Season() {
   const buyPixelPack = async () => {
     setBusy(true);
     try {
-      await api('/season/pixel-pack', { method: 'POST' });
-      setNotice('+1 pack de saison : il t’attend juste au-dessus.');
+      const r = await api<{ seasonPack: boolean }>('/season/pixel-pack', { method: 'POST' });
+      setNotice(
+        r.seasonPack
+          ? '+1 pack de saison : il t’attend juste au-dessus.'
+          : 'Un pack classique a rejoint ton stock.',
+      );
       await load();
     } catch (err) {
       setNotice(errorMessage(err));
@@ -352,7 +358,7 @@ export function Season() {
                 className="season-shop"
                 disabled={readOnly || !canBuyPixels || busy}
                 onClick={buyPixelPack}
-                title={`Un pack de saison pour ${view.pixels.packCost} Pixels`}
+                title={`Un pack ${pixelSeason ? 'de saison' : 'classique'} pour ${view.pixels.packCost} Pixels`}
               >
                 BOUTIQUE PIXELS · {view.pixels.packCost} ({pixelsLeft}/{view.pixels.weeklyLimit})
               </button>

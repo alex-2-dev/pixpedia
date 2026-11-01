@@ -204,6 +204,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   base au démarrage, jamais écrasées), recherche shared `help-search.ts`, questions effacées à 30 jours ; IA prévue
   derrière `PIX_AI_ENABLED` (coupé). « Mon Pix » : `services/pix.ts` (obtention vérifiée sur les données du jeu,
   `source` de `pix_items`), jamais vendu, échangé ni tiré d'un pack. Contrôle visuel : `/dev/pix`.
+- **Retours bêta du 31/10** : chaque nouveauté a son lot, ouvert aux admins d'office et aux joueurs quand on veut
+  (Lots et réglages) : `FEATURE_FORGE_ANY`, `FEATURE_FAVORITE_BOOST`, `FEATURE_PIXEL_SEASON_PACKS`, `FEATURE_SHOP_MULTI`,
+  `FEATURE_PACK_NOTICES`. Côté serveur, `featureFor` / `featureForTx` (`services/feature-access.ts`) : lot ouvert ou
+  joueur admin ; coupé = l'ancien fonctionnement. Le combat v2 se teste avec `FEATURE_DUEL` coupé (admins seulement).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
 

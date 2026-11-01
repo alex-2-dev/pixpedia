@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage, type Onboarding } from '../../api';
+import { useFeature } from '../../flags';
 
 /**
  * Première semaine (spec §26.10) : choix de la franchise favorite (le 1er pack en contient un
  * jeu), puis son set épinglé à l'accueil, et le cadeau de la 1re semaine en attente.
  */
 export function FirstWeek() {
+  const boost = useFeature('FEATURE_FAVORITE_BOOST');
   const [data, setData] = useState<Onboarding | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
@@ -41,8 +43,9 @@ export function FirstWeek() {
         <p className="px-label">Bienvenue</p>
         <h2 id="fw-title">Choisis ta franchise favorite</h2>
         <p className="muted small">
-          Ton premier pack contiendra un de ses jeux, et ses cartes tomberont ensuite deux fois
-          plus. Tu pourras changer une fois par saison depuis ton profil.
+          {boost
+            ? 'Ton premier pack contiendra un de ses jeux, et ses cartes tomberont ensuite deux fois plus. Tu pourras changer une fois par saison depuis ton profil.'
+            : 'Ton premier pack contiendra un de ses jeux.'}
         </p>
         {error && <p className="error">{error}</p>}
         <ul className="franchise-grid">

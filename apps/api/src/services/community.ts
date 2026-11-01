@@ -27,6 +27,7 @@ import {
   FAVORITE_FRANCHISES,
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
+import { featureFor } from './feature-access';
 import { ApiError } from '../errors';
 import { avatarPath, pendingUpload } from './avatars';
 import { nameMatches } from '../games';
@@ -268,7 +269,9 @@ export async function publicProfile(
     select f.slug from users u join franchises f on f.id = u.favorite_franchise_id
     where u.id = ${owner.id}
   `);
-  const fanOf = FAVORITE_FRANCHISES.find((f) => f.slug === fanRows[0]?.slug);
+  // Badge visible quand le lot est ouvert (ou pour un admin qui regarde, pendant les essais).
+  const fanOn = await featureFor(db, settings, viewer, 'FEATURE_FAVORITE_BOOST');
+  const fanOf = fanOn ? FAVORITE_FRANCHISES.find((f) => f.slug === fanRows[0]?.slug) : undefined;
   const card = {
     username: owner.username,
     clan,

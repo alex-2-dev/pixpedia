@@ -1,4 +1,5 @@
 import { PixLoading } from '../pix/PixMoments';
+import { useFeature } from '../flags';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SHOP_CATEGORIES, type SetType } from '@pixpedia/shared';
@@ -112,6 +113,8 @@ export function Shop() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [qty, setQty] = useState<number>(1);
+  // Achat par 5 ou 10 (`FEATURE_SHOP_MULTI`, retour #13) : un à la fois si le lot est coupé.
+  const multi = useFeature('FEATURE_SHOP_MULTI');
 
   useEffect(() => {
     api<ShopResponse>('/shop').then(setData, (err) => setError(errorMessage(err)));
@@ -122,7 +125,7 @@ export function Shop() {
   const weekLeft = me?.economy?.shop
     ? Math.max(0, me.economy.shop.limit - me.economy.shop.packs)
     : Infinity;
-  const quantity = Math.min(qty, Math.max(1, weekLeft));
+  const quantity = multi ? Math.min(qty, Math.max(1, weekLeft)) : 1;
   const visible = useMemo(() => {
     if (!data) return [];
     const q = fold(state.q ?? '');
@@ -198,21 +201,23 @@ export function Shop() {
       </div>
       <div className="filters-chips">
         <ResetButton disabled={list.isDefault} onReset={list.reset} />
-        <span className="shop-qty" role="group" aria-label="Nombre de packs à acheter">
-          {QUANTITIES.map((n) => (
-            <button
-              key={n}
-              type="button"
-              className={`btn btn-small${quantity === n ? '' : ' btn-ghost'}`}
-              aria-pressed={quantity === n}
-              disabled={n > weekLeft && n > 1}
-              onClick={() => setQty(n)}
-              data-testid={`shop-qty-${n}`}
-            >
-              ×{n}
-            </button>
-          ))}
-        </span>
+        {multi && (
+          <span className="shop-qty" role="group" aria-label="Nombre de packs à acheter">
+            {QUANTITIES.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`btn btn-small${quantity === n ? '' : ' btn-ghost'}`}
+                aria-pressed={quantity === n}
+                disabled={n > weekLeft && n > 1}
+                onClick={() => setQty(n)}
+                data-testid={`shop-qty-${n}`}
+              >
+                ×{n}
+              </button>
+            ))}
+          </span>
+        )}
         {data && (
           <span className="px-label muted" data-testid="shop-count">
             {visible.length} pack{visible.length > 1 ? 's' : ''}

@@ -33,7 +33,13 @@ export const achievementRoutes: FastifyPluginAsync<{
     const since = q.data.since ?? new Date(now().getTime() - 120_000).toISOString();
     const { rows } = await db.execute<{
       kind: 'achievement' | 'season_packs';
-      payload: { label?: string; shards?: number; amount?: number; source?: string };
+      payload: {
+        label?: string;
+        shards?: number;
+        amount?: number;
+        source?: string;
+        classic?: boolean;
+      };
       created_at: Date;
     }>(sql`
         select kind, payload, created_at from notifications
@@ -46,7 +52,7 @@ export const achievementRoutes: FastifyPluginAsync<{
         r.kind === 'season_packs'
           ? {
               kind: r.kind,
-              label: `+${r.payload.amount ?? 1} pack${(r.payload.amount ?? 1) > 1 ? 's' : ''} de saison`,
+              label: `+${r.payload.amount ?? 1} pack${(r.payload.amount ?? 1) > 1 ? 's' : ''} ${r.payload.classic ? 'classique' : 'de saison'}`,
               shards: 0,
               source: r.payload.source === 'pixels' ? 'pixels' : 'pass',
             }

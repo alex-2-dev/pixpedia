@@ -9,11 +9,13 @@ import { createDb } from '../packages/db/src/index';
 process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
 const { pool } = createDb(process.env.DATABASE_URL);
 
+// Lot 2, et les lots des retours du 31/10 testés ici (forge, franchise favorite).
+const FLAGS = ['FEATURE_ECONOMY', 'FEATURE_FORGE_ANY', 'FEATURE_FAVORITE_BOOST'];
 const setFlag = (enabled: boolean) =>
   pool.query(
-    `insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', $1)
+    `insert into feature_flags (key, enabled) select unnest($1::text[]), $2
      on conflict (key) do update set enabled = excluded.enabled`,
-    [enabled],
+    [FLAGS, enabled],
   );
 
 test.describe.configure({ mode: 'serial' });

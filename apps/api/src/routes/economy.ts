@@ -15,6 +15,7 @@ import { requireUser } from '../auth/plugin';
 import { applyLooks, loadCardViews } from '../cards';
 import { ApiError, sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
+import { featureFor } from '../services/feature-access';
 import { forgeCard, forgeSeasonKey, forgeStatus } from '../services/forge';
 import { listMissions, rerollMission, trackMissionsNow } from '../services/missions';
 import { requireFlag } from './settings';
@@ -126,12 +127,18 @@ export const economyRoutes: FastifyPluginAsync<{
     if (!params.success) return sendInvalid(reply, params.error);
     const rules = await economyRules(settings, db, now());
     const userId = req.user!.id;
-    // Retour #17 (bêta) : toute carte du jeu, tirée ou non (la forge fabrique les deux).
-    const { rows } = await db.execute<{ exists: boolean; count: number }>(sql`
+    // Retour #17 (bêta) : toute carte du jeu, tirée ou non (`FEATURE_FORGE_ANY`) ; lot coupé :
+    // seulement une carte découverte, la forge ne fabrique que celles-là.
+    const { rows } = await db.execute<{ exists: boolean; discovered: boolean; count: number }>(sql`
       select exists (select 1 from cards where id = ${params.data.cardId}) as exists,
+             exists (select 1 from user_cards where user_id = ${userId} and card_id = ${params.data.cardId}
+                       and season_id is null) as discovered,
              (select count(*)::int from wishlist where user_id = ${userId}) as count
     `);
     if (!rows[0]!.exists) return reply.code(404).send({ error: 'card_not_found' });
+    if (!rows[0]!.discovered && !(await featureFor(db, settings, userId, 'FEATURE_FORGE_ANY'))) {
+      return reply.code(409).send({ error: 'forge_not_discovered' });
+    }
     const inserted = await db
       .insert(wishlist)
       .values({ userId, cardId: params.data.cardId })
@@ -231,7 +238,10 @@ export const economyRoutes: FastifyPluginAsync<{
       }),
       favorite: rows.find((r) => r.id === user!.favorite)?.slug ?? null,
       // Après la 1re semaine : un changement par saison (retours du 31/10).
-      canChange: day < FIRST_WEEK_DAYS || user!.changedKey !== changeKey,
+      canChange:
+        day < FIRST_WEEK_DAYS ||
+        ((await featureFor(db, settings, userId, 'FEATURE_FAVORITE_BOOST')) &&
+          user!.changedKey !== changeKey),
       pendingRewards: gifts,
     };
   });
@@ -259,6 +269,10 @@ export const economyRoutes: FastifyPluginAsync<{
     if (!rows[0]) return reply.code(404).send({ error: 'franchise_not_found' });
     if (rows[0].id === user!.favorite) return { favorite: body.data.slug };
     const firstWeek = parisDaysBetween(user!.createdAt, now()) < FIRST_WEEK_DAYS;
+    // Lot coupé (`FEATURE_FAVORITE_BOOST`, sauf admins) : choix pendant la 1re semaine seulement.
+    if (!firstWeek && !(await featureFor(db, settings, req.user!.id, 'FEATURE_FAVORITE_BOOST'))) {
+      return reply.code(409).send({ error: 'first_week_over' });
+    }
     const key = forgeSeasonKey(now(), await economyRules(settings, db, now()));
     if (!firstWeek && user!.changedKey === key) {
       return reply.code(409).send({ error: 'favorite_season_limit' });

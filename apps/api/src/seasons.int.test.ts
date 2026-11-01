@@ -141,7 +141,7 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     await settleAchievements();
     await db.execute(sql`truncate users, feature_flags restart identity cascade`);
     await db.execute(
-      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_SEASONS', true)`,
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_SEASONS', true), ('FEATURE_FORGE_ANY', true), ('FEATURE_FAVORITE_BOOST', true), ('FEATURE_PIXEL_SEASON_PACKS', true), ('FEATURE_SHOP_MULTI', true), ('FEATURE_PACK_NOTICES', true)`,
     );
     now = new Date('2026-10-12T08:00:00Z');
     counter = 0;
@@ -447,7 +447,7 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     );
     const buy = () =>
       app.inject({ method: 'POST', url: '/season/pixel-pack', headers: { cookie } });
-    expect((await buy()).json()).toEqual({ pixels: 350, boughtThisWeek: 1 });
+    expect((await buy()).json()).toEqual({ pixels: 350, boughtThisWeek: 1, seasonPack: true });
     await buy();
     await buy();
     expect((await buy()).json()).toEqual({ error: 'pixel_weekly_limit' });
@@ -475,7 +475,31 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     });
     // La semaine suivante, ça repart.
     now = new Date('2026-10-19T08:00:00Z');
-    expect((await buy()).json()).toEqual({ pixels: 50, boughtThisWeek: 1 });
+    expect((await buy()).json()).toEqual({ pixels: 50, boughtThisWeek: 1, seasonPack: true });
+  });
+
+  it('lots coupés : Pixels en pack classique, pas de notification de pack', async () => {
+    await db.execute(sql`
+      update feature_flags set enabled = false
+      where key in ('FEATURE_PIXEL_SEASON_PACKS', 'FEATURE_PACK_NOTICES')
+    `);
+    const { cookie, id } = await register();
+    await app.inject({ url: '/season', headers: { cookie } });
+    await db.execute(
+      sql`update user_seasons set pixels = 100 where user_id = ${id} and season_id = ${seasonId}`,
+    );
+    const r = await app.inject({ method: 'POST', url: '/season/pixel-pack', headers: { cookie } });
+    expect(r.json()).toMatchObject({ seasonPack: false });
+    const { rows } = await db.execute<{ packs_available: number; bonus_packs: number }>(sql`
+      select u.packs_available, s.bonus_packs from users u
+      join user_seasons s on s.user_id = u.id and s.season_id = ${seasonId}
+      where u.id = ${id}
+    `);
+    expect(rows[0]!.packs_available).toBe(11);
+    const { rows: notes } = await db.execute(
+      sql`select 1 from notifications where user_id = ${id} and kind = 'season_packs'`,
+    );
+    expect(notes).toHaveLength(0);
   });
 
   it('saison sans date de fin : les packs tombent toujours, la page n’affiche pas de fin', async () => {

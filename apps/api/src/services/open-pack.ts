@@ -201,7 +201,8 @@ export async function openPack(
     // classique pèse `favorite.drawWeight` cartes (shared `favoriteSlots`, `favoritePick`).
     // Les taux de rareté ne changent pas.
     const rules = deps.rules ?? ECONOMY_OFF;
-    const weight = rules.enabled && !setId ? rules.config['favorite.drawWeight'] : 1;
+    const boost = rules.flags.FEATURE_FAVORITE_BOOST || user.role === 'admin';
+    const weight = rules.enabled && boost && !setId ? rules.config['favorite.drawWeight'] : 1;
     const favorites = new Map<Rarity, number[]>();
     if (weight > 1 && user.favoriteFranchiseId) {
       const { rows } = await tx.execute<{ card_id: number; rarity: Rarity }>(sql`

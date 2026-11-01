@@ -18,6 +18,7 @@ import {
   type Rarity,
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
+import { featureForTx } from './feature-access';
 import { afterSeasonCard, checkParticipation } from './season-rewards';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -136,7 +137,7 @@ export async function addSeasonXp(
     })
     .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, season.id)));
   // Retour #10 (bêta) : le joueur est prévenu qu'un pack l'attend (toast et cloche).
-  if (bonus) {
+  if (bonus && (await featureForTx(tx, userId, 'FEATURE_PACK_NOTICES'))) {
     await tx.insert(notifications).values({
       userId,
       kind: 'season_packs',
@@ -252,7 +253,7 @@ export async function buyPixelPack(
   userId: number,
   ctx: SeasonContext,
   now: Date,
-): Promise<{ pixels: number; boughtThisWeek: number }> {
+): Promise<{ pixels: number; boughtThisWeek: number; seasonPack: boolean }> {
   return db.transaction(async (tx) => {
     const { season, eco } = ctx;
     const row = await lockUserSeason(tx, userId, season.id);
@@ -270,18 +271,27 @@ export async function buyPixelPack(
       .update(pixelWeekly)
       .set({ packs: usage!.packs + 1 })
       .where(and(eq(pixelWeekly.userId, userId), eq(pixelWeekly.week, week)));
-    // Retour #10 (bêta) : un pack de saison (bonus), plus un pack classique. La clé de réglage
-    // garde son nom `pixels.classicPackCost` pour ne pas perdre les valeurs déjà enregistrées.
+    // Retour #10 (bêta, `FEATURE_PIXEL_SEASON_PACKS`) : un pack de saison (bonus), plus un pack
+    // classique. La clé de réglage garde son nom `pixels.classicPackCost` (valeurs enregistrées).
+    const seasonPack = await featureForTx(tx, userId, 'FEATURE_PIXEL_SEASON_PACKS');
     await tx
       .update(userSeasons)
-      .set({ pixels: row.pixels - cost, bonusPacks: row.bonusPacks + 1 })
+      .set({ pixels: row.pixels - cost, bonusPacks: row.bonusPacks + (seasonPack ? 1 : 0) })
       .where(and(eq(userSeasons.userId, userId), eq(userSeasons.seasonId, season.id)));
-    await tx.insert(notifications).values({
-      userId,
-      kind: 'season_packs',
-      payload: { amount: 1, source: 'pixels' },
-      createdAt: now,
-    });
-    return { pixels: row.pixels - cost, boughtThisWeek: usage!.packs + 1 };
+    if (!seasonPack) {
+      await tx
+        .update(users)
+        .set({ packsAvailable: sql`${users.packsAvailable} + 1` })
+        .where(eq(users.id, userId));
+    }
+    if (await featureForTx(tx, userId, 'FEATURE_PACK_NOTICES')) {
+      await tx.insert(notifications).values({
+        userId,
+        kind: 'season_packs',
+        payload: { amount: 1, source: 'pixels', classic: !seasonPack },
+        createdAt: now,
+      });
+    }
+    return { pixels: row.pixels - cost, boughtThisWeek: usage!.packs + 1, seasonPack };
   });
 }

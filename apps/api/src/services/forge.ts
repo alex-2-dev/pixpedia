@@ -3,6 +3,7 @@ import { cards, currencyLedger, forgeLog, games, users, type Db } from '@pixpedi
 import { parisParts, type Rarity } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
+import { featureForTx } from './feature-access';
 import { trackMissions } from './missions';
 
 /** Éclats ajoutés par une mission terminée pendant la fabrication (solde relu). */
@@ -31,7 +32,7 @@ export interface ForgeStatus {
   discovered: boolean;
   /** Peut-on fabriquer maintenant ? Sinon, la raison. */
   allowed: boolean;
-  reason: 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
+  reason: 'not_discovered' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
   /** Fabrications de la saison pour cette rareté, et la limite (`null` : pas de limite). */
   used: number;
   limit: number | null;
@@ -75,14 +76,18 @@ async function status(
     ? baseCost
     : Math.round(baseCost * rules.config['forge.undiscoveredMultiplier']);
   const base = { rarity, cost, baseCost, discovered, used: used[0]!.n, limit };
+  // Lot coupé (`FEATURE_FORGE_ANY`, sauf admins) : seulement les cartes déjà tirées.
+  const anyCard = discovered || (await featureForTx(tx, userId, 'FEATURE_FORGE_ANY'));
   const reason =
     card.gameStatus !== 'eligible'
       ? 'not_eligible'
-      : limit !== null && base.used >= limit
-        ? 'season_limit'
-        : shards < cost
-          ? 'not_enough_shards'
-          : null;
+      : !anyCard
+        ? 'not_discovered'
+        : limit !== null && base.used >= limit
+          ? 'season_limit'
+          : shards < cost
+            ? 'not_enough_shards'
+            : null;
   return { ...base, allowed: reason === null, reason };
 }
 

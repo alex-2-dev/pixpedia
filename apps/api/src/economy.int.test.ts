@@ -97,7 +97,7 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
     await settleAchievements();
     await db.execute(sql`truncate users, feature_flags restart identity cascade`);
     await db.execute(
-      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true)`,
+      sql`insert into feature_flags (key, enabled) values ('FEATURE_ECONOMY', true), ('FEATURE_FORGE_ANY', true), ('FEATURE_FAVORITE_BOOST', true), ('FEATURE_PIXEL_SEASON_PACKS', true), ('FEATURE_SHOP_MULTI', true), ('FEATURE_PACK_NOTICES', true)`,
     );
     now = new Date('2026-10-12T08:00:00Z');
     counter = 0;
@@ -355,6 +355,26 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect(again.json()).toMatchObject({ discovered: false, reason: 'season_limit' });
     });
 
+    it('lot FEATURE_FORGE_ANY coupé : un joueur ne forge ni ne souhaite une carte jamais tirée, un admin si', async () => {
+      await db.execute(
+        sql`update feature_flags set enabled = false where key = 'FEATURE_FORGE_ANY'`,
+      );
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 20000 where id = ${id}`);
+      const status = await app.inject({ url: `/forge/${cardOf('boss')}`, headers: { cookie } });
+      expect(status.json()).toMatchObject({ discovered: false, reason: 'not_discovered' });
+      expect((await forge(cookie, cardOf('boss'))).json().error).toBe('forge_not_discovered');
+      const wish = await app.inject({
+        method: 'PUT',
+        url: `/wishlist/${cardOf('boss')}`,
+        headers: { cookie },
+      });
+      expect(wish.json().error).toBe('forge_not_discovered');
+      // Un admin teste déjà le lot.
+      await db.execute(sql`update users set role = 'admin' where id = ${id}`);
+      expect((await forge(cookie, cardOf('boss'))).json()).toMatchObject({ cost: 1200 });
+    });
+
     it('1 Hall of Fame et 3 Boss finals par saison', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 100000 where id = ${id}`);
@@ -579,6 +599,25 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       });
       now = new Date('2027-01-05T10:00:00Z');
       expect((await put('mario')).statusCode).toBe(200);
+    });
+
+    it('lot FEATURE_FAVORITE_BOOST coupé : choix pendant la 1re semaine seulement', async () => {
+      await db.execute(
+        sql`update feature_flags set enabled = false where key = 'FEATURE_FAVORITE_BOOST'`,
+      );
+      const { cookie } = await register();
+      const put = (slug: string) =>
+        app.inject({
+          method: 'PUT',
+          url: '/me/favorite-franchise',
+          headers: { cookie },
+          payload: { slug },
+        });
+      expect((await put('mario')).statusCode).toBe(200);
+      now = new Date('2026-10-19T08:00:00Z');
+      expect((await put('the-legend-of-zelda')).json().error).toBe('first_week_over');
+      const onboarding = await app.inject({ url: '/onboarding', headers: { cookie } });
+      expect(onboarding.json().canChange).toBe(false);
     });
 
     it('cadeau de la 1re semaine en attente à partir du 7e jour, une seule fois', async () => {

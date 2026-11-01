@@ -1,5 +1,29 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { createDb } from '../packages/db/src/index';
+
+process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
+const { pool } = createDb(process.env.DATABASE_URL);
+
+// Achat par 5 ou 10 (retour #13) : lot FEATURE_SHOP_MULTI ouvert le temps de ce fichier.
+const setMulti = (enabled: boolean) =>
+  pool.query(
+    `insert into feature_flags (key, enabled) values ('FEATURE_SHOP_MULTI', $1)
+     on conflict (key) do update set enabled = excluded.enabled`,
+    [enabled],
+  );
+test.beforeAll(async ({ request }) => {
+  await setMulti(true);
+  await expect
+    .poll(async () => (await (await request.get('/api/flags')).json()).flags.FEATURE_SHOP_MULTI, {
+      timeout: 15_000,
+    })
+    .toBe(true);
+});
+test.afterAll(async () => {
+  await setMulti(false);
+  await pool.end();
+});
 
 /** Boutique sur l'API de dev réelle (packs générés par `pnpm worker:shop`). */
 test('boutique : rayons, À la une, recherche, filtre et prix', async ({ page }) => {

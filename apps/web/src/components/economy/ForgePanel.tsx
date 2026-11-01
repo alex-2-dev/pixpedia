@@ -5,6 +5,7 @@ import { useSession } from '../../session';
 import { ForgeScreen } from './ForgeScreen';
 
 const REASON: Record<NonNullable<ForgeStatus['reason']>, string> = {
+  not_discovered: 'Tire-la au moins une fois pour pouvoir la fabriquer.',
   season_limit: 'Limite de la saison atteinte pour cette rareté.',
   not_enough_shards: 'Pas encore assez d’éclats.',
   not_eligible: 'Cette carte ne peut pas être fabriquée.',
@@ -53,8 +54,14 @@ export function ForgePanel({
     <div className="forge" data-testid="forge">
       <span className="px-label muted">Forge</span>
       <p className="small">
-        ◆ {status.cost.toLocaleString('fr-FR')} éclats
-        {!status.discovered && <span className="muted"> (jamais tirée : × 2)</span>}
+        ◆{' '}
+        {(status.reason === 'not_discovered' ? status.baseCost : status.cost).toLocaleString(
+          'fr-FR',
+        )}{' '}
+        éclats
+        {!status.discovered && status.reason !== 'not_discovered' && (
+          <span className="muted"> (jamais tirée : × 2)</span>
+        )}
         {status.limit !== null && ` · ${status.used}/${status.limit} cette saison`}
         {' · '}tu en as {me.shards.toLocaleString('fr-FR')}
       </p>
@@ -62,15 +69,21 @@ export function ForgePanel({
         <button
           type="button"
           className="btn btn-small"
-          disabled={status.reason === 'season_limit'}
+          disabled={status.reason === 'season_limit' || status.reason === 'not_discovered'}
           onClick={() => setOpen(true)}
           data-testid="forge-open"
         >
           Forger…
         </button>
-        <button type="button" className="btn btn-ghost btn-small" onClick={() => void toggleWish()}>
-          {wished ? 'Retirer des souhaits' : 'Ajouter aux souhaits'}
-        </button>
+        {status.reason !== 'not_discovered' && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-small"
+            onClick={() => void toggleWish()}
+          >
+            {wished ? 'Retirer des souhaits' : 'Ajouter aux souhaits'}
+          </button>
+        )}
       </div>
       {status.reason && <p className="muted small">{REASON[status.reason]}</p>}
       {message && (

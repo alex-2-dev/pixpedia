@@ -55,6 +55,7 @@ const MESSAGES: Record<string, string> = {
   wishlist_full: 'Ta liste de souhaits est pleine (5 cartes).',
   reroll_used: 'Tu as déjà remplacé une mission aujourd’hui.',
   mission_completed: 'Cette mission est déjà réussie.',
+  forge_not_discovered: 'Seules les cartes que tu as déjà tirées se fabriquent.',
   first_week_over: 'Le choix de la franchise favorite se fait pendant ta première semaine.',
   favorite_season_limit: 'Tu as déjà changé de franchise favorite cette saison.',
   no_season: 'Pas de saison en cours.',
@@ -274,7 +275,7 @@ export interface ForgeStatus {
   baseCost: number;
   discovered: boolean;
   allowed: boolean;
-  reason: 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
+  reason: 'not_discovered' | 'season_limit' | 'not_enough_shards' | 'not_eligible' | null;
   used: number;
   limit: number | null;
 }

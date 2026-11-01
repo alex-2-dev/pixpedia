@@ -50,6 +50,7 @@ async function toDataUrl(file: File): Promise<string> {
  */
 export function ProfileEdit() {
   const economy = useFeature('FEATURE_ECONOMY');
+  const favoriteBoost = useFeature('FEATURE_FAVORITE_BOOST');
   const { me } = useSession();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
@@ -307,7 +308,7 @@ export function ProfileEdit() {
         </p>
       </div>
 
-      {economy && <FavoritePicker />}
+      {economy && favoriteBoost && <FavoritePicker />}
 
       <div className="panel profile-edit-block">
         <h2 className="px-label profile-section">Qui voit mon profil</h2>
