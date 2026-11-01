@@ -338,12 +338,13 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect((await forge(cookie, cardOf('boss'))).json().error).toBe('forge_not_enough_shards');
     });
 
-    it('carte jamais tirée : fabriquée au double, liée, comptée dans la limite de la saison', async () => {
+    it('carte jamais tirée : liée, comptée dans la limite de la saison (Hall of Fame sans doublement)', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 20000 where id = ${id}`);
+      // Hall of Fame : pas de doublement pour l'instant (décision du 01/11), 6 000.
       expect((await forge(cookie, cardOf('hof'))).json()).toMatchObject({
-        cost: 12000,
-        shards: 8000,
+        cost: 6000,
+        shards: 14000,
       });
       const { rows } = await db.execute<{ is_bound: boolean; forged: boolean }>(sql`
         select is_bound, forged from user_cards where user_id = ${id} and card_id = ${cardOf('hof')}
@@ -397,7 +398,7 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       // Retour #17 : une carte jamais tirée s'ajoute aussi ; une carte inconnue, non.
       expect((await wish(cardOf('hof'))).statusCode).toBe(200);
       const fresh = await app.inject({ url: '/wishlist', headers: { cookie } });
-      expect(fresh.json().cards[0]).toMatchObject({ discovered: false, forgeCost: 12000 });
+      expect(fresh.json().cards[0]).toMatchObject({ discovered: false, forgeCost: 6000 });
       await app.inject({
         method: 'DELETE',
         url: `/wishlist/${cardOf('hof')}`,

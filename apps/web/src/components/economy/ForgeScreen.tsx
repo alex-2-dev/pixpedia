@@ -184,10 +184,10 @@ export function ForgeScreen({
                 <dt>{RARITIES[rarity].label}</dt>
                 <dd>◆ {status.baseCost.toLocaleString('fr-FR')}</dd>
               </div>
-              {!status.discovered && (
+              {status.cost > status.baseCost && (
                 <div className="fg-bill__x2">
                   <dt>Jamais tirée</dt>
-                  <dd>× 2</dd>
+                  <dd>× {String(status.cost / status.baseCost).replace('.', ',')}</dd>
                 </div>
               )}
               <div className="fg-bill__total">

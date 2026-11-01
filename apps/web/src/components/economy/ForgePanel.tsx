@@ -59,8 +59,11 @@ export function ForgePanel({
           'fr-FR',
         )}{' '}
         éclats
-        {!status.discovered && status.reason !== 'not_discovered' && (
-          <span className="muted"> (jamais tirée : × 2)</span>
+        {status.cost > status.baseCost && status.reason !== 'not_discovered' && (
+          <span className="muted">
+            {' '}
+            (jamais tirée : × {String(status.cost / status.baseCost).replace('.', ',')})
+          </span>
         )}
         {status.limit !== null && ` · ${status.used}/${status.limit} cette saison`}
         {' · '}tu en as {me.shards.toLocaleString('fr-FR')}

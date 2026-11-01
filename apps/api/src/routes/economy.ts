@@ -116,7 +116,9 @@ export const economyRoutes: FastifyPluginAsync<{
           discovered,
           forgeCost: discovered
             ? base
-            : Math.round(base * rules.config['forge.undiscoveredMultiplier']),
+            : Math.round(
+                base * rules.config['forge.undiscoveredMultiplier'][view.rarity as Rarity],
+              ),
         };
       }),
     };

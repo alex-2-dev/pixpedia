@@ -62,8 +62,8 @@ export const ECONOMY_SCHEMAS = {
    * la franchise pèse autant que ceci de cartes (1 = aucun effet). Les taux de rareté ne bougent pas.
    */
   'favorite.drawWeight': z.number().int().min(1).max(5),
-  /** Retour #17 (bêta) : une carte jamais tirée se forge aussi, au coût multiplié par ceci. */
-  'forge.undiscoveredMultiplier': z.number().min(1).max(10),
+  /** Retour #17 (bêta) : une carte jamais tirée se forge aussi, au coût multiplié par ceci (par rareté). */
+  'forge.undiscoveredMultiplier': perRarity(z.number().min(1).max(10)),
   /** §26.3 : packs de saison (heures d'arrivée, heure de Paris), taux et jetons. */
   'seasonPack.hours': z.array(z.number().int().min(0).max(23)).min(1),
   'seasonPack.odds': rarityOdds,
@@ -552,7 +552,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'forge.costs': rarities([20, 50, 150, 600, 2000, 6000]),
   'forge.seasonLimits': { hof: 1, final: 3 },
   'forge.wishlistSize': 5,
-  'forge.undiscoveredMultiplier': 2,
+  // Hall of Fame au prix normal (6 000) pour l'instant (décision du 01/11).
+  'forge.undiscoveredMultiplier': rarities([2, 2, 2, 2, 2, 1]),
   'favorite.drawWeight': 2,
   'seasonPack.hours': [0, 6, 12, 18],
   'seasonPack.odds': rarities([45, 30, 15, 7, 2.4, 0.6]),

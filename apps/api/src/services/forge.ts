@@ -74,7 +74,7 @@ async function status(
   const discovered = seen[0]!.ok;
   const cost = discovered
     ? baseCost
-    : Math.round(baseCost * rules.config['forge.undiscoveredMultiplier']);
+    : Math.round(baseCost * rules.config['forge.undiscoveredMultiplier'][rarity]);
   const base = { rarity, cost, baseCost, discovered, used: used[0]!.n, limit };
   // Lot coupé (`FEATURE_FORGE_ANY`, sauf admins) : seulement les cartes déjà tirées.
   const anyCard = discovered || (await featureForTx(tx, userId, 'FEATURE_FORGE_ANY'));
