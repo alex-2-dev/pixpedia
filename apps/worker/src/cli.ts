@@ -52,6 +52,10 @@ const USAGE = `Usage : cli <commande> [options]
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   grant combat-pack <pseudo> [--count 1]
                                 Crédite des packs de combat (inscrit au journal)
+  grant season-pack <pseudo> [--count 1]
+                                Crédite des packs de saison bonus, saison en cours (inscrit au journal)
+  grant classic-pack <pseudo> [--count 1]
+                                Crédite des packs classiques, au-delà du stock maximum (inscrit au journal)
   grant coins <pseudo> --count 500
                                 Crédite des coins de test du marché (inscrit au journal)
   grant shards <pseudo> --count 10000
@@ -360,6 +364,65 @@ async function main(): Promise<void> {
             return rows[0]!;
           });
           log(`${done.username} : +${n} éclats (${done.shards} au total).`);
+          break;
+        }
+        if (kind === 'season-pack') {
+          // Packs de saison bonus (compensation) : comme ceux du passe, ils ne disparaissent pas à minuit.
+          if (!username || n < 1 || n > 50) {
+            throw new Error('Usage : cli grant season-pack <pseudo> [--count 1] (50 au plus)');
+          }
+          const done = await db.transaction(async (tx) => {
+            const rows = await tx.execute<{
+              id: number;
+              username: string;
+              code: string;
+              bonus: number;
+            }>(sql`
+              update user_seasons us set bonus_packs = us.bonus_packs + ${n}
+              from users u, seasons s
+              where us.user_id = u.id and us.season_id = s.id and s.status = 'active'
+                and lower(u.username) = lower(${username})
+              returning u.id, u.username, s.code, us.bonus_packs as bonus
+            `);
+            const row = rows.rows[0];
+            if (!row) throw new Error(`Aucun joueur « ${username} » inscrit à la saison en cours.`);
+            await tx.insert(moderationLog).values({
+              adminId: null,
+              action: 'grant',
+              details: {
+                kind: 'season_pack',
+                userId: row.id,
+                season: row.code,
+                count: n,
+                by: 'cli',
+              },
+            });
+            return row;
+          });
+          log(`${done.username} : +${n} pack(s) de saison ${done.code} (${done.bonus} en bonus).`);
+          break;
+        }
+        if (kind === 'classic-pack') {
+          // Packs classiques (compensation) : le stock peut dépasser le maximum, la recharge reprend
+          // une fois redescendu en dessous (`computePackStock`).
+          if (!username || n < 1 || n > 50) {
+            throw new Error('Usage : cli grant classic-pack <pseudo> [--count 1] (50 au plus)');
+          }
+          const done = await db.transaction(async (tx) => {
+            const rows = await tx
+              .update(users)
+              .set({ packsAvailable: sql`${users.packsAvailable} + ${n}` })
+              .where(sql`lower(${users.username}) = lower(${username})`)
+              .returning({ id: users.id, username: users.username, packs: users.packsAvailable });
+            if (!rows.length) throw new Error(`Aucun joueur « ${username} ».`);
+            await tx.insert(moderationLog).values({
+              adminId: null,
+              action: 'grant',
+              details: { kind: 'classic_pack', userId: rows[0]!.id, count: n, by: 'cli' },
+            });
+            return rows[0]!;
+          });
+          log(`${done.username} : +${n} pack(s) classique(s) (${done.packs} en stock).`);
           break;
         }
         if (kind !== 'combat-pack' || !username || n < 1 || n > 20) {
