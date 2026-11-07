@@ -52,8 +52,9 @@ const USAGE = `Usage : cli <commande> [options]
   admin <pseudo> [--remove]     Donne (ou retire) l'accès au back-office de modération
   grant combat-pack <pseudo> [--count 1]
                                 Crédite des packs de combat (inscrit au journal)
-  grant season-pack <pseudo> [--count 1]
-                                Crédite des packs de saison bonus, saison en cours (inscrit au journal)
+  grant season-pack <pseudo> [--count 1] [--notify]
+                                Crédite des packs de saison bonus, saison en cours (inscrit au journal ;
+                                --notify : notification « dédommagement » dans la cloche du joueur)
   grant classic-pack <pseudo> [--count 1]
                                 Crédite des packs classiques, au-delà du stock maximum (inscrit au journal)
   grant coins <pseudo> --count 500
@@ -113,6 +114,7 @@ async function main(): Promise<void> {
       'open-ended': { type: 'boolean', default: false },
       grant: { type: 'boolean', default: false },
       count: { type: 'string', default: '1' },
+      notify: { type: 'boolean', default: false },
       theme: { type: 'string', default: 'press-start' },
       economy: { type: 'string' },
       all: { type: 'boolean', default: false },
@@ -386,6 +388,13 @@ async function main(): Promise<void> {
             `);
             const row = rows.rows[0];
             if (!row) throw new Error(`Aucun joueur « ${username} » inscrit à la saison en cours.`);
+            if (values.notify) {
+              await tx.execute(sql`
+                insert into notifications (user_id, kind, payload, created_at)
+                values (${row.id}, 'season_packs',
+                  ${JSON.stringify({ amount: n, source: 'compensation' })}::jsonb, now())
+              `);
+            }
             await tx.insert(moderationLog).values({
               adminId: null,
               action: 'grant',
@@ -394,6 +403,7 @@ async function main(): Promise<void> {
                 userId: row.id,
                 season: row.code,
                 count: n,
+                notified: values.notify,
                 by: 'cli',
               },
             });

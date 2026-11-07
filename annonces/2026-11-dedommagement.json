@@ -1,0 +1,8 @@
+{
+  "title": "📦 Packs de saison : dédommagement",
+  "body": "Avant la mise à jour du lundi 2 novembre (18 h), il y a eu une erreur sur les packs de saison : les achats faits avec le bouton Pixels donnaient un pack classique au lieu d'un pack de saison, et les packs du passe n'ont pas été comptés comme ils auraient dû.\n\nPour nous excuser, chaque joueur concerné reçoit **autant de packs de saison que de packs achetés en Pixels et obtenus par le passe avant la mise à jour**. Ils sont déjà dans ton stock (page Saison) et ne disparaissent pas à minuit. Une notification t'indique combien tu en as reçu.\n\nMerci pour ta patience, et bon tirage ! — L'équipe Pixpedia",
+  "imageUrl": "https://alex2-server.fr/pixpedia/brand/pixpedia-logo-fond-sombre.png",
+  "button": { "label": "Ouvrir mes packs", "url": "/saison" },
+  "mention": true,
+  "everyone": false
+}

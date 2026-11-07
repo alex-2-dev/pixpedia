@@ -129,6 +129,21 @@ describe.skipIf(!url)(
       expect((await app.inject({ url: '/site/notice' })).json()).toEqual({
         maintenance: 'Mise à jour à 22 h.',
       });
+      // Date de fin : le bandeau disparaît tout seul une fois passée.
+      await call('PUT', '/admin/config/maintenance', {
+        enabled: true,
+        message: 'Dédommagement versé.',
+        until: new Date(now.getTime() + 86_400_000).toISOString(),
+      });
+      expect((await app.inject({ url: '/site/notice' })).json()).toEqual({
+        maintenance: 'Dédommagement versé.',
+      });
+      await call('PUT', '/admin/config/maintenance', {
+        enabled: true,
+        message: 'Dédommagement versé.',
+        until: new Date(now.getTime() - 1000).toISOString(),
+      });
+      expect((await app.inject({ url: '/site/notice' })).json()).toEqual({ maintenance: null });
       expect((await call('GET', '/admin/config/site')).json().version.app).toBeDefined();
     });
 

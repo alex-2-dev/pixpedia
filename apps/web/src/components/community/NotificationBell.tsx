@@ -73,9 +73,11 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
             +{n.payload.amount ?? 1} pack{(n.payload.amount ?? 1) > 1 ? 's' : ''} de saison
             {n.payload.source === 'pixels'
               ? ' (boutique Pixels)'
-              : n.payload.tier
-                ? ` (palier ${n.payload.tier} du passe)`
-                : ''}{' '}
+              : n.payload.source === 'compensation'
+                ? ' (dédommagement)'
+                : n.payload.tier
+                  ? ` (palier ${n.payload.tier} du passe)`
+                  : ''}{' '}
             : <Link to="/saison">ouvre-{(n.payload.amount ?? 1) > 1 ? 'les' : 'le'}</Link>.
           </>
         )}

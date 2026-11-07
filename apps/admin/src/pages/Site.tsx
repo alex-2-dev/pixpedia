@@ -319,15 +319,24 @@ export function BetaWaitlist() {
 /* ---------- Configuration ---------- */
 
 interface SiteConfig {
-  maintenance: { enabled: boolean; message: string };
+  maintenance: { enabled: boolean; message: string; until?: string | null };
   version: { app: string; node: string; startedAt: string };
+}
+
+/** Date ISO → valeur d'un champ `datetime-local` (heure locale du navigateur). */
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 /** Message de maintenance (bandeau du jeu), version en ligne, recalcul des statistiques. */
 export function SiteConfigPanel() {
   const { can } = useSession();
   const [cfg, setCfg] = useState<SiteConfig | null>(null);
-  const [form, setForm] = useState({ enabled: false, message: '' });
+  const [form, setForm] = useState<{ enabled: boolean; message: string; until?: string | null }>({
+    enabled: false,
+    message: '',
+  });
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(
@@ -335,7 +344,7 @@ export function SiteConfigPanel() {
       api<SiteConfig>('/admin/config/site').then(
         (c) => {
           setCfg(c);
-          setForm(c.maintenance);
+          setForm({ until: null, ...c.maintenance });
         },
         (e) => setError(errorMessage(e)),
       ),
@@ -366,7 +375,10 @@ export function SiteConfigPanel() {
         }}
       >
         <h2>Message de maintenance</h2>
-        <p className="muted small">Affiché en bandeau en haut du jeu tant qu’il est activé.</p>
+        <p className="muted small">
+          Affiché en bandeau en haut du jeu tant qu’il est activé, et jusqu’à la date de fin si elle
+          est remplie.
+        </p>
         <label className="check">
           <input
             type="checkbox"
@@ -386,6 +398,22 @@ export function SiteConfigPanel() {
           disabled={!write}
           onChange={(e) => setForm({ ...form, message: e.target.value })}
         />
+        <label className="small">
+          Jusqu’au (facultatif)
+          <input
+            type="datetime-local"
+            className="input"
+            aria-label="Fin du bandeau"
+            disabled={!write}
+            value={form.until ? toLocalInput(form.until) : ''}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                until: e.target.value ? new Date(e.target.value).toISOString() : null,
+              })
+            }
+          />
+        </label>
         {write && (
           <button type="submit" className="btn btn-small admin-action">
             Enregistrer

@@ -25,6 +25,8 @@ export async function siteSetting<T>(db: Db, key: string, fallback: T): Promise<
 export interface Maintenance {
   enabled: boolean;
   message: string;
+  /** Fin d'affichage facultative (ISO) : passée cette date, le bandeau disparaît tout seul. */
+  until?: string | null;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -61,7 +63,8 @@ export const adminSiteRoutes: FastifyPluginAsync<{
   /** Message de maintenance, affiché en bandeau par le jeu. */
   app.get('/site/notice', async () => {
     const m = await siteSetting<Maintenance>(db, 'maintenance', { enabled: false, message: '' });
-    return { maintenance: m.enabled ? m.message : null };
+    const expired = m.until ? new Date(m.until).getTime() <= now().getTime() : false;
+    return { maintenance: m.enabled && !expired ? m.message : null };
   });
 
   /** Liste d'attente de la bêta (page d'inscription, sans code). Même réponse si déjà inscrit. */
@@ -246,7 +249,11 @@ export const adminSiteRoutes: FastifyPluginAsync<{
 
   app.put('/admin/config/maintenance', guard, async (req, reply) => {
     const b = z
-      .object({ enabled: z.boolean(), message: z.string().trim().max(300) })
+      .object({
+        enabled: z.boolean(),
+        message: z.string().trim().max(300),
+        until: z.string().datetime({ offset: true }).nullable().optional(),
+      })
       .strict()
       .safeParse(req.body);
     if (!b.success) return sendInvalid(reply, b.error);
