@@ -2,6 +2,21 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-11-07 — Dédommagement des packs de saison (avant la mise à jour du 2/11)
+
+- **Erreur** : avant le 2/11 à 18 h 04 (ouverture de `FEATURE_PIXEL_SEASON_PACKS`), le bouton
+  Pixels donnait un pack classique au lieu d'un pack de saison. L'équipe a aussi décidé de
+  rembourser les packs obtenus par le passe avant cette heure.
+- **Versé le 07/11** : 110 packs de saison bonus à 13 joueurs (24 pour les achats en Pixels, 86
+  pour le passe), par `cli grant season-pack <pseudo> --count N --notify` (notification
+  « dédommagement », 13 lignes au journal `grant`). Darklelazer exclu (déjà remboursé à la main).
+  Les packs classiques déjà reçus sont gardés.
+- **Calcul du passe** (rien n'était noté avant le 2/11) : packs de saison ouverts avant l'heure,
+  moins les packs gratuits du jour (`season_packs_daily`) et les cadeaux de la 1re semaine. Le
+  2/11, compté par journée entière : un pack ouvert avant 18 h 04 est d'abord un pack gratuit.
+- Bandeau du site daté (`maintenance.until`, champ « Jusqu'au » de la page Configuration) jusqu'au
+  14/11 ; annonce `annonces/2026-11-dedommagement.json` testée dans #staff-annonces-test.
+
 ## 2026-10-25 — Règles du serveur, mot de passe, test des annonces (bot Pix)
 
 - **Règles** : 11 règles FR et EN (la règle de confidentialité bêta, en double, fusionnée). `server-layout.json` donne la version de départ ; les modifications du dashboard sont des versions (`discord_rules`, journalisées), la dernière est publiée par le bot (`GET /internal/discord/rules`). Le message de #règles est retrouvé par sa clé de pied de page et modifié sur place : jamais de doublon (test).
@@ -612,4 +627,3 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Stock** : finir le set de saison en Or donne 11 packs de stock maximum la saison suivante, 12 en Or rapide.
 - **Rappel « stock plein »** à 18 h en message privé, pour ceux qui ont activé les rappels.
 - **Paliers de collection** : 20 éclats toutes les 100 cartes différentes jusqu'à 1 000 (mesure à part des succès « Collection » ; les titres Collectionneur, Archiviste et Conservateur existaient déjà).
-
