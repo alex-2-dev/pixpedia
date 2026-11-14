@@ -63,8 +63,10 @@ export function rankFinishers<T extends Finisher>(
 export function leaderboardEligible(
   user: { createdAt: Date; emailVerified: boolean; sanctioned: boolean },
   seasonStart: Date,
+  rule: EconomyConfig['season.leaderboard'],
 ): boolean {
-  return user.createdAt < seasonStart && user.emailVerified && !user.sanctioned;
+  if (rule.requireAccountBeforeStart && user.createdAt >= seasonStart) return false;
+  return user.emailVerified && !user.sanctioned;
 }
 
 export interface RankReward {

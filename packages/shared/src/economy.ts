@@ -178,6 +178,12 @@ export const ECONOMY_SCHEMAS = {
         .strict(),
     )
     .max(10),
+  /**
+   * §26.3 bis : règles d'entrée au classement du set. `requireAccountBeforeStart` : seuls les
+   * comptes créés avant le début de la saison sont classés (anti-multicomptes). Coupé pour la
+   * S0 de la bêta, où les joueurs sont arrivés après son lancement.
+   */
+  'season.leaderboard': z.object({ requireAccountBeforeStart: z.boolean() }).strict(),
   /** §26.3 bis : rangs par pourcentage, sur les participants, hors du top. */
   'season.percentRanks': z
     .array(
@@ -709,6 +715,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
       holoCard: true,
     },
   ],
+  'season.leaderboard': { requireAccountBeforeStart: true },
   'season.percentRanks': [
     { topPercent: 1, title: 'Élite {season}', cosmetics: ['border'] },
     { topPercent: 5, title: 'Vétéran {season}', cosmetics: ['badge'] },

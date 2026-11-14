@@ -110,7 +110,7 @@ describe.skipIf(!url)('Comptes liés (intégration)', () => {
         values (${id}, 1, ${new Date('2026-10-10T10:00:00Z')}, ${id})
       `);
     }
-    const board = await seasonLeaderboard(db, 1);
+    const board = await seasonLeaderboard(db, 1, { requireAccountBeforeStart: true });
     expect(board.entries.map((e) => e.username).sort()).toEqual(['Alice', 'Chloe']);
   });
 

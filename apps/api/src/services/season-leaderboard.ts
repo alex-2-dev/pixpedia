@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '@pixpedia/db';
-import { leaderboardEligible, rankFinishers } from '@pixpedia/shared';
+import { leaderboardEligible, rankFinishers, type EconomyConfig } from '@pixpedia/shared';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -15,12 +15,13 @@ export interface LeaderboardEntry {
 
 /**
  * Classement des plus rapides à finir le set (spec §26.3 bis), calculé à la demande : comptes
- * créés avant la saison, email vérifié, pas sanctionnés ; égalité à la seconde départagée par le
+ * créés avant la saison (si `season.leaderboard` l'exige), email vérifié, pas sanctionnés ; égalité à la seconde départagée par le
  * passe puis l'ancienneté (shared `rankFinishers`). `participants` : base des rangs en %.
  */
 export async function seasonLeaderboard(
   db: Db | Tx,
   seasonId: number,
+  rule: EconomyConfig['season.leaderboard'],
 ): Promise<{ entries: LeaderboardEntry[]; participants: number }> {
   const { rows } = await db.execute<{
     user_id: number;
@@ -48,6 +49,7 @@ export async function seasonLeaderboard(
         sanctioned: r.sanctioned,
       },
       new Date(r.starts_at),
+      rule,
     ),
   );
   const ranked = rankFinishers(

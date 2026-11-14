@@ -220,7 +220,7 @@ export const seasonRoutes: FastifyPluginAsync<{
       .select({ id: packTypes.id })
       .from(packTypes)
       .where(eq(packTypes.code, COLLECTION_PACK_CODE));
-    const board = await seasonLeaderboard(db, ctx.season.id);
+    const board = await seasonLeaderboard(db, ctx.season.id, ctx.eco['season.leaderboard']);
     const mine = board.entries.find((e) => e.userId === userId);
     return {
       tiers: ctx.eco['seasonSet.tiers'].map((t) => ({
@@ -317,7 +317,7 @@ export const seasonRoutes: FastifyPluginAsync<{
     if (pv === false) return reply;
     const ctx = pv ? pv.ctx : await seasonContext(db, settings, now());
     if (!ctx || !ctx.rewards) return reply.code(404).send({ error: 'no_season' });
-    const board = await seasonLeaderboard(db, ctx.season.id);
+    const board = await seasonLeaderboard(db, ctx.season.id, ctx.eco['season.leaderboard']);
     const mine = board.entries.find((e) => e.userId === req.user!.id);
     return {
       code: ctx.season.code,

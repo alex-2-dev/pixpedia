@@ -99,7 +99,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   page `/saison`.
 - **Récompenses de saison** (lot 3b, `FEATURE_SEASON_REWARDS`) : paliers du set via `afterSeasonCard` (révélation,
   fabrication), participation via `checkParticipation` (dans `addSeasonXp`), pack collection (`openCollectionPack`),
-  classement `seasonLeaderboard` ; fin de saison par le job `season-lifecycle`, récompenses de classement versées après
+  classement `seasonLeaderboard` (ancienneté exigée selon `season.leaderboard`, coupable par saison) ; fin de saison par le job `season-lifecycle`, récompenses de classement versées après
   vérification (`pnpm worker:season awards S0 --grant`). Thème d'interface : `data-ui-theme` sur `<html>`, suivi par toutes
   les pages, fenêtres et l'ouverture des packs, jamais par les cartes (`.pxcard-box`) ; fichiers `apps/web/src/themes/*.css`,
   `useUiTheme` ; écrans plein écran en jetons (`var(--ink)`…), jamais en couleurs en dur. Test `e2e/theme.spec.ts`.

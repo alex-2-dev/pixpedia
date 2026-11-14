@@ -59,10 +59,21 @@ describe('classement', () => {
 
   it('anti-triche : compte d’avant la saison, email vérifié, pas sanctionné', () => {
     const ok = { createdAt: new Date('2026-10-01'), emailVerified: true, sanctioned: false };
-    expect(leaderboardEligible(ok, start)).toBe(true);
-    expect(leaderboardEligible({ ...ok, createdAt: new Date('2026-10-20') }, start)).toBe(false);
-    expect(leaderboardEligible({ ...ok, emailVerified: false }, start)).toBe(false);
-    expect(leaderboardEligible({ ...ok, sanctioned: true }, start)).toBe(false);
+    const rule = ECONOMY_DEFAULTS['season.leaderboard'];
+    expect(leaderboardEligible(ok, start, rule)).toBe(true);
+    expect(leaderboardEligible({ ...ok, createdAt: new Date('2026-10-20') }, start, rule)).toBe(
+      false,
+    );
+    expect(leaderboardEligible({ ...ok, emailVerified: false }, start, rule)).toBe(false);
+    expect(leaderboardEligible({ ...ok, sanctioned: true }, start, rule)).toBe(false);
+  });
+
+  it('anti-triche : ancienneté non exigée si la saison coupe la règle (S0 de la bêta)', () => {
+    const late = { createdAt: new Date('2026-10-20'), emailVerified: true, sanctioned: false };
+    const off = { requireAccountBeforeStart: false };
+    expect(leaderboardEligible(late, start, off)).toBe(true);
+    expect(leaderboardEligible({ ...late, emailVerified: false }, start, off)).toBe(false);
+    expect(leaderboardEligible({ ...late, sanctioned: true }, start, off)).toBe(false);
   });
 
   it('récompenses : top 10, top 100, puis rangs en % des participants', () => {

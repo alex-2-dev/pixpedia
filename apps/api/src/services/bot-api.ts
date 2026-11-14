@@ -205,7 +205,7 @@ export async function botSeason(db: Db, settings: Settings, userId: number, now:
     left join user_seasons us on us.user_id = ${userId} and us.season_id = ${ctx.season.id}
   `);
   const r = rows[0]!;
-  const board = await seasonLeaderboard(db, ctx.season.id);
+  const board = await seasonLeaderboard(db, ctx.season.id, ctx.eco['season.leaderboard']);
   const rank = board.entries.find((e) => e.userId === userId)?.rank ?? null;
   return {
     code: ctx.season.code,
@@ -223,7 +223,7 @@ export async function botSeason(db: Db, settings: Settings, userId: number, now:
 export async function botLeaderboard(db: Db, settings: Settings, userId: number | null, now: Date) {
   const ctx = await seasonContext(db, settings, now);
   if (!ctx) return { season: null, top: [], me: null };
-  const board = await seasonLeaderboard(db, ctx.season.id);
+  const board = await seasonLeaderboard(db, ctx.season.id, ctx.eco['season.leaderboard']);
   return {
     season: ctx.season.code,
     top: board.entries.slice(0, 10).map((e) => ({
@@ -287,7 +287,9 @@ export async function botRoles(db: Db, settings: Settings, discordId: string, no
   const ctx = await seasonContext(db, settings, now);
   const rating = await ratingOf(db, settings, userId, now);
   const ranks = (await settings.economy(null))['duel.ranking'].ranks;
-  const board = ctx ? await seasonLeaderboard(db, ctx.season.id) : null;
+  const board = ctx
+    ? await seasonLeaderboard(db, ctx.season.id, ctx.eco['season.leaderboard'])
+    : null;
   const { rows: faction } = ctx
     ? await db.execute<{ slug: string }>(sql`
         select faction_slug as slug from user_factions where user_id = ${userId} and season_id = ${ctx.season.id}

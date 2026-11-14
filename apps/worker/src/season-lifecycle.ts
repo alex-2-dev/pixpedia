@@ -581,6 +581,7 @@ export async function computeSeasonAwards(
             sanctioned: r.sanctioned,
           },
           season.startsAt,
+          eco['season.leaderboard'],
         ),
       )
       .map((r) => ({
