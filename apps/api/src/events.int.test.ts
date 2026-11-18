@@ -569,6 +569,43 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
     ).toBe(200);
   });
 
+  it('audit A3 : le pack thématique tire avec les taux de sa ligne pack_types', async () => {
+    await db.execute(sql`delete from sets`);
+    const [set] = (
+      await db.execute<{ id: number }>(sql`
+        insert into sets (series_id, type, key, name, total) values ((select max(id) from series), 'genre', 'fighting', 'Combat', 6) returning id
+      `)
+    ).rows;
+    await db.execute(
+      sql`insert into set_cards (set_id, card_id) select ${set!.id}, id from cards where id in (1, 2, 3, 101, 102, 103, 104, 105, 201)`,
+    );
+    // Taux du pack : 100 % Bonus. Avant, le serveur prenait les taux du pack classique en dur.
+    const bonusOnly = JSON.stringify(Array.from({ length: 5 }, () => ({ bonus: 100 })));
+    await db.execute(sql`
+      insert into pack_types (code, name, odds, binds_cards, is_active)
+      values ('event', 'Pack d''événement', ${bonusOnly}::jsonb, false, false)
+      on conflict (code) do update set odds = excluded.odds
+    `);
+    await liveThematic();
+    const p = await player('Paula', [], 60);
+    const res = await call(p.cookie, 'POST', '/events/HALLO/pack', {
+      idempotencyKey: randomUUID(),
+    });
+    expect(res.statusCode).toBe(200);
+    const { rows } = await db.execute<{ cards: { rarity: string }[] }>(
+      sql`select cards from pack_openings where id = ${res.json().openingId}`,
+    );
+    expect(rows[0]!.cards.map((c) => c.rarity)).toEqual([
+      'bonus',
+      'bonus',
+      'bonus',
+      'bonus',
+      'bonus',
+    ]);
+    const starterOnly = JSON.stringify(Array.from({ length: 5 }, () => ({ starter: 100 })));
+    await db.execute(sql`update pack_types set odds = ${starterOnly}::jsonb where code = 'event'`);
+  });
+
   it('communautaire : jauge collective, palier atteint pour tous les participants', async () => {
     const { code } = await liveThematic('community');
     const p = await player('Paul');

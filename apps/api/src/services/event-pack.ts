@@ -1,10 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { packOpenings, packTypes, users, type Db } from '@pixpedia/db';
 import {
-  CLASSIC_PACK_ODDS,
   PACK_SIZE,
   rarityFallbackOrder,
   rarityRank,
+  packOddsSchema,
   rollRarity,
   startOfParisDay,
   type Rarity,
@@ -97,8 +97,10 @@ export async function openEventPack(
     if (!counts.length) throw new ApiError(409, 'event_pool_empty');
     const used = new Set<number>();
     const drawn: { cardId: number; gameId: number; rarity: Rarity }[] = [];
+    // Audit A3 : les taux publiés du pack (sa ligne `pack_types`), jamais ceux du classique en dur.
+    const odds = packOddsSchema.parse(type.odds);
     for (let slot = 0; slot < PACK_SIZE; slot++) {
-      const rolled = rollRarity(CLASSIC_PACK_ODDS[slot]!, randomInt);
+      const rolled = rollRarity(odds[slot]!, randomInt);
       // Rareté absente du thème : la plus proche (en dessous, puis au-dessus).
       const rarity = [rolled, ...rarityFallbackOrder(rolled)].find(
         (r) => (countOf.get(r) ?? 0) > 0,
