@@ -15,8 +15,10 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
   Amis propose les amis des autres comptes (`linkedFriendSuggestions`, `fromLinked` de
   `GET /friends`), sans ajout automatique.
 - **#8** : description repliée sur 6 lignes au-delà de 420 caractères (« Lire la suite »).
-- **#19** (« décalé » dans la complétion du set) : données vérifiées (paliers obtenus conformes
-  aux cartes possédées), défaut non reproduit ; capture demandée au joueur.
+- **#19** (« décalé » dans la complétion du set) : les traits de la barre sont aux bons
+  pourcentages (50, 80, 100 %), mais les 4 cases dessous sont réparties à égalité, donc chaque
+  trait tombe au-dessus d'une autre case. Le nom de chaque palier s'affiche maintenant sous son
+  trait (`season-tiers-scale`, test e2e sans chevauchement).
 - **#3** : déjà corrigé le 31/10 (343e37c), reste à le passer « fait » dans le dashboard.
 
 ## 2026-11-07 — Dédommagement des packs de saison (avant la mise à jour du 2/11)

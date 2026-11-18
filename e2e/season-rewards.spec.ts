@@ -77,6 +77,15 @@ test('page Saison : paliers, packs collection, carte de saison, classement et th
     await rewards.scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `captures/season-rewards-${vp.name}.png` });
+    // Retour #19 : chaque nom de palier tombe sous son trait, sans chevauchement.
+    const scale = page.getByTestId('season-tiers-scale');
+    await scale.screenshot({ path: `captures/season-tiers-scale-${vp.name}.png` });
+    const boxes = await scale
+      .locator('span')
+      .evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]),
+      );
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i]![0]).toBeGreaterThan(boxes[i - 1]![1]);
     await page.getByTestId('season-event-card').click();
     await page.getByTestId('season-event-card').screenshot({
       path: `captures/season-card-back-${vp.name}.png`,

@@ -2375,6 +2375,27 @@ button.season-craft:disabled {
 .season-tiers-bar__mark.is-claimed {
   background: #e8f5e8;
 }
+.season-tiers-scale {
+  position: relative;
+  height: 14px;
+  margin: 2px 0 6px;
+}
+.season-tiers-scale__label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #ffb000;
+}
+.season-tiers-scale__label.is-end {
+  transform: translateX(-100%);
+}
+.season-tiers-scale__label.is-start {
+  transform: none;
+}
+.season-tiers-scale__label.is-claimed {
+  color: #e8f5e8;
+}
 .season-tier-list {
   list-style: none;
   margin: 0;

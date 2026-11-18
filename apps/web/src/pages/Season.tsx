@@ -501,6 +501,22 @@ function SeasonRewardsPanel({
             />
           ))}
       </div>
+      {/* Retour #19 : le nom de chaque palier sous son trait, pour le relier à sa case. */}
+      <div className="season-tiers-scale" aria-hidden="true" data-testid="season-tiers-scale">
+        {rewards.tiers
+          .filter((t) => t.beforeWeek === null)
+          .map((t) => (
+            <span
+              key={t.key}
+              className={`season-tiers-scale__label season-xs${t.claimed ? ' is-claimed' : ''}${
+                t.percent >= 100 ? ' is-end' : t.percent <= 0 ? ' is-start' : ''
+              }`}
+              style={{ left: `${t.percent}%` }}
+            >
+              {t.label}
+            </span>
+          ))}
+      </div>
       <ul className="season-tier-list">
         {rewards.tiers.map((t) => (
           <li key={t.key} className={t.claimed ? 'is-claimed' : undefined} data-tier={t.key}>
