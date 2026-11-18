@@ -7,6 +7,7 @@ import { JobRequests } from '../components/JobRequests';
 import { Tabs } from '../components/Tabs';
 import { useSession } from '../session';
 import { Stats } from './legacy/Backoffice';
+import { DropRates } from './DropRates';
 
 const when = (iso: string | null) =>
   iso
@@ -338,7 +339,8 @@ export function EconomyPage() {
           { key: 'reglages', label: 'Réglages', render: () => <Settings /> },
           { key: 'historique', label: 'Historique', render: () => <History /> },
           { key: 'simulation', label: 'Simulation', render: () => <Simulation /> },
-          { key: 'equilibrage', label: 'Taux de drop', render: () => <Stats /> },
+          { key: 'taux', label: 'Taux de drop', render: () => <DropRates /> },
+          { key: 'equilibrage', label: 'Packs et taux publiés', render: () => <Stats /> },
         ]}
       />
     </section>

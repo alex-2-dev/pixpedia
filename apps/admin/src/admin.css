@@ -325,6 +325,30 @@ html[data-admin] body {
   }
 }
 
+/* Économie → Taux de drop : filtres (pas des actions : visibles aussi sur mobile). */
+.drop-rates-filters,
+.drop-rates-periods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.drop-rates-filters {
+  margin-bottom: 12px;
+}
+.drop-rates-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.drop-rates-filters input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
 /* Fiche joueur */
 .sheet-grid {
   display: grid;

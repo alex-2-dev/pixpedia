@@ -2,7 +2,15 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { desc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { economyConfig, type Db, type Settings } from '@pixpedia/db';
-import { ECONOMY_KEYS, isEconomyKey, parseEconomyValue, resolveEconomy } from '@pixpedia/shared';
+import {
+  ECONOMY_KEYS,
+  dropRatesReport,
+  isEconomyKey,
+  parseEconomyValue,
+  resolveEconomy,
+  type DropRatesInput,
+  type Rarity,
+} from '@pixpedia/shared';
 import { requireAdmin } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import { findSeason, setSeasonEconomy } from '../services/season-planner';
@@ -158,6 +166,79 @@ export const adminEconomyRoutes: FastifyPluginAsync<{
     );
     return { id };
   });
+  /**
+   * Taux de drop observés comparés aux taux attendus (audit A3), lus dans `pack_draw_log` :
+   * l'attendu de chaque ouverture y est déjà calculé (garanties et repli compris). Les
+   * ouvertures à règle spéciale (premier pack, anti-doublon de saison) sont comptées à part.
+   * Comptes de l'équipe exclus par défaut.
+   */
+  app.get('/admin/economy/drop-rates', guard, async (req, reply) => {
+    const q = z
+      .object({
+        days: z.coerce.number().int().min(0).max(365).default(7),
+        staff: z.enum(['0', '1']).default('0'),
+      })
+      .safeParse(req.query);
+    if (!q.success) return sendInvalid(reply, q.error);
+    const since = q.data.days ? new Date(now().getTime() - q.data.days * 86_400_000) : new Date(0);
+    const withStaff = q.data.staff === '1';
+    const scope = sql`l.created_at >= ${since.toISOString()}::timestamptz
+      and (${withStaff} or exists (select 1 from users u where u.id = l.user_id and u.role = 'player'))`;
+    const { rows: packs } = await db.execute<{
+      category: string;
+      packs: number;
+      ruled: number;
+      versions: number;
+      last: Date | null;
+    }>(sql`
+      select l.category, count(*) filter (where l.rule is null)::int as packs,
+        count(*) filter (where l.rule is not null)::int as ruled,
+        count(distinct l.odds_version)::int as versions, max(l.created_at) as last
+      from pack_draw_log l where ${scope} group by 1 order by 2 desc
+    `);
+    const { rows: observed } = await db.execute<{
+      category: string;
+      rarity: Rarity;
+      n: number;
+    }>(sql`
+      select l.category, r.value as rarity, count(*)::int as n
+      from pack_draw_log l cross join jsonb_array_elements_text(l.result) r
+      where ${scope} and l.rule is null group by 1, 2
+    `);
+    const { rows: expected } = await db.execute<{
+      category: string;
+      rarity: Rarity;
+      n: number;
+    }>(sql`
+      select l.category, e.key as rarity, sum(e.value::float8)::float8 as n
+      from pack_draw_log l cross join jsonb_each_text(l.expected) e
+      where ${scope} and l.rule is null group by 1, 2
+    `);
+    const pick = (list: { category: string; rarity: Rarity; n: number }[], c: string) =>
+      Object.fromEntries(list.filter((x) => x.category === c).map((x) => [x.rarity, Number(x.n)]));
+    const inputs: DropRatesInput[] = packs.map((p) => ({
+      category: p.category,
+      packs: p.packs,
+      ruled: p.ruled,
+      versions: p.versions,
+      observed: pick(observed, p.category),
+      expected: pick(expected, p.category),
+    }));
+    const rule = (await settings.economy(null))['drops.alert'];
+    const report = dropRatesReport(inputs, rule);
+    return {
+      days: q.data.days,
+      withStaff,
+      rule,
+      generatedAt: now().toISOString(),
+      lastDrawAt: packs.reduce<Date | null>(
+        (a, p) => (p.last && (!a || p.last > a) ? p.last : a),
+        null,
+      ),
+      ...report,
+    };
+  });
+
   app.get('/admin/economy/simulations', guard, async () => ({
     requests: await listJobRequests(db, ['sim-economy']),
   }));

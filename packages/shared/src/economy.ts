@@ -377,6 +377,18 @@ export const ECONOMY_SCHEMAS = {
     z.string().regex(/^\d+$/),
     z.number().int().min(1).max(DUEL_COST_MAX),
   ),
+  /**
+   * Audit A3 : alerte du dashboard (Économie → Taux de drop) quand l'écart global d'une
+   * rareté dépasse `gapPoints` points ET que l'écart est réel (χ² p < `maxP`, au moins
+   * `minCards` cartes) : un seuil seul sonnerait sans cesse sur de petits volumes.
+   */
+  'drops.alert': z
+    .object({
+      gapPoints: z.number().min(0.01).max(20),
+      maxP: z.number().min(1e-12).max(0.05),
+      minCards: z.number().int().min(100),
+    })
+    .strict(),
   /** §26.3 quinquies : cible de la simulation (jour médian de fin du set / jours de jeu). */
   'planner.simulationTarget': z
     .object({
@@ -800,6 +812,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     title: 'Vainqueur des {name}',
     cosmetics: ['background', 'cardBack'],
   },
+  'drops.alert': { gapPoints: 0.5, maxP: 0.001, minCards: 5000 },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
   achievements: {
     // Paliers de collection (01/11, `FEATURE_COLLECTION_MILESTONES`) : toutes les 100 cartes

@@ -188,6 +188,82 @@ describe.skipIf(!url)('Dashboard admin : catalogue, économie, duel (intégratio
     ]);
   });
 
+  it('taux de drop : observé contre attendu depuis pack_draw_log, équipe exclue, règles à part', async () => {
+    await db.execute(sql`truncate pack_types restart identity cascade`);
+    const [type] = (
+      await db.execute<{ id: number }>(sql`
+        insert into pack_types (code, name, odds) values ('standard', 'Pack', '[]'::jsonb) returning id`)
+    ).rows;
+    const player = (
+      await app.inject({
+        method: 'POST',
+        url: '/auth/register',
+        payload: {
+          username: 'Lea',
+          email: 'lea@test.fr',
+          password: 'mot-de-passe-solide',
+          countryCode: 'FR',
+          ageConfirmed: true,
+          termsAccepted: true,
+        },
+      })
+    ).json().user.id as number;
+    const admin = (
+      await db.execute<{ id: number }>(sql`select id from users where username = 'Admin'`)
+    ).rows[0]!.id;
+    const expected = JSON.stringify({
+      starter: 2.75,
+      bonus: 1.4,
+      combo: 0.6,
+      boss: 0.2,
+      final: 0.045,
+      hof: 0.005,
+    });
+    const log = async (userId: number, result: string[], rule: string | null = null) => {
+      const [o] = (
+        await db.execute<{ id: number }>(sql`
+          insert into pack_openings (user_id, pack_type_id, idempotency_key, cards)
+          values (${userId}, ${type!.id}, gen_random_uuid(), '[]'::jsonb) returning id`)
+      ).rows;
+      await db.execute(sql`
+        insert into pack_draw_log (opening_id, user_id, pack_type_id, category, odds, odds_version, result, expected, rule, created_at)
+        values (${o!.id}, ${userId}, ${type!.id}, 'classique', '[]'::jsonb, 'v1', ${JSON.stringify(result)}::jsonb,
+                ${expected}::jsonb, ${rule}, ${now.toISOString()}::timestamptz)`);
+    };
+    await log(player, ['starter', 'starter', 'starter', 'bonus', 'combo']);
+    await log(player, ['starter', 'starter', 'bonus', 'bonus', 'boss']);
+    await log(
+      player,
+      ['starter', 'bonus', 'combo', 'boss', 'hof'],
+      'premier pack (franchise favorite)',
+    );
+    await log(admin, ['hof', 'hof', 'hof', 'hof', 'hof']);
+    const res = await call('GET', '/admin/economy/drop-rates?days=7');
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.rows).toHaveLength(1);
+    const row = body.rows[0];
+    // Équipe exclue, ouverture à règle comptée à part.
+    expect(row).toMatchObject({
+      category: 'classique',
+      packs: 2,
+      ruled: 1,
+      versions: 1,
+      cards: 10,
+      alert: false,
+    });
+    const starter = row.rarities.find((r: { rarity: string }) => r.rarity === 'starter');
+    expect(starter.observed).toBe(5);
+    expect(starter.expected).toBeCloseTo(5.5, 9);
+    expect(starter.gapPoints).toBeCloseTo(-5, 9);
+    // Avec l'équipe : le pack de l'admin compte.
+    const all = (await call('GET', '/admin/economy/drop-rates?days=7&staff=1')).json();
+    expect(all.rows[0].packs).toBe(3);
+    // Un joueur n'y a pas accès.
+    const anon = await app.inject({ method: 'GET', url: '/admin/economy/drop-rates' });
+    expect(anon.statusCode).toBe(401);
+  });
+
   it('duel : taux de victoire par famille et par coût, durée', async () => {
     const card = (id: number, family: string, cost: number) => ({
       cardId: id,
