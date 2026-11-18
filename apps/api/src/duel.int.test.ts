@@ -471,6 +471,12 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     `);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((r) => r.combat && r.is_bound)).toBe(true);
+    // Journal du tirage (audit A3) : emplacement garanti Combo ou mieux.
+    const log = await db.execute<{ category: string; odds: Record<string, number>[] }>(
+      sql`select category, odds from pack_draw_log where opening_id = ${opened.json().openingId}`,
+    );
+    expect(log.rows[0]!.category).toBe('combat');
+    expect(log.rows[0]!.odds[4]!.starter ?? 0).toBe(0);
     expect(rows.some((r) => ['combo', 'boss', 'final', 'hof'].includes(r.rarity))).toBe(true);
     const codex = (await call(a.cookie, 'GET', '/collection?view=full')).json();
     expect(codex.cards.every((c: { copyEdition: string }) => c.copyEdition === 'combat')).toBe(

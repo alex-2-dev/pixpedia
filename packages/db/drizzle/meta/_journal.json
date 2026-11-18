@@ -498,6 +498,13 @@
       "when": 1793549322745,
       "tag": "0070_announcement_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1795030512966,
+      "tag": "0071_pack_draw_log",
+      "breakpoints": true
     }
   ]
 }

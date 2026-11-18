@@ -308,7 +308,7 @@ async function evaluate(data: Awaited<ReturnType<typeof load>>) {
             : 0;
           if (forced > 0) {
             protectedSlots = forced;
-            excluded = `protection anti-doublon (${forced} carte${forced > 1 ? 's' : ''} qui manque)`;
+            excluded = `protection anti-doublon (${forced} carte${forced > 1 ? 's' : ''} qui manque${forced > 1 ? 'nt' : ''})`;
           }
         }
         sinceHof.set(sid, o.cards.some((c) => c.rarity === 'hof') ? 0 : since + 1);

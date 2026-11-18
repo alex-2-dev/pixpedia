@@ -345,6 +345,41 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(body.pityCounter).toBe(0);
     });
 
+    it('audit A3 : chaque tirage est journalisé (taux appliqués, garantie, pool, attendu)', async () => {
+      const cookie = await register();
+      for (let i = 0; i < 10; i++) await open(cookie);
+      now = new Date(now.getTime() + 5 * MIN);
+      const pity = (await open(cookie)).json();
+      const { rows } = await db.execute<{
+        opening_id: number;
+        category: string;
+        odds: Record<string, number>[];
+        odds_version: string;
+        pool: Record<string, number>;
+        result: string[];
+        expected: Record<string, number>;
+        pity_before: number;
+        pity_after: number;
+      }>(sql`
+        select l.* from pack_draw_log l join pack_openings o on o.id = l.opening_id
+        join users u on u.id = o.user_id order by l.opening_id
+      `);
+      // Une ligne par ouverture, dans la même transaction.
+      expect(rows).toHaveLength(11);
+      const last = rows.at(-1)!;
+      expect(Number(last.opening_id)).toBe(pity.openingId);
+      expect(last).toMatchObject({ category: 'classique', pity_before: 10, pity_after: 0 });
+      expect(last.odds_version).toMatch(/^[0-9a-f]{16}$/);
+      expect(last.result).toHaveLength(5);
+      expect(last.result[4]).toBe('boss');
+      // Garantie : le 5e emplacement ne peut plus être sous Boss ; repli : pas de Hall of Fame.
+      expect(Object.keys(last.odds[4]!).sort()).toEqual(['boss', 'final']);
+      expect(last.pool.hof ?? 0).toBe(0);
+      const sum = Object.values(last.expected).reduce((a, b) => a + b, 0);
+      expect(sum).toBeCloseTo(5, 6);
+      expect(rows[0]).toMatchObject({ pity_before: 0, pity_after: 1 });
+    });
+
     it('marque comme non nouvelles les cartes déjà possédées', async () => {
       const cookie = await register();
       await open(cookie);

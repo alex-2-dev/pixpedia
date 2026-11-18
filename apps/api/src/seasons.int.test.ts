@@ -304,6 +304,10 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     const opened = await openSeason(cookie);
     const drawn = await revealAll(cookie, opened.json().openingId);
     expect(drawn.map((c) => c.cardId)).toContain(missing);
+    const rule = await db.execute<{ rule: string }>(
+      sql`select rule from pack_draw_log where opening_id = ${opened.json().openingId}`,
+    );
+    expect(rule.rows[0]!.rule).toBe('anti-doublon (2 cartes qui manquent)');
     const p = await progress(id);
     expect(p!.completed_at).not.toBeNull();
     expect(new Date(p!.completed_at!).toISOString()).toBe(now.toISOString());
@@ -319,6 +323,17 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     const drawn = await revealAll(cookie, opened.json().openingId);
     expect(drawn.some((c) => c.rarity === 'hof')).toBe(true);
     expect((await progress(id))!.packs_since_hof).toBe(0);
+    // Journal (audit A3) : 5e emplacement garanti à 100 %, compteur 119 → 0.
+    const log = await db.execute<{
+      category: string;
+      odds: Record<string, number>[];
+      pity_before: number;
+      pity_after: number;
+      expected: Record<string, number>;
+    }>(sql`select * from pack_draw_log where opening_id = ${opened.json().openingId}`);
+    expect(log.rows[0]).toMatchObject({ category: 'saison', pity_before: 119, pity_after: 0 });
+    expect(log.rows[0]!.odds[4]).toEqual({ hof: 100 });
+    expect(log.rows[0]!.expected.hof).toBeGreaterThanOrEqual(1);
   });
 
   it('passe : XP du pack de base, paliers franchis payés tout de suite', async () => {

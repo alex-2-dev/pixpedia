@@ -951,6 +951,50 @@ export const packOpenings = pgTable(
   (t) => [unique('pack_openings_idempotency_unique').on(t.userId, t.idempotencyKey)],
 );
 
+/**
+ * Journal des tirages (audit A3, indispensable avant toute vente) : une ligne par ouverture,
+ * écrite dans la transaction du tirage. Taux réellement appliqués (après garantie et repli),
+ * version des taux (empreinte), taille du pool par rareté, résultat dans l'ordre des
+ * emplacements, compteur de garantie avant et après, et nombre attendu de cartes par rareté
+ * (shared `drop-model`) : le dashboard compare l'observé à l'attendu sans rien recalculer.
+ */
+export const packDrawLog = pgTable(
+  'pack_draw_log',
+  {
+    openingId: bigint('opening_id', { mode: 'number' })
+      .primaryKey()
+      .references(() => packOpenings.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    packTypeId: integer('pack_type_id')
+      .notNull()
+      .references(() => packTypes.id),
+    /** classique, boutique, saison, combat, collection, clan, parrainage, événement. */
+    category: text('category').notNull(),
+    /** Taux appliqués à chaque emplacement, en %, après garantie et repli. */
+    odds: jsonb('odds').$type<SlotOdds[]>().notNull(),
+    /** Empreinte (sha-256, 16 caractères) des taux publiés du type de pack. */
+    oddsVersion: text('odds_version').notNull(),
+    /** Cartes disponibles par rareté au moment du tirage (`null` : pool non compté). */
+    pool: jsonb('pool').$type<Record<string, number> | null>(),
+    /** Raretés tirées, dans l'ordre des emplacements. */
+    result: jsonb('result').$type<string[]>().notNull(),
+    /** Nombre attendu de cartes par rareté pour ce pack (somme = taille du pack). */
+    expected: jsonb('expected').$type<Record<string, number>>().notNull(),
+    /** Garantie : compteur avant et après (Boss pour le classique, Hall of Fame pour la saison). */
+    pityBefore: integer('pity_before'),
+    pityAfter: integer('pity_after'),
+    /** Règle qui change volontairement la rareté (premier pack, anti-doublon de saison…). */
+    rule: text('rule'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('pack_draw_log_created_idx').on(t.createdAt),
+    index('pack_draw_log_user_idx').on(t.userId, t.createdAt),
+  ],
+);
+
 /** Tout mouvement de monnaie est tracé (spec §7.1). */
 export const currencyLedger = pgTable(
   'currency_ledger',

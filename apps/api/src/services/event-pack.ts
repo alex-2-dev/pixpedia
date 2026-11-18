@@ -6,6 +6,10 @@ import {
   rarityRank,
   packOddsSchema,
   rollRarity,
+  classicPackExpectation,
+  distToSlotOdds,
+  slotDistribution,
+  withFallback,
   startOfParisDay,
   type Rarity,
 } from '@pixpedia/shared';
@@ -13,6 +17,7 @@ import { ApiError } from '../errors';
 import { configOf, findEvent } from './event-planner';
 import { joinEvent } from './events';
 import type { DrawnCard, OpenPackResult } from './open-pack';
+import { logDraw } from './draw-log';
 
 /** Type de pack des événements thématiques (une ligne `pack_types`, hors boutique). */
 export const EVENT_PACK_CODE = 'event';
@@ -122,6 +127,8 @@ export async function openEventPack(
         and card_id = any(${sql.param(drawn.map((d) => d.cardId))}::int[])
     `);
     const owned = new Set(ownedRows.map((r) => r.card_id));
+    // Ordre des emplacements, gardé pour le journal avant le tri de révélation.
+    const slotOrder = drawn.map((d) => d.rarity);
     const sorted = drawn.sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));
     const cards: DrawnCard[] = sorted.map((d, i) => {
       const arena = i === sorted.length - 1;
@@ -140,6 +147,21 @@ export async function openEventPack(
       .insert(packOpenings)
       .values({ userId, packTypeId: type.id, idempotencyKey, cards, openedAt: now })
       .returning({ id: packOpenings.id });
+    // Journal du tirage (audit A3) : repli sur les raretés présentes dans le thème.
+    const available = (r: Rarity) => (countOf.get(r) ?? 0) > 0;
+    await logDraw(tx, {
+      openingId: opening!.id,
+      userId,
+      packTypeId: type.id,
+      category: 'événement',
+      odds: odds.map((o) => distToSlotOdds(withFallback(slotDistribution(o), available))),
+      published: type.odds,
+      pool: Object.fromEntries(countOf),
+      result: slotOrder,
+      expected: classicPackExpectation(odds, 0, available).expected,
+      rule: null,
+      now,
+    });
     await joinEvent(tx, e.id, userId, now);
     return { ...base, openingId: opening!.id, cards, revealedCount: 0, replayed: false };
   });

@@ -3,6 +3,7 @@ import { packOpenings, packTypes, userSeasons, users, type Db, type Settings } f
 import { RARITY_KEYS, rarityRank, rollRarity, type Rarity, type SlotOdds } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import type { DrawnCard, OpenPackResult } from './open-pack';
+import { logStandardDraw } from './draw-log';
 
 /** Code du type de pack collection (une ligne `pack_types`, cartes liées). */
 export const COLLECTION_PACK_CODE = 'collection';
@@ -93,6 +94,18 @@ export async function openCollectionPack(
       .insert(packOpenings)
       .values({ userId, packTypeId: type.id, idempotencyKey, cards, openedAt: now })
       .returning({ id: packOpenings.id });
+    // Journal du tirage (audit A3) : raretés dans l'ordre des emplacements.
+    await logStandardDraw(tx, {
+      openingId: opening!.id,
+      userId,
+      packTypeId: type.id,
+      category: 'collection',
+      odds,
+      size,
+      guaranteed: guaranteedRarity,
+      result: drawn.map((d) => d.rarity),
+      now,
+    });
     return { ...base, openingId: opening!.id, cards, revealedCount: 0, replayed: false };
   });
 }

@@ -17,8 +17,14 @@ import {
   rarityRank,
   rollRarity,
   seasonDailyStock,
+  addDist,
+  distToSlotOdds,
+  slotDistribution,
+  zeroDist,
   type Rarity,
+  type SlotOdds,
 } from '@pixpedia/shared';
+import { logDraw } from './draw-log';
 import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
 import { trackMissions } from './missions';
@@ -133,15 +139,21 @@ export async function openSeasonPack(
         : 0;
     const guarantee = progress.packsSinceHof + 1 >= eco['seasonPack.hofGuaranteeEvery'];
     const odds = eco['seasonPack.odds'];
+    // Journal (audit A3) : taux appliqués par emplacement et nombre attendu par rareté.
+    const baseDist = slotDistribution(odds);
+    const applied: SlotOdds[] = [];
+    let expected = zeroDist();
     for (let slot = 0; slot < PACK_SIZE; slot++) {
       let rarity = rollRarity(odds, randomInt);
       let cardId: number | null = null;
+      let guaranteed = false;
       if (slot === PACK_SIZE - 1 && guarantee) {
         // Garantie : un Hall of Fame qui manque, sinon un Boss final qui manque.
         for (const r of ['hof', 'final'] as const) {
           cardId = pickMissing(r);
           if (cardId) {
             rarity = r;
+            guaranteed = true;
             break;
           }
         }
@@ -171,6 +183,14 @@ export async function openSeasonPack(
         }
       }
       if (!cardId) throw new ApiError(503, 'draw_pool_unavailable');
+      if (guaranteed) {
+        // Garantie tombée : un Hall of Fame (ou un Boss final) qui manque, à coup sûr.
+        applied.push({ [rarity]: 100 });
+        expected = addDist(expected, { ...zeroDist(), [rarity]: 1 });
+      } else {
+        applied.push(distToSlotOdds(baseDist));
+        expected = addDist(expected, baseDist);
+      }
       drawn.push({ cardId, rarity });
     }
 
@@ -223,6 +243,24 @@ export async function openSeasonPack(
       .insert(packOpenings)
       .values({ userId, packTypeId: type.id, idempotencyKey, cards: result, openedAt: now })
       .returning({ id: packOpenings.id });
+    await logDraw(tx, {
+      openingId: opening!.id,
+      userId,
+      packTypeId: type.id,
+      category: 'saison',
+      odds: applied,
+      published: { odds, hofGuaranteeEvery: eco['seasonPack.hofGuaranteeEvery'] },
+      pool: Object.fromEntries([...byRarity].map(([r, list]) => [r, list.length])),
+      result: drawn.map((d) => d.rarity),
+      expected,
+      pityBefore: progress.packsSinceHof,
+      pityAfter: gotHof ? 0 : progress.packsSinceHof + 1,
+      rule:
+        forced > 0
+          ? `anti-doublon (${forced} carte${forced > 1 ? 's' : ''} qui manque${forced > 1 ? 'nt' : ''})`
+          : null,
+      now,
+    });
     await addSeasonXp(tx, userId, ctx, eco['pass.xp'].seasonPack, now);
     await onFactionSeasonPack(tx, userId, season, eco, now);
     await trackMissions(tx, userId, [{ type: 'season_pack_opened' }], deps.rules, now);

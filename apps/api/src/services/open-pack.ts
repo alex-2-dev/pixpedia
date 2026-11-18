@@ -27,9 +27,16 @@ import {
   pickEdition,
   rollFinish,
   rollRarity,
+  PITY_THRESHOLD,
+  classicPackExpectation,
+  distToSlotOdds,
+  slotDistribution,
+  withFallback,
+  withPity,
   type Finish,
   type Rarity,
 } from '@pixpedia/shared';
+import { logDraw } from './draw-log';
 import { ApiError } from '../errors';
 import { ECONOMY_OFF, ShopLimitError, takeShopSlot, type EconomyRules } from './economy';
 import { packMaxFor } from './retention';
@@ -288,6 +295,7 @@ export async function openPack(
 
     // 4 bis. Premier pack d'un nouveau joueur (§26.10) : un jeu de sa franchise favorite,
     // Combo ou mieux si possible, à la place de la dernière carte.
+    let rule: string | null = null;
     if (rules.enabled && !setId && user.favoriteFranchiseId) {
       const [first] = await tx
         .select({ n: sql<number>`count(*)::int` })
@@ -305,6 +313,7 @@ export async function openPack(
         const strong = free.filter((c) => rarityRank(c.rarity) >= rarityRank('combo'));
         const pool = strong.length ? strong : free;
         if (pool.length) {
+          rule = 'premier pack (franchise favorite)';
           const pick = pool[randomInt(pool.length)]!;
           drawn[PACK_SIZE - 1] = {
             cardId: pick.card_id,
@@ -406,6 +415,27 @@ export async function openPack(
       .insert(packOpenings)
       .values({ userId, packTypeId: type.id, idempotencyKey, cards: result, openedAt: now })
       .returning({ id: packOpenings.id });
+    // Journal du tirage (audit A3) : taux appliqués après garantie et repli, pool, garantie.
+    const available = (r: Rarity) => (counts.get(r) ?? 0) > 0;
+    await logDraw(tx, {
+      openingId: opening!.id,
+      userId,
+      packTypeId: type.id,
+      category: setId ? 'boutique' : 'classique',
+      odds: odds.map((o, slot) => {
+        let d = slotDistribution(o);
+        if (slot === PACK_SIZE - 1 && user.pityCounter >= PITY_THRESHOLD) d = withPity(d);
+        return distToSlotOdds(withFallback(d, available));
+      }),
+      published: type.odds,
+      pool: Object.fromEntries(counts),
+      result: drawn.map((d) => d.rarity),
+      expected: classicPackExpectation(odds, user.pityCounter, available).expected,
+      pityBefore: user.pityCounter,
+      pityAfter: pityCounter,
+      rule,
+      now,
+    });
     // L'annonce d'un Hall of Fame (card_drop_hof) n'est écrite qu'à la révélation de la carte.
     await trackMissions(
       tx,

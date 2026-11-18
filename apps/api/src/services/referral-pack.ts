@@ -3,6 +3,7 @@ import { packOpenings, packTypes, users, type Db, type Settings } from '@pixpedi
 import { rarityRank, type SlotOdds } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { drawStandardCards } from './collection-pack';
+import { logStandardDraw } from './draw-log';
 import type { DrawnCard, OpenPackResult } from './open-pack';
 
 /** Types de pack du parrainage (lignes `pack_types`, migration 0049). */
@@ -85,6 +86,18 @@ export async function openReferralPack(
       .insert(packOpenings)
       .values({ userId, packTypeId: type.id, idempotencyKey, cards, openedAt: now })
       .returning({ id: packOpenings.id });
+    // Journal du tirage (audit A3) : raretés dans l'ordre des emplacements.
+    await logStandardDraw(tx, {
+      openingId: opening!.id,
+      userId,
+      packTypeId: type.id,
+      category: 'parrainage',
+      odds: odds as SlotOdds,
+      size: 5,
+      guaranteed: 'starter',
+      result: drawn.map((d) => d.rarity),
+      now,
+    });
     return { ...base, openingId: opening!.id, cards, revealedCount: 0, replayed: false };
   });
 }

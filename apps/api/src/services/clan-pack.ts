@@ -3,6 +3,7 @@ import { packOpenings, packTypes, users, type Db, type Settings } from '@pixpedi
 import { rarityRank, type SlotOdds } from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import { drawStandardCards } from './collection-pack';
+import { logStandardDraw } from './draw-log';
 import type { DrawnCard, OpenPackResult } from './open-pack';
 
 /** Code du type de pack de clan (une ligne `pack_types`). */
@@ -78,6 +79,18 @@ export async function openClanPack(
       .insert(packOpenings)
       .values({ userId, packTypeId: type.id, idempotencyKey, cards, openedAt: now })
       .returning({ id: packOpenings.id });
+    // Journal du tirage (audit A3) : raretés dans l'ordre des emplacements.
+    await logStandardDraw(tx, {
+      openingId: opening!.id,
+      userId,
+      packTypeId: type.id,
+      category: 'clan',
+      odds: eco.odds as SlotOdds,
+      size: eco.size,
+      guaranteed: eco.guaranteedRarity,
+      result: drawn.map((d) => d.rarity),
+      now,
+    });
     return { ...base, openingId: opening!.id, cards, revealedCount: 0, replayed: false };
   });
 }
