@@ -125,7 +125,14 @@ describe.skipIf(!url)('Remise à zéro de la bêta (intégration)', () => {
     await db.execute(sql`
       insert into user_cosmetics (user_id, cosmetic_ref, kind, season_id) values
         (${alice}, 'S0:seasonCardHolo:1', 'seasonCardHolo', ${s0!.id}),
-        (${alice}, 'achievement:frame', 'frame', null)
+        (${alice}, 'achievement:frame', 'frame', null),
+        (${alice}, 'shop:titre-pionnier', 'title', null)
+    `);
+    // Chantier B : argent réel, jamais remis à zéro (Octets, paiement, objet acheté).
+    await db.execute(sql`update users set octets = 420 where id = ${alice}`);
+    await db.execute(sql`
+      insert into payments (user_id, bundle_code, cents, octets, status, withdrawal_waiver_at)
+      values (${alice}, 'octets-520', 499, 520, 'paid', now())
     `);
     await db.execute(sql`
       insert into user_ui_themes (user_id, theme_slug) values (${alice}, 'press-start'), (${alice}, 'autre')
@@ -190,8 +197,11 @@ describe.skipIf(!url)('Remise à zéro de la bêta (intégration)', () => {
       { currency: 'shards', delta: -120 },
     ]);
     // Gardé : cosmétiques et thème de la S0, amis, Discord, compte.
-    expect(await one(sql`select cosmetic_ref from user_cosmetics`)).toEqual([
+    expect(await one(sql`select octets from users where id = ${alice}`)).toEqual([{ octets: 420 }]);
+    expect(await one(sql`select status from payments`)).toEqual([{ status: 'paid' }]);
+    expect(await one(sql`select cosmetic_ref from user_cosmetics order by cosmetic_ref`)).toEqual([
       { cosmetic_ref: 'S0:seasonCardHolo:1' },
+      { cosmetic_ref: 'shop:titre-pionnier' },
     ]);
     expect(await one(sql`select theme_slug from user_ui_themes`)).toEqual([
       { theme_slug: 'press-start' },

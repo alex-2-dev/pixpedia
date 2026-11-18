@@ -35,6 +35,11 @@ export interface BetaResetReport {
 }
 
 /** Tables vidées, dans un ordre qui respecte les clés étrangères. */
+/**
+ * Tables vidées par la remise à zéro. JAMAIS les paiements (`payments`, `stripe_events`,
+ * `payment_attempts`), le solde d'Octets ni les objets achetés en Octets : c'est de l'argent
+ * réel (chantier B, test `beta-reset.int.test.ts`).
+ */
 export const BETA_RESET_TABLES = [
   'trades',
   'market_listings',
@@ -201,10 +206,11 @@ export async function betaReset(
         sql`select id, theme_slug from seasons where code = 'S0'`,
       );
       const keep = o.keepS0Cosmetics && s0[0];
+      // Les objets achetés en Octets (`shop:…`) ne sont jamais repris : c'est de l'argent réel.
       await tx.execute(
         keep
-          ? sql`delete from user_cosmetics where season_id is distinct from ${s0[0]!.id}`
-          : sql`delete from user_cosmetics`,
+          ? sql`delete from user_cosmetics where season_id is distinct from ${s0[0]!.id} and cosmetic_ref not like 'shop:%'`
+          : sql`delete from user_cosmetics where cosmetic_ref not like 'shop:%'`,
       );
       await tx.execute(
         keep
@@ -217,6 +223,7 @@ export async function betaReset(
           : sql`delete from season_awards`,
       );
       await tx.execute(sql`
+      -- Jamais les Octets ni les données de paiement (argent réel, chantier B).
       update users set
         shards = 0, bound_shards = 0, coins = 0,
         packs_available = ${o.startPacks ?? 10}, packs_updated_at = ${o.now}, pity_counter = 0,

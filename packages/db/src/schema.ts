@@ -747,6 +747,19 @@ export const users = pgTable(
     firstHofSeenAt: timestamptz('first_hof_seen_at'),
     /** XP de compte (retours D3) : missions et quêtes ; le niveau se calcule (`accountLevel`). */
     accountXp: integer('account_xp').notNull().default(0),
+    /**
+     * Octets (chantier B) : monnaie payante, objets fixes seulement, jamais convertie ni
+     * transférée. Peut devenir négative après un remboursement ou une contestation (achats
+     * bloqués jusqu'à régularisation).
+     */
+    octets: integer('octets').notNull().default(0),
+    /** Mois de naissance (1er du mois), demandé une fois avant le premier achat. */
+    birthMonth: date('birth_month', { mode: 'string' }),
+    /** Moins de 18 ans : « j'ai l'accord de mes parents », coché avant le premier achat. */
+    parentalConsentAt: timestamptz('parental_consent_at'),
+    /** Achats et dépenses d'Octets bloqués (solde négatif, contestation, décision du staff). */
+    paymentsBlockedAt: timestamptz('payments_blocked_at'),
+    paymentsBlockedReason: text('payments_blocked_reason'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -995,6 +1008,95 @@ export const packDrawLog = pgTable(
   ],
 );
 
+/**
+ * Paiements Stripe (chantier B) : une ligne par session Checkout, créée avant la redirection.
+ * Le crédit des Octets ne vient que du webhook signé (`stripe_events` le rend idempotent).
+ */
+export const payments = pgTable(
+  'payments',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    /** Compte supprimé : la ligne reste (comptabilité, 10 ans), sans lien vers le joueur. */
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    bundleCode: text('bundle_code').notNull(),
+    /** Prix TTC payé, en centimes d'euro. */
+    cents: integer('cents').notNull(),
+    octets: integer('octets').notNull(),
+    /** pending | paid | failed | refunded | partially_refunded | disputed | refused_country | expired */
+    status: text('status').notNull().default('pending'),
+    stripeSessionId: text('stripe_session_id').unique(),
+    stripePaymentIntentId: text('stripe_payment_intent_id'),
+    stripeChargeId: text('stripe_charge_id'),
+    refundedCents: integer('refunded_cents').notNull().default(0),
+    /** Octets retirés (remboursement, contestation) et rendus (contestation gagnée). */
+    revokedOctets: integer('revoked_octets').notNull().default(0),
+    withdrawalWaiverAt: timestamptz('withdrawal_waiver_at').notNull(),
+    parentalConsentAt: timestamptz('parental_consent_at'),
+    minor: boolean('minor').notNull().default(false),
+    receiptUrl: text('receipt_url'),
+    invoiceId: text('invoice_id'),
+    invoiceNumber: text('invoice_number'),
+    invoiceUrl: text('invoice_url'),
+    invoicePdf: text('invoice_pdf'),
+    billingCountry: char('billing_country', { length: 2 }),
+    cardCountry: char('card_country', { length: 2 }),
+    paidAt: timestamptz('paid_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('payments_user_idx').on(t.userId, t.createdAt),
+    index('payments_paid_idx').on(t.paidAt),
+    check(
+      'payments_status_check',
+      sql`${t.status} in ('pending', 'paid', 'failed', 'refunded', 'partially_refunded', 'disputed', 'refused_country', 'expired')`,
+    ),
+  ],
+);
+
+/** Achats refusés avant paiement (plafond, âge, accord parental, pays, blocage) : statistiques. */
+export const paymentAttempts = pgTable(
+  'payment_attempts',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bundleCode: text('bundle_code'),
+    reason: text('reason').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('payment_attempts_created_idx').on(t.createdAt)],
+);
+
+/** Événements Stripe déjà traités : un même événement rejoué ne fait rien (idempotence). */
+export const stripeEvents = pgTable('stripe_events', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  receivedAt: timestamptz('received_at').notNull().defaultNow(),
+});
+
+/**
+ * Boutique d'Octets (chantier B) : objets fixes, jamais aléatoires. `kind` : `pix` (tenue de
+ * Pix hors saison, `ref` = code de `pix_items`) ou `title` (titre de profil, `ref` = texte).
+ */
+export const shopOffers = pgTable(
+  'shop_offers',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    kind: text('kind').notNull(),
+    ref: text('ref').notNull(),
+    name: text('name').notNull(),
+    priceOctets: integer('price_octets').notNull(),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('shop_offers_kind_check', sql`${t.kind} in ('pix', 'title')`),
+    check('shop_offers_price_check', sql`${t.priceOctets} > 0`),
+  ],
+);
+
 /** Tout mouvement de monnaie est tracé (spec §7.1). */
 export const currencyLedger = pgTable(
   'currency_ledger',
@@ -1003,18 +1105,26 @@ export const currencyLedger = pgTable(
     userId: integer('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** shards | bound_shards | coins */
+    /** shards | bound_shards | coins | octets */
     currency: text('currency').notNull(),
     delta: integer('delta').notNull(),
     /** recycle | pack_purchase | reward… */
     reason: text('reason').notNull(),
     refId: bigint('ref_id', { mode: 'number' }),
+    /** Référence externe (identifiant Stripe d'une session, d'un remboursement…). */
+    externalRef: text('external_ref'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
     check(
       'currency_ledger_currency_check',
-      sql`${t.currency} in ('shards', 'bound_shards', 'coins')`,
+      sql`${t.currency} in ('shards', 'bound_shards', 'coins', 'octets')`,
+    ),
+    // Octets : achat, dépense, remboursement, contestation, correction du staff. Jamais de
+    // conversion ni de transfert (shared `OCTETS_LEDGER_REASONS`).
+    check(
+      'currency_ledger_octets_reason_check',
+      sql`${t.currency} <> 'octets' or ${t.reason} in ('purchase', 'spend', 'refund', 'dispute', 'dispute_won', 'admin')`,
     ),
     index('currency_ledger_user_idx').on(t.userId, t.createdAt),
   ],
@@ -1165,7 +1275,10 @@ export const feedbackMessages = pgTable(
     discordUserId: text('discord_user_id').notNull(),
     discordUsername: text('discord_username').notNull(),
     body: text('body').notNull(),
-    attachments: text('attachments').array().notNull().default(sql`'{}'::text[]`),
+    attachments: text('attachments')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [index('feedback_messages_feedback_idx').on(t.feedbackId, t.createdAt)],
@@ -2855,9 +2968,18 @@ export const dailyStats = pgTable(
 export const helpArticles = pgTable('help_articles', {
   slug: text('slug').primaryKey(),
   title: text('title').notNull(),
-  questions: text('questions').array().notNull().default(sql`'{}'::text[]`),
-  keywords: text('keywords').array().notNull().default(sql`'{}'::text[]`),
-  pages: text('pages').array().notNull().default(sql`'{}'::text[]`),
+  questions: text('questions')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  keywords: text('keywords')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  pages: text('pages')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   body: text('body').notNull(),
   active: boolean('active').notNull().default(true),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
@@ -2898,7 +3020,10 @@ export const pixItems = pgTable(
     slot: text('slot').notNull(),
     name: text('name').notNull(),
     /** 16 lignes de 12 caractères de la palette de Pix (vide pour une expression). */
-    grid: text('grid').array().notNull().default(sql`'{}'::text[]`),
+    grid: text('grid')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     effect: text('effect'),
     source: text('source').notNull(),
     seasonId: integer('season_id'),

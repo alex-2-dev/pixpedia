@@ -40,6 +40,8 @@ export const FEATURE_FLAGS = {
   FEATURE_COLLECTION_MILESTONES:
     'Paliers de collection : toutes les 100 cartes, éclats et titres (01/11)',
   FEATURE_PACK_NOTICES: 'Notification des packs de saison gagnés (passe et Pixels) (31/10)',
+  FEATURE_PAYMENTS:
+    'Octets : achat par carte (Stripe), boutique d’Octets et Mes achats (chantier B, mode test)',
 } as const;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS;

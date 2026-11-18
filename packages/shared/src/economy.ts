@@ -382,6 +382,36 @@ export const ECONOMY_SCHEMAS = {
    * rareté dépasse `gapPoints` points ET que l'écart est réel (χ² p < `maxP`, au moins
    * `minCards` cartes) : un seuil seul sonnerait sans cesse sur de petits volumes.
    */
+  /**
+   * Chantier B (Octets, monnaie payante) : lots vendus (prix TTC en centimes), plafonds
+   * mensuels (tous, moins de 18 ans, rappel), TVA (franchise ou taux, mention de facture).
+   */
+  'payments.bundles': z
+    .array(
+      z
+        .object({
+          code: z.string().regex(/^[a-z0-9-]{2,30}$/),
+          octets: z.number().int().min(1).max(100_000),
+          cents: z.number().int().min(50).max(100_000),
+        })
+        .strict(),
+    )
+    .min(1)
+    .max(8),
+  'payments.caps': z
+    .object({
+      monthlyCents: z.number().int().min(0),
+      minorMonthlyCents: z.number().int().min(0),
+      reminderCents: z.number().int().min(0),
+    })
+    .strict(),
+  'payments.vat': z
+    .object({
+      mode: z.enum(['franchise', 'rate']),
+      ratePercent: z.number().min(0).max(30),
+      mention: z.string().max(200),
+    })
+    .strict(),
   'drops.alert': z
     .object({
       gapPoints: z.number().min(0.01).max(20),
@@ -811,6 +841,18 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'factions.winnerRewards': {
     title: 'Vainqueur des {name}',
     cosmetics: ['background', 'cardBack'],
+  },
+  'payments.bundles': [
+    { code: 'octets-100', octets: 100, cents: 99 },
+    { code: 'octets-520', octets: 520, cents: 499 },
+    { code: 'octets-1080', octets: 1080, cents: 999 },
+    { code: 'octets-2200', octets: 2200, cents: 1999 },
+  ],
+  'payments.caps': { monthlyCents: 20000, minorMonthlyCents: 3000, reminderCents: 5000 },
+  'payments.vat': {
+    mode: 'franchise',
+    ratePercent: 20,
+    mention: 'TVA non applicable, art. 293 B du CGI',
   },
   'drops.alert': { gapPoints: 0.5, maxP: 0.001, minCards: 5000 },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },

@@ -505,6 +505,13 @@
       "when": 1795030512966,
       "tag": "0071_pack_draw_log",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1795034452448,
+      "tag": "0072_octets_payments",
+      "breakpoints": true
     }
   ]
 }

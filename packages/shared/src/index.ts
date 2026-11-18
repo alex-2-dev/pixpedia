@@ -11,6 +11,7 @@ export * from './packs';
 export * from './audit-stats';
 export * from './drop-model';
 export * from './drop-rates';
+export * from './payments';
 export * from './player';
 export * from './progression';
 export * from './reveal';
