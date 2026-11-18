@@ -5,8 +5,10 @@ import {
   applyPity,
   lowerRarity,
   packOddsSchema,
+  perCardSlots,
   resetsPity,
   rollRarity,
+  slotWeights,
 } from './packs';
 
 describe('DEFAULT_PACK_ODDS', () => {
@@ -51,6 +53,36 @@ describe('rollRarity', () => {
   it('accepte des probabilités décimales', () => {
     expect(rollRarity({ starter: 99.5, hof: 0.5 }, () => 9949)).toBe('starter');
     expect(rollRarity({ starter: 99.5, hof: 0.5 }, () => 9950)).toBe('hof');
+  });
+
+  it('audit A3 : les poids font toujours 10 000, le reste ne va plus à la plus haute rareté', () => {
+    // Emplacement garanti du pack de combat (taux renormalisés au-dessus de Combo) :
+    // 60 / 28,333… / 9,333… / 2,333… ; arrondis un par un, ils ne font que 9 999 et le
+    // dix-millième manquant tombait sur le Hall of Fame (234 au lieu de 233).
+    const total = 18 + 8.5 + 2.8 + 0.7;
+    const odds = {
+      combo: (18 / total) * 100,
+      boss: (8.5 / total) * 100,
+      final: (2.8 / total) * 100,
+      hof: (0.7 / total) * 100,
+    };
+    const counts: Partial<Record<Rarity, number>> = {};
+    for (let i = 0; i < 10_000; i++) {
+      const r = rollRarity(odds, () => i);
+      counts[r] = (counts[r] ?? 0) + 1;
+    }
+    expect(counts).toEqual({ combo: 6000, boss: 2834, final: 933, hof: 233 });
+    // Plus forts restes d'abord : 2 833,33 → 2 834 (reste 0,33, le plus grand), 933,33 → 933.
+    expect(slotWeights(odds)).toEqual({ combo: 6000, boss: 2834, final: 933, hof: 233 });
+  });
+
+  it('audit A3 : un taux non nul qui s’arrondirait à 0 est refusé', () => {
+    expect(packOddsSchema.safeParse(perCardSlots({ starter: 99.996, hof: 0.004 })).success).toBe(
+      false,
+    );
+    expect(packOddsSchema.safeParse(perCardSlots({ starter: 99.99, hof: 0.01 })).success).toBe(
+      true,
+    );
   });
 
   it('demande un entier dans [0, 10000)', () => {

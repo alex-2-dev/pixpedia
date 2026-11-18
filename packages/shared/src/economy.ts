@@ -32,10 +32,16 @@ const percent = z.number().min(0).max(100);
 const perRarity = <T extends z.ZodType>(value: T) =>
   z.object(Object.fromEntries(RARITY_KEYS.map((r) => [r, value])) as Record<Rarity, T>).strict();
 /** Taux par rareté en pourcentage, total de 100 (à 0,001 près). */
-const rarityOdds = perRarity(percent).refine(
-  (o) => Math.abs(Object.values(o).reduce((a, b) => a + b, 0) - 100) < 0.001,
-  'Le total des taux doit faire 100 %',
-);
+const rarityOdds = perRarity(percent)
+  .refine(
+    (o) => Math.abs(Object.values(o).reduce((a, b) => a + b, 0) - 100) < 0.001,
+    'Le total des taux doit faire 100 %',
+  )
+  // Audit A3 : le tirage est au dix-millième, un taux non nul plus petit ne sortirait jamais.
+  .refine(
+    (o) => Object.values(o).every((v) => !v || v >= 0.01 - 1e-12),
+    'Un taux non nul doit valoir au moins 0,01 %',
+  );
 
 export const ECONOMY_SCHEMAS = {
   /** §26.6 : éclats à l'inscription, une fois. */

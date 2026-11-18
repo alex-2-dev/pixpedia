@@ -24,6 +24,7 @@ describe('modèle des taux attendus', () => {
       ...DEFAULT_PACK_ODDS,
       { starter: 45, bonus: 30, combo: 15, boss: 7, final: 2.4, hof: 0.6 },
       { starter: 33.333, bonus: 33.333, combo: 33.334 },
+      { combo: 60, boss: 28.333333333333332, final: 9.333333333333334, hof: 2.3333333333333335 },
     ]) {
       const exact = enumerate(odds);
       const model = slotDistribution(odds);
@@ -62,9 +63,9 @@ describe('modèle des taux attendus', () => {
     const total = RARITY_KEYS.reduce((a, r) => a + combat[r], 0);
     expect(total).toBeCloseTo(5, 9);
     expect(combat.starter).toBeCloseTo(4 * 0.4, 9);
-    // Emplacement garanti : 2,333… % arrondi à 233 dix-millièmes, et le dix-millième perdu
-    // par les arrondis (9 999 au total) revient au Hall of Fame (`return last`) : 234.
-    expect(combat.hof).toBeCloseTo(4 * 0.007 + 0.0234, 12);
+    // Emplacement garanti : 2,333… % → 233 dix-millièmes (le reste va aux plus grands restes,
+    // plus au Hall of Fame : audit A3).
+    expect(combat.hof).toBeCloseTo(4 * 0.007 + 0.0233, 12);
     const odds = { starter: 45, bonus: 30, combo: 15, boss: 7, final: 2.4, hof: 0.6 };
     expect(seasonPackExpectation(odds, false, true).hof).toBeCloseTo(0.03, 12);
     expect(seasonPackExpectation(odds, true, true).hof).toBeCloseTo(4 * 0.006 + 1, 12);

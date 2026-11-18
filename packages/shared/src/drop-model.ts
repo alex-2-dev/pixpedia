@@ -3,7 +3,7 @@
  * calculé exactement à partir des mêmes règles (pas de simulation). Fonctions pures.
  */
 import { RARITY_KEYS, rarityRank, type Rarity } from './constants';
-import { PACK_SIZE, PITY_MIN_RARITY, PITY_THRESHOLD, type SlotOdds } from './packs';
+import { PACK_SIZE, PITY_MIN_RARITY, PITY_THRESHOLD, slotWeights, type SlotOdds } from './packs';
 import { rarityFallbackOrder } from './progression';
 
 export type RarityDist = Record<Rarity, number>;
@@ -18,25 +18,13 @@ export const addDist = (a: RarityDist, b: RarityDist, k = 1): RarityDist =>
 const SCALE = 10_000;
 
 /**
- * Loi exacte d'un emplacement telle que `rollRarity` la tire : poids arrondis au
- * dix-millième, et tout ce qui dépasse la somme des poids revient à la dernière rareté non
- * nulle (`return last`). Égale aux taux affichés seulement si les poids font 10 000.
+ * Loi exacte d'un emplacement telle que `rollRarity` la tire : les poids entiers de
+ * `slotWeights` (dix-millièmes, toujours 10 000 au total).
  */
 export function slotDistribution(odds: SlotOdds): RarityDist {
   const dist = zeroDist();
-  let acc = 0;
-  let last: Rarity = 'starter';
-  for (const rarity of RARITY_KEYS) {
-    const w = Math.round((odds[rarity] ?? 0) * (SCALE / 100));
-    if (w <= 0) continue;
-    // Bornes [acc, acc + w) dans [0, SCALE) : un poids qui déborde est tronqué.
-    const start = Math.min(acc, SCALE);
-    const end = Math.min(acc + w, SCALE);
-    dist[rarity] += (end - start) / SCALE;
-    acc += w;
-    last = rarity;
-  }
-  if (acc < SCALE) dist[last] += (SCALE - acc) / SCALE;
+  const weights = slotWeights(odds);
+  for (const r of RARITY_KEYS) dist[r] = (weights[r] ?? 0) / SCALE;
   return dist;
 }
 
@@ -47,7 +35,10 @@ export function oddsRoundingIssues(
   const dist = slotDistribution(odds);
   return RARITY_KEYS.flatMap((r) => {
     const shown = (odds[r] ?? 0) / 100;
-    return Math.abs(shown - dist[r]) > 1e-12 ? [{ rarity: r, shown, drawn: dist[r] }] : [];
+    // Un écart de moins d'un dix-millième est la précision du tirage ; au-delà, ou un taux
+    // affiché qui ne sort jamais, c'est un défaut.
+    const off = Math.abs(shown - dist[r]) >= 1 / SCALE - 1e-12 || (shown > 0 && dist[r] === 0);
+    return off ? [{ rarity: r, shown, drawn: dist[r] }] : [];
   });
 }
 
