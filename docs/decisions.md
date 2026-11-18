@@ -2,6 +2,26 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-11-18 — Audit des taux de drop (chantier A, avant toute vente)
+
+- **Audit** (`pnpm audit:drops`, copie de la prod du 18/11, lecture seule) : pack classique conforme une fois la
+  garantie Boss comptée (χ² p = 0,89 sur 9 049 packs), saison conforme (p = 0,06) ; aucun joueur anormal après
+  correction du nombre de tests (Holm). Seul « statistiquement impossible » au seuil p < 0,001 : un compte admin
+  (3 Hall of Fame pour 14,8 attendus, p ajustée 0,042), sans mécanisme trouvé dans le code. Causes confirmées :
+  petits échantillons, mélange des types de packs, recalcul du catalogue S0 (6,5 % des cartes tirées ont changé de
+  rareté depuis). Écartées : hasard (`crypto.randomInt` serveur), garanties (aucune manquée, compteurs reconstitués
+  égaux à la base), ouvertures interrompues (rejouées à l'identique, cartes non révélées conservées).
+- **Corrigé** (test qui reproduit chaque bug d'abord) : poids arrondis un par un (reste donné à la plus haute
+  rareté) ; pack d'événement aux taux du classique en dur ; packs combat, collection, clan et parrainage pouvant tirer
+  un jeu en quarantaine ; fiche d'un pack de set incomplet (franchise-the-sims, platform-nds affichaient 0,1 % de Hall
+  of Fame jamais tiré) et des packs combat et collection (emplacement garanti absent) : la fiche publie les taux
+  réellement tirés (choix : afficher les vrais taux plutôt que retirer ces sets de la boutique).
+- **Gardé tel quel** (décision d'Alexis) : la protection anti-doublon de saison peut changer la rareté (« sinon la
+  rareté la plus proche », spec §26.3) ; la garantie Boss reste commune au pack classique et aux packs de boutique.
+- **Journal `pack_draw_log`** (migration 0071) avant toute vente, simulation d'un million d'ouvertures par type
+  (écart < 0,1 point, 0,054 au plus), onglet Économie → Taux de drop (alerte : écart > 0,5 point, χ² p < 0,001 et
+  au moins 5 000 cartes, réglage `drops.alert`).
+
 ## 2026-11-18 — Retours ouverts (#6, #8, #19, #20, #23)
 
 - **#20 « packs à l'infini après le palier 40 »** : le serveur plafonnait déjà (10 packs bonus,

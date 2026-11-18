@@ -33,6 +33,14 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | 9 quater | Bot Discord (partie C)     | `/setup-serveur`, commandes, fil des drops, rappels, rôles, annonces                                                            | L      | Fait (19/10) |
 | 10       | Prêt pour la bêta          | Accès, retours, tableau de bord, fiabilité, charge, e2e, remise à zéro de la bêta, gel de la série                              | L      | Fait (24/10) |
 
+## Avant la monétisation (18/11)
+
+| Ordre | Chantier                 | Contenu                                                                                   | État                      |
+| ----- | ------------------------ | ----------------------------------------------------------------------------------------- | ------------------------- |
+| A     | Taux de drop fiables     | Audit `audit:drops`, corrections, `pack_draw_log`, simulation 1 M, dashboard Taux de drop | Fait (18/11), pas déployé |
+| B     | Monnaie payante (Stripe) | Plan à valider, mode test seulement                                                       | À planifier               |
+| C     | Publicités et abonnement | Plan à valider (consentement TCF, mineurs, simulation `sim:economy` de l'abonnement)      | À planifier               |
+
 ## Hors de ce plan (volontairement)
 
 Monétisation (abonnement, coins, marché, passe VIP), boutiques partenaires (§19), chat de clan, ouverture à l'international. L'architecture les prévoit sans les coder.

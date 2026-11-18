@@ -806,6 +806,14 @@ COMMIT
 ### 8.4 Règles
 
 - Le hasard vient de `crypto.randomInt`, jamais de `Math.random`.
+- Poids d'un emplacement en dix-millièmes, toujours 10 000 au total (plus grands restes) ; un taux non nul vaut au
+  moins 0,01 %. Les taux publiés sont ceux réellement tirés : un pack de set publie ses taux après repli (une rareté
+  absente du set retombe sur la plus proche), les packs à emplacement garanti publient cet emplacement.
+- Chaque ouverture écrit, dans la même transaction, sa ligne `pack_draw_log` : taux appliqués (après garantie et
+  repli), version des taux, pool par rareté, raretés tirées par emplacement, garantie avant et après, nombre attendu
+  par rareté. Le dashboard (Économie → Taux de drop) compare l'observé à l'attendu et alerte au-delà du seuil
+  `drops.alert`. Audit complet : `pnpm audit:drops` ; non-régression : `pnpm test:drops` (1 million d'ouvertures
+  par type, écart < 0,1 point).
 - Le client ne choisit rien et ne reçoit le résultat qu'après le `COMMIT`.
 - L'animation côté front ne fait que rejouer un résultat déjà décidé.
 - `draw_pool` est reconstruite dans une transaction (ou table temporaire puis échange) pour ne jamais être vide pendant une sync.

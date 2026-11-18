@@ -51,6 +51,16 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   adverse dans une réponse. Decks = collection classique. Pack de combat : `openCombatPack`, Édition Combat =
   `user_cards.combat` (dans l'unicité des doublons : toute requête `on conflict` sur `user_cards` inclut `combat`).
 - Tirage : taux dans `pack_types.odds` (pack de base : mêmes taux par carte, `CLASSIC_PACK_ODDS`), `draw_pool` reconstruit dans la transaction du calcul de série. Hasard via `crypto.randomInt` uniquement.
+- **Journal des tirages et audit** (audit A3, 18/11) : toute ouverture écrit sa ligne `pack_draw_log` (`logDraw`,
+  `logStandardDraw` dans `services/draw-log.ts`) **dans la transaction du tirage** : taux appliqués après garantie et
+  repli, empreinte des taux, pool, raretés dans l'ordre des emplacements, garantie avant/après, attendu (shared
+  `drop-model`). Tout nouveau type de pack fait de même. Poids d'un emplacement : `slotWeights` (toujours 10 000,
+  plus grands restes), taux non nul ≥ 0,01 %. La fiche `/packs/:id` publie les taux réellement tirés
+  (`effectiveSlotOdds` pour un set incomplet, `guaranteedSlotOdds` pour combat et collection). Tout tirage filtre
+  `games.status = 'eligible'`. Audit en lecture seule : `pnpm audit:drops` (sur une copie restaurée de la prod, rapport
+  dans `~/pixpedia-audits/`) ; non-régression : `pnpm test:drops` (1 million d'ouvertures par type, ~4 min) ; dashboard
+  Économie → Taux de drop (alerte `drops.alert`). Les modules `shared/stats.ts` (stats des cartes) et
+  `shared/drop-stats.ts` (fiche joueur) sont distincts de `audit-stats.ts`.
 - Sets (8 types : plateforme, décennie, année, genre, thème, développeur, éditeur, franchise) reconstruits avec la série.
   **Boutique** : un pack par set assez grand (`SHOP_MIN_CARDS`, prix `thematicPackCost`, shared `shop.ts`), généré par
   `rebuildShopPacks` (série, ou `pnpm worker:shop`). Les packs de set tirent **directement dans `set_cards`**
