@@ -58,6 +58,8 @@ import { duelRoutes } from './routes/duel';
 import { stockRoutes } from './routes/stock';
 import type { PackConfig } from './services/open-pack';
 import { createMailer, type Mailer } from './services/mailer';
+import { createStripeGateway, type StripeGateway } from './services/stripe';
+import { paymentRoutes } from './routes/payments';
 
 export interface AppDeps {
   db: Db;
@@ -89,6 +91,8 @@ export interface AppDeps {
   botControl?: BotControlConfig;
   /** API interne du bot Discord (jeton, adresses autorisées, rendu). Défaut : l'environnement. */
   internal?: InternalConfig;
+  /** Passerelle Stripe (chantier B) ; `null` = paiements coupés. Défaut : l'environnement. */
+  stripe?: StripeGateway | null;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -266,6 +270,15 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     db: deps.db,
     settings,
     now: deps.now ?? (() => new Date()),
+  });
+  await app.register(paymentRoutes, {
+    db: deps.db,
+    settings,
+    gateway: deps.stripe !== undefined ? deps.stripe : createStripeGateway(process.env),
+    mailer: deps.mailer ?? createMailer(process.env, (m) => app.log.warn(m)),
+    publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
+    now: deps.now ?? (() => new Date()),
+    termsConsent: process.env.STRIPE_TOS_CONSENT === '1',
   });
   await app.register(playerRoutes, {
     db: deps.db,
