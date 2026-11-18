@@ -32,6 +32,8 @@ export const adminHomeRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> = 
       bot_last: Date | null;
       webhooks_failed: number;
       job_errors: number;
+      disputes: number;
+      blocked: number;
     }>(sql`
       select
         (select count(distinct game_id) from reports where status = 'open'
@@ -42,7 +44,9 @@ export const adminHomeRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> = 
            where status in ('draft', 'ready') and starts_at <= ${new Date(t.getTime() + 7 * 86_400_000)}) as seasons_not_ready,
         (select max(created_at) from bot_commands_log where status < 400) as bot_last,
         (select count(*) from bot_webhooks where sent_at is null and attempts >= 12)::int as webhooks_failed,
-        (select count(*) from job_runs where status = 'error' and started_at > ${new Date(t.getTime() - 86_400_000)})::int as job_errors
+        (select count(*) from job_runs where status = 'error' and started_at > ${new Date(t.getTime() - 86_400_000)})::int as job_errors,
+        (select count(*) from payments where status = 'disputed')::int as disputes,
+        (select count(*) from users where payments_blocked_at is not null)::int as blocked
     `);
     const r = rows[0]!;
     if (r.urgent_reports) {
@@ -78,6 +82,21 @@ export const adminHomeRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> = 
         level: 'warning',
         text: `${r.webhooks_failed} webhook(s) du bot en échec`,
         to: '/discord',
+      });
+    }
+    // Octets (chantier B) : contestation ouverte, ou compte bloqué (solde négatif, contestation).
+    if (r.disputes) {
+      out.push({
+        level: 'urgent',
+        text: `${r.disputes} contestation(s) de paiement en cours`,
+        to: '/paiements',
+      });
+    }
+    if (r.blocked) {
+      out.push({
+        level: 'warning',
+        text: `${r.blocked} compte(s) aux paiements bloqués (solde d’Octets négatif ou contestation)`,
+        to: '/paiements',
       });
     }
     if (r.job_errors) {

@@ -178,6 +178,11 @@ export async function startCheckout(
       .for('update');
     if (!user) throw new ApiError(401, 'unauthenticated');
     const ids = await groupIds(tx, userId);
+    // Tous les comptes du groupe verrouillés, toujours dans le même ordre (pas d'interblocage) :
+    // deux comptes liés qui paient en même temps ne passent pas le plafond commun ensemble.
+    await tx.execute(
+      sql`select id from users where id = any(${sql.param(ids)}::int[]) order by id for update`,
+    );
     const birth = birthOf(user.birthMonth);
     const verdict = checkPurchase({
       bundle,
@@ -275,6 +280,8 @@ async function block(tx: Tx, userId: number, reason: string, now: Date) {
 }
 
 const FRANCE = 'FR';
+/** Paiements dont les Octets ont été crédités : les seuls qu'un remboursement peut débiter. */
+const CREDITED: readonly string[] = ['paid', 'partially_refunded', 'refunded', 'disputed'];
 
 /**
  * Session payée (webhook) : crédit des Octets, une seule fois. Pays de facturation ou de la
@@ -297,6 +304,10 @@ async function creditSession(deps: PaymentsDeps, sessionId: string): Promise<str
     if (!p || !p.userId) return { status: 'unknown' as const };
     if (p.stripeSessionId && p.stripeSessionId !== session.id)
       return { status: 'mismatch' as const };
+    // Refusé pour le pays mais pas encore remboursé (échec de l'appel) : on relance le
+    // remboursement, avec une clé d'idempotence (jamais deux remboursements).
+    if (p.status === 'refused_country' && p.refundedCents === 0)
+      return { status: 'refused_country' as const, payment: p };
     if (p.status !== 'pending' && p.status !== 'expired') return { status: 'already' as const };
     const details = {
       stripeSessionId: session.id,
@@ -344,8 +355,10 @@ async function creditSession(deps: PaymentsDeps, sessionId: string): Promise<str
     return { status: 'credited' as const, payment: p, user: u! };
   });
   if (outcome.status === 'refused_country' && session.paymentIntentId) {
+    // Une erreur ici remonte : l'événement est oublié, Stripe le renverra et on relancera.
     await deps.gateway!.refund(session.paymentIntentId, {
       reason: 'Paiements ouverts en France seulement',
+      idempotencyKey: `refund-country-${outcome.payment.id}`,
     });
   }
   if (outcome.status === 'credited' && deps.mailer) {
@@ -394,6 +407,12 @@ async function onRefund(deps: PaymentsDeps, charge: Stripe.Charge): Promise<stri
       .for('update');
     if (!p || !p.userId) return 'unknown';
     const refunded = Math.min(p.cents, charge.amount_refunded);
+    // Jamais crédité (refus de pays, montant faux, échec) : on note le remboursement sans
+    // toucher au solde, sinon des Octets jamais donnés seraient retirés.
+    if (!CREDITED.includes(p.status)) {
+      await tx.update(payments).set({ refundedCents: refunded }).where(eq(payments.id, p.id));
+      return 'refunded_uncredited';
+    }
     const target = Math.max(p.revokedOctets, octetsToRevoke(p.octets, p.cents, refunded));
     const delta = target - p.revokedOctets;
     const status =
@@ -438,6 +457,7 @@ async function onDispute(
       .where(eq(payments.stripePaymentIntentId, pi))
       .for('update');
     if (!p || !p.userId) return 'unknown';
+    if (!CREDITED.includes(p.status)) return 'dispute_uncredited';
     if (!closed) {
       const delta = p.octets - p.revokedOctets;
       await tx

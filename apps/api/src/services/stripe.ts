@@ -45,10 +45,13 @@ export interface PaidSession {
 export interface StripeGateway {
   createCheckout(input: CheckoutInput): Promise<{ id: string; url: string }>;
   retrieveSession(id: string): Promise<PaidSession>;
-  /** Remboursement (total si `cents` absent) d'un PaymentIntent. */
+  /**
+   * Remboursement (total si `cents` absent) d'un PaymentIntent. `idempotencyKey` : rejouer la
+   * même demande ne rembourse jamais deux fois (clé Stripe).
+   */
   refund(
     paymentIntentId: string,
-    opts: { cents?: number; reason: string },
+    opts: { cents?: number; reason: string; idempotencyKey?: string },
   ): Promise<{ id: string }>;
   /** Vérifie la signature et renvoie l'événement (lève une erreur sinon). */
   constructEvent(rawBody: Buffer | string, signature: string): Stripe.Event;
@@ -142,12 +145,15 @@ export function createStripeGateway(
       };
     },
     async refund(paymentIntentId, opts) {
-      const r = await stripe.refunds.create({
-        payment_intent: paymentIntentId,
-        ...(opts.cents ? { amount: opts.cents } : {}),
-        reason: 'requested_by_customer',
-        metadata: { reason: opts.reason.slice(0, 450) },
-      });
+      const r = await stripe.refunds.create(
+        {
+          payment_intent: paymentIntentId,
+          ...(opts.cents ? { amount: opts.cents } : {}),
+          reason: 'requested_by_customer',
+          metadata: { reason: opts.reason.slice(0, 450) },
+        },
+        opts.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
+      );
       return { id: r.id };
     },
     constructEvent(rawBody, signature) {

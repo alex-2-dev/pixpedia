@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createSettings, type Db, type Settings } from '@pixpedia/db';
 import { fromParis } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { staffCookie } from './test-staff';
 import { verifyStripeEvent, type PaidSession, type StripeGateway } from './services/stripe';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -24,7 +25,8 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
   let now = fromParis(2026, 11, 18, 20);
   const sent: { to: string; subject: string; text: string }[] = [];
   const sessions = new Map<string, PaidSession>();
-  const refunds: { pi: string; cents?: number; reason: string }[] = [];
+  const refunds: { pi: string; cents?: number; reason: string; idempotencyKey?: string }[] = [];
+  let failNextRefund = false;
   let sessionSeq = 0;
   let eventSeq = 0;
 
@@ -54,6 +56,10 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
       return s;
     },
     async refund(pi, opts) {
+      if (failNextRefund) {
+        failNextRefund = false;
+        throw new Error('Stripe injoignable');
+      }
       refunds.push({ pi, ...opts });
       return { id: `re_${refunds.length}` };
     },
@@ -281,8 +287,38 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
     expect((await completed(id)).json().result).toBe('refused_country');
     expect(await octetsOf(p.id)).toBe(0);
     expect(refunds).toEqual([
-      { pi: 'pi_test_' + sessionSeq, reason: 'Paiements ouverts en France seulement' },
+      {
+        pi: 'pi_test_' + sessionSeq,
+        reason: 'Paiements ouverts en France seulement',
+        idempotencyKey: expect.stringMatching(/^refund-country-\d+$/),
+      },
     ]);
+    // Relecture de sécurité : le remboursement qui suit ne retire pas des Octets jamais donnés.
+    const hook = await webhook('charge.refunded', {
+      id: 'ch_test_' + sessionSeq,
+      object: 'charge',
+      payment_intent: 'pi_test_' + sessionSeq,
+      amount_refunded: 499,
+    });
+    expect(hook.json().result).toBe('refunded_uncredited');
+    expect(await octetsOf(p.id)).toBe(0);
+    const u = await db.execute(sql`select payments_blocked_at from users where id = ${p.id}`);
+    expect(u.rows[0]).toEqual({ payments_blocked_at: null });
+  });
+
+  it('remboursement automatique en échec : l’événement rejoué le relance, une seule fois', async () => {
+    const p = await adult('Fabien');
+    await checkout(p.cookie);
+    const id = 'cs_test_' + sessionSeq;
+    sessions.set(id, { ...sessions.get(id)!, billingCountry: 'CH' });
+    failNextRefund = true;
+    const first = await completed(id, 'evt_pays');
+    expect(first.statusCode).toBe(500);
+    expect(refunds).toHaveLength(0);
+    // Stripe renvoie le même événement : il n'a pas été gardé comme traité.
+    expect((await completed(id, 'evt_pays')).json().result).toBe('refused_country');
+    expect(refunds).toHaveLength(1);
+    expect(await octetsOf(p.id)).toBe(0);
   });
 
   it('montant différent du lot : aucun crédit', async () => {
@@ -334,6 +370,23 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
     );
   });
 
+  it('comptes liés : deux paiements simultanés ne passent pas le plafond commun ensemble', async () => {
+    const major = await adult('Lina');
+    const minor = await player('Malo');
+    await call(minor.cookie, 'POST', '/payments/birth-month', { birthMonth: '2010-06' });
+    await db.execute(sql`insert into discord_accounts (discord_id, username) values ('88', 'y')`);
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary) values ('88', ${major.id}, true), ('88', ${minor.id}, false)
+    `);
+    // 2 × 19,99 € en même temps, plafond du groupe à 30 € : un seul passe.
+    const [a, b] = await Promise.all([
+      checkout(major.cookie, 'octets-2200'),
+      checkout(minor.cookie, 'octets-2200', { parentalConsent: true }),
+    ]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    expect([a.json().error, b.json().error]).toContain('cap_minor');
+  });
+
   it('plafond de 200 € par mois pour tous, rappel à partir de 50 €, nouveau mois', async () => {
     const p = await adult('Karim');
     for (let i = 0; i < 10; i++) {
@@ -345,5 +398,110 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
     expect(view).toMatchObject({ spentCents: 19990, reminder: true, remainingCents: 10 });
     now = fromParis(2026, 12, 1, 0, 5);
     expect((await checkout(p.cookie, 'octets-100')).statusCode).toBe(200);
+  });
+
+  describe('remboursements et contestations (B3)', () => {
+    const paid = async (name: string, bundle = 'octets-520') => {
+      const p = await adult(name);
+      await checkout(p.cookie, bundle);
+      const n = sessionSeq;
+      await completed('cs_test_' + n);
+      return { ...p, pi: 'pi_test_' + n, charge: 'ch_test_' + n };
+    };
+    const refunded = (pi: string, charge: string, amount: number) =>
+      webhook('charge.refunded', {
+        id: charge,
+        object: 'charge',
+        payment_intent: pi,
+        amount_refunded: amount,
+      });
+    const dispute = (type: string, pi: string, status: string) =>
+      webhook(type, { id: 'dp_' + pi, object: 'dispute', payment_intent: pi, status });
+    const blocked = async (id: number) =>
+      (
+        await db.execute<{ reason: string | null }>(
+          sql`select payments_blocked_reason as reason from users where id = ${id}`,
+        )
+      ).rows[0]!.reason;
+
+    it('remboursement total : Octets retirés, journal, statut', async () => {
+      const p = await paid('Lea');
+      expect((await refunded(p.pi, p.charge, 499)).json().result).toBe('refunded');
+      expect(await octetsOf(p.id)).toBe(0);
+      const ledger = await db.execute(
+        sql`select delta, reason, external_ref from currency_ledger where user_id = ${p.id} order by id`,
+      );
+      expect(ledger.rows.at(-1)).toEqual({ delta: -520, reason: 'refund', external_ref: p.charge });
+      const st = await db.execute(sql`select status, refunded_cents from payments`);
+      expect(st.rows[0]).toEqual({ status: 'refunded', refunded_cents: 499 });
+      expect(await blocked(p.id)).toBeNull();
+    });
+
+    it('remboursement partiel puis total : au prorata, jamais deux fois', async () => {
+      const p = await paid('Marc');
+      await refunded(p.pi, p.charge, 250);
+      expect(await octetsOf(p.id)).toBe(520 - 261);
+      // L'événement suivant porte le cumul remboursé : on ne retire que la différence.
+      await refunded(p.pi, p.charge, 499);
+      expect(await octetsOf(p.id)).toBe(0);
+    });
+
+    it('Octets déjà dépensés : solde négatif, achats bloqués jusqu’à régularisation, alerte', async () => {
+      const p = await paid('Nina');
+      // 420 Octets dépensés (boutique, étape B4) : il en reste 100.
+      await db.execute(sql`update users set octets = 100 where id = ${p.id}`);
+      await refunded(p.pi, p.charge, 499);
+      expect(await octetsOf(p.id)).toBe(-420);
+      expect(await blocked(p.id)).toBe('negative_balance');
+      expect((await checkout(p.cookie, 'octets-100')).json().error).toBe('blocked');
+      const view = (await call(p.cookie, 'GET', '/payments/me')).json();
+      expect(view).toMatchObject({ blocked: true, octets: -420 });
+    });
+
+    it('contestation : tout est retiré et le compte bloqué ; gagnée : tout revient, débloqué', async () => {
+      const p = await paid('Oscar');
+      expect((await dispute('charge.dispute.created', p.pi, 'needs_response')).json().result).toBe(
+        'disputed',
+      );
+      expect(await octetsOf(p.id)).toBe(0);
+      expect(await blocked(p.id)).toBe('dispute');
+      // Une alerte attend dans le dashboard.
+      const adminId = (await adult('Staff')).id;
+      await db.execute(sql`update users set role = 'admin' where id = ${adminId}`);
+      const alerts = (
+        await app.inject({
+          url: '/admin/alerts',
+          headers: { cookie: await staffCookie(db, adminId) },
+        })
+      ).json().alerts as { level: string; text: string; to: string }[];
+      expect(alerts).toContainEqual({
+        level: 'urgent',
+        text: '1 contestation(s) de paiement en cours',
+        to: '/paiements',
+      });
+      const st = await db.execute(sql`select status, revoked_octets from payments`);
+      expect(st.rows[0]).toEqual({ status: 'disputed', revoked_octets: 520 });
+      expect((await dispute('charge.dispute.closed', p.pi, 'won')).json().result).toBe(
+        'dispute_won',
+      );
+      expect(await octetsOf(p.id)).toBe(520);
+      expect(await blocked(p.id)).toBeNull();
+      const ledger = await db.execute<{ reason: string; delta: number }>(
+        sql`select reason, delta from currency_ledger where user_id = ${p.id} order by id`,
+      );
+      expect(ledger.rows.map((r) => [r.reason, r.delta])).toEqual([
+        ['purchase', 520],
+        ['dispute', -520],
+        ['dispute_won', 520],
+      ]);
+    });
+
+    it('contestation perdue : les Octets ne reviennent pas, le compte reste bloqué', async () => {
+      const p = await paid('Paul');
+      await dispute('charge.dispute.created', p.pi, 'needs_response');
+      expect((await dispute('charge.dispute.closed', p.pi, 'lost')).json().result).toBe('closed');
+      expect(await octetsOf(p.id)).toBe(0);
+      expect(await blocked(p.id)).toBe('dispute');
+    });
   });
 });
