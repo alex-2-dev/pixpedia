@@ -35,6 +35,7 @@
     "sandbox": "bash scripts/sandbox.sh",
     "deploy:prod": "bash deploy/deploy.sh",
     "load-test": "tsx scripts/load-test.ts",
+    "audit:drops": "tsx --env-file-if-exists=.env scripts/audit-drops.ts",
     "sim:duel": "pnpm --filter @pixpedia/worker sim:duel",
     "discord:setup": "pnpm --filter @pixpedia/discord-bot setup"
   },

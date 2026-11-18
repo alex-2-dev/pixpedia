@@ -8,6 +8,8 @@ export * from './catalog';
 export * from './schemas';
 export * from './platforms';
 export * from './packs';
+export * from './audit-stats';
+export * from './drop-model';
 export * from './player';
 export * from './progression';
 export * from './reveal';
