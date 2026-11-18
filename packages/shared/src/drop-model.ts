@@ -126,3 +126,36 @@ export function seasonPackExpectation(
   else expected = addDist(expected, base);
   return expected;
 }
+
+/** Loi d'un emplacement en pourcentages (affichage), sans les raretés à 0. */
+export function distToSlotOdds(dist: RarityDist): SlotOdds {
+  return Object.fromEntries(
+    RARITY_KEYS.filter((r) => dist[r] > 0).map((r) => [r, Math.round(dist[r] * 1e6) / 1e4]),
+  ) as SlotOdds;
+}
+
+/**
+ * Taux réellement tirés d'un pack de set (audit A3) : une rareté absente du set n'est jamais
+ * tirée, sa part passe à la rareté de repli (`withFallback`). C'est ce que la fiche publie.
+ */
+export function effectiveSlotOdds(
+  slots: readonly SlotOdds[],
+  available: (r: Rarity) => boolean,
+): SlotOdds[] {
+  return slots.map((s) => distToSlotOdds(withFallback(slotDistribution(s), available)));
+}
+
+/**
+ * Taux publiés des packs tirés par `drawStandardCards` (combat, collection, clan, parrainage) :
+ * `size - 1` emplacements aux taux du pack, le dernier limité aux raretés >= `guaranteed`.
+ */
+export function guaranteedSlotOdds(odds: SlotOdds, size: number, guaranteed: Rarity): SlotOdds[] {
+  const minRank = rarityRank(guaranteed);
+  const high = RARITY_KEYS.filter((r) => rarityRank(r) >= minRank);
+  const total = high.reduce((a, r) => a + (odds[r] ?? 0), 0) || 1;
+  const last = slotDistribution(
+    Object.fromEntries(high.map((r) => [r, ((odds[r] ?? 0) / total) * 100])) as SlotOdds,
+  );
+  const base = distToSlotOdds(slotDistribution(odds));
+  return [...Array.from({ length: size - 1 }, () => ({ ...base })), distToSlotOdds(last)];
+}

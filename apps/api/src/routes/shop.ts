@@ -10,6 +10,12 @@ import {
   startOfParisWeek,
   perCardSlots,
   shopWeek,
+  RARITY_KEYS,
+  effectiveSlotOdds,
+  guaranteedSlotOdds,
+  packOddsSchema,
+  type Rarity,
+  type SlotOdds,
 } from '@pixpedia/shared';
 import { sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
@@ -125,6 +131,7 @@ export const shopRoutes: FastifyPluginAsync<{
         odds: packTypes.odds,
         finishOdds: packTypes.finishOdds,
         bindsCards: packTypes.bindsCards,
+        filter: packTypes.filter,
       })
       .from(packTypes)
       .where(
@@ -139,12 +146,47 @@ export const shopRoutes: FastifyPluginAsync<{
         ),
       );
     if (!type) return reply.code(404).send({ error: 'pack_type_not_found' });
+    const { filter, ...base } = type;
+    // Audit A3 : la fiche publie les taux réellement tirés, pas seulement ceux de la ligne.
+    const setFilter = (filter as { set?: { type: string; key: string } }).set;
+    if (setFilter) {
+      // Pack de set : une rareté absente du set retombe sur la rareté de repli du tirage.
+      const { rows } = await db.execute<{ rarity: Rarity; n: number }>(sql`
+        select d.rarity, d.n from sets s join set_draw_counts d on d.set_id = s.id
+        where s.type = ${setFilter.type} and s.key = ${setFilter.key}
+          and s.series_id = (select id from series order by id desc limit 1)
+      `);
+      const present = new Set(rows.filter((r) => r.n > 0).map((r) => r.rarity));
+      const available = (r: Rarity) => present.has(r);
+      return {
+        ...base,
+        odds: effectiveSlotOdds(packOddsSchema.parse(type.odds), available),
+        missingRarities: RARITY_KEYS.filter((r) => !available(r)),
+      };
+    }
+    if (settings && (type.code === COMBAT_PACK_CODE || type.code === COLLECTION_PACK_CODE)) {
+      // Packs tirés par drawStandardCards : dernier emplacement garanti (Combo ou mieux).
+      const eco = await settings.economy(null);
+      const odds =
+        type.code === COMBAT_PACK_CODE
+          ? guaranteedSlotOdds(
+              eco.combatPack.odds as SlotOdds,
+              eco.combatPack.size,
+              eco.combatPack.guaranteedRarity,
+            )
+          : guaranteedSlotOdds(
+              eco['classicPack.odds'] as SlotOdds,
+              eco.collectionPack.size,
+              eco.collectionPack.guaranteedRarity,
+            );
+      return { ...base, odds };
+    }
     // Pack de saison : hors boutique, taux de la saison en cours (`seasonPack.odds`).
     if (type.code === SEASON_PACK_CODE) {
       const ctx = settings ? await seasonContext(db, settings, now()) : null;
       if (!ctx) return reply.code(404).send({ error: 'pack_type_not_found' });
       return {
-        ...type,
+        ...base,
         name: `Pack de saison ${ctx.season.code}`,
         odds: perCardSlots(ctx.eco['seasonPack.odds']),
         season: {
@@ -159,6 +201,6 @@ export const shopRoutes: FastifyPluginAsync<{
         },
       };
     }
-    return type;
+    return base;
   });
 };

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { RARITY_KEYS } from './constants';
 import {
   classicPackExpectation,
+  effectiveSlotOdds,
+  guaranteedSlotOdds,
   guaranteedPackExpectation,
   oddsRoundingIssues,
   seasonPackExpectation,
@@ -70,5 +72,31 @@ describe('modèle des taux attendus', () => {
     expect(seasonPackExpectation(odds, false, true).hof).toBeCloseTo(0.03, 12);
     expect(seasonPackExpectation(odds, true, true).hof).toBeCloseTo(4 * 0.006 + 1, 12);
     expect(seasonPackExpectation(odds, true, false).hof).toBeCloseTo(0.03, 12);
+  });
+
+  it('audit A3 : taux publiés d’un set sans Hall of Fame (repli compris)', () => {
+    const slots = effectiveSlotOdds(CLASSIC_PACK_ODDS, (r) => r !== 'hof');
+    expect(slots).toHaveLength(5);
+    expect(slots[0]).toEqual({ starter: 55, bonus: 28, combo: 12, boss: 4, final: 1 });
+    // Set complet : les taux du pack, inchangés.
+    expect(effectiveSlotOdds(CLASSIC_PACK_ODDS, () => true)[4]).toEqual(CLASSIC_PACK_ODDS[4]);
+  });
+
+  it('audit A3 : taux publiés du pack de combat, emplacement garanti compris', () => {
+    const slots = guaranteedSlotOdds(
+      { starter: 40, bonus: 30, combo: 18, boss: 8.5, final: 2.8, hof: 0.7 },
+      5,
+      'combo',
+    );
+    expect(slots).toHaveLength(5);
+    expect(slots[0]).toEqual({
+      starter: 40,
+      bonus: 30,
+      combo: 18,
+      boss: 8.5,
+      final: 2.8,
+      hof: 0.7,
+    });
+    expect(slots[4]).toEqual({ combo: 60, boss: 28.34, final: 9.33, hof: 2.33 });
   });
 });

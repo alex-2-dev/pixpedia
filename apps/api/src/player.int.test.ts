@@ -728,6 +728,20 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(bound.json()).toEqual({ error: 'not_enough_shards' });
     });
 
+    it('audit A3 : la fiche d’un pack de set publie les taux réellement tirés (repli compris)', async () => {
+      const [themed] = (
+        await db.execute<{ id: number }>(sql`
+          insert into pack_types (code, name, filter, cost, odds)
+          values ('theme-bonus', 'Pack Bonus', '{"set":{"type":"genre","key":"bonus"}}', 100,
+                  ${JSON.stringify(DEFAULT_PACK_ODDS)}::jsonb)
+          returning id`)
+      ).rows;
+      const body = (await app.inject({ url: `/packs/${themed!.id}` })).json();
+      // Le set n'a que des Bonus : toutes les raretés retombent sur Bonus, à 100 %.
+      expect(body.odds).toEqual(Array(5).fill({ bonus: 100 }));
+      expect(body.missingRarities).toEqual(['starter', 'combo', 'boss', 'final', 'hof']);
+    });
+
     it('boutique : packs par rayon, progression du joueur et « À la une »', async () => {
       await db.execute(sql`insert into pack_types (code, name, filter, cost, odds, category, size)
         values ('genre-bonus', 'Pack Genre Bonus', '{"set":{"type":"genre","key":"bonus"}}', 150,
