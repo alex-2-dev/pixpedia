@@ -93,6 +93,17 @@ export function classicPackExpectation(
 }
 
 /**
+ * Dernier emplacement des packs tirés par `drawStandardCards` : raretés >= `guaranteed`, en
+ * proportion de leurs taux (renormalisées à 100 %). Utilisé par le serveur ET par l'audit.
+ */
+export function guaranteedLastSlot(odds: SlotOdds, guaranteed: Rarity): SlotOdds {
+  const minRank = rarityRank(guaranteed);
+  const high = RARITY_KEYS.filter((r) => rarityRank(r) >= minRank);
+  const total = high.reduce((a, r) => a + (odds[r] ?? 0), 0) || 1;
+  return Object.fromEntries(high.map((r) => [r, ((odds[r] ?? 0) / total) * 100])) as SlotOdds;
+}
+
+/**
  * Packs tirés par `drawStandardCards` (combat, collection, clan, parrainage) : `size`
  * emplacements aux mêmes taux, le dernier limité aux raretés >= `guaranteed`, en proportion.
  */
@@ -102,12 +113,7 @@ export function guaranteedPackExpectation(
   guaranteed: Rarity,
 ): RarityDist {
   const base = slotDistribution(odds);
-  const minRank = rarityRank(guaranteed);
-  const high = RARITY_KEYS.filter((r) => rarityRank(r) >= minRank);
-  const total = high.reduce((a, r) => a + (odds[r] ?? 0), 0) || 1;
-  const last = slotDistribution(
-    Object.fromEntries(high.map((r) => [r, ((odds[r] ?? 0) / total) * 100])) as SlotOdds,
-  );
+  const last = slotDistribution(guaranteedLastSlot(odds, guaranteed));
   return addDist(addDist(zeroDist(), base, size - 1), last);
 }
 
@@ -150,12 +156,7 @@ export function effectiveSlotOdds(
  * `size - 1` emplacements aux taux du pack, le dernier limité aux raretés >= `guaranteed`.
  */
 export function guaranteedSlotOdds(odds: SlotOdds, size: number, guaranteed: Rarity): SlotOdds[] {
-  const minRank = rarityRank(guaranteed);
-  const high = RARITY_KEYS.filter((r) => rarityRank(r) >= minRank);
-  const total = high.reduce((a, r) => a + (odds[r] ?? 0), 0) || 1;
-  const last = slotDistribution(
-    Object.fromEntries(high.map((r) => [r, ((odds[r] ?? 0) / total) * 100])) as SlotOdds,
-  );
+  const last = slotDistribution(guaranteedLastSlot(odds, guaranteed));
   const base = distToSlotOdds(slotDistribution(odds));
   return [...Array.from({ length: size - 1 }, () => ({ ...base })), distToSlotOdds(last)];
 }

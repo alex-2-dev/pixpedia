@@ -1,6 +1,13 @@
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { packOpenings, packTypes, userSeasons, users, type Db, type Settings } from '@pixpedia/db';
-import { RARITY_KEYS, rarityRank, rollRarity, type Rarity, type SlotOdds } from '@pixpedia/shared';
+import {
+  RARITY_KEYS,
+  guaranteedLastSlot,
+  rarityRank,
+  rollRarity,
+  type Rarity,
+  type SlotOdds,
+} from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import type { DrawnCard, OpenPackResult } from './open-pack';
 import { logStandardDraw } from './draw-log';
@@ -128,15 +135,9 @@ export async function drawStandardCards(
   },
 ): Promise<{ cardId: number; gameId: number; rarity: Rarity }[]> {
   const { size, odds, guaranteedRarity, excluded, randomInt } = opts;
-  // Rareté garantie : tirée parmi les raretés au moins égales, en proportion de leurs taux.
-  const minRank = rarityRank(guaranteedRarity);
-  const high = Object.fromEntries(
-    RARITY_KEYS.filter((r) => rarityRank(r) >= minRank).map((r) => [r, odds[r] ?? 0]),
-  );
-  const highTotal = Object.values(high).reduce((a, b) => a + b, 0) || 1;
-  const guaranteedOdds = Object.fromEntries(
-    Object.entries(high).map(([r, v]) => [r, (v / highTotal) * 100]),
-  ) as SlotOdds;
+  // Rareté garantie : tirée parmi les raretés au moins égales, en proportion de leurs taux
+  // (même calcul que l'audit et la fiche publiée : shared `guaranteedLastSlot`).
+  const guaranteedOdds = guaranteedLastSlot(odds, guaranteedRarity);
 
   const { rows: counts } = await tx.execute<{ rarity: Rarity; n: number }>(sql`
     select d.rarity, d.n from draw_pool_counts d
