@@ -32,6 +32,7 @@ import { ApiError } from '../errors';
 import { avatarPath, pendingUpload } from './avatars';
 import { nameMatches } from '../games';
 import { ratingOf } from './duel';
+import { groupIds } from './linked-accounts';
 
 /** Ordre des raretés, de la plus rare à la plus commune (comparaison, vitrine par défaut). */
 const RARITY_ORDER = sql`array['hof','final','boss','combo','bonus','starter']`;
@@ -551,6 +552,48 @@ export async function friendsOf(db: Db, userId: number) {
     incoming: rows.filter((r) => r.status === 'pending' && r.requested_by !== userId).map(view),
     outgoing: rows.filter((r) => r.status === 'pending' && r.requested_by === userId).map(view),
   };
+}
+
+/**
+ * Retour #6 : les amis sont propres à chaque compte. Sur un compte du même groupe Discord, on
+ * propose les amis des autres comptes du groupe (sans soi, le groupe, les liens déjà faits
+ * ni les blocages), avec le compte qui les a (`via`).
+ */
+export async function linkedFriendSuggestions(db: Db, userId: number) {
+  const others = (await groupIds(db, userId)).filter((id) => id !== userId);
+  if (!others.length) return [];
+  const group = sql.param([userId, ...others]);
+  const { rows } = await db.execute<{
+    username: string;
+    via: string;
+    avatar: string | null;
+    avatar_color: string | null;
+    avatar_image: string | null;
+  }>(sql`
+    select distinct on (lower(u.username)) u.username, o.username as via,
+           p.avatar, p.avatar_color, p.avatar_image
+    from friendships f
+    join users o on o.id = any(${sql.param(others)}::int[])
+                and o.id in (f.user_low, f.user_high)
+    join users u on u.id = case when f.user_low = o.id then f.user_high else f.user_low end
+    left join user_profiles p on p.user_id = u.id
+    where f.status = 'accepted'
+      and u.id <> all(${group}::int[])
+      and u.banned_at is null
+      and not exists (select 1 from friendships m
+                      where m.user_low = least(u.id, ${userId}) and m.user_high = greatest(u.id, ${userId}))
+      and not exists (select 1 from user_blocks b where (b.blocker = ${userId} and b.blocked = u.id)
+                                                   or (b.blocker = u.id and b.blocked = ${userId}))
+    order by lower(u.username), o.username
+    limit 20
+  `);
+  return rows.map((r) => ({
+    username: r.username,
+    via: r.via,
+    avatar: r.avatar ?? 'logo',
+    avatarColor: r.avatar_color ?? '#4FE3D1',
+    avatarImage: r.avatar_image ?? null,
+  }));
 }
 
 /** Blocage : supprime l'amitié, les demandes et les défis en attente entre les deux. */

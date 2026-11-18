@@ -107,7 +107,10 @@ for (const vp of VIEWPORTS) {
     await page.goto('/saison');
     const pass = page.getByTestId('season-pass');
     await expect(pass).toContainText('PALIER 5 / 40');
-    await expect(pass).toContainText('JETONS 340');
+    // Retour #23 : Pixels avec leur boutique, jetons juste avant le set.
+    await expect(page.getByTestId('season-pixels')).toContainText('PIXELS 420');
+    await expect(page.getByTestId('season-tokens')).toContainText('JETONS 340');
+    await expect(page.getByTestId('season-pass-bonus')).toHaveCount(0);
     await expect(page.getByTestId('season-stock')).toContainText('DE SAISON');
     await expect(page.locator('[data-edition="season"]').first()).toBeVisible();
     // Onglet « Saison » à la place de « Sets » sur mobile.
@@ -131,6 +134,35 @@ for (const vp of VIEWPORTS) {
     await expect(page.getByTestId('pack-opening')).toHaveAttribute('data-phase', 'reveal', {
       timeout: 15_000,
     });
+  });
+
+  test(`retour #20 : packs bonus après le dernier palier (${vp.name})`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    const userId = await register(page);
+    const { rows: eco } = await pool.query(
+      `select value from economy_config where season_id = $1 and key = 'pass.xpPerTier'`,
+      [seasonId],
+    );
+    const perTier = Number(eco[0]?.value ?? 140);
+    // Palier 40 et 650 XP de plus : 2 packs bonus sur 10, le 3e dans 250 XP.
+    await pool.query(
+      `insert into user_seasons (user_id, season_id, xp, tier, overflow_packs)
+       values ($1, $2, $3, 40, 2)`,
+      [userId, seasonId, 40 * perTier + 650],
+    );
+    await page.goto('/saison');
+    const bonus = page.getByTestId('season-pass-bonus');
+    await expect(bonus).toContainText('PACKS BONUS 2 / 10');
+    await expect(bonus).toContainText('PROCHAIN DANS 250 XP');
+    await bonus.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `captures/season-pass-bonus-${vp.name}.png` });
+    await pool.query(`update user_seasons set xp = $1, overflow_packs = 10 where user_id = $2`, [
+      40 * perTier + 5000,
+      userId,
+    ]);
+    await page.reload();
+    await expect(bonus).toContainText('PACKS BONUS 10 / 10');
+    await expect(bonus).toContainText('TOUS GAGNÉS');
   });
 
   test(`Édition Saison et dos BIOS (${vp.name})`, async ({ page }) => {

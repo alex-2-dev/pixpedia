@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ECONOMY_DEFAULTS } from './economy';
 import { fromParis } from './gameclock';
-import { forcedMissingCards, overflowPacks, passTier, seasonDailyStock } from './season';
+import {
+  forcedMissingCards,
+  overflowPacks,
+  overflowStatus,
+  passTier,
+  seasonDailyStock,
+} from './season';
 
 const hours = [0, 6, 12, 18];
 const window = { startsAt: fromParis(2026, 10, 19), playEndsAt: fromParis(2026, 11, 16) };
@@ -80,5 +86,22 @@ describe('passe', () => {
     expect(overflowPacks(40 * 140 + 299, ECONOMY_DEFAULTS)).toBe(0);
     expect(overflowPacks(40 * 140 + 600, ECONOMY_DEFAULTS)).toBe(2);
     expect(overflowPacks(1_000_000, ECONOMY_DEFAULTS)).toBe(10);
+  });
+
+  it('retour #20 : packs bonus gagnés, plafond et XP avant le suivant', () => {
+    const last = 40 * 140;
+    expect(overflowStatus(last - 1, ECONOMY_DEFAULTS)).toBeNull();
+    expect(overflowStatus(last, ECONOMY_DEFAULTS)).toEqual({ earned: 0, max: 10, nextIn: 300 });
+    expect(overflowStatus(last + 650, ECONOMY_DEFAULTS)).toEqual({
+      earned: 2,
+      max: 10,
+      nextIn: 250,
+    });
+    expect(overflowStatus(last + 3000, ECONOMY_DEFAULTS)).toEqual({
+      earned: 10,
+      max: 10,
+      nextIn: null,
+    });
+    expect(overflowStatus(1_000_000, ECONOMY_DEFAULTS)?.nextIn).toBeNull();
   });
 });

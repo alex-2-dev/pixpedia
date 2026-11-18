@@ -617,6 +617,18 @@ th {
 .summary {
   line-height: 1.6;
 }
+.detail-info p.summary--folded {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.summary-toggle {
+  display: block;
+  margin: 0 0 12px;
+}
 .stats-list {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -2023,6 +2035,25 @@ html[data-tabbar] {
 }
 .season-tier--current .season-tier__state {
   color: var(--ps-amber);
+}
+.season-pass__last {
+  margin: 10px 0 0;
+}
+.season-pass__bonus {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid #1b7a33;
+  line-height: 1.6;
+}
+.season-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.season-pass__foot .season-chips {
+  margin-top: 0;
 }
 .season-pass__foot {
   display: flex;

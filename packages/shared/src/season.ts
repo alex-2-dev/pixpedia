@@ -93,3 +93,22 @@ export function overflowPacks(
   if (over <= 0) return 0;
   return Math.min(eco['pass.overflow'].maxPacks, Math.floor(over / eco['pass.overflow'].xpPerPack));
 }
+
+/**
+ * Retour #20 : où en est le joueur des packs bonus après le dernier palier (gagnés, plafond,
+ * XP avant le suivant, `null` une fois le plafond atteint). `null` avant le dernier palier.
+ */
+export function overflowStatus(
+  xp: number,
+  eco: Pick<EconomyConfig, 'pass.tiers' | 'pass.xpPerTier' | 'pass.overflow'>,
+): { earned: number; max: number; nextIn: number | null } | null {
+  const over = xp - eco['pass.tiers'] * eco['pass.xpPerTier'];
+  if (over < 0) return null;
+  const { xpPerPack, maxPacks } = eco['pass.overflow'];
+  const earned = overflowPacks(xp, eco);
+  return {
+    earned,
+    max: maxPacks,
+    nextIn: earned >= maxPacks ? null : (earned + 1) * xpPerPack - over,
+  };
+}

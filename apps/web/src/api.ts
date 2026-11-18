@@ -684,6 +684,8 @@ export interface FriendsView {
   incoming: FriendEntry[];
   outgoing: FriendEntry[];
   blocked: string[];
+  /** Retour #6 : amis des autres comptes du même Discord, à ajouter sur ce compte. */
+  fromLinked?: (FriendEntry & { via: string })[];
 }
 export type FriendStatus = 'none' | 'outgoing' | 'incoming' | 'friend';
 export interface NotificationItem {

@@ -164,6 +164,32 @@ export function Friends() {
         )}
       </div>
 
+      {(view.fromLinked?.length ?? 0) > 0 && (
+        <div className="panel friends-block" data-testid="friend-linked">
+          <h2 className="px-label profile-section">Amis de tes autres comptes</h2>
+          <p className="muted small">
+            Chaque compte a ses propres amis. Ajoute-les aussi sur celui-ci si tu veux les voir dans
+            ton fil.
+          </p>
+          <ul className="friend-list">
+            {view.fromLinked!.map((f) => (
+              <li key={f.username}>
+                <Who f={f} />
+                <span className="px-label muted">via {f.via}</span>
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  disabled={actions.pending}
+                  onClick={() => actions.add(f.username)}
+                >
+                  Ajouter
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {view.outgoing.length > 0 && (
         <div className="panel friends-block">
           <h2 className="px-label profile-section">Demandes envoyées</h2>

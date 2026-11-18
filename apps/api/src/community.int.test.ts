@@ -198,6 +198,33 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
     expect((await call(a.cookie, 'GET', '/profiles/Alice')).json().visibility).toBe('full');
   });
 
+  it('retour #6 : amis des autres comptes du même Discord proposés sur ce compte', async () => {
+    const main = await player('Boubou');
+    const alt = await player('Boubou2');
+    const g2 = await player('Gaston');
+    const déjà = await player('Dede');
+    const bloqué = await player('Bloque');
+    await db.execute(sql`insert into discord_accounts (discord_id, username) values ('77', 'x')`);
+    await db.execute(sql`
+      insert into discord_links (discord_id, user_id, is_primary)
+      values ('77', ${main.id}, true), ('77', ${alt.id}, false)
+    `);
+    for (const f of [g2, déjà, bloqué]) {
+      await call(main.cookie, 'POST', `/friends/${f.name}`);
+      await call(f.cookie, 'POST', `/friends/${main.name}/accept`);
+    }
+    await call(alt.cookie, 'POST', `/friends/${déjà.name}`);
+    await call(alt.cookie, 'POST', `/blocks/${bloqué.name}`);
+    const view = (await call(alt.cookie, 'GET', '/friends')).json();
+    expect(
+      view.fromLinked.map((f: { username: string; via: string }) => [f.username, f.via]),
+    ).toEqual([['Gaston', 'Boubou']]);
+    // Le compte principal n'a rien à reprendre du second (qui n'a pas d'ami accepté).
+    expect((await call(main.cookie, 'GET', '/friends')).json().fromLinked).toEqual([]);
+    // Sans Discord : rien.
+    expect((await call(g2.cookie, 'GET', '/friends')).json().fromLinked).toEqual([]);
+  });
+
   it('amis : demande, notification, acceptation, suppression', async () => {
     const a = await player('Alice');
     const b = await player('Bruno');

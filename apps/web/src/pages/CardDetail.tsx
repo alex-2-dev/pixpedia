@@ -308,7 +308,7 @@ export function CardDetail() {
         <p className="muted">{[card.year, card.developer].filter(Boolean).join(' · ')}</p>
         {card.summary && (
           <>
-            <p className="summary">{card.summary}</p>
+            <Summary text={card.summary} />
             {card.summaryLang === 'en' && (
               <p className="px-label muted small">Description en anglais</p>
             )}
@@ -395,5 +395,35 @@ export function CardDetail() {
         </p>
       </div>
     </article>
+  );
+}
+
+/** Retour #8 : au-delà de 6 lignes, la description se replie (« Lire la suite »). */
+const SUMMARY_FOLD_CHARS = 420;
+
+function Summary({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > SUMMARY_FOLD_CHARS;
+  return (
+    <>
+      <p
+        className={`summary${long && !open ? ' summary--folded' : ''}`}
+        id="card-summary"
+        data-testid="card-summary"
+      >
+        {text}
+      </p>
+      {long && (
+        <button
+          type="button"
+          className="btn-link summary-toggle"
+          aria-expanded={open}
+          aria-controls="card-summary"
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? 'Réduire' : 'Lire la suite'}
+        </button>
+      )}
+    </>
   );
 }

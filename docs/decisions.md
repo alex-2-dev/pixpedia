@@ -2,6 +2,23 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-11-18 — Retours ouverts (#6, #8, #19, #20, #23)
+
+- **#20 « packs à l'infini après le palier 40 »** : le serveur plafonnait déjà (10 packs bonus,
+  1 tous les 300 XP, vérifié en prod : 4 joueurs à 10/10). C'est l'écran qui ne l'expliquait pas.
+  La page Saison affiche « PACKS BONUS n / 10 · prochain dans N XP », puis « tous gagnés »
+  (`overflowStatus`, shared), et la liste du passe s'arrête sur les derniers paliers.
+- **#23** : Pixels déplacés à côté de leur boutique (pied du passe), jetons juste avant les
+  cartes du set à fabriquer, avec une phrase sur leur origine. L'utilité des Pixels (pack de
+  saison, `FEATURE_PIXEL_SEASON_PACKS`) est inchangée.
+- **#6** : les amis sont propres à chaque compte. Sur un compte du même groupe Discord, l'écran
+  Amis propose les amis des autres comptes (`linkedFriendSuggestions`, `fromLinked` de
+  `GET /friends`), sans ajout automatique.
+- **#8** : description repliée sur 6 lignes au-delà de 420 caractères (« Lire la suite »).
+- **#19** (« décalé » dans la complétion du set) : données vérifiées (paliers obtenus conformes
+  aux cartes possédées), défaut non reproduit ; capture demandée au joueur.
+- **#3** : déjà corrigé le 31/10 (343e37c), reste à le passer « fait » dans le dashboard.
+
 ## 2026-11-07 — Dédommagement des packs de saison (avant la mise à jour du 2/11)
 
 - **Erreur** : avant le 2/11 à 18 h 04 (ouverture de `FEATURE_PIXEL_SEASON_PACKS`), le bouton

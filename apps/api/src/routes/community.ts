@@ -13,6 +13,7 @@ import {
   blockedBy,
   blockUser,
   friendsOf,
+  linkedFriendSuggestions,
   listNotifications,
   markNotificationsRead,
   missingFrom,
@@ -95,6 +96,7 @@ export const communityRoutes: FastifyPluginAsync<{
   app.get('/friends', { preHandler: guard }, async (req) => ({
     ...(await friendsOf(db, req.user!.id)),
     blocked: await blockedBy(db, req.user!.id),
+    fromLinked: await linkedFriendSuggestions(db, req.user!.id),
   }));
   onPlayer('post', '/friends/:username', (u, name) => requestFriend(db, u, name, now()));
   onPlayer('post', '/friends/:username/accept', async (u, name) => {

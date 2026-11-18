@@ -3,7 +3,7 @@ import { useFeature } from '../flags';
 import { PlayerLink } from '../components/community/PlayerLink';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { formatRemaining, kindLabel } from '@pixpedia/shared';
+import { formatRemaining, kindLabel, overflowStatus } from '@pixpedia/shared';
 import {
   api,
   errorMessage,
@@ -142,13 +142,16 @@ export function Season() {
     return () => clearTimeout(t);
   }, [nextAt, load]);
 
+  const passDone = !!view && view.pass.tier >= view.pass.tiers;
   // Palier en cours visible dans la liste, sans faire défiler la page.
   useEffect(() => {
     const list = tierList.current;
     const tier = currentTier.current;
     if (list && tier)
       list.scrollTop = Math.max(0, tier.offsetTop - list.offsetTop - 2 * tier.offsetHeight);
-  }, [view?.pass.tier]);
+    // Passe terminé (plus de palier en cours) : la liste s'arrête sur les derniers paliers.
+    else if (list && passDone) list.scrollTop = list.scrollHeight;
+  }, [view?.pass.tier, passDone]);
 
   if (error) {
     return (
@@ -173,6 +176,12 @@ export function Season() {
   const canBuyPixels =
     season.playing && pixelsLeft > 0 && view.pixels.balance >= view.pixels.packCost;
   const lastReward = pass.rewards[pass.tiers - 1];
+  // Retour #20 : après le dernier palier, packs bonus comptés et plafonnés à l'écran.
+  const bonusRun = overflowStatus(pass.xp, {
+    'pass.tiers': pass.tiers,
+    'pass.xpPerTier': pass.xpPerTier,
+    'pass.overflow': pass.overflow,
+  });
 
   const open = () => {
     if (!view.packTypeId || toOpen < 1) return;
@@ -320,11 +329,9 @@ export function Season() {
               >
                 <span style={{ width: `${Math.min(100, (inTier / pass.xpPerTier) * 100)}%` }} />
               </div>
-              <div className="season-chips">
-                <span className="season-chip season-chip--amber">JETONS {view.tokens}</span>
-                <span className="season-chip season-chip--green">PIXELS {view.pixels.balance}</span>
-                <span className="season-chip">{view.pixels.weeklyLimit} PACKS / SEM.</span>
-              </div>
+              <p className="season-dim season-xs season-pass__last">
+                PALIER {pass.tiers} : {lastReward ? rewardText(lastReward, season.code) : 'TITRE'}
+              </p>
             </div>
             <ol className="season-tiers" ref={tierList}>
               {pass.rewards.slice(0, pass.tiers).map((r, i) => {
@@ -349,9 +356,23 @@ export function Season() {
                 );
               })}
             </ol>
-            <div className="season-pass__foot">
-              <span className="season-dim season-xs">
-                PALIER {pass.tiers} : {lastReward ? rewardText(lastReward, season.code) : 'TITRE'}
+            {bonusRun && (
+              <p className="season-pass__bonus season-xs" data-testid="season-pass-bonus">
+                <span className="season-amber">
+                  PACKS BONUS {bonusRun.earned} / {bonusRun.max}
+                </span>{' '}
+                <span className="season-dim">
+                  {bonusRun.nextIn === null
+                    ? '· TOUS GAGNÉS POUR CETTE SAISON'
+                    : `· 1 PACK TOUS LES ${pass.overflow.xpPerPack} XP · PROCHAIN DANS ${bonusRun.nextIn} XP`}
+                </span>
+              </p>
+            )}
+            {/* Retour #23 : les Pixels à côté de ce qu'ils achètent. */}
+            <div className="season-pass__foot" data-testid="season-pixels">
+              <span className="season-chips">
+                <span className="season-chip season-chip--green">PIXELS {view.pixels.balance}</span>
+                <span className="season-chip">{view.pixels.weeklyLimit} PACKS / SEM.</span>
               </span>
               <button
                 type="button"
@@ -381,6 +402,13 @@ export function Season() {
           Set complet le {new Date(view.set.completedAt).toLocaleString('fr-FR')}
         </p>
       )}
+      {/* Retour #23 : les jetons juste avant les cartes qu'ils fabriquent. */}
+      <p className="season-tokens" data-testid="season-tokens">
+        <span className="season-chip season-chip--amber">JETONS {view.tokens}</span>
+        <span className="px-label muted">
+          Un doublon de saison donne des jetons : fabrique avec eux les cartes qui te manquent.
+        </span>
+      </p>
       <ul className="card-grid season-cards" style={{ ['--card-w' as string]: `${width}px` }}>
         {cards.map((c) => (
           <li key={c.card.cardId} className="card-cell">
