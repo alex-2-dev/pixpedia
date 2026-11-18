@@ -430,6 +430,31 @@ describe.skipIf(!url)('Duel (intégration, FEATURE_DUEL)', () => {
     expect((await call(a.cookie, 'GET', '/duel')).json().combatPacks).toBe(1);
   });
 
+  it('audit A3 : le pack de combat ne tire jamais un jeu retiré par la modération', async () => {
+    const a = await player('Modo', false);
+    // Un jeu sur deux en quarantaine depuis le dernier calcul de série (le pool n'est pas refait).
+    await db.execute(sql`update games set status = 'quarantine' where id % 2 = 1`);
+    try {
+      await db.execute(sql`update users set combat_packs = 6 where id = ${a.id}`);
+      for (let i = 0; i < 6; i++) {
+        const res = await call(a.cookie, 'POST', '/packs/open', {
+          packTypeId: combatTypeId,
+          idempotencyKey: randomUUID(),
+        });
+        expect(res.statusCode).toBe(200);
+      }
+      const { rows } = await db.execute<{ status: string }>(sql`
+        select g.status from pack_openings po, jsonb_array_elements(po.cards) e
+        join games g on g.id = (e ->> 'gameId')::int
+        where po.user_id = ${a.id}
+      `);
+      expect(rows).toHaveLength(30);
+      expect(rows.filter((r) => r.status !== 'eligible')).toEqual([]);
+    } finally {
+      await db.execute(sql`update games set status = 'eligible'`);
+    }
+  });
+
   it('pack de combat : Édition Combat, cartes liées pour un compte récent, Combo ou mieux', async () => {
     const a = await player('Alice', false);
     await db.execute(sql`update users set combat_packs = 1 where id = ${a.id}`);

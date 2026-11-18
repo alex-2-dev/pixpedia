@@ -148,7 +148,10 @@ export async function drawStandardCards(
           select p.card_id, c.game_id from draw_pool p
           join pack_types t on t.id = p.pack_type_id and t.code = 'standard'
           join cards c on c.id = p.card_id
+          join games g on g.id = c.game_id
           where p.rarity = ${rarity} and p.idx = ${randomInt(n) + 1}
+            -- Audit A3 : jeu retiré par la modération depuis le calcul de série → on retire au sort.
+            and g.status = 'eligible'
         `);
         const row = rows[0];
         if (row && !excluded.has(row.card_id) && !drawn.some((d) => d.cardId === row.card_id)) {
