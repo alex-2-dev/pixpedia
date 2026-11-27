@@ -15,7 +15,7 @@ import { useSession } from '../session';
 import { openPackState } from './OpenPack';
 import { formatRemaining, usePackClock } from '../packClock';
 import { AdSlot } from '../ads/AdSlot';
-import { RewardedAdButton } from '../ads/RewardedAdButton';
+import { RewardedOffers } from '../ads/RewardedOffers';
 
 function Landing() {
   return (
@@ -222,7 +222,7 @@ function PackHome() {
       {economy && me.streak && me.streak.days > 0 && <StreakBar streak={me.streak} />}
       {economy && <FirstWeek />}
       <PendingOpenings />
-      <RewardedAdButton onReward={() => void refresh()} />
+      <RewardedOffers onReward={() => void refresh()} />
       <EventBanner />
       {standard && (
         <HomePack

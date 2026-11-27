@@ -193,7 +193,7 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       expect((await call(app, p.cookie, '/ads/reward/start')).statusCode).toBe(404);
     });
 
-    it('jeton à usage unique, ni trop tôt ni expiré, +1 pack, 2 par jour pour le groupe lié', async () => {
+    it('jeton à usage unique, ni trop tôt ni expiré, +1 pack, 3 par jour pour le groupe lié', async () => {
       await db.execute(
         sql`insert into feature_flags (key, enabled) values ('FEATURE_REWARDED_ADS', true)`,
       );
@@ -206,7 +206,7 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       `);
       const before = await packs(a.id);
       const t1 = (await call(app, a.cookie, '/ads/reward/start')).json();
-      expect(t1).toMatchObject({ left: 2, minSeconds: 15 });
+      expect(t1).toMatchObject({ kind: 'pack', left: 3, minSeconds: 15 });
       // Trop tôt : la pub n'a pas pu être regardée.
       later(5);
       expect(
@@ -214,6 +214,7 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       ).toBe('rewarded_too_early');
       later(15);
       expect((await call(app, a.cookie, '/ads/reward/claim', { token: t1.token })).json()).toEqual({
+        kind: 'pack',
         packsAvailable: before + 1,
       });
       // Jeton déjà consommé, ou d'un autre joueur.
@@ -228,7 +229,12 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       expect((await call(app, b.cookie, '/ads/reward/claim', { token: t2.token })).statusCode).toBe(
         200,
       );
-      // 2 par jour pour tout le groupe : la 3e est refusée, même pour l'autre compte.
+      const t2b = (await call(app, a.cookie, '/ads/reward/start')).json();
+      later(20);
+      expect(
+        (await call(app, a.cookie, '/ads/reward/claim', { token: t2b.token })).statusCode,
+      ).toBe(200);
+      // 3 par jour pour tout le groupe : la 4e est refusée, même pour l'autre compte.
       expect((await call(app, a.cookie, '/ads/reward/start')).json().error).toBe(
         'rewarded_daily_limit',
       );
@@ -239,6 +245,77 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       expect(
         (await call(app, a.cookie, '/ads/reward/claim', { token: t3.token })).json().error,
       ).toBe('rewarded_expired');
+    });
+
+    it('doubler les éclats de connexion : seulement après la connexion du jour, 1 par jour', async () => {
+      await db.execute(sql`
+        insert into feature_flags (key, enabled) values ('FEATURE_REWARDED_ADS', true), ('FEATURE_ECONOMY', true)
+      `);
+      const app = await make({});
+      const a = await register(app, 'Double');
+      const shards = async () =>
+        (await db.execute<{ n: number }>(sql`select shards as n from users where id = ${a.id}`))
+          .rows[0]!.n;
+      const status = async () =>
+        (await app.inject({ url: '/ads/reward/status', headers: { cookie: a.cookie } })).json();
+      expect((await status()).login_double).toMatchObject({ left: 1, useful: false });
+      expect(
+        (await call(app, a.cookie, '/ads/reward/start', { kind: 'login_double' })).json().error,
+      ).toBe('rewarded_unavailable');
+      await app.inject({ url: '/me', headers: { cookie: a.cookie } });
+      const { login_double } = await status();
+      expect(login_double.useful).toBe(true);
+      expect(login_double.shards).toBeGreaterThan(0);
+      const before = await shards();
+      const t = (await call(app, a.cookie, '/ads/reward/start', { kind: 'login_double' })).json();
+      later(20);
+      expect((await call(app, a.cookie, '/ads/reward/claim', { token: t.token })).json()).toEqual({
+        kind: 'login_double',
+        shards: login_double.shards,
+      });
+      expect(await shards()).toBe(before + login_double.shards);
+      expect(
+        (await call(app, a.cookie, '/ads/reward/start', { kind: 'login_double' })).json().error,
+      ).toBe('rewarded_daily_limit');
+      // Les autres récompenses ont leur propre plafond.
+      expect((await status()).pack.left).toBe(3);
+    });
+
+    it('relance de mission : une de plus par pub, une mission remplacée une seule fois', async () => {
+      await db.execute(sql`
+        insert into feature_flags (key, enabled) values ('FEATURE_REWARDED_ADS', true), ('FEATURE_ECONOMY', true)
+      `);
+      const app = await make({});
+      const a = await register(app, 'Relance');
+      const missions = async () =>
+        (await app.inject({ url: '/missions', headers: { cookie: a.cookie } })).json().missions as {
+          id: number;
+          period: string;
+          canReroll: boolean;
+          completed: boolean;
+        }[];
+      const day = (await missions()).filter((m) => m.period === 'day');
+      expect(day.length).toBeGreaterThanOrEqual(2);
+      // Relance gratuite du jour.
+      expect((await call(app, a.cookie, `/missions/${day[0]!.id}/reroll`)).statusCode).toBe(200);
+      expect((await missions()).some((m) => m.canReroll)).toBe(false);
+      expect((await call(app, a.cookie, `/missions/${day[1]!.id}/reroll`)).json().error).toBe(
+        'reroll_used',
+      );
+      // Une pub : une relance de plus, mais pas sur la mission déjà remplacée.
+      const t = (await call(app, a.cookie, '/ads/reward/start', { kind: 'mission_reroll' })).json();
+      later(20);
+      expect((await call(app, a.cookie, '/ads/reward/claim', { token: t.token })).json()).toEqual({
+        kind: 'mission_reroll',
+      });
+      expect((await call(app, a.cookie, `/missions/${day[0]!.id}/reroll`)).json().error).toBe(
+        'reroll_used',
+      );
+      expect((await call(app, a.cookie, `/missions/${day[1]!.id}/reroll`)).statusCode).toBe(200);
+      expect((await missions()).some((m) => m.canReroll)).toBe(false);
+      expect(
+        (await call(app, a.cookie, '/ads/reward/start', { kind: 'mission_reroll' })).json().error,
+      ).toBe('rewarded_daily_limit');
     });
   });
 });

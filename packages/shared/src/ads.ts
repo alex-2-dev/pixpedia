@@ -129,6 +129,24 @@ export function gptPrivacy(mode: AdMode, minor: boolean) {
   };
 }
 
+/**
+ * Récompenses d'une pub récompensée (27/11) : +1 pack classique, une relance de mission du jour
+ * de plus, ou les éclats de la connexion du jour une 2e fois. Jamais d'XP, de pack de saison ni
+ * de jeton : rien qui fasse avancer au classement.
+ */
+export const AD_REWARD_KINDS = ['pack', 'mission_reroll', 'login_double'] as const;
+export type AdRewardKind = (typeof AD_REWARD_KINDS)[number];
+
+/** Plafond du jour d'une récompense (réglage `ads.rewarded`). */
+export function rewardedCap(
+  rule: { perDay: number; missionReroll: number; loginDouble: number },
+  kind: AdRewardKind,
+): number {
+  if (kind === 'pack') return rule.perDay;
+  if (kind === 'mission_reroll') return rule.missionReroll;
+  return rule.loginDouble;
+}
+
 /** Pub récompensée : peut-on en lancer une de plus aujourd'hui (groupe de comptes liés) ? */
 export const canStartRewarded = (claimedToday: number, perDay: number) => claimedToday < perDay;
 

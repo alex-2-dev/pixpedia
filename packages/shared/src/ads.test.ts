@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AD_PLACES,
   AD_UNITS,
+  AD_REWARD_KINDS,
+  rewardedCap,
   GOOGLE_TCF_VENDOR,
   adMode,
   adsForbiddenAt,
@@ -103,5 +105,12 @@ describe('aperçu des admins (pubs limitées)', () => {
     expect(servesAds('preview')).toBe(true);
     expect(servesAds('wait')).toBe(false);
     expect(servesAds('none')).toBe(false);
+  });
+});
+
+describe('pubs récompensées par type (27/11)', () => {
+  it('chaque type a son plafond, réglé dans ads.rewarded', () => {
+    const rule = { perDay: 3, minSeconds: 15, missionReroll: 1, loginDouble: 1 };
+    expect(AD_REWARD_KINDS.map((k) => rewardedCap(rule, k))).toEqual([3, 1, 1]);
   });
 });

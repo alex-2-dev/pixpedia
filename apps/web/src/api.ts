@@ -51,7 +51,9 @@ const MESSAGES: Record<string, string> = {
   payment_provider_error: 'Le paiement n’a pas pu démarrer. Réessaie dans un instant.',
   not_enough_octets: 'Pas assez d’Octets.',
   offer_already_owned: 'Tu l’as déjà.',
-  rewarded_daily_limit: 'Tu as déjà regardé tes 2 pubs du jour (comptes liés compris).',
+  rewarded_daily_limit:
+    'Tu as déjà regardé toutes tes pubs de ce type aujourd’hui (comptes liés compris).',
+  rewarded_unavailable: 'Rien à gagner avec cette pub pour l’instant.',
   rewarded_too_early: 'La pub n’est pas encore finie.',
   rewarded_expired: 'Trop tard : relance une pub.',
   rewarded_invalid_token: 'Cette pub a déjà été comptée.',

@@ -415,8 +415,13 @@ export const ECONOMY_SCHEMAS = {
   /** Chantier C1 : pub récompensée (packs par jour et par groupe de comptes liés, délai minimal). */
   'ads.rewarded': z
     .object({
+      /** Pubs « +1 pack classique » par jour (groupe de comptes liés). */
       perDay: z.number().int().min(0).max(10),
       minSeconds: z.number().int().min(5).max(120),
+      /** Pubs « remplacer une mission du jour » par jour. */
+      missionReroll: z.number().int().min(0).max(2).default(1),
+      /** Pubs « doubler les éclats de connexion » par jour. */
+      loginDouble: z.number().int().min(0).max(1).default(1),
     })
     .strict(),
   'drops.alert': z
@@ -861,7 +866,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     ratePercent: 20,
     mention: 'TVA non applicable, art. 293 B du CGI',
   },
-  'ads.rewarded': { perDay: 2, minSeconds: 15 },
+  // 27/11 : 3 packs par jour (2 avant), plus une relance de mission et le double de la connexion.
+  'ads.rewarded': { perDay: 3, minSeconds: 15, missionReroll: 1, loginDouble: 1 },
   'drops.alert': { gapPoints: 0.5, maxP: 0.001, minCards: 5000 },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
   achievements: {

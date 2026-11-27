@@ -1,0 +1,2 @@
+ALTER TABLE "ad_rewards" ADD COLUMN "kind" text DEFAULT 'pack' NOT NULL;--> statement-breakpoint
+ALTER TABLE "ad_rewards" ADD CONSTRAINT "ad_rewards_kind_check" CHECK ("ad_rewards"."kind" in ('pack', 'mission_reroll', 'login_double'));

@@ -97,8 +97,9 @@ Construit le 27-28/11 avec les blocs de test publics de Google (aucun compte enc
 - **Écrans** : accueil, classeur, catalogue, sets, albums, profil d'un joueur, fin de duel classé ou amical,
   classements (toujours en bas de page, affichés après le chargement de la liste). Jamais : ouverture de pack, duel en cours,
   tutoriel, Octets, achats, CGV, dashboard (liste blanche + garde, testés en e2e). Place réservée (CLS < 0,1 mesuré).
-- **Pub récompensée** : jeton à usage unique (haché, 10 min, au moins 15 s), plafond 2 par jour pour le groupe de comptes
-  liés, +1 pack classique (cartes libres, pack gratuit). Pas de vérification côté serveur de Google sur le web :
+- **Pubs récompensées** : jeton à usage unique (haché, 10 min, au moins 15 s), plafonds par jour pour le groupe de
+  comptes liés (réglage `ads.rewarded`) : +1 pack classique ×3 (cartes libres, pack gratuit), une relance de mission
+  du jour ×1, les éclats de la connexion du jour une 2e fois ×1. Jamais d'XP, de pack de saison ni de jeton. Pas de vérification côté serveur de Google sur le web :
   limite connue et acceptée (27/11), la récompense reste petite et plafonnée.
 
 ### À faire avant d'ouvrir les lots

@@ -1,16 +1,55 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { AdRewardKind } from '@pixpedia/shared';
 import { api, errorMessage } from '../api';
 import { useAds } from './AdsProvider';
 
+export type RewardedStatus = Record<
+  AdRewardKind,
+  { left: number; useful: boolean; shards?: number }
+>;
+
+/** Ce qu'il reste à gagner en pub aujourd'hui, par type (null tant que les pubs ne sont pas prêtes). */
+export function useRewardedStatus() {
+  const { config, ready } = useAds();
+  const on = !!config?.rewarded && ready && !config.adsFree;
+  const [status, setStatus] = useState<RewardedStatus | null>(null);
+  const load = useCallback(() => {
+    if (!on) return Promise.resolve();
+    return api<RewardedStatus>('/ads/reward/status').then(setStatus, () => setStatus(null));
+  }, [on]);
+  useEffect(() => void load(), [load]);
+  return { status: on ? status : null, reload: load };
+}
+
+type ClaimResult = { kind: AdRewardKind; packsAvailable?: number; shards?: number };
+
 type GptEvent = { slot?: unknown; makeRewardedVisible?: () => void };
 
+const DONE: Record<AdRewardKind, string> = {
+  pack: '+1 pack classique ajouté à ton stock. Merci !',
+  mission_reroll: 'Relance gagnée : choisis la mission à remplacer.',
+  login_double: 'Éclats de connexion doublés. Merci !',
+};
+
 /**
- * Pub récompensée (chantier C1.4, `FEATURE_REWARDED_ADS`) : « regarde une pub, gagne 1 pack
- * classique ». Le serveur délivre un jeton avant la pub et ne verse le pack qu'à la récompense
- * de Google (`rewardedSlotGranted`), au plus 2 par jour pour le groupe de comptes liés. Le
- * bouton n'existe qu'après le consentement (GPT chargé).
+ * Pub récompensée (chantier C1.4, `FEATURE_REWARDED_ADS`) : +1 pack classique, une relance de
+ * mission, ou le double des éclats de connexion. Le serveur délivre un jeton avant la pub et ne
+ * verse qu'à la récompense de Google (`rewardedSlotGranted`), dans le plafond du jour du groupe de
+ * comptes liés. Le bouton n'existe qu'après le consentement (GPT chargé).
  */
-export function RewardedAdButton({ onReward }: { onReward?: (packsAvailable: number) => void }) {
+export function RewardedAdButton({
+  kind = 'pack',
+  children,
+  button = 'Regarder une pub',
+  compact = false,
+  onReward,
+}: {
+  kind?: AdRewardKind;
+  children?: ReactNode;
+  button?: string;
+  compact?: boolean;
+  onReward?: (r: ClaimResult) => void;
+}) {
   const { config, ready } = useAds();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -21,7 +60,7 @@ export function RewardedAdButton({ onReward }: { onReward?: (packsAvailable: num
     setMessage(null);
     let start: { token: string; left: number; minSeconds: number };
     try {
-      start = await api('/ads/reward/start', { method: 'POST' });
+      start = await api('/ads/reward/start', { method: 'POST', body: { kind } });
     } catch (err) {
       setMessage(errorMessage(err));
       setBusy(false);
@@ -55,13 +94,13 @@ export function RewardedAdButton({ onReward }: { onReward?: (packsAvailable: num
         // Le serveur refuse avant le délai minimal : on attend s'il le faut.
         const wait = Math.max(0, start.minSeconds * 1000 - (Date.now() - startedAt)) + 300;
         setTimeout(() => {
-          api<{ packsAvailable: number }>('/ads/reward/claim', {
+          api<ClaimResult>('/ads/reward/claim', {
             method: 'POST',
             body: { token: start.token },
           }).then(
             (r) => {
-              setMessage('+1 pack classique ajouté à ton stock. Merci !');
-              onReward?.(r.packsAvailable);
+              setMessage(DONE[kind]);
+              onReward?.(r);
             },
             (err) => setMessage(errorMessage(err)),
           );
@@ -69,7 +108,7 @@ export function RewardedAdButton({ onReward }: { onReward?: (packsAvailable: num
       };
       const closed = (e: unknown) => {
         if ((e as GptEvent).slot !== slot) return;
-        if (!granted) setMessage('Pub fermée avant la fin : pas de pack cette fois.');
+        if (!granted) setMessage('Pub fermée avant la fin : pas de récompense cette fois.');
         setBusy(false);
         off();
       };
@@ -81,12 +120,18 @@ export function RewardedAdButton({ onReward }: { onReward?: (packsAvailable: num
   };
 
   return (
-    <div className="panel rewarded-ad" data-testid="rewarded-ad">
-      <p>
-        Regarde une courte pub et gagne <strong>1 pack classique</strong> (2 par jour au plus).
-      </p>
-      <button type="button" className="btn" disabled={busy} onClick={() => void watch()}>
-        {busy ? 'Pub en cours…' : 'Regarder une pub'}
+    <div
+      className={compact ? 'rewarded-ad rewarded-ad--compact' : 'panel rewarded-ad'}
+      data-testid={`rewarded-ad${kind === 'pack' ? '' : `-${kind}`}`}
+    >
+      {children && <p>{children}</p>}
+      <button
+        type="button"
+        className={compact ? 'btn btn-small' : 'btn'}
+        disabled={busy}
+        onClick={() => void watch()}
+      >
+        {busy ? 'Pub en cours…' : button}
       </button>
       {message && (
         <p className="muted small" role="status">

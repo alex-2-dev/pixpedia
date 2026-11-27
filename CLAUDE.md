@@ -274,7 +274,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   ouverture, duel en cours, tutoriel, Octets, achats, CGV), `RewardedAdButton`. API `routes/ads.ts` (`/ads/config`, jamais
   la date de naissance ; `/me/birth-month` ; `/ads.txt`), variables `ADS_GPT_NETWORK`, `ADS_PUBLISHER_ID`, `ADS_CMP`
   (absentes en prod = aucune pub ; en dev, blocs de test Google). Pub récompensée `services/ad-rewards.ts` : jeton haché
-  avant la pub, réclamé après `rewardedSlotGranted`, plafond `ads.rewarded` par groupe de comptes liés, +1 pack classique.
+  avant la pub, réclamé après `rewardedSlotGranted`, types `AD_REWARD_KINDS` (+1 pack, relance de mission comptée par
+  `adRerollsToday`, éclats de connexion doublés), plafonds `ads.rewarded` par groupe de comptes liés ; jamais d'XP.
+  Prod sans `ADS_GPT_NETWORK` : aperçu des admins seulement (blocs de test, pubs limitées, sans CMP).
   Tests e2e `ads-consent`, `ads-places`, `ads-rewarded` (fausse `__tcfapi`, faux GPT).
 
 ## Sécurité et qualité

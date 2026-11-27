@@ -1,11 +1,11 @@
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { users, type Db, type Settings } from '@pixpedia/db';
-import { AD_PLACES, GOOGLE_TEST_AD_UNITS, isMinorForAds } from '@pixpedia/shared';
+import { AD_PLACES, AD_REWARD_KINDS, GOOGLE_TEST_AD_UNITS, isMinorForAds } from '@pixpedia/shared';
 import { z } from 'zod';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
-import { claimRewarded, startRewarded } from '../services/ad-rewards';
+import { claimRewarded, rewardedStatus, startRewarded } from '../services/ad-rewards';
 import { setBirthMonth } from '../services/payments';
 import { featureFor, isAdmin } from '../services/feature-access';
 
@@ -97,6 +97,11 @@ export const adsRoutes: FastifyPluginAsync<{
     '/ads/reward/start',
     { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
     async (req, reply) => {
+      const body = z
+        .object({ kind: z.enum(AD_REWARD_KINDS).default('pack') })
+        .strict()
+        .safeParse(req.body ?? {});
+      if (!body.success) return sendInvalid(reply, body.error);
       try {
         return await startRewarded(
           db,
@@ -104,11 +109,15 @@ export const adsRoutes: FastifyPluginAsync<{
           req.user!.id,
           now(),
           await rewardConfigured(req.user!.id),
+          body.data.kind,
         );
       } catch (err) {
         return fail(reply, err);
       }
     },
+  );
+  app.get('/ads/reward/status', { preHandler: requireUser }, async (req) =>
+    rewardedStatus(db, settings, req.user!.id, now()),
   );
   app.post(
     '/ads/reward/claim',

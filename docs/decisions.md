@@ -688,6 +688,7 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Google Ad Manager** (GPT) avec la CMP Google certifiée TCF v2.2 ; « Ne pas consentir » au premier niveau. Rien ne se charge avant le choix, ni sans CMP.
 - **Âge inconnu = mineur** : pubs non personnalisées et `underAgeOfConsent` tant que le mois de naissance n'est pas déclaré (Réglages, une seule fois).
 - **Écrans** : accueil, classeur, fin de duel classé ou amical, classements. Jamais pendant une ouverture, un duel, le tutoriel, ni sur les pages d'achat.
-- **Pub récompensée** (`FEATURE_REWARDED_ADS`) : +1 pack classique, 2 par jour pour le groupe de comptes liés. Pas de vérification côté serveur de Google sur le web : limite acceptée, récompense petite et plafonnée.
+- **Pubs récompensées** (`FEATURE_REWARDED_ADS`, 27/11) : +1 pack classique (3 par jour, 2 au départ), une relance de mission du jour (1), les éclats de connexion du jour doublés (1), plafonds par groupe de comptes liés (`ads.rewarded`). Jamais d'XP de passe, de pack de saison ni de jeton (avantage au classement). Une mission n'est remplacée qu'une fois.
+- **Plus de bannières** (27/11) : catalogue, sets, albums, profil d'un joueur, toujours en bas et après le chargement de la liste ; pas de pub plein écran (interstitielle). Pas de vérification côté serveur de Google sur le web : limite acceptée, récompense petite et plafonnée.
 - Abonnés : aucune pub (branchement `adsFree`, faux tant que l'abonnement n'existe pas).
 

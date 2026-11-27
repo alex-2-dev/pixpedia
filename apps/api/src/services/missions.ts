@@ -16,6 +16,7 @@ import { ApiError } from '../errors';
 import type { EconomyRules } from './economy';
 import { addSeasonXp } from './season';
 import { addAccountXp } from './quests';
+import { adRerollsToday } from './ad-rewards';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -244,7 +245,8 @@ export async function listMissions(
     )
     .orderBy(userMissions.period, userMissions.slot);
   const rerollsLeft =
-    rules.config['missions.daily'].rerolls -
+    rules.config['missions.daily'].rerolls +
+    (await adRerollsToday(db, userId, p.key)) -
     rows.filter((r) => r.period === 'day' && r.rerolled).length;
   const order: Record<MissionPeriod, number> = { discovery: 0, day: 1, week: 2 };
   return rows
@@ -257,12 +259,16 @@ export async function listMissions(
       target: r.target,
       rewardShards: r.rewardShards,
       completed: r.completedAt !== null,
-      canReroll: r.period === 'day' && r.completedAt === null && rerollsLeft > 0,
+      canReroll: r.period === 'day' && r.completedAt === null && !r.rerolled && rerollsLeft > 0,
     }))
     .sort((a, b) => order[a.period] - order[b.period]);
 }
 
-/** Remplace une mission du jour pas encore réussie (une fois par jour, `missions.daily.rerolls`). */
+/**
+ * Remplace une mission du jour pas encore réussie : `missions.daily.rerolls` par jour, plus une
+ * par pub récompensée regardée (27/11). Une mission n'est remplacée qu'une fois (sinon remplacer
+ * toujours la même ne décompterait rien).
+ */
 export async function rerollMission(
   db: Db,
   userId: number,
@@ -286,13 +292,15 @@ export async function rerollMission(
     const mission = today.find((m) => m.id === missionId);
     if (!mission) throw new ApiError(404, 'mission_not_found');
     if (mission.completedAt) throw new ApiError(409, 'mission_completed');
-    if (today.filter((m) => m.rerolled).length >= rules.config['missions.daily'].rerolls) {
-      throw new ApiError(409, 'reroll_used');
-    }
+    const used = today.filter((m) => m.rerolled).length;
+    const allowed =
+      rules.config['missions.daily'].rerolls + (await adRerollsToday(tx, userId, dayKey));
+    if (mission.rerolled || used >= allowed) throw new ApiError(409, 'reroll_used');
     const [next] = pickMissions(
       'day',
       1,
-      `${userId}:${dayKey}:reroll`,
+      // 1re relance : graine d'avant (mêmes missions qu'hier pour les mêmes joueurs).
+      `${userId}:${dayKey}:reroll${used ? `:${used}` : ''}`,
       rules.flags,
       today.map((m) => m.code),
       missionPool(rules),

@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test';
 import { createDb } from '../packages/db/src/index';
 
 /**
- * Pub récompensée (chantier C1.4) : bouton seulement après le consentement, pub (faux GPT qui
- * émet prêt → récompense → fermée), +1 pack au stock, plafond de 2 par jour. Délai minimal
- * réglé à 5 s le temps du test. Captures mobile.
+ * Pub récompensée (chantier C1.4, types du 27/11) : bouton seulement après le consentement, pub
+ * (faux GPT qui émet prêt → récompense → fermée), +1 pack au stock, plafond réglé à 2 par jour le
+ * temps du test, puis le double des éclats de connexion. Délai minimal réglé à 5 s. Captures mobile.
  */
 process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
 const { pool } = createDb(process.env.DATABASE_URL);
 const created: number[] = [];
-const FLAGS = ['FEATURE_ADS', 'FEATURE_REWARDED_ADS'];
+const FLAGS = ['FEATURE_ADS', 'FEATURE_REWARDED_ADS', 'FEATURE_ECONOMY'];
 const before = new Map<string, boolean | null>();
 
 test.beforeAll(async () => {
@@ -127,7 +127,25 @@ test('regarder une pub : +1 pack, puis plafond de 2 par jour', async ({ page }) 
     await expect(box).toContainText('+1 pack classique ajouté', { timeout: 15_000 });
     expect(await packs()).toBe(start + i);
   }
+  await expect(box).toContainText('plus de pub pour aujourd’hui');
   await box.getByRole('button', { name: 'Regarder une pub' }).click();
-  await expect(box).toContainText('tes 2 pubs du jour');
+  await expect(box).toContainText('toutes tes pubs de ce type');
   expect(await packs()).toBe(start + 2);
+
+  // Doubler les éclats de connexion du jour (27/11) : une fois, puis le bloc disparaît.
+  const shards = async () =>
+    (await pool.query<{ n: number }>(`select shards as n from users where id = $1`, [userId]))
+      .rows[0]!.n;
+  const login = page.getByTestId('rewarded-ad-login_double');
+  await expect(login).toBeVisible();
+  const before = await shards();
+  const { rows } = await pool.query<{ s: number }>(
+    `select shards as s from daily_logins where user_id = $1`,
+    [userId],
+  );
+  await login.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'captures/pub-recompensee-connexion-mobile.png' });
+  await login.getByRole('button', { name: 'Regarder une pub' }).click();
+  await expect(login).toContainText('Éclats de connexion doublés', { timeout: 15_000 });
+  expect(await shards()).toBe(before + rows[0]!.s);
 });

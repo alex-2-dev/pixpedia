@@ -1080,12 +1080,17 @@ export const adRewards = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull().unique(),
+    /** Récompense : `pack`, `mission_reroll` ou `login_double` (shared `AD_REWARD_KINDS`). */
+    kind: text('kind').notNull().default('pack'),
     /** Jour de Paris (AAAA-MM-JJ) : plafond quotidien. */
     day: text('day').notNull(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     claimedAt: timestamptz('claimed_at'),
   },
-  (t) => [index('ad_rewards_user_day_idx').on(t.userId, t.day)],
+  (t) => [
+    index('ad_rewards_user_day_idx').on(t.userId, t.day),
+    check('ad_rewards_kind_check', sql`${t.kind} in ('pack', 'mission_reroll', 'login_double')`),
+  ],
 );
 
 /** Événements Stripe déjà traités : un même événement rejoué ne fait rien (idempotence). */

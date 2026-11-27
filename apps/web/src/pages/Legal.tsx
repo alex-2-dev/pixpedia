@@ -211,9 +211,9 @@ export function Privacy() {
       </p>
       <p>
         Si tu as moins de 18 ans, ou si tu n’as pas déclaré ton mois de naissance, les publicités ne
-        sont jamais personnalisées et Google est prévenu que tu es sous l’âge du consentement. La
-        pub récompensée (« 1 pack gratuit ») note seulement son jeton et l’heure, pour le plafond de
-        2 par jour.
+        sont jamais personnalisées et Google est prévenu que tu es sous l’âge du consentement. Une
+        pub récompensée (pack gratuit, mission remplacée, éclats de connexion doublés) note
+        seulement son type, son jeton et l’heure, pour les plafonds du jour.
       </p>
       <h2>Tes droits</h2>
       <p>

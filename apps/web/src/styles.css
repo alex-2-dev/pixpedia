@@ -6514,3 +6514,11 @@ button.duel-tile:disabled {
     min-height: var(--ad-h-desktop);
   }
 }
+
+/* Pubs récompensées (27/11) : bloc de l'accueil, version compacte dans les missions. */
+.rewarded-ad p {
+  margin: 0 0 0.5rem;
+}
+.rewarded-ad--compact {
+  margin-top: 0.75rem;
+}

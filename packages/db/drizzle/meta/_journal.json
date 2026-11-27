@@ -519,6 +519,13 @@
       "when": 1795784068553,
       "tag": "0073_ad_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1795812524429,
+      "tag": "0074_ad_reward_kinds",
+      "breakpoints": true
     }
   ]
 }

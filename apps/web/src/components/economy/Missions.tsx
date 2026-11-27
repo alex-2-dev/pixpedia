@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage, type MissionView } from '../../api';
 import { useSession } from '../../session';
+import { RewardedAdButton, useRewardedStatus } from '../../ads/RewardedAdButton';
 
 const PERIOD_LABEL: Record<MissionView['period'], string> = {
   discovery: 'Découverte',
@@ -31,10 +32,11 @@ export function Missions({ missions, setMissions, load }: ReturnType<typeof useM
   const { refresh } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const rewarded = useRewardedStatus();
   if (!missions?.length) return <p className="muted">Pas de mission pour l’instant.</p>;
 
   const reroll = async (m: MissionView) => {
-    if (!window.confirm(`Remplacer « ${m.label} » ? Une seule fois par jour.`)) return;
+    if (!window.confirm(`Remplacer « ${m.label} » ?`)) return;
     setBusy(true);
     try {
       const r = await api<{ missions: MissionView[] }>(`/missions/${m.id}/reroll`, {
@@ -42,6 +44,7 @@ export function Missions({ missions, setMissions, load }: ReturnType<typeof useM
       });
       setMissions(r.missions);
       setError(null);
+      void rewarded.reload();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -106,6 +109,18 @@ export function Missions({ missions, setMissions, load }: ReturnType<typeof useM
           </ul>
         </div>
       ))}
+      {/* Plus de relance gratuite : une pub en donne une de plus (27/11). */}
+      {rewarded.status &&
+        rewarded.status.mission_reroll.left > 0 &&
+        rewarded.status.mission_reroll.useful &&
+        !missions.some((m) => m.canReroll) && (
+          <RewardedAdButton
+            kind="mission_reroll"
+            compact
+            button="Pub : remplacer une mission"
+            onReward={() => void load().then(() => rewarded.reload())}
+          />
+        )}
     </div>
   );
 }
