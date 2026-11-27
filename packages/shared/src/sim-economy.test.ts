@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ECONOMY_DEFAULTS, type EconomyConfig } from './economy';
 import {
+  NO_SUBSCRIPTION,
   SIM_PROFILES,
   quantile,
+  seasonRankGap,
+  simulateRuns,
   seededRandom,
   simulatePlayer,
   simulateProfile,
@@ -77,6 +80,41 @@ describe('simulation de l’économie', () => {
     );
     expect(out.forged.hof).toBe(2);
     expect(out.forged.final).toBe(6);
+  });
+});
+
+describe('profil abonné (chantier C2)', () => {
+  const opts = { days: 91, players: 20, seed: 7, checkpoints: [91] };
+  const base = () => simulateRuns(regular, world, ECONOMY_DEFAULTS, opts);
+
+  it('sans avantage, mêmes résultats que sans abonnement', () => {
+    expect(
+      simulateRuns(regular, world, ECONOMY_DEFAULTS, { ...opts, subscription: NO_SUBSCRIPTION }),
+    ).toEqual(base());
+  });
+
+  it('le pack lié quotidien remplit le classeur, ses doublons ne donnent que des éclats liés', () => {
+    const sub = simulateRuns(regular, world, ECONOMY_DEFAULTS, {
+      ...opts,
+      subscription: { ...NO_SUBSCRIPTION, dailyBoundPack: 1 },
+    });
+    const b = base();
+    const avg = (rs: typeof b, f: (r: (typeof b)[number]) => number) =>
+      rs.reduce((a, r) => a + f(r), 0) / rs.length;
+    expect(avg(sub, (r) => r.classicCompletion)).toBeGreaterThan(
+      avg(b, (r) => r.classicCompletion),
+    );
+    expect(avg(sub, (r) => r.boundShards)).toBeGreaterThan(0);
+    expect(avg(b, (r) => r.boundShards)).toBe(0);
+  });
+
+  it('un bonus d’XP fait passer les abonnés devant au classement de saison', () => {
+    const sub = simulateRuns(regular, world, ECONOMY_DEFAULTS, {
+      ...opts,
+      subscription: { ...NO_SUBSCRIPTION, passXpBonus: 0.5 },
+    });
+    expect(seasonRankGap(sub, base(), 0)).toBeGreaterThan(0);
+    expect(seasonRankGap(base(), base(), 0)).toBe(0);
   });
 });
 
