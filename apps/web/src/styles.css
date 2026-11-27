@@ -6484,3 +6484,33 @@ button.duel-tile:disabled {
   font-family: Cinzel, serif;
   color: var(--parchment, #eadfc8);
 }
+
+/* ---------- Publicités (chantier C1) : place réservée, jamais de saut de page ---------- */
+.ad-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 12px auto;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+.ad-slot__label {
+  font-family: Silkscreen, monospace;
+  font-size: 9px;
+  color: var(--ash, #a79db3);
+  text-transform: uppercase;
+}
+.ad-slot__box {
+  width: 100%;
+  min-height: var(--ad-h-mobile);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+@media (min-width: 760px) {
+  .ad-slot__box {
+    min-height: var(--ad-h-desktop);
+  }
+}

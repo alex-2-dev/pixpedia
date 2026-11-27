@@ -52,6 +52,7 @@ import { Shop } from './pages/Shop';
 import { Home } from './pages/Home';
 import { OpenPack } from './pages/OpenPack';
 import { FlagsProvider } from './flags';
+import { AdsProvider } from './ads/AdsProvider';
 import { PackClockProvider } from './packClock';
 import { SessionProvider, useSession } from './session';
 import './styles.css';
@@ -116,284 +117,288 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <SessionProvider>
         <FlagsProvider>
-          <PackClockProvider>
-            <Routes>
-              {/* Images du bot Discord (service de rendu), sans menu. */}
-              <Route path="rendu/carte/:copyId" element={<RenderCardPage />} />
-              <Route path="rendu/profil/:userId" element={<RenderProfilePage />} />
-              <Route element={<Layout />}>
-                <Route index element={<Home />} />
-                <Route path="connexion" element={<Login />} />
-                <Route path="mot-de-passe-oublie" element={<ForgotPassword />} />
-                <Route path="mot-de-passe-oublie/nouveau" element={<ResetPassword />} />
-                <Route path="inscription" element={<Register />} />
-                <Route path="preinscription" element={<Preregistration />} />
-                <Route path="preinscription/confirmer" element={<PreregistrationConfirm />} />
-                <Route
-                  path="preinscription/desinscription"
-                  element={<PreregistrationUnsubscribe />}
-                />
-                <Route
-                  path="ouverture"
-                  element={
-                    <Private>
-                      <OpenPackRoute />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="codex"
-                  element={
-                    <Private>
-                      <Collection />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="codex/doublons"
-                  element={
-                    <Private>
-                      <Duplicates />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="combat"
-                  element={
-                    <Private>
-                      <Combat />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="combat/deck/:id"
-                  element={
-                    <Private>
-                      <DeckBuilder />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="combat/duel/:id"
-                  element={
-                    <Private>
-                      <Duel />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="albums"
-                  element={
-                    <Private>
-                      <Albums />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="albums/:code"
-                  element={
-                    <Private>
-                      <Album />
-                    </Private>
-                  }
-                />
-                {/* Ancien nom, gardé pour les liens existants. */}
-                <Route path="classeur" element={<Navigate to="/codex" replace />} />
-                <Route
-                  path="reglages"
-                  element={
-                    <Private>
-                      <Settings />
-                    </Private>
-                  }
-                />
-                <Route path="carte/:id" element={<CardDetail />} />
-                <Route
-                  path="joueur/:username"
-                  element={
-                    <Private>
-                      <Profile />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="communaute"
-                  element={
-                    <Private>
-                      <Feed />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="clan"
-                  element={
-                    <Private>
-                      <Clan />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="clans/:tag"
-                  element={
-                    <Private>
-                      <ClanPublic />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="evenements"
-                  element={
-                    <Private>
-                      <Events />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="evenements/:code"
-                  element={
-                    <Private>
-                      <EventDetail />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="marche"
-                  element={
-                    <Private>
-                      <Market />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="parrainage"
-                  element={
-                    <Private>
-                      <Referral />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="moi/pix"
-                  element={
-                    <Private>
-                      <MyPix />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="quetes"
-                  element={
-                    <Private>
-                      <Quests />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="succes"
-                  element={
-                    <Private>
-                      <Achievements />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="echanges"
-                  element={
-                    <Private>
-                      <Trades />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="echanges/nouveau/:username"
-                  element={
-                    <Private>
-                      <TradeNew />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="amis"
-                  element={
-                    <Private>
-                      <Friends />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="moi"
-                  element={
-                    <Private>
-                      <MyProfile />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="moi/comptes-lies"
-                  element={
-                    <Private>
-                      <LinkedAccounts />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="profil"
-                  element={
-                    <Private>
-                      <ProfileEdit />
-                    </Private>
-                  }
-                />
-                <Route path="sets" element={<Sets />} />
-                <Route
-                  path="saison"
-                  element={
-                    <Private>
-                      <Season />
-                    </Private>
-                  }
-                />
-                <Route path="catalogue" element={<Catalogue />} />
-                <Route path="boutique" element={<Shop />} />
-                <Route
-                  path="octets"
-                  element={
-                    <Private>
-                      <Octets />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="achats"
-                  element={
-                    <Private>
-                      <Purchases />
-                    </Private>
-                  }
-                />
-                <Route
-                  path="forge"
-                  element={
-                    <Private>
-                      <Forge />
-                    </Private>
-                  }
-                />
-                <Route path="verifier-email" element={<VerifyEmail />} />
-                <Route path="mentions-legales" element={<LegalNotice />} />
-                <Route path="confidentialite" element={<Privacy />} />
-                <Route path="cgu" element={<Terms />} />
-                <Route path="cgv" element={<Sales />} />
-                <Route path="sets/:type/:key" element={<SetDetail />} />
-                {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
-                {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}
-                {import.meta.env.DEV && <Route path="dev/cards" element={<DevCards />} />}
-                {import.meta.env.DEV && <Route path="dev/pix" element={<DevPix />} />}
-                <Route path="admin/*" element={<AdminRedirect />} />
-                <Route path="*" element={<NotFound />} />
-              </Route>
-            </Routes>
-          </PackClockProvider>
+          <AdsProvider>
+            <PackClockProvider>
+              <Routes>
+                {/* Images du bot Discord (service de rendu), sans menu. */}
+                <Route path="rendu/carte/:copyId" element={<RenderCardPage />} />
+                <Route path="rendu/profil/:userId" element={<RenderProfilePage />} />
+                <Route element={<Layout />}>
+                  <Route index element={<Home />} />
+                  <Route path="connexion" element={<Login />} />
+                  <Route path="mot-de-passe-oublie" element={<ForgotPassword />} />
+                  <Route path="mot-de-passe-oublie/nouveau" element={<ResetPassword />} />
+                  <Route path="inscription" element={<Register />} />
+                  <Route path="preinscription" element={<Preregistration />} />
+                  <Route path="preinscription/confirmer" element={<PreregistrationConfirm />} />
+                  <Route
+                    path="preinscription/desinscription"
+                    element={<PreregistrationUnsubscribe />}
+                  />
+                  <Route
+                    path="ouverture"
+                    element={
+                      <Private>
+                        <OpenPackRoute />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="codex"
+                    element={
+                      <Private>
+                        <Collection />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="codex/doublons"
+                    element={
+                      <Private>
+                        <Duplicates />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="combat"
+                    element={
+                      <Private>
+                        <Combat />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="combat/deck/:id"
+                    element={
+                      <Private>
+                        <DeckBuilder />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="combat/duel/:id"
+                    element={
+                      <Private>
+                        <Duel />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="albums"
+                    element={
+                      <Private>
+                        <Albums />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="albums/:code"
+                    element={
+                      <Private>
+                        <Album />
+                      </Private>
+                    }
+                  />
+                  {/* Ancien nom, gardé pour les liens existants. */}
+                  <Route path="classeur" element={<Navigate to="/codex" replace />} />
+                  <Route
+                    path="reglages"
+                    element={
+                      <Private>
+                        <Settings />
+                      </Private>
+                    }
+                  />
+                  <Route path="carte/:id" element={<CardDetail />} />
+                  <Route
+                    path="joueur/:username"
+                    element={
+                      <Private>
+                        <Profile />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="communaute"
+                    element={
+                      <Private>
+                        <Feed />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="clan"
+                    element={
+                      <Private>
+                        <Clan />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="clans/:tag"
+                    element={
+                      <Private>
+                        <ClanPublic />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="evenements"
+                    element={
+                      <Private>
+                        <Events />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="evenements/:code"
+                    element={
+                      <Private>
+                        <EventDetail />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="marche"
+                    element={
+                      <Private>
+                        <Market />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="parrainage"
+                    element={
+                      <Private>
+                        <Referral />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="moi/pix"
+                    element={
+                      <Private>
+                        <MyPix />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="quetes"
+                    element={
+                      <Private>
+                        <Quests />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="succes"
+                    element={
+                      <Private>
+                        <Achievements />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="echanges"
+                    element={
+                      <Private>
+                        <Trades />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="echanges/nouveau/:username"
+                    element={
+                      <Private>
+                        <TradeNew />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="amis"
+                    element={
+                      <Private>
+                        <Friends />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="moi"
+                    element={
+                      <Private>
+                        <MyProfile />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="moi/comptes-lies"
+                    element={
+                      <Private>
+                        <LinkedAccounts />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="profil"
+                    element={
+                      <Private>
+                        <ProfileEdit />
+                      </Private>
+                    }
+                  />
+                  <Route path="sets" element={<Sets />} />
+                  <Route
+                    path="saison"
+                    element={
+                      <Private>
+                        <Season />
+                      </Private>
+                    }
+                  />
+                  <Route path="catalogue" element={<Catalogue />} />
+                  <Route path="boutique" element={<Shop />} />
+                  <Route
+                    path="octets"
+                    element={
+                      <Private>
+                        <Octets />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="achats"
+                    element={
+                      <Private>
+                        <Purchases />
+                      </Private>
+                    }
+                  />
+                  <Route
+                    path="forge"
+                    element={
+                      <Private>
+                        <Forge />
+                      </Private>
+                    }
+                  />
+                  <Route path="verifier-email" element={<VerifyEmail />} />
+                  <Route path="mentions-legales" element={<LegalNotice />} />
+                  <Route path="confidentialite" element={<Privacy />} />
+                  <Route path="cgu" element={<Terms />} />
+                  <Route path="cgv" element={<Sales />} />
+                  <Route path="sets/:type/:key" element={<SetDetail />} />
+                  {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
+                  {import.meta.env.DEV && (
+                    <Route path="dev/animations" element={<DevAnimations />} />
+                  )}
+                  {import.meta.env.DEV && <Route path="dev/cards" element={<DevCards />} />}
+                  {import.meta.env.DEV && <Route path="dev/pix" element={<DevPix />} />}
+                  <Route path="admin/*" element={<AdminRedirect />} />
+                  <Route path="*" element={<NotFound />} />
+                </Route>
+              </Routes>
+            </PackClockProvider>
+          </AdsProvider>
         </FlagsProvider>
       </SessionProvider>
     </BrowserRouter>

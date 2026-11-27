@@ -14,6 +14,7 @@ import { useFeature } from '../flags';
 import { useSession } from '../session';
 import { openPackState } from './OpenPack';
 import { formatRemaining, usePackClock } from '../packClock';
+import { AdSlot } from '../ads/AdSlot';
 
 function Landing() {
   return (
@@ -320,6 +321,7 @@ function PackHome() {
         </Link>
       </div>
       {standard && <DropRates pack={standard} />}
+      <AdSlot place="home" />
     </section>
   );
 }

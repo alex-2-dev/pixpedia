@@ -61,6 +61,7 @@ import { createMailer, type Mailer } from './services/mailer';
 import { createStripeGateway, testCardsAnyCountry, type StripeGateway } from './services/stripe';
 import { paymentRoutes } from './routes/payments';
 import { adminPaymentsRoutes } from './routes/admin-payments';
+import { adsEnvFrom, adsRoutes, type AdsEnv } from './routes/ads';
 
 export interface AppDeps {
   db: Db;
@@ -96,6 +97,8 @@ export interface AppDeps {
   stripe?: StripeGateway | null;
   /** Mode test Stripe : pays de la carte non contrôlé. Défaut : l'environnement (`testCardsAnyCountry`). */
   stripeTestCardsAnyCountry?: boolean;
+  /** Identifiants des publicités (chantier C1). Défaut : l'environnement. */
+  ads?: AdsEnv;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -273,6 +276,12 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     db: deps.db,
     settings,
     now: deps.now ?? (() => new Date()),
+  });
+  await app.register(adsRoutes, {
+    db: deps.db,
+    settings,
+    now: deps.now ?? (() => new Date()),
+    env: deps.ads ?? adsEnvFrom(process.env),
   });
   // Passerelle Stripe (chantier B) : une seule pour le jeu et le dashboard.
   const stripeGateway = deps.stripe !== undefined ? deps.stripe : createStripeGateway(process.env);
