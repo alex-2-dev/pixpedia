@@ -288,7 +288,8 @@ describe.skipIf(!url)('printSeries (intégration, TEST_DATABASE_URL)', () => {
         summary: 'Sorti le mois dernier.',
         firstReleaseDate: new Date('2026-09-01'),
         releaseDecade: 2020,
-        totalRating: 85,
+        // 80/100 : beaucoup de notes mais pas « consacré » (85), il attend (27/11).
+        totalRating: 80,
         totalRatingCount: 200,
       },
       {

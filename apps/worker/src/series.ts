@@ -36,14 +36,39 @@ interface NodeRow extends Record<string, unknown> {
 
 const CHUNK = 1000;
 
-/** Règle des jeux récents (spec §3.3, v1.10) : sortis il y a moins d'un an. */
-export const RECENT_GAME_RULE = { windowMonths: 12, minAgeMonths: 6, minVotes: 10 } as const;
+/**
+ * Règle des jeux récents (spec §3.3, v1.10) : sortis il y a moins d'un an. Exception du 27/11
+ * (GTA VI, 9,4 sur 307 notes 8 jours après sa sortie) : un jeu déjà largement et très bien noté
+ * est « consacré » et sort tout de suite de l'attente. Ce sont les notes qui comptent, jamais la
+ * popularité de lancement (le battage qu'on veut éviter).
+ */
+export const RECENT_GAME_RULE = {
+  windowMonths: 12,
+  minAgeMonths: 6,
+  minVotes: 10,
+  consecratedVotes: 100,
+  consecratedRating: 85,
+} as const;
 
-/** Un jeu récent n'entre dans les packs qu'à 6 mois et 10 notes. */
-export function isRecentBlocked(release: Date | null, votes: number, now: Date): boolean {
+/**
+ * Un jeu récent n'entre dans les packs qu'à 6 mois et 10 notes ; avant, sa rareté est provisoire
+ * (Combo au plus). Sauf s'il est consacré (100 notes et 85/100 de moyenne).
+ */
+export function isRecentBlocked(
+  release: Date | null,
+  votes: number,
+  now: Date,
+  rating: number | null = null,
+): boolean {
   if (!release) return false;
   const months = (now.getTime() - release.getTime()) / (30.44 * 86_400_000);
   if (months >= RECENT_GAME_RULE.windowMonths) return false;
+  if (
+    votes >= RECENT_GAME_RULE.consecratedVotes &&
+    rating !== null &&
+    rating >= RECENT_GAME_RULE.consecratedRating
+  )
+    return false;
   return months < RECENT_GAME_RULE.minAgeMonths || votes < RECENT_GAME_RULE.minVotes;
 }
 
@@ -160,6 +185,7 @@ export async function printSeries(
         r.row.first_release_date ? new Date(r.row.first_release_date) : null,
         r.votes,
         now,
+        r.rating,
       ),
     )
     .map((r) => r.row.id);
