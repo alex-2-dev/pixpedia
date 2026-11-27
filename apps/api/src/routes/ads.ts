@@ -7,7 +7,7 @@ import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import { claimRewarded, startRewarded } from '../services/ad-rewards';
 import { setBirthMonth } from '../services/payments';
-import { featureFor } from '../services/feature-access';
+import { featureFor, isAdmin } from '../services/feature-access';
 
 /** Identifiants Google (chantier C1), lus dans l'environnement. */
 export interface AdsEnv {
@@ -54,7 +54,10 @@ export const adsRoutes: FastifyPluginAsync<{
         .where(eq(users.id, userId));
       birthMonth = u?.birthMonth ?? null;
     }
-    const configured = !!env.network || !env.production;
+    // Prod sans code réseau Google : seulement l'aperçu des admins (blocs de test, pubs limitées).
+    const preview =
+      env.production && !env.network && userId !== null && (await isAdmin(db, userId));
+    const configured = !!env.network || !env.production || preview;
     const units = env.network
       ? {
           banner: (place: string) => `/${env.network}/pixpedia_${place}`,
@@ -68,6 +71,7 @@ export const adsRoutes: FastifyPluginAsync<{
       enabled: flagOn && configured,
       rewarded: flagOn && rewardedOn && configured && !!userId,
       testUnits: !env.network,
+      preview,
       cmp: env.cmp,
       publisherId: env.publisherId,
       minor: isMinorForAds(birthMonth, now()),
@@ -84,6 +88,8 @@ export const adsRoutes: FastifyPluginAsync<{
   });
 
   // Pub récompensée (chantier C1.4) : jeton avant la pub, récompense après.
+  const rewardConfigured = async (userId: number) =>
+    !!env.network || !env.production || (await isAdmin(db, userId));
   const fail = (reply: FastifyReply, err: unknown) => {
     if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
     throw err;
@@ -98,7 +104,7 @@ export const adsRoutes: FastifyPluginAsync<{
           settings,
           req.user!.id,
           now(),
-          !!env.network || !env.production,
+          await rewardConfigured(req.user!.id),
         );
       } catch (err) {
         return fail(reply, err);
@@ -121,7 +127,7 @@ export const adsRoutes: FastifyPluginAsync<{
           req.user!.id,
           body.data.token,
           now(),
-          !!env.network || !env.production,
+          await rewardConfigured(req.user!.id),
         );
       } catch (err) {
         return fail(reply, err);

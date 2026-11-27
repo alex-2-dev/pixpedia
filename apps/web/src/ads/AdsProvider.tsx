@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { adMode, gptPrivacy, type AdMode, type TcData } from '@pixpedia/shared';
+import { adMode, gptPrivacy, servesAds, type AdMode, type TcData } from '@pixpedia/shared';
 import { api } from '../api';
 import { useSession } from '../session';
 
@@ -12,6 +12,8 @@ export interface AdsConfig {
   enabled: boolean;
   rewarded: boolean;
   testUnits: boolean;
+  /** Aperçu des admins en prod (pas encore de code réseau) : blocs de test, pubs limitées, sans CMP. */
+  preview?: boolean;
   cmp: 'google' | null;
   publisherId: string | null;
   minor: boolean;
@@ -103,7 +105,7 @@ export function AdsProvider({ children }: { children: ReactNode }) {
 
   // CMP puis écoute du TCF (le choix du joueur, puis chaque changement).
   useEffect(() => {
-    if (!config?.enabled || config.adsFree) return;
+    if (!config?.enabled || config.adsFree || config.preview) return;
     if (config.cmp === 'google' && config.publisherId) loadGoogleCmp(config.publisherId);
     let stopped = false;
     let tries = 0;
@@ -124,16 +126,21 @@ export function AdsProvider({ children }: { children: ReactNode }) {
     };
   }, [config]);
 
-  const mode: AdMode = config?.enabled && !config.adsFree ? adMode(tc, config.minor) : 'none';
+  const mode: AdMode =
+    config?.enabled && !config.adsFree
+      ? config.preview
+        ? 'preview'
+        : adMode(tc, config.minor)
+      : 'none';
 
   useEffect(() => {
-    if (!config || ready || (mode !== 'npa' && mode !== 'personalized')) return;
+    if (!config || ready || !servesAds(mode)) return;
     loadGpt(mode, config.minor, () => setReady(true));
   }, [config, mode, ready]);
 
   // Choix modifié après le chargement (« Gérer mes cookies ») : GPT suit tout de suite.
   useEffect(() => {
-    if (!ready || !config || (mode !== 'npa' && mode !== 'personalized')) return;
+    if (!ready || !config || !servesAds(mode)) return;
     window.googletag?.cmd.push(() =>
       window.googletag!.pubads().setPrivacySettings(gptPrivacy(mode, config.minor)),
     );

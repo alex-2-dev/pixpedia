@@ -20,6 +20,12 @@ export async function featureFor(
   return u?.role === 'admin';
 }
 
+/** Le joueur est-il admin (aperçu des pubs en prod avant la configuration Google) ? */
+export async function isAdmin(db: Pick<Db, 'select'>, userId: number): Promise<boolean> {
+  const [u] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
+  return u?.role === 'admin';
+}
+
 /** Même règle, dans une transaction sans `settings` (lecture directe de `feature_flags`). */
 export async function featureForTx(tx: Exec, userId: number, flag: FeatureFlag): Promise<boolean> {
   const { rows } = await tx.execute<{ on: boolean }>(sql`

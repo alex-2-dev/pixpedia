@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AD_PLACES, adsForbiddenAt, type AdPlace } from '@pixpedia/shared';
+import { AD_PLACES, adsForbiddenAt, servesAds, type AdPlace } from '@pixpedia/shared';
 import { useAds } from './AdsProvider';
 
 /**
@@ -17,7 +17,7 @@ export function AdSlot({ place }: { place: AdPlace }) {
   const slotRef = useRef<unknown>(null);
   const spec = AD_PLACES[place];
   const allowed = !!config?.enabled && !config.adsFree && !!spec && !adsForbiddenAt(pathname);
-  const serve = allowed && ready && (mode === 'npa' || mode === 'personalized');
+  const serve = allowed && ready && servesAds(mode);
 
   useEffect(() => {
     if (!serve || !config) return;
@@ -53,7 +53,9 @@ export function AdSlot({ place }: { place: AdPlace }) {
         ['--ad-h-desktop' as string]: `${spec.minHeight.desktop}px`,
       }}
     >
-      <span className="ad-slot__label">Publicité</span>
+      <span className="ad-slot__label">
+        {config?.preview ? 'Pub de test (admins)' : 'Publicité'}
+      </span>
       <div id={id} className="ad-slot__box" />
     </aside>
   );

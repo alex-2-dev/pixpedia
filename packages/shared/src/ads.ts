@@ -76,7 +76,12 @@ export interface TcData {
 /** Identifiant de Google dans la liste des partenaires TCF. */
 export const GOOGLE_TCF_VENDOR = 755;
 
-export type AdMode = 'wait' | 'none' | 'npa' | 'personalized';
+/** `preview` : aperçu des admins en prod avant la configuration Google (pubs limitées, sans CMP). */
+export type AdMode = 'wait' | 'none' | 'npa' | 'personalized' | 'preview';
+
+/** Modes où GPT est chargé et où les emplacements demandent une pub. */
+export const servesAds = (mode: AdMode) =>
+  mode === 'npa' || mode === 'personalized' || mode === 'preview';
 
 /**
  * Décision à partir du TCF : `wait` tant que le joueur n'a pas choisi (rien ne se charge),
@@ -99,7 +104,8 @@ export function gptPrivacy(mode: AdMode, minor: boolean) {
   return {
     nonPersonalizedAds: mode !== 'personalized',
     underAgeOfConsent: minor,
-    limitedAds: false,
+    // Pubs limitées : ni cookie ni identifiant, donc aucun consentement à demander.
+    limitedAds: mode === 'preview',
   };
 }
 

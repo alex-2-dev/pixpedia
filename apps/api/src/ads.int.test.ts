@@ -103,6 +103,27 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
     expect(cfg.units.codex).toBe('/12345678/pixpedia_codex');
   });
 
+  it('production sans code réseau, lot fermé : aperçu des admins seulement (pubs limitées)', async () => {
+    await db.execute(sql`update feature_flags set enabled = false where key = 'FEATURE_ADS'`);
+    const prod = await make({ NODE_ENV: 'production' });
+    const player = await register(prod, 'Joueur');
+    const admin = await register(prod, 'Patron');
+    await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
+    const cfg = (cookie?: string) =>
+      prod.inject({ url: '/ads/config', headers: cookie ? { cookie } : {} }).then((r) => r.json());
+    expect((await cfg()).enabled).toBe(false);
+    expect(await cfg(player.cookie)).toMatchObject({ enabled: false, preview: false });
+    expect(await cfg(admin.cookie)).toMatchObject({
+      enabled: true,
+      preview: true,
+      testUnits: true,
+      cmp: null,
+    });
+    // Lot ouvert à tous : toujours rien pour les joueurs sans code réseau.
+    await db.execute(sql`update feature_flags set enabled = true where key = 'FEATURE_ADS'`);
+    expect((await cfg(player.cookie)).enabled).toBe(false);
+  });
+
   it('ads.txt seulement avec un numéro d’éditeur ; mois de naissance déclaré une fois', async () => {
     const none = await make({});
     expect((await none.inject({ url: '/ads.txt' })).statusCode).toBe(404);

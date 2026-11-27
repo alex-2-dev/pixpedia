@@ -7,6 +7,7 @@ import {
   canStartRewarded,
   duelEndShowsAd,
   gptPrivacy,
+  servesAds,
   isAdPlace,
   isMinorForAds,
   rewardClaimCheck,
@@ -77,5 +78,18 @@ describe('publicités : règles', () => {
     expect(rewardClaimCheck(start, new Date(now.getTime() + 10_000), 15)).toBe('too_early');
     expect(rewardClaimCheck(start, new Date(now.getTime() + 20_000), 15)).toBe('ok');
     expect(rewardClaimCheck(start, new Date(now.getTime() + 601_000), 15)).toBe('expired');
+  });
+});
+
+describe('aperçu des admins (pubs limitées)', () => {
+  it('pubs limitées, non personnalisées, servies', () => {
+    expect(gptPrivacy('preview', false)).toEqual({
+      nonPersonalizedAds: true,
+      underAgeOfConsent: false,
+      limitedAds: true,
+    });
+    expect(servesAds('preview')).toBe(true);
+    expect(servesAds('wait')).toBe(false);
+    expect(servesAds('none')).toBe(false);
   });
 });
