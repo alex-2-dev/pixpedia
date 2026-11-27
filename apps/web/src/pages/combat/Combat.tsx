@@ -13,6 +13,7 @@ import type {
   DuelPlayer,
   QueueState,
 } from './types';
+import { AdSlot } from '../../ads/AdSlot';
 
 const LEVELS = [
   ['easy', 'Facile', 'Il se trompe souvent.'],
@@ -508,6 +509,7 @@ export function Combat() {
             ))}
           </ol>
         )}
+        <AdSlot place="leaderboard" />
       </section>
     </section>
   );

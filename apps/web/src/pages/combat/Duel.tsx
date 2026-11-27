@@ -28,6 +28,8 @@ import { Pix } from '../../pix/Pix';
 import { PixBubble } from '../../pix/PixBubble';
 import { t } from '../../pix/i18n';
 import type { PixKey } from '../../pix/messages.fr';
+import { AdSlot } from '../../ads/AdSlot';
+import { duelEndShowsAd } from '@pixpedia/shared';
 
 /** Noms des postures (combat v2) ; une ancienne « défense » se lit comme une parade. */
 export const POSITION_LABEL: Record<Position, string> = {
@@ -472,6 +474,7 @@ export function Duel() {
             Retour au combat
           </Link>
         </div>
+        {duelEndShowsAd(game.mode, true) && <AdSlot place="duel_end" />}
       </section>
     );
   }

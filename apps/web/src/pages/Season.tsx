@@ -22,6 +22,7 @@ import { Progress } from '../components/Progress';
 import { useGridCardWidth } from '../useCardWidth';
 import { openPackState } from './OpenPack';
 import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
+import { AdSlot } from '../ads/AdSlot';
 
 const DAY_MS = 86_400_000;
 /** Packs ouverts d'un coup au plus (comme l'accueil). */
@@ -632,6 +633,7 @@ function SeasonRewardsPanel({
       ) : (
         <p className="muted small">Personne n’a encore fini le set.</p>
       )}
+      <AdSlot place="leaderboard" />
     </section>
   );
 }

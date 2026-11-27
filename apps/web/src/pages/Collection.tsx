@@ -27,6 +27,7 @@ import { useListState } from '../useListState';
 import { CollectionNav } from './Albums';
 import { usePagesMemory } from '../useScrollRestoration';
 import { useGridCardWidth } from '../useCardWidth';
+import { AdSlot } from '../ads/AdSlot';
 
 const PAGE_SIZE = 40;
 
@@ -280,6 +281,7 @@ export function Collection() {
           </button>
         </div>
       )}
+      <AdSlot place="codex" />
     </section>
   );
 }
