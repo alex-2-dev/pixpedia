@@ -1,7 +1,11 @@
 import { eq, sql } from 'drizzle-orm';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { users, type Db, type Settings } from '@pixpedia/db';
 import { GOOGLE_TEST_AD_UNITS, isMinorForAds } from '@pixpedia/shared';
+import { z } from 'zod';
+import { requireUser } from '../auth/plugin';
+import { ApiError, sendInvalid } from '../errors';
+import { claimRewarded, startRewarded } from '../services/ad-rewards';
 import { featureFor } from '../services/feature-access';
 
 /** Identifiants Google (chantier C1), lus dans l'environnement. */
@@ -77,4 +81,37 @@ export const adsRoutes: FastifyPluginAsync<{
       },
     };
   });
+
+  // Pub récompensée (chantier C1.4) : jeton avant la pub, récompense après.
+  const fail = (reply: FastifyReply, err: unknown) => {
+    if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+    throw err;
+  };
+  app.post(
+    '/ads/reward/start',
+    { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      try {
+        return await startRewarded(db, settings, req.user!.id, now());
+      } catch (err) {
+        return fail(reply, err);
+      }
+    },
+  );
+  app.post(
+    '/ads/reward/claim',
+    { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const body = z
+        .object({ token: z.string().min(20).max(80) })
+        .strict()
+        .safeParse(req.body);
+      if (!body.success) return sendInvalid(reply, body.error);
+      try {
+        return await claimRewarded(db, settings, req.user!.id, body.data.token, now());
+      } catch (err) {
+        return fail(reply, err);
+      }
+    },
+  );
 };

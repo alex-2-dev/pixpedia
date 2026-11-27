@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { createDb } from '../packages/db/src/index';
+
+/**
+ * Pub récompensée (chantier C1.4) : bouton seulement après le consentement, pub (faux GPT qui
+ * émet prêt → récompense → fermée), +1 pack au stock, plafond de 2 par jour. Délai minimal
+ * réglé à 5 s le temps du test. Captures mobile.
+ */
+process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
+const { pool } = createDb(process.env.DATABASE_URL);
+const created: number[] = [];
+const FLAGS = ['FEATURE_ADS', 'FEATURE_REWARDED_ADS'];
+const before = new Map<string, boolean | null>();
+
+test.beforeAll(async () => {
+  for (const f of FLAGS) {
+    const { rows } = await pool.query<{ enabled: boolean }>(
+      `select enabled from feature_flags where key = $1`,
+      [f],
+    );
+    before.set(f, rows[0]?.enabled ?? null);
+    await pool.query(
+      `insert into feature_flags (key, enabled) values ($1, true) on conflict (key) do update set enabled = true`,
+      [f],
+    );
+  }
+  await pool.query(
+    `insert into economy_config (key, value, season_id) values ('ads.rewarded', '{"perDay":2,"minSeconds":5}', null)`,
+  );
+  await new Promise((r) => setTimeout(r, 6000));
+});
+test.afterAll(async () => {
+  if (created.length) await pool.query(`delete from users where id = any($1::int[])`, [created]);
+  await pool.query(`delete from economy_config where key = 'ads.rewarded' and season_id is null`);
+  for (const [f, v] of before)
+    await pool.query(
+      v === null
+        ? `delete from feature_flags where key = $1`
+        : `update feature_flags set enabled = $2 where key = $1`,
+      v === null ? [f] : [f, v],
+    );
+  await pool.end();
+});
+
+test('regarder une pub : +1 pack, puis plafond de 2 par jour', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    (window as unknown as { __tcfapi: unknown }).__tcfapi = (
+      cmd: string,
+      _v: number,
+      cb: (d: unknown, ok: boolean) => void,
+    ) => {
+      if (cmd === 'addEventListener')
+        cb(
+          {
+            gdprApplies: true,
+            eventStatus: 'useractioncomplete',
+            purpose: { consents: { 1: true, 3: true, 4: true } },
+            vendor: { consents: { 755: true } },
+          },
+          true,
+        );
+    };
+  });
+  await page.route(/securepubads\.g\.doubleclick\.net\/tag\/js\/gpt\.js/, (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        const listeners = {};
+        const pubads = {
+          setPrivacySettings() {}, enableSingleRequest() {},
+          addEventListener(e, cb) { (listeners[e] ||= []).push(cb); },
+          removeEventListener(e, cb) { listeners[e] = (listeners[e] || []).filter((x) => x !== cb); },
+        };
+        const emit = (e, ev) => (listeners[e] || []).slice().forEach((cb) => cb(ev));
+        const gt = window.googletag;
+        gt.pubads = () => pubads;
+        gt.enableServices = () => {};
+        gt.enums = { OutOfPageFormat: { REWARDED: 'REWARDED' } };
+        gt.defineSlot = () => ({ addService() { return this; } });
+        gt.defineOutOfPageSlot = () => ({ addService() { return this; } });
+        gt.display = (slot) => {
+          if (typeof slot === 'string') return;
+          setTimeout(() => emit('rewardedSlotReady', { slot, makeRewardedVisible() { window.__rewardShown = true; } }), 200);
+          setTimeout(() => emit('rewardedSlotGranted', { slot }), 1000);
+          setTimeout(() => emit('rewardedSlotClosed', { slot }), 1200);
+        };
+        gt.destroySlots = () => {};
+        const queued = gt.cmd; gt.cmd = { push: (f) => f() }; queued.forEach((f) => f());
+      `,
+    }),
+  );
+  const id = randomUUID().slice(0, 8);
+  const ip = `10.${Math.floor(Math.random() * 250)}.88.${Math.floor(Math.random() * 250)}`;
+  await page.setExtraHTTPHeaders({ 'cf-connecting-ip': ip });
+  const res = await page.request.post('/api/auth/register', {
+    headers: { 'cf-connecting-ip': ip },
+    data: {
+      username: `recomp_${id}`,
+      email: `recomp_${id}@example.fr`,
+      password: 'motdepasse-solide-42',
+      countryCode: 'FR',
+      ageConfirmed: true,
+      termsAccepted: true,
+    },
+  });
+  expect(res.ok()).toBe(true);
+  const userId = (await res.json()).user.id as number;
+  created.push(userId);
+  const packs = async () =>
+    (
+      await pool.query<{ n: number }>(`select packs_available as n from users where id = $1`, [
+        userId,
+      ])
+    ).rows[0]!.n;
+  const start = await packs();
+
+  await page.goto('/');
+  const box = page.getByTestId('rewarded-ad');
+  await expect(box).toBeVisible();
+  await box.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'captures/pub-recompensee-mobile.png' });
+  for (let i = 1; i <= 2; i++) {
+    await box.getByRole('button', { name: 'Regarder une pub' }).click();
+    await expect(box).toContainText('+1 pack classique ajouté', { timeout: 15_000 });
+    expect(await packs()).toBe(start + i);
+  }
+  await box.getByRole('button', { name: 'Regarder une pub' }).click();
+  await expect(box).toContainText('tes 2 pubs du jour');
+  expect(await packs()).toBe(start + 2);
+});
