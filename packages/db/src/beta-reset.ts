@@ -78,6 +78,7 @@ export const BETA_RESET_TABLES = [
   'clan_chests',
   'clan_objectives',
   'notifications',
+  'ad_rewards',
   'user_cards',
 ] as const;
 

@@ -412,6 +412,13 @@ export const ECONOMY_SCHEMAS = {
       mention: z.string().max(200),
     })
     .strict(),
+  /** Chantier C1 : pub récompensée (packs par jour et par groupe de comptes liés, délai minimal). */
+  'ads.rewarded': z
+    .object({
+      perDay: z.number().int().min(0).max(10),
+      minSeconds: z.number().int().min(5).max(120),
+    })
+    .strict(),
   'drops.alert': z
     .object({
       gapPoints: z.number().min(0.01).max(20),
@@ -854,6 +861,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     ratePercent: 20,
     mention: 'TVA non applicable, art. 293 B du CGI',
   },
+  'ads.rewarded': { perDay: 2, minSeconds: 15 },
   'drops.alert': { gapPoints: 0.5, maxP: 0.001, minCards: 5000 },
   'planner.simulationTarget': { profile: 'régulier', minShare: 0.55, maxShare: 0.75 },
   achievements: {

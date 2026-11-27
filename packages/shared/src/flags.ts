@@ -40,6 +40,10 @@ export const FEATURE_FLAGS = {
   FEATURE_COLLECTION_MILESTONES:
     'Paliers de collection : toutes les 100 cartes, éclats et titres (01/11)',
   FEATURE_PACK_NOTICES: 'Notification des packs de saison gagnés (passe et Pixels) (31/10)',
+  FEATURE_ADS:
+    'Publicités Google (Ad Manager, consentement TCF), jamais sur les écrans interdits (chantier C1)',
+  FEATURE_REWARDED_ADS:
+    'Pub récompensée : 1 pack classique gratuit, 2 par jour par groupe de comptes liés (chantier C1)',
   FEATURE_PAYMENTS:
     'Octets : achat par carte (Stripe), boutique d’Octets et Mes achats (chantier B, mode test)',
 } as const;

@@ -1068,6 +1068,26 @@ export const paymentAttempts = pgTable(
   (t) => [index('payment_attempts_created_idx').on(t.createdAt)],
 );
 
+/**
+ * Pub récompensée (chantier C1, `FEATURE_REWARDED_ADS`) : un jeton à usage unique par pub,
+ * délivré avant l'affichage, consommé à la récompense (+1 pack classique). Haché en base.
+ */
+export const adRewards = pgTable(
+  'ad_rewards',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    /** Jour de Paris (AAAA-MM-JJ) : plafond quotidien. */
+    day: text('day').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    claimedAt: timestamptz('claimed_at'),
+  },
+  (t) => [index('ad_rewards_user_day_idx').on(t.userId, t.day)],
+);
+
 /** Événements Stripe déjà traités : un même événement rejoué ne fait rien (idempotence). */
 export const stripeEvents = pgTable('stripe_events', {
   id: text('id').primaryKey(),

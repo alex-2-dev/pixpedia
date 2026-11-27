@@ -512,6 +512,13 @@
       "when": 1795034452448,
       "tag": "0072_octets_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795784068553,
+      "tag": "0073_ad_rewards",
+      "breakpoints": true
     }
   ]
 }
