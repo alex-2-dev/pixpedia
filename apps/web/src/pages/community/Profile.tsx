@@ -11,6 +11,7 @@ import { Avatar } from '../../components/community/Avatar';
 import { ClanEmblem } from '../../components/community/ClanEmblem';
 import { FRIEND_LABEL, useFriendActions } from '../../components/community/useFriendActions';
 import { useGridCardWidth } from '../../useCardWidth';
+import { AdSlot } from '../../ads/AdSlot';
 
 const date = (s: string) =>
   new Date(s).toLocaleDateString('fr-FR', {
@@ -310,6 +311,7 @@ export function Profile() {
           )}
         </>
       )}
+      <AdSlot place="profile" />
     </section>
   );
 }

@@ -100,7 +100,9 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       cmp: 'google',
       publisherId: 'pub-1234567890123456',
     });
-    expect(cfg.units.codex).toBe('/12345678/pixpedia_codex');
+    expect(cfg.units.codex).toBe('/12345678/pixpedia_collection');
+    expect(cfg.units.profile).toBe('/12345678/pixpedia_community');
+    expect(cfg.units.rewarded).toBe('/12345678/pixpedia_rewarded');
   });
 
   it('production sans code réseau, lot fermé : aperçu des admins seulement (pubs limitées)', async () => {

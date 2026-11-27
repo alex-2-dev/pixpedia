@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { users, type Db, type Settings } from '@pixpedia/db';
-import { GOOGLE_TEST_AD_UNITS, isMinorForAds } from '@pixpedia/shared';
+import { AD_PLACES, GOOGLE_TEST_AD_UNITS, isMinorForAds } from '@pixpedia/shared';
 import { z } from 'zod';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
@@ -60,7 +60,7 @@ export const adsRoutes: FastifyPluginAsync<{
     const configured = !!env.network || !env.production || preview;
     const units = env.network
       ? {
-          banner: (place: string) => `/${env.network}/pixpedia_${place}`,
+          banner: (unit: string) => `/${env.network}/pixpedia_${unit}`,
           rewarded: `/${env.network}/pixpedia_rewarded`,
         }
       : {
@@ -78,10 +78,9 @@ export const adsRoutes: FastifyPluginAsync<{
       // Abonnés (chantier C2) : aucune pub. Faux tant que l'abonnement n'existe pas.
       adsFree: false,
       units: {
-        home: units.banner('home'),
-        codex: units.banner('codex'),
-        duel_end: units.banner('duel_end'),
-        leaderboard: units.banner('leaderboard'),
+        ...Object.fromEntries(
+          Object.entries(AD_PLACES).map(([place, spec]) => [place, units.banner(spec.unit)]),
+        ),
         rewarded: units.rewarded,
       },
     };

@@ -8,6 +8,7 @@ import { Silhouette } from '../card/Silhouette';
 import { Progress } from '../components/Progress';
 import { useFeature } from '../flags';
 import { useGridCardWidth } from '../useCardWidth';
+import { AdSlot } from '../ads/AdSlot';
 
 /**
  * Classeur (collection classique) et albums de saison : deux collections séparées, deux
@@ -79,6 +80,7 @@ export function Albums() {
           ))}
         </ul>
       )}
+      {albums !== null && <AdSlot place="albums" />}
     </section>
   );
 }
@@ -152,6 +154,7 @@ export function Album() {
           </li>
         ))}
       </ul>
+      <AdSlot place="albums" />
     </section>
   );
 }

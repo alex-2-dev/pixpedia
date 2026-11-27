@@ -7,6 +7,7 @@ import { ChipFilter, ResetButton, SearchField, SortField } from '../components/L
 import { useGridCardWidth } from '../useCardWidth';
 import { useListState } from '../useListState';
 import { usePagesMemory } from '../useScrollRestoration';
+import { AdSlot } from '../ads/AdSlot';
 
 const PAGE_SIZE = 40;
 const SORTS = [
@@ -145,6 +146,8 @@ export function Catalogue() {
           </button>
         </div>
       )}
+      {/* Après la 1re page : la liste qui arrive ne pousse pas la pub (CLS). */}
+      {loadedQuery !== null && <AdSlot place="catalogue" />}
     </section>
   );
 }

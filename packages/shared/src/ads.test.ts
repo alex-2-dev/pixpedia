@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AD_PLACES,
+  AD_UNITS,
   GOOGLE_TCF_VENDOR,
   adMode,
   adsForbiddenAt,
@@ -57,7 +58,18 @@ describe('publicités : règles', () => {
   });
 
   it('emplacements autorisés et écrans interdits', () => {
-    expect(Object.keys(AD_PLACES)).toEqual(['home', 'codex', 'duel_end', 'leaderboard']);
+    expect(Object.keys(AD_PLACES)).toEqual([
+      'home',
+      'codex',
+      'catalogue',
+      'sets',
+      'albums',
+      'duel_end',
+      'leaderboard',
+      'profile',
+    ]);
+    // Chaque emplacement vise un bloc Ad Manager connu.
+    for (const spec of Object.values(AD_PLACES)) expect(AD_UNITS).toContain(spec.unit);
     expect(isAdPlace('home')).toBe(true);
     expect(isAdPlace('ouverture')).toBe(false);
     for (const p of ['/ouverture', '/octets', '/achats', '/cgv', '/admin/paiements'])

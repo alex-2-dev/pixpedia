@@ -1,5 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { adMode, gptPrivacy, servesAds, type AdMode, type TcData } from '@pixpedia/shared';
+import {
+  adMode,
+  gptPrivacy,
+  servesAds,
+  type AdMode,
+  type AdPlace,
+  type TcData,
+} from '@pixpedia/shared';
 import { api } from '../api';
 import { useSession } from '../session';
 
@@ -18,7 +25,7 @@ export interface AdsConfig {
   publisherId: string | null;
   minor: boolean;
   adsFree: boolean;
-  units: Record<'home' | 'codex' | 'duel_end' | 'leaderboard' | 'rewarded', string>;
+  units: Record<AdPlace | 'rewarded', string>;
 }
 
 interface AdsState {

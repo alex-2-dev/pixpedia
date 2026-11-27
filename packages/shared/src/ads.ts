@@ -5,9 +5,30 @@
  */
 import { ADULT_AGE, ageFromBirthMonth } from './payments';
 
-/** Emplacements autorisés (liste blanche) et place réservée (px) : jamais de saut de page. */
+const COLLECTION_BANNER = {
+  sizes: [
+    [320, 50],
+    [728, 90],
+  ],
+  minHeight: { mobile: 50, desktop: 90 },
+  unit: 'collection',
+} as const;
+const COMMUNITY_BANNER = {
+  sizes: [
+    [320, 100],
+    [728, 90],
+  ],
+  minHeight: { mobile: 100, desktop: 90 },
+  unit: 'community',
+} as const;
+
+/**
+ * Emplacements autorisés (liste blanche), place réservée (px, jamais de saut de page) et bloc
+ * d'annonces Ad Manager (`pixpedia_<unit>`, voir `AD_UNITS`), toujours en bas de page.
+ */
 export const AD_PLACES = {
   home: {
+    unit: 'home',
     label: 'Accueil',
     sizes: [
       [320, 100],
@@ -15,25 +36,24 @@ export const AD_PLACES = {
     ],
     minHeight: { mobile: 100, desktop: 90 },
   },
-  codex: {
-    label: 'Classeur (bas)',
-    sizes: [
-      [320, 50],
-      [728, 90],
-    ],
-    minHeight: { mobile: 50, desktop: 90 },
+  codex: { ...COLLECTION_BANNER, label: 'Classeur (bas)' },
+  catalogue: { ...COLLECTION_BANNER, label: 'Catalogue (bas)' },
+  sets: { ...COLLECTION_BANNER, label: 'Sets (bas)' },
+  albums: { ...COLLECTION_BANNER, label: 'Albums de saison (bas)' },
+  duel_end: {
+    unit: 'duel_end',
+    label: 'Fin de duel',
+    sizes: [[300, 250]],
+    minHeight: { mobile: 250, desktop: 250 },
   },
-  duel_end: { label: 'Fin de duel', sizes: [[300, 250]], minHeight: { mobile: 250, desktop: 250 } },
-  leaderboard: {
-    label: 'Classements',
-    sizes: [
-      [320, 100],
-      [728, 90],
-    ],
-    minHeight: { mobile: 100, desktop: 90 },
-  },
+  leaderboard: { ...COMMUNITY_BANNER, label: 'Classements' },
+  profile: { ...COMMUNITY_BANNER, label: 'Profil d’un joueur (bas)' },
 } as const;
 export type AdPlace = keyof typeof AD_PLACES;
+
+/** Blocs d'annonces à créer dans Ad Manager (`pixpedia_<nom>`), tailles réunies de leurs emplacements. */
+export const AD_UNITS = ['home', 'collection', 'community', 'duel_end', 'rewarded'] as const;
+export type AdUnit = (typeof AD_UNITS)[number];
 export const isAdPlace = (p: string): p is AdPlace => Object.hasOwn(AD_PLACES, p);
 
 /**

@@ -18,6 +18,7 @@ import { Progress } from '../components/Progress';
 import { useGridCardWidth } from '../useCardWidth';
 import { useListState } from '../useListState';
 import { usePagesMemory } from '../useScrollRestoration';
+import { AdSlot } from '../ads/AdSlot';
 
 const PAGE_SIZE = 40;
 const SORTS = [
@@ -214,6 +215,7 @@ export function SetDetail() {
           </button>
         </div>
       )}
+      {loadedQuery !== null && <AdSlot place="sets" />}
     </section>
   );
 }

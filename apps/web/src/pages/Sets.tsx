@@ -5,6 +5,7 @@ import { api, errorMessage, type SetEntry, type SetsPage, type SetsSummary } fro
 import { ResetButton, SearchField, SortField } from '../components/ListControls';
 import { Progress } from '../components/Progress';
 import { useListState } from '../useListState';
+import { AdSlot } from '../ads/AdSlot';
 
 const PAGE_SIZE = 50;
 const SORTS = [
@@ -195,6 +196,7 @@ export function Sets() {
           </button>
         </div>
       )}
+      {loadedQuery !== null && <AdSlot place="sets" />}
     </section>
   );
 }

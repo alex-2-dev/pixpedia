@@ -94,7 +94,8 @@ Construit le 27-28/11 avec les blocs de test publics de Google (aucun compte enc
   pub. Lien « Gérer mes cookies » en pied de page (rouvre la CMP).
 - **Mineurs** : âge inconnu ou moins de 18 ans → `nonPersonalizedAds` + `underAgeOfConsent`. Le mois de naissance se
   déclare une fois (Réglages ou premier achat d'Octets) ; le serveur ne renvoie qu'un booléen.
-- **Écrans** : accueil, classeur, fin de duel classé ou amical, classements. Jamais : ouverture de pack, duel en cours,
+- **Écrans** : accueil, classeur, catalogue, sets, albums, profil d'un joueur, fin de duel classé ou amical,
+  classements (toujours en bas de page, affichés après le chargement de la liste). Jamais : ouverture de pack, duel en cours,
   tutoriel, Octets, achats, CGV, dashboard (liste blanche + garde, testés en e2e). Place réservée (CLS < 0,1 mesuré).
 - **Pub récompensée** : jeton à usage unique (haché, 10 min, au moins 15 s), plafond 2 par jour pour le groupe de comptes
   liés, +1 pack classique (cartes libres, pack gratuit). Pas de vérification côté serveur de Google sur le web :
@@ -104,8 +105,10 @@ Construit le 27-28/11 avec les blocs de test publics de Google (aucun compte enc
 
 1. Créer le compte Google Ad Manager (et AdSense / Ad Exchange lié), récupérer le **code réseau** et le **numéro
    d'éditeur** `pub-…`.
-2. Créer les blocs `pixpedia_home`, `pixpedia_codex`, `pixpedia_duel_end`, `pixpedia_leaderboard` (bannières 320×50,
-   320×100, 728×90) et `pixpedia_rewarded` (récompensé).
+2. Créer 5 blocs d'annonces (noms exacts, un bloc sert plusieurs emplacements, voir `AD_PLACES`) :
+   `pixpedia_home` (320×100, 728×90 : accueil), `pixpedia_collection` (320×50, 728×90 : classeur, catalogue,
+   sets, albums), `pixpedia_community` (320×100, 728×90 : classements, profil d'un joueur), `pixpedia_duel_end`
+   (300×250 : fin de duel) et `pixpedia_rewarded` (format récompensé).
 3. Dans « Confidentialité et messages » : message RGPD (TCF), **bouton « Ne pas consentir » au premier niveau**, langue
    française, lien vers `/confidentialite` ; message de retrait activé.
 4. Dans Ad Manager : traitement des mineurs (le signal `underAgeOfConsent` est envoyé par le jeu), catégories sensibles

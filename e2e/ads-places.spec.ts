@@ -124,6 +124,9 @@ const ALLOWED = [
   { path: '/', place: 'home' },
   { path: '/codex', place: 'codex' },
   { path: '/combat', place: 'leaderboard' },
+  { path: '/catalogue', place: 'catalogue' },
+  { path: '/sets', place: 'sets' },
+  { path: '/albums', place: 'albums' },
 ] as const;
 const FORBIDDEN = ['/octets', '/achats', '/cgv'];
 
