@@ -37,8 +37,8 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 
 | Ordre | Chantier                 | Contenu                                                                                   | État                      |
 | ----- | ------------------------ | ----------------------------------------------------------------------------------------- | ------------------------- |
-| A     | Taux de drop fiables     | Audit `audit:drops`, corrections, `pack_draw_log`, simulation 1 M, dashboard Taux de drop | Fait (18/11), pas déployé |
-| B     | Monnaie payante (Stripe) | Plan à valider, mode test seulement                                                       | À planifier               |
+| A     | Taux de drop fiables     | Audit `audit:drops`, corrections, `pack_draw_log`, simulation 1 M, dashboard Taux de drop | Fait et déployé (18/11)   |
+| B     | Monnaie payante (Stripe) | Octets : paiement, webhook, plafonds, objets fixes, Paiements ; validation légale à faire | Fait en mode test (27/11) |
 | C     | Publicités et abonnement | Plan à valider (consentement TCF, mineurs, simulation `sim:economy` de l'abonnement)      | À planifier               |
 
 ## Hors de ce plan (volontairement)

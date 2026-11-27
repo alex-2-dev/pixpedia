@@ -1032,8 +1032,8 @@ PACK_REGEN_MINUTES=5
 | Sujet | Décision |
 |---|---|
 | Où | Paiements ouverts **en France seulement** au départ. Le jeu gratuit reste jouable partout |
-| Quoi | Un abonnement mensuel et des coins pour le marché entre joueurs |
-| Cosmétiques | Jamais vendus : gagnés uniquement pendant les événements (section 18) |
+| Quoi | Les **Octets** (monnaie payante, objets fixes seulement, §17.10), un abonnement mensuel (à l'étude) et des coins pour le marché entre joueurs |
+| Cosmétiques | Fixes seulement, vendus en Octets (décision du 18/11, §17.10) ; ceux du passe et des événements restent gratuits |
 | Packs | Jamais vendus, ni en euros ni en coins |
 | Retrait d'argent | Jamais |
 
@@ -1177,6 +1177,23 @@ Acheter une carte précise sur le marché n'est pas du hasard. Le montage 17.4 f
 - Déclaration préalable à l'ANJ, obligations anti-blanchiment, plafonds de dépenses et de temps de jeu, auto-exclusion, données à fournir sous 30 jours.
 
 **Le précédent Counter-Strike :** on paie une clé, le contenu de la caisse est aléatoire, le skin se revend. Depuis 2019, Valve impose aux joueurs français un « scanner à rayons X » qui montre le skin avant de payer la clé, et étend ce système à l'Allemagne. Même Valve n'a pas gardé « payer pour du hasard revendable » tel quel en France.
+
+### 17.10 Octets, la monnaie payante (chantier B, 18/11)
+
+> Construit et testé en mode test Stripe ; lot `FEATURE_PAYMENTS` fermé. Points à valider avant toute vente :
+> `docs/legal/monetisation.md`.
+
+| Règle | Détail |
+|---|---|
+| Ce qui s'achète | Des lots d'Octets en euros TTC (100 = 0,99 €, 520 = 4,99 €, 1 080 = 9,99 €, 2 200 = 19,99 €, réglage `payments.bundles`) |
+| Ce que les Octets achètent | Des objets **fixes** : tenues de Pix hors saison, titres (`shop_offers`). **Jamais un pack**, jamais rien d'aléatoire |
+| Jamais | Conversion (euros, éclats, jetons, Pixels, coins), transfert entre joueurs, retrait |
+| Mineurs | Mois de naissance au 1er achat ; 15 à 17 ans : accord parental daté et 30 € par mois |
+| Plafonds | 200 € par mois pour tous, rappel à 50 €, pour tout le groupe de comptes liés (`payments.caps`) |
+| Rétractation | Renonciation expresse cochée avant le paiement, rappelée sur la page Stripe et par email |
+| Paiement | Stripe Checkout (page de Stripe), crédit **seulement** par le webhook signé et idempotent, France seulement |
+| Remboursement, contestation | Octets retirés au prorata ; dépensés : solde négatif, compte bloqué, alerte au dashboard |
+| Factures | Reçu et facture Stripe numérotée, mention de TVA paramétrable (`payments.vat`) ; gardés 10 ans |
 
 ### 17.9 Ouverture à l'international (plus tard)
 

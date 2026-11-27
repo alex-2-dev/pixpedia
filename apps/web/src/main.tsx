@@ -25,7 +25,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Layout } from './components/Layout';
 import { VerifyEmail } from './components/EmailVerification';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth';
-import { LegalNotice, Privacy, Terms } from './pages/Legal';
+import { LegalNotice, Privacy, Terms, Sales } from './pages/Legal';
 import { CardDetail } from './pages/CardDetail';
 import { Catalogue } from './pages/Catalogue';
 import { Collection } from './pages/Collection';
@@ -383,6 +383,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 <Route path="mentions-legales" element={<LegalNotice />} />
                 <Route path="confidentialite" element={<Privacy />} />
                 <Route path="cgu" element={<Terms />} />
+                <Route path="cgv" element={<Sales />} />
                 <Route path="sets/:type/:key" element={<SetDetail />} />
                 {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
                 {import.meta.env.DEV && <Route path="dev/animations" element={<DevAnimations />} />}

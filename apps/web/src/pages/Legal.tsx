@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
  * Éditeurs repris du site alex2.fr ; le GIE « Alex 2 Dev » est en cours de constitution.
  * Texte de travail, à faire relire avant toute fonction payante.
  */
-const UPDATED = '14 octobre 2026';
+const UPDATED = '27 novembre 2026';
 const CONTACT = 'contact@alex2.fr';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -17,7 +17,8 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
       {children}
       <p className="muted small">
         Voir aussi : <Link to="/mentions-legales">mentions légales</Link> ·{' '}
-        <Link to="/confidentialite">confidentialité</Link> · <Link to="/cgu">CGU</Link>
+        <Link to="/confidentialite">confidentialité</Link> · <Link to="/cgu">CGU</Link> ·{' '}
+        <Link to="/cgv">CGV</Link>
       </p>
     </article>
   );
@@ -161,18 +162,28 @@ export function Privacy() {
           Journaux techniques du serveur (adresse IP, date, page demandée), pour la sécurité et la
           lutte contre les abus.
         </li>
+        <li>
+          Si tu achètes des Octets : ton mois et ton année de naissance (demandés une fois, pour les
+          plafonds de dépense), la date de l’accord de tes parents si tu as moins de 18 ans, la date
+          de ta renonciation au droit de rétractation, et pour chaque paiement le montant, le lot,
+          le pays de facturation et le pays de la carte, les identifiants Stripe, le reçu et la
+          facture. Tes données bancaires ne passent jamais par nos serveurs : elles sont saisies sur
+          la page de Stripe.
+        </li>
       </ul>
       <h2>Finalités et base légale</h2>
       <p>
         Faire fonctionner ton compte et le jeu (exécution des CGU), protéger le service contre la
         triche et les abus (intérêt légitime), améliorer le jeu grâce à tes retours (intérêt
-        légitime). Aucune publicité, aucune revente, aucun profilage.
+        légitime). Achats d’Octets : exécution de la vente, protection des mineurs et obligations
+        comptables (obligation légale). Aucune publicité, aucune revente, aucun profilage.
       </p>
       <h2>Durée de conservation</h2>
       <p>
         Tant que ton compte existe. Quand tu le supprimes, tes données sont effacées immédiatement ;
         les sauvegardes qui les contiennent encore disparaissent au bout de 14 jours. Journaux
-        techniques : 30 jours au plus.
+        techniques : 30 jours au plus. Paiements et factures : 10 ans (obligation comptable), même
+        après la suppression du compte, sans lien avec lui.
       </p>
       <h2>Destinataires et sous-traitants</h2>
       <p>
@@ -181,7 +192,9 @@ export function Privacy() {
         Transit : Cloudflare (États-Unis, encadré par les clauses contractuelles types de la
         Commission européenne). IGDB ne reçoit aucune donnée te concernant. Discord reçoit ton
         pseudo, le nom de la carte et ton identifiant Discord (si tu l’as lié) quand un Hall of Fame
-        est annoncé sur notre serveur, sauf si tu masques ton activité.
+        est annoncé sur notre serveur, sauf si tu masques ton activité. Paiements : Stripe Payments
+        Europe (Irlande), qui traite tes données de paiement pour son propre compte et pour la lutte
+        contre la fraude, et reçoit ton email pour le reçu et la facture.
       </p>
       <h2>Cookies</h2>
       <p>
@@ -252,6 +265,76 @@ export function Terms() {
         Le service est fourni tel quel, sans garantie de disponibilité. Ces conditions peuvent
         évoluer ; en cas de changement important, tu en seras informé dans le jeu. Droit français.
         Contact : <Mail />.
+      </p>
+    </LegalPage>
+  );
+}
+
+/**
+ * Conditions générales de vente des Octets (chantier B). Texte de travail : les points de
+ * `docs/legal/monetisation.md` sont à faire valider avant toute vente réelle.
+ */
+export function Sales() {
+  return (
+    <LegalPage title="Conditions générales de vente (Octets)">
+      <p className="muted small">
+        Texte de travail, en cours de validation. Les ventes ne sont pas encore ouvertes.
+      </p>
+      <h2>1. Vendeur</h2>
+      <p>
+        Les éditeurs du jeu (voir les <Link to="/mentions-legales">mentions légales</Link>). Contact
+        : <Mail />.
+      </p>
+      <h2>2. Ce qui est vendu</h2>
+      <p>
+        Des Octets, monnaie du jeu, en lots (contenu numérique fourni immédiatement). Les Octets
+        servent uniquement à obtenir des objets <strong>fixes</strong> décrits avant l’achat (tenues
+        de Pix hors saison, titres) : jamais un pack, jamais un objet tiré au hasard.
+      </p>
+      <p>
+        Les Octets ne se remboursent pas en euros, ne se convertissent en rien d’autre (éclats,
+        jetons, Pixels, coins), ne se donnent pas et ne se vendent pas à un autre joueur. Ils
+        restent attachés au compte qui les a achetés, y compris entre comptes liés.
+      </p>
+      <h2>3. Prix et paiement</h2>
+      <p>
+        Prix en euros, toutes taxes comprises, affichés avant l’achat. TVA non applicable, article
+        293 B du Code général des impôts (tant que cette mention figure sur la facture). Paiement
+        sur la page sécurisée de Stripe ; achats ouverts aux comptes, cartes et adresses de
+        facturation situés en France. Un reçu et une facture numérotée sont envoyés par email et
+        restent dans <Link to="/achats">Mes achats</Link>.
+      </p>
+      <h2>4. Livraison et droit de rétractation</h2>
+      <p>
+        Les Octets sont crédités dès la confirmation du paiement par Stripe. Avant de payer, tu
+        demandes la livraison immédiate et tu renonces expressément à ton droit de rétractation de
+        14 jours (article L221-28, 13° du Code de la consommation) ; cette renonciation est rappelée
+        dans l’email de confirmation.
+      </p>
+      <h2>5. Mineurs et plafonds</h2>
+      <p>
+        Le jeu est ouvert dès 15 ans. Avant le premier achat, tu indiques ton mois de naissance.
+        Entre 15 et 17 ans, l’accord de tes parents (ou de ton représentant légal) est obligatoire
+        et les dépenses sont plafonnées à 30 € par mois. Pour tous, le plafond est de 200 € par
+        mois, avec un rappel à partir de 50 €. Les plafonds s’appliquent à l’ensemble des comptes
+        liés au même Discord.
+      </p>
+      <h2>6. Remboursements et contestations</h2>
+      <p>
+        En cas de remboursement ou de contestation d’un paiement, les Octets correspondants sont
+        retirés. S’ils ont déjà été dépensés, le solde devient négatif et les achats sont bloqués
+        jusqu’à régularisation ; les objets déjà obtenus sont conservés.
+      </p>
+      <h2>7. Fin du service ou du compte</h2>
+      <p>
+        Si tu supprimes ton compte, les Octets non dépensés sont perdus. Si le jeu devait fermer,
+        nous préviendrions au moins 30 jours à l’avance et arrêterions la vente d’Octets dès
+        l’annonce.
+      </p>
+      <h2>8. Litiges</h2>
+      <p>
+        Écris-nous d’abord à <Mail />. Droit français. Médiation de la consommation : le nom du
+        médiateur sera indiqué ici avant l’ouverture des ventes.
       </p>
     </LegalPage>
   );

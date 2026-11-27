@@ -2,6 +2,22 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-11-18 / 27 — Octets, monnaie payante (chantier B, mode test)
+
+- **Nom : Octets** (choix d'Alexis). Les coins restent la monnaie du marché entre joueurs, transférable, donc
+  distincte. Lots à bonus modéré : 100 = 0,99 €, 520 = 4,99 €, 1 080 = 9,99 €, 2 200 = 19,99 €.
+- **Aucun pack ne s'achète en Octets** (décision d'Alexis) : ils n'achètent que des objets fixes (tenues de Pix hors
+  saison, titres). Le paiement n'achète donc jamais de hasard. Change la spec §17.1 (« cosmétiques jamais vendus »).
+- **Âge** : mois de naissance demandé une seule fois avant le 1er achat (choix d'Alexis), non modifiable par le
+  joueur ; 15 à 17 ans : accord parental daté, 30 € par mois ; 200 € pour tous, rappel à 50 € ; plafond commun au
+  groupe de comptes liés (plafond mineur dès qu'un compte du groupe est mineur), comptes verrouillés dans l'ordre.
+- **Crédit seulement par le webhook** signé et idempotent ; France seulement (sinon remboursement automatique,
+  rejouable avec une clé d'idempotence) ; un remboursement ne débite que des paiements crédités (relecture de
+  sécurité du 18/11). Solde négatif ou contestation : compte bloqué, alerte au dashboard.
+- **CGV de Stripe** : `consent_collection` seulement avec `STRIPE_TOS_CONSENT=1`, car il exige l'URL des CGV dans le
+  Dashboard Stripe ; en attendant, renonciation cochée chez nous et rappelée sous le bouton de paiement.
+- Page « Mes statistiques de tirage » proposée au chantier A : **refusée** (18/11).
+
 ## 2026-11-18 — Audit des taux de drop (chantier A, avant toute vente)
 
 - **Audit** (`pnpm audit:drops`, copie de la prod du 18/11, lecture seule) : pack classique conforme une fois la

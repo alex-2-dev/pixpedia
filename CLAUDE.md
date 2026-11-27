@@ -213,7 +213,8 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `pix/messages.fr.ts` (`t('pix.…')`, 2 phrases au plus, tutoiement). Aide : fiches `docs/aide/*.md` (amorcées en
   base au démarrage, jamais écrasées), recherche shared `help-search.ts`, questions effacées à 30 jours ; IA prévue
   derrière `PIX_AI_ENABLED` (coupé). « Mon Pix » : `services/pix.ts` (obtention vérifiée sur les données du jeu,
-  `source` de `pix_items`), jamais vendu, échangé ni tiré d'un pack. Contrôle visuel : `/dev/pix`.
+  `source` de `pix_items`), jamais échangé ni tiré d'un pack ; vendu en Octets seulement pour les tenues hors saison
+  (source `shop`, jamais données automatiquement), jamais celles du passe. Contrôle visuel : `/dev/pix`.
 - **Retours bêta du 31/10** : chaque nouveauté a son lot, ouvert aux admins d'office et aux joueurs quand on veut
   (Lots et réglages) : `FEATURE_FORGE_ANY`, `FEATURE_FAVORITE_BOOST`, `FEATURE_PIXEL_SEASON_PACKS`, `FEATURE_SHOP_MULTI`,
   `FEATURE_PACK_NOTICES`. Côté serveur, `featureFor` / `featureForTx` (`services/feature-access.ts`) : lot ouvert ou
@@ -244,14 +245,23 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Charge : `pnpm load-test [--players 100 --packs 10]` (local seulement).
 
 - Prod en `REGISTRATION_MODE=invite` : codes d'invitation, plafond de comptes et liste d'attente dans le dashboard (page Bêta). Bandeau de maintenance : page Configuration (`/site/notice`).
-- Pages légales `/mentions-legales`, `/confidentialite`, `/cgu` : toute nouvelle donnée collectée doit y être ajoutée.
+- Pages légales `/mentions-legales`, `/confidentialite`, `/cgu`, `/cgv` (Octets) : toute nouvelle donnée collectée doit y être ajoutée.
 - La politique de confidentialité promet : sauvegardes 14 jours (`/usr/local/bin/dump-all-db.sh`), journaux 30 jours au plus.
 
 ## Argent — non négociable
 
 - Chaque carte possédée a `is_bound` (liée = non revendable). Les packs gratuits donnent des cartes libres.
 - **Règle JONUM : on ne peut jamais payer pour obtenir au hasard une carte revendable.** Payant + aléatoire ⇒ cartes liées.
-- Paiements **en France uniquement** au lancement (`country_features`). Aucun paiement codé pour l'instant.
+- Paiements **en France uniquement** au lancement (pays du compte, de facturation et de la carte).
+- **Octets** (chantier B, `FEATURE_PAYMENTS` fermé, mode test Stripe ; à valider : `docs/legal/monetisation.md`) :
+  monnaie payante qui n'achète que des objets **fixes** (`shop_offers` : tenues de Pix `shop`, titres `shop:title:…`),
+  **jamais un pack ni rien d'aléatoire**, jamais convertie ni transférée. Seuls `services/payments.ts` (crédit par le
+  webhook Stripe signé, idempotent par `stripe_events`, remboursements et contestations) et `services/octets-shop.ts`
+  (dépense) écrivent des Octets (test `octets-guard.test.ts` ; contrainte de `currency_ledger` sur les motifs).
+  Règles pures shared `payments.ts` (âge, plafonds du groupe de comptes liés, prorata) ; réglages `payments.*`.
+  Passerelle `services/stripe.ts` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` dans `.env` seulement ; absentes =
+  paiements coupés). Remise à zéro de la bêta : jamais les Octets, les paiements ni les objets achetés. Pages
+  `/octets`, `/achats`, `/cgv` ; dashboard → Paiements (admins, `payments.*`).
 
 ## Sécurité et qualité
 
