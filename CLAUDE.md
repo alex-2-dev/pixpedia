@@ -261,7 +261,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Règles pures shared `payments.ts` (âge, plafonds du groupe de comptes liés, prorata) ; réglages `payments.*`.
   Passerelle `services/stripe.ts` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` dans `.env` seulement ; absentes =
   paiements coupés). Remise à zéro de la bêta : jamais les Octets, les paiements ni les objets achetés. Pages
-  `/octets`, `/achats`, `/cgv` ; dashboard → Paiements (admins, `payments.*`).
+  `/octets`, `/achats`, `/cgv` ; dashboard → Paiements (admins, `payments.*`). Événements Stripe dans le désordre
+  (contestation avant `checkout.session.completed`) : `paymentForIntent` retrouve le paiement par les métadonnées et
+  traite d'abord sa session ; introuvable = erreur (Stripe renvoie). Test réel : relais `docker run -d --name
+  pixpedia-stripe-listen --network pixpedia_pixpedia-net stripe/stripe-cli:v1.30.0 listen --forward-to
+  http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec.ts` (carte française 4000 0025 0000
+  0003) ; contestation 0259 : `STRIPE_TEST_CARD_ANY_COUNTRY=1`, accepté avec une clé de test seulement.
 
 ## Sécurité et qualité
 

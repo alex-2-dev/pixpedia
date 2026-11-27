@@ -58,7 +58,7 @@ import { duelRoutes } from './routes/duel';
 import { stockRoutes } from './routes/stock';
 import type { PackConfig } from './services/open-pack';
 import { createMailer, type Mailer } from './services/mailer';
-import { createStripeGateway, type StripeGateway } from './services/stripe';
+import { createStripeGateway, testCardsAnyCountry, type StripeGateway } from './services/stripe';
 import { paymentRoutes } from './routes/payments';
 import { adminPaymentsRoutes } from './routes/admin-payments';
 
@@ -94,6 +94,8 @@ export interface AppDeps {
   internal?: InternalConfig;
   /** Passerelle Stripe (chantier B) ; `null` = paiements coupés. Défaut : l'environnement. */
   stripe?: StripeGateway | null;
+  /** Mode test Stripe : pays de la carte non contrôlé. Défaut : l'environnement (`testCardsAnyCountry`). */
+  stripeTestCardsAnyCountry?: boolean;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -287,6 +289,8 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
     now: deps.now ?? (() => new Date()),
     termsConsent: process.env.STRIPE_TOS_CONSENT === '1',
+    // Mode test seulement : jamais actif avec une clé de production (sk_live_ / rk_live_).
+    testCardsAnyCountry: deps.stripeTestCardsAnyCountry ?? testCardsAnyCountry(process.env),
   });
   await app.register(playerRoutes, {
     db: deps.db,

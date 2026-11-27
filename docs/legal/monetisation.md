@@ -62,6 +62,18 @@ Points à préciser auprès de l'ANJ (formulaire `anj.fr/form/contact-jonum`) :
 - URL des CGV déclarée dans le Dashboard Stripe, puis activer `STRIPE_TOS_CONSENT=1` pour la case des CGV sur la page de paiement.
 - Webhook de production : `https://alex2-server.fr/pixpedia/api/stripe/webhook`, avec les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created` et `charge.dispute.closed`. Son secret va dans `.env.prod`.
 
+- `STRIPE_TEST_CARD_ANY_COUNTRY` (exception de pays de carte pour les tests) : **jamais** en production. Le code
+  l'ignore de toute façon avec une clé `sk_live_` ou `rk_live_` (test `stripe-env.test.ts`).
+
+## Vérifié en mode test le 27/11 (vrai Stripe, Stripe CLI)
+
+- Achat avec une carte française : la page Stripe affiche la renonciation, les Octets sont crédités par le webhook,
+  avec reçu et facture numérotée.
+- Remboursement depuis le dashboard : Stripe rembourse, et le webhook retire les Octets.
+- Carte américaine (4242) : refusée hors de France, remboursée automatiquement, aucun Octet.
+- Contestation (carte 0259) : Octets retirés, compte bloqué, alerte au dashboard.
+- Événement rejoué (`stripe events resend`) : reconnu comme doublon, aucun second crédit.
+
 ### 6. Avant d'ouvrir le lot
 
 - [ ] Réponse de l'ANJ (point 1)

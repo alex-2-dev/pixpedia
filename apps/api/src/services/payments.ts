@@ -41,6 +41,12 @@ export interface PaymentsDeps {
   now: () => Date;
   /** Consentement aux CGV sur la page Stripe (`STRIPE_TOS_CONSENT=1`, URL déclarée chez Stripe). */
   termsConsent?: boolean;
+  /**
+   * Mode test seulement : le pays de la CARTE n'est pas contrôlé (les cartes de test de
+   * contestation de Stripe sont américaines). L'adresse de facturation reste contrôlée.
+   * Jamais avec une clé de production (voir `testCardsAnyCountry` dans app.ts).
+   */
+  testCardsAnyCountry?: boolean;
 }
 
 /** Paiement en cours de moins de 35 minutes (sessions Stripe valables 31 min) : compté dans le plafond. */
@@ -324,7 +330,7 @@ async function creditSession(deps: PaymentsDeps, sessionId: string): Promise<str
     };
     const outside =
       (session.billingCountry && session.billingCountry !== FRANCE) ||
-      (session.cardCountry && session.cardCountry !== FRANCE);
+      (!deps.testCardsAnyCountry && session.cardCountry && session.cardCountry !== FRANCE);
     if (outside) {
       await tx
         .update(payments)
@@ -394,17 +400,43 @@ async function creditSession(deps: PaymentsDeps, sessionId: string): Promise<str
 }
 
 /** Remboursement (total ou partiel) : Octets retirés au prorata ; solde négatif ⇒ blocage. */
+/** L'événement arrive avant que son paiement soit connu : Stripe le renverra plus tard. */
+export class PaymentNotReadyError extends Error {}
+
+/**
+ * Paiement d'un PaymentIntent, prêt à être remboursé ou contesté. Les événements de Stripe
+ * n'arrivent pas toujours dans l'ordre (une contestation peut précéder `checkout.session
+ * .completed`) : si le paiement n'a pas encore son PaymentIntent, on le retrouve par les
+ * métadonnées (`paymentId`) et on traite d'abord sa session (crédit idempotent). Introuvable :
+ * erreur, pour que Stripe renvoie l'événement au lieu qu'il soit perdu.
+ */
+async function paymentForIntent(deps: PaymentsDeps, pi: string): Promise<number> {
+  const [known] = await deps.db
+    .select({ id: payments.id, status: payments.status })
+    .from(payments)
+    .where(eq(payments.stripePaymentIntentId, pi));
+  if (known && known.status !== 'pending') return known.id;
+  const id = known?.id ?? (await deps.gateway!.paymentIdForIntent(pi));
+  if (!id) throw new PaymentNotReadyError(`paiement introuvable pour ${pi}`);
+  const [row] = await deps.db
+    .select({ status: payments.status, session: payments.stripeSessionId })
+    .from(payments)
+    .where(eq(payments.id, id));
+  if (!row) throw new PaymentNotReadyError(`paiement ${id} introuvable`);
+  if ((row.status === 'pending' || row.status === 'expired') && row.session) {
+    await creditSession(deps, row.session);
+  }
+  return id;
+}
+
 async function onRefund(deps: PaymentsDeps, charge: Stripe.Charge): Promise<string> {
   const pi =
     typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
   if (!pi) return 'no_payment_intent';
+  const paymentId = await paymentForIntent(deps, pi);
   const now = deps.now();
   return deps.db.transaction(async (tx) => {
-    const [p] = await tx
-      .select()
-      .from(payments)
-      .where(eq(payments.stripePaymentIntentId, pi))
-      .for('update');
+    const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for('update');
     if (!p || !p.userId) return 'unknown';
     const refunded = Math.min(p.cents, charge.amount_refunded);
     // Jamais crédité (refus de pays, montant faux, échec) : on note le remboursement sans
@@ -449,13 +481,10 @@ async function onDispute(
       ? dispute.payment_intent
       : dispute.payment_intent?.id;
   if (!pi) return 'no_payment_intent';
+  const paymentId = await paymentForIntent(deps, pi);
   const now = deps.now();
   return deps.db.transaction(async (tx) => {
-    const [p] = await tx
-      .select()
-      .from(payments)
-      .where(eq(payments.stripePaymentIntentId, pi))
-      .for('update');
+    const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for('update');
     if (!p || !p.userId) return 'unknown';
     if (!CREDITED.includes(p.status)) return 'dispute_uncredited';
     if (!closed) {

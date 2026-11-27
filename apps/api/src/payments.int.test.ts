@@ -65,6 +65,10 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
       refunds.push({ pi, ...opts });
       return { id: `re_${refunds.length}` };
     },
+    async paymentIdForIntent(pi) {
+      const s = [...sessions.values()].find((x) => x.paymentIntentId === pi);
+      return s?.clientReferenceId ? Number(s.clientReferenceId) : null;
+    },
     constructEvent: (raw, sig) => verifyStripeEvent(raw, sig, SECRET),
   };
 
@@ -85,6 +89,8 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
       settings,
       now: () => now,
       stripe: gateway,
+      // Indépendant du .env de dev : le pays de la carte est toujours contrôlé ici.
+      stripeTestCardsAnyCountry: false,
       publicUrl: 'https://jeu.test',
       mailer: { configured: true, send: async (m) => (sent.push(m), true) },
     });
@@ -500,6 +506,36 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
         ['dispute', -520],
         ['dispute_won', 520],
       ]);
+    });
+
+    it('ordre réel de Stripe : contestation AVANT le paiement (carte 0259) → crédit puis retrait, bloqué', async () => {
+      const p = await adult('Victor');
+      await checkout(p.cookie);
+      const n = sessionSeq;
+      // La contestation arrive d'abord : le paiement n'a pas encore son PaymentIntent en base.
+      const first = await dispute('charge.dispute.created', 'pi_test_' + n, 'needs_response');
+      expect(first.json().result).toBe('disputed');
+      expect(await octetsOf(p.id)).toBe(0);
+      expect(await blocked(p.id)).toBe('dispute');
+      // Puis la session payée : déjà traitée, rien n'est crédité en plus.
+      expect((await completed('cs_test_' + n)).json().result).toBe('already');
+      expect(await octetsOf(p.id)).toBe(0);
+    });
+
+    it('événement dont le paiement est introuvable : erreur, Stripe le renverra (jamais perdu)', async () => {
+      const res = await webhook(
+        'charge.refunded',
+        {
+          id: 'ch_inconnu',
+          object: 'charge',
+          payment_intent: 'pi_inconnu',
+          amount_refunded: 99,
+        },
+        'evt_inconnu',
+      );
+      expect(res.statusCode).toBe(500);
+      const kept = await db.execute(sql`select 1 from stripe_events where id = 'evt_inconnu'`);
+      expect(kept.rows).toHaveLength(0);
     });
 
     it('contestation perdue : les Octets ne reviennent pas, le compte reste bloqué', async () => {

@@ -53,6 +53,8 @@ export interface StripeGateway {
     paymentIntentId: string,
     opts: { cents?: number; reason: string; idempotencyKey?: string },
   ): Promise<{ id: string }>;
+  /** Identifiant du paiement du jeu, lu dans les métadonnées d'un PaymentIntent. */
+  paymentIdForIntent(paymentIntentId: string): Promise<number | null>;
   /** Vérifie la signature et renvoie l'événement (lève une erreur sinon). */
   constructEvent(rawBody: Buffer | string, signature: string): Stripe.Event;
 }
@@ -156,6 +158,11 @@ export function createStripeGateway(
       );
       return { id: r.id };
     },
+    async paymentIdForIntent(paymentIntentId) {
+      const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+      const id = Number(pi.metadata?.paymentId);
+      return Number.isInteger(id) && id > 0 ? id : null;
+    },
     constructEvent(rawBody, signature) {
       return stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
     },
@@ -169,4 +176,14 @@ export function verifyStripeEvent(
   secret: string,
 ): Stripe.Event {
   return Stripe.webhooks.constructEvent(rawBody, signature, secret);
+}
+
+/**
+ * Exception de pays de carte (mode test seulement) : `STRIPE_TEST_CARD_ANY_COUNTRY=1` ET une
+ * clé de test. Avec une clé de production, toujours faux.
+ */
+export function testCardsAnyCountry(env: Record<string, string | undefined>): boolean {
+  return (
+    env.STRIPE_TEST_CARD_ANY_COUNTRY === '1' && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? '')
+  );
 }
