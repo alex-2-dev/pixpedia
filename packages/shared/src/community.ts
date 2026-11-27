@@ -145,6 +145,9 @@ export function cosmeticLabel(ref: string): string | null {
   // Titre de saison : son texte est dans la référence.
   m = /^S\d+:title:(.+)$/.exec(ref);
   if (m) return m[1]!;
+  // Titre acheté en Octets (chantier B) : son texte aussi.
+  m = /^shop:title:(.+)$/.exec(ref);
+  if (m) return m[1]!;
   m = /^(S\d+):(bronze|silver|gold|goldFast):(\w+)$/.exec(ref);
   if (m) return `${kindLabel(m[3])} ${TIER_LABEL[m[2]!]} du set ${m[1]}`;
   m = /^(S\d+):seasonCard$/.exec(ref);

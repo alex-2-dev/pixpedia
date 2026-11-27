@@ -34,6 +34,24 @@ const MESSAGES: Record<string, string> = {
   not_enough_duplicates: 'Pas assez de doublons à recycler.',
   pack_type_not_found: 'Ce pack n’est plus disponible.',
   not_enough_shards: 'Pas assez d’éclats.',
+  // Octets (chantier B).
+  payments_unavailable: 'Les paiements sont indisponibles pour le moment.',
+  payments_closed: 'Les achats d’Octets ne sont pas encore ouverts.',
+  country: 'Les achats sont ouverts en France seulement.',
+  birth_month_required: 'Indique d’abord ton mois de naissance.',
+  too_young: 'Il faut avoir au moins 15 ans.',
+  invalid_birth_month: 'Mois de naissance invalide.',
+  birth_month_already_set: 'Ton mois de naissance est déjà enregistré.',
+  parental_consent_required: 'Tu as moins de 18 ans : coche l’accord de tes parents.',
+  withdrawal_waiver_required: 'Coche la case de livraison immédiate pour continuer.',
+  blocked: 'Tes achats sont bloqués (remboursement ou contestation en cours). Écris-nous.',
+  cap_minor: 'Plafond de dépense du mois atteint pour les moins de 18 ans.',
+  cap_monthly: 'Plafond de dépense du mois atteint.',
+  unknown_bundle: 'Ce lot n’existe plus.',
+  payment_provider_error: 'Le paiement n’a pas pu démarrer. Réessaie dans un instant.',
+  not_enough_octets: 'Pas assez d’Octets.',
+  offer_already_owned: 'Tu l’as déjà.',
+  offer_not_found: 'Cette offre n’est plus disponible.',
   shop_pack_unavailable: 'Ce pack n’est plus en boutique : la sélection a changé.',
   unauthenticated: 'Connecte-toi pour continuer.',
   rate_limited: 'Trop de tentatives, réessaie dans un moment.',
@@ -1061,4 +1079,47 @@ export interface QuestsView {
       claimedAt: string | null;
     }[];
   } | null;
+}
+
+/** Octets (chantier B) : état des paiements du joueur. */
+export interface PaymentsView {
+  available: boolean;
+  octets: number;
+  birthMonthSet: boolean;
+  minor: boolean | null;
+  groupMinor: boolean;
+  parentalConsent: boolean;
+  blocked: boolean;
+  blockedReason: string | null;
+  country: string;
+  spentCents: number;
+  capCents: number;
+  remainingCents: number;
+  reminder: boolean;
+  bundles: { code: string; octets: number; cents: number }[];
+  vat: { mode: 'franchise' | 'rate'; ratePercent: number; mention: string };
+  texts: { waiver: string; parentalConsent: string };
+}
+export interface OctetsOffer {
+  code: string;
+  kind: 'pix' | 'title';
+  name: string;
+  price: number;
+  owned: boolean;
+  pix?: { code: string; slot: string | null; grid: string[] | null };
+  title?: string;
+}
+export interface PaymentRow {
+  id: number;
+  bundle: string;
+  cents: number;
+  octets: number;
+  status: string;
+  refundedCents: number;
+  receiptUrl: string | null;
+  invoiceNumber: string | null;
+  invoiceUrl: string | null;
+  invoicePdf: string | null;
+  createdAt: string;
+  paidAt: string | null;
 }

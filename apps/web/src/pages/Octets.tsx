@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { formatEuros } from '@pixpedia/shared';
+import { api, errorMessage, type OctetsOffer, type PaymentsView } from '../api';
+import { Pix } from '../pix/Pix';
+import { PixLoading } from '../pix/PixMoments';
+
+/**
+ * Boutique d'Octets (chantier B) : lots d'Octets payés par carte (Stripe Checkout, page de
+ * Stripe), puis objets FIXES achetés en Octets (tenues de Pix hors saison, titres). Jamais de
+ * pack, jamais de hasard, rien de revendable, aucune conversion.
+ */
+export function Octets() {
+  const [params] = useSearchParams();
+  const [view, setView] = useState<PaymentsView | null>(null);
+  const [offers, setOffers] = useState<OctetsOffer[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    params.get('annule') ? 'Paiement annulé : rien n’a été débité.' : null,
+  );
+  const [busy, setBusy] = useState(false);
+  const [birth, setBirth] = useState('');
+  const [waiver, setWaiver] = useState(false);
+  const [parental, setParental] = useState(false);
+
+  const load = useCallback(
+    () =>
+      Promise.all([
+        api<PaymentsView>('/payments/me'),
+        api<{ octets: number; offers: OctetsOffer[] }>('/octets/offers'),
+      ]).then(
+        ([v, o]) => {
+          setView(v);
+          setOffers(o.offers);
+        },
+        (err) => setError(errorMessage(err)),
+      ),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (error && !view) return <p className="error">{error}</p>;
+  if (!view) return <PixLoading />;
+
+  const needsConsent = (view.minor || view.groupMinor) && !view.parentalConsent;
+  const saveBirth = async () => {
+    setBusy(true);
+    try {
+      await api('/payments/birth-month', { method: 'POST', body: { birthMonth: birth } });
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const buy = async (bundle: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ url: string }>('/payments/checkout', {
+        method: 'POST',
+        body: { bundle, withdrawalWaiver: waiver, parentalConsent: parental },
+      });
+      // Page de paiement hébergée par Stripe : aucune donnée bancaire ne passe par le jeu.
+      window.location.assign(r.url);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  const spend = async (code: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/octets/offers/${code}`, { method: 'POST' });
+      setNotice('C’est à toi : retrouve-le dans ton profil ou dans « Mon Pix ».');
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="octets" data-testid="octets-page">
+      <header className="collection-head">
+        <h1>Octets</h1>
+        <p className="px-label">
+          Solde :{' '}
+          <strong data-testid="octets-balance">{view.octets.toLocaleString('fr-FR')}</strong> Octets
+        </p>
+      </header>
+      <p className="muted small">
+        Les Octets achètent des objets fixes (tenues de Pix hors saison, titres) : aucun hasard,
+        aucun pack, rien de revendable. Ils ne se convertissent jamais en euros, en éclats ou en
+        autre chose, et ne se donnent pas à un autre joueur.
+      </p>
+      {notice && (
+        <p className="panel" role="status">
+          {notice}
+        </p>
+      )}
+      {error && <p className="error">{error}</p>}
+      {view.blocked && (
+        <p className="panel error" role="alert">
+          Tes achats sont bloqués
+          {view.blockedReason === 'dispute'
+            ? ' (contestation de paiement en cours)'
+            : ' (solde négatif après un remboursement)'}
+          . Écris-nous depuis la page Aide pour régulariser.
+        </p>
+      )}
+      {view.reminder && (
+        <p className="panel" role="status" data-testid="octets-reminder">
+          Tu as dépensé {formatEuros(view.spentCents)} ce mois-ci
+          {view.groupMinor ? ' (avec tes comptes liés)' : ''}. Pense à faire une pause.
+        </p>
+      )}
+
+      <div className="panel octets-block">
+        <h2 className="px-label profile-section">Acheter des Octets</h2>
+        {!view.available ? (
+          <p className="muted">Les paiements sont indisponibles pour le moment.</p>
+        ) : view.country.toUpperCase() !== 'FR' ? (
+          <p className="muted">Les achats sont ouverts en France seulement.</p>
+        ) : !view.birthMonthSet ? (
+          <form
+            className="octets-birth"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveBirth();
+            }}
+          >
+            <label htmlFor="birth-month">
+              Ton mois de naissance (une seule fois, il ne pourra plus être changé)
+            </label>
+            <input
+              id="birth-month"
+              type="month"
+              className="input"
+              value={birth}
+              required
+              onChange={(e) => setBirth(e.target.value)}
+            />
+            <button type="submit" className="btn" disabled={busy || !birth}>
+              Enregistrer
+            </button>
+            <p className="muted small">
+              Il sert à appliquer les plafonds de dépense : 30 € par mois avant 18 ans (avec
+              l’accord de tes parents), 200 € par mois ensuite.
+            </p>
+          </form>
+        ) : (
+          <>
+            <p className="px-label muted" data-testid="octets-cap">
+              Ce mois-ci : {formatEuros(view.spentCents)} sur {formatEuros(view.capCents)}
+              {view.groupMinor ? ' (plafond des moins de 18 ans, comptes liés compris)' : ''}
+            </p>
+            <ul className="octets-bundles">
+              {view.bundles.map((b) => (
+                <li key={b.code} className="panel">
+                  <strong>{b.octets.toLocaleString('fr-FR')} Octets</strong>
+                  <span>{formatEuros(b.cents)} TTC</span>
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    disabled={
+                      busy ||
+                      view.blocked ||
+                      !waiver ||
+                      (needsConsent && !parental) ||
+                      b.cents > view.remainingCents
+                    }
+                    onClick={() => void buy(b.code)}
+                    data-testid={`buy-${b.code}`}
+                  >
+                    Acheter
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <label className="octets-check">
+              <input
+                type="checkbox"
+                checked={waiver}
+                onChange={(e) => setWaiver(e.target.checked)}
+              />
+              <span>{view.texts.waiver}</span>
+            </label>
+            {needsConsent && (
+              <label className="octets-check">
+                <input
+                  type="checkbox"
+                  checked={parental}
+                  onChange={(e) => setParental(e.target.checked)}
+                />
+                <span>{view.texts.parentalConsent}</span>
+              </label>
+            )}
+            <p className="muted small">
+              Paiement sur la page sécurisée de Stripe. Prix toutes taxes comprises
+              {view.vat.mode === 'franchise' ? ` (${view.vat.mention})` : ''}. Reçu et facture dans{' '}
+              <Link to="/achats">Mes achats</Link>. <Link to="/cgv">Conditions de vente</Link>.
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="panel octets-block">
+        <h2 className="px-label profile-section">Dépenser mes Octets</h2>
+        <ul className="octets-offers">
+          {offers.map((o) => (
+            <li key={o.code} className="panel" data-testid={`offer-${o.code}`}>
+              {o.pix ? (
+                <Pix
+                  size={3}
+                  still
+                  outfit={{ [o.pix.slot ?? 'head']: o.pix.code }}
+                  label={o.name}
+                />
+              ) : (
+                <span className="octets-title">« {o.title} »</span>
+              )}
+              {o.pix && <strong>{o.name}</strong>}
+              <span>{o.price.toLocaleString('fr-FR')} Octets</span>
+              {o.owned ? (
+                <span className="px-label muted">Déjà à toi</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  disabled={busy || view.blocked || view.octets < o.price}
+                  onClick={() => void spend(o.code)}
+                >
+                  Prendre
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

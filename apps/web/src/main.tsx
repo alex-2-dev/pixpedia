@@ -16,6 +16,8 @@ import { MyProfile } from './pages/community/MyProfile';
 import { Profile } from './pages/community/Profile';
 import { ProfileEdit } from './pages/community/ProfileEdit';
 import { Forge } from './pages/Forge';
+import { Octets } from './pages/Octets';
+import { Purchases } from './pages/Purchases';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
@@ -353,6 +355,22 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                 />
                 <Route path="catalogue" element={<Catalogue />} />
                 <Route path="boutique" element={<Shop />} />
+                <Route
+                  path="octets"
+                  element={
+                    <Private>
+                      <Octets />
+                    </Private>
+                  }
+                />
+                <Route
+                  path="achats"
+                  element={
+                    <Private>
+                      <Purchases />
+                    </Private>
+                  }
+                />
                 <Route
                   path="forge"
                   element={

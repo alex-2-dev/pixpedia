@@ -11,6 +11,7 @@ import {
   startCheckout,
   type PaymentsDeps,
 } from '../services/payments';
+import { buyOffer, listOffers } from '../services/octets-shop';
 import { requireFlag } from './settings';
 
 const checkoutBody = z
@@ -68,6 +69,26 @@ export const paymentRoutes: FastifyPluginAsync<PaymentsDeps> = async (app, deps)
           withdrawalWaiver: body.data.withdrawalWaiver,
           parentalConsent: body.data.parentalConsent,
         });
+      } catch (err) {
+        return fail(reply, err);
+      }
+    },
+  );
+
+  /** Boutique d'Octets : objets fixes (tenues de Pix hors saison, titres), jamais de pack. */
+  app.get('/octets/offers', { preHandler: guard }, async (req) =>
+    listOffers(deps.db, req.user!.id),
+  );
+  app.post(
+    '/octets/offers/:code',
+    { preHandler: guard, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const params = z
+        .object({ code: z.string().regex(/^[a-z0-9-]{2,40}$/) })
+        .safeParse(req.params);
+      if (!params.success) return sendInvalid(reply, params.error);
+      try {
+        return await buyOffer(deps.db, deps.settings, req.user!.id, params.data.code, deps.now());
       } catch (err) {
         return fail(reply, err);
       }

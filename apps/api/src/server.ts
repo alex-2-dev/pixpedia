@@ -3,6 +3,7 @@ import { createGameClock, parseTimeScale } from '@pixpedia/shared';
 import { buildApp } from './app';
 import { seedHelpArticles } from './services/help';
 import { seedPixItems } from './services/pix';
+import { seedShopOffers } from './services/octets-shop';
 
 const port = Number(process.env.API_PORT ?? 3014);
 const corsOrigins = (process.env.CORS_ORIGIN ?? '')
@@ -46,6 +47,11 @@ await seedHelpArticles(db, new URL('../../../docs/aide', import.meta.url).pathna
 await seedPixItems(db).then(
   (n) => n && app.log.info(`[pix] ${n} tenue(s) ajoutée(s)`),
   (err) => app.log.error(err, '[pix] amorçage impossible'),
+);
+// Boutique d'Octets : offres de départ absentes de la base (jamais d'écrasement, après Pix).
+await seedShopOffers(db).then(
+  (n) => n && app.log.info(`[octets] ${n} offre(s) ajoutée(s)`),
+  (err) => app.log.error(err, '[octets] amorçage impossible'),
 );
 
 const shutdown = async () => {

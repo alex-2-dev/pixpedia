@@ -6,6 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createSettings, type Db, type Settings } from '@pixpedia/db';
 import { fromParis } from '@pixpedia/shared';
 import { buildApp } from './app';
+import { seedShopOffers } from './services/octets-shop';
+import { seedPixItems } from './services/pix';
 import { staffCookie } from './test-staff';
 import { verifyStripeEvent, type PaidSession, type StripeGateway } from './services/stripe';
 
@@ -74,6 +76,8 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
       migrationsFolder: fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url)),
     });
     settings = createSettings(db, 0);
+    await seedPixItems(db);
+    await seedShopOffers(db);
     app = await buildApp({
       db,
       rateLimit: false,
@@ -502,6 +506,97 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
       expect((await dispute('charge.dispute.closed', p.pi, 'lost')).json().result).toBe('closed');
       expect(await octetsOf(p.id)).toBe(0);
       expect(await blocked(p.id)).toBe('dispute');
+    });
+  });
+
+  describe('boutique d’Octets : objets fixes, jamais de pack ni de conversion (B4)', () => {
+    const credited = async (name: string) => {
+      const p = await adult(name);
+      await checkout(p.cookie, 'octets-520');
+      await completed('cs_test_' + sessionSeq);
+      return p;
+    };
+
+    it('titre et tenue de Pix achetés : débit, journal, objet obtenu, pas de doublon', async () => {
+      const p = await credited('Quentin');
+      const list = (await call(p.cookie, 'GET', '/octets/offers')).json();
+      expect(list.octets).toBe(520);
+      expect(list.offers.map((o: { code: string }) => o.code)).toContain('titre-mecene');
+      const title = await call(p.cookie, 'POST', '/octets/offers/titre-mecene');
+      expect(title.json()).toEqual({ octets: 420, code: 'titre-mecene' });
+      const pix = await call(p.cookie, 'POST', '/octets/offers/pix-echarpe-rouge');
+      expect(pix.json()).toEqual({ octets: 220, code: 'pix-echarpe-rouge' });
+      expect((await call(p.cookie, 'POST', '/octets/offers/titre-mecene')).json().error).toBe(
+        'offer_already_owned',
+      );
+      expect((await call(p.cookie, 'POST', '/octets/offers/pix-couronne')).json().error).toBe(
+        'not_enough_octets',
+      );
+      const ledger = await db.execute<{ delta: number; reason: string; external_ref: string }>(
+        sql`select delta, reason, external_ref from currency_ledger where user_id = ${p.id} and reason = 'spend' order by id`,
+      );
+      expect(ledger.rows).toEqual([
+        { delta: -100, reason: 'spend', external_ref: 'titre-mecene' },
+        { delta: -200, reason: 'spend', external_ref: 'pix-echarpe-rouge' },
+      ]);
+      // Le titre est proposé dans le profil, la tenue dans « Mon Pix ».
+      await db.execute(sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true)`);
+      const profile = (await call(p.cookie, 'GET', '/me/profile')).json();
+      expect(JSON.stringify(profile)).toContain('Mécène');
+      const mine = (await call(p.cookie, 'GET', '/me/pix')).json();
+      expect(mine.items.map((i: { code: string }) => i.code)).toContain('shop_red_scarf');
+    });
+
+    it('compte bloqué ou solde négatif : aucune dépense', async () => {
+      const p = await credited('Romy');
+      await db.execute(
+        sql`update users set payments_blocked_at = now(), payments_blocked_reason = 'dispute' where id = ${p.id}`,
+      );
+      expect((await call(p.cookie, 'POST', '/octets/offers/titre-mecene')).json().error).toBe(
+        'blocked',
+      );
+    });
+
+    it('doit échouer si c’est possible : payer un pack en Octets', async () => {
+      const p = await credited('Sacha');
+      const types = await db.execute<{ id: number }>(
+        sql`select id from pack_types where code = 'standard'`,
+      );
+      const before = await octetsOf(p.id);
+      // Champs inventés pour « payer en Octets » : ignorés, le pack vient du stock gratuit.
+      for (const body of [
+        { useOctets: true, currency: 'octets' },
+        { useShards: true, currency: 'octets', octets: 100 },
+      ]) {
+        await call(p.cookie, 'POST', '/packs/open', {
+          packTypeId: types.rows[0]?.id ?? 1,
+          idempotencyKey: crypto.randomUUID(),
+          ...body,
+        });
+      }
+      expect(await octetsOf(p.id)).toBe(before);
+      const spent = await db.execute(
+        sql`select 1 from currency_ledger where user_id = ${p.id} and currency = 'octets' and reason <> 'purchase'`,
+      );
+      expect(spent.rows).toHaveLength(0);
+    });
+
+    it('doit échouer si c’est possible : convertir ou transférer des Octets (contrainte de la base)', async () => {
+      const p = await credited('Tom');
+      for (const reason of [
+        'convert',
+        'trade',
+        'market_sale',
+        'pack_purchase',
+        'referral',
+        'shards',
+      ]) {
+        await expect(
+          db.execute(sql`
+            insert into currency_ledger (user_id, currency, delta, reason) values (${p.id}, 'octets', -10, ${reason})
+          `),
+        ).rejects.toThrow();
+      }
     });
   });
 });

@@ -6409,3 +6409,78 @@ button.duel-tile:disabled {
 .streak-toast {
   top: 64px;
 }
+
+/* ---------- Octets (chantier B) : boutique et achats ---------- */
+.octets,
+.purchases {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.octets-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.octets-bundles,
+.octets-offers,
+.purchase-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.purchase-list {
+  grid-template-columns: 1fr;
+}
+.octets-bundles li,
+.octets-offers li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.purchase-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.purchase-links {
+  display: flex;
+  gap: 12px;
+}
+.octets-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+.octets-check input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 3px 0 0;
+  padding: 0;
+}
+.octets-check span {
+  flex: 1;
+  min-width: 0;
+}
+.octets-birth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.octets-birth label {
+  flex-basis: 100%;
+}
+.octets-title {
+  font-family: Cinzel, serif;
+  color: var(--parchment, #eadfc8);
+}

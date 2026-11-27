@@ -3,17 +3,19 @@ import type { PixMood } from './moods';
 import { PIX_OUTFITS, type PixSlot } from './outfits';
 
 /**
- * Tenues et expressions à obtenir (« Mon Pix », 25/10) : toujours gratuites, liées au compte,
- * jamais vendues, jamais tirées d'un pack. Sources :
+ * Tenues et expressions à obtenir (« Mon Pix », 25/10) : liées au compte, jamais tirées d'un
+ * pack ni échangées ; gratuites, sauf la source `shop` (tenues hors saison achetées en Octets,
+ * chantier B : jamais celles du passe). Sources :
  * - `pass:<thème>:<palier>` : palier du passe d'une saison de ce thème ;
  * - `hof:<n>` : n cartes Hall of Fame différentes ; `first_hof` : un premier HoF ;
  * - `tutorial` : tutoriel du duel fini ; `beta:S0` : joueur de la bêta (ou pré-inscrit) ;
  * - `clan` : membre d'un clan ; `event:<CODE>` : participant d'un événement ;
  * - `quest:<code>` : quête de saison réclamée ; `secret` : un succès secret ;
- * - `season_set` : set de saison complet ; `admin` : jamais donné automatiquement.
+ * - `season_set` : set de saison complet ; `admin` : jamais donné automatiquement ;
+ * - `shop` : boutique d'Octets, seulement à l'achat (`shop_offers`).
  */
 export const PIX_SOURCE_RE =
-  /^(pass:[a-z0-9-]{1,40}:\d{1,3}|hof:\d{1,4}|first_hof|tutorial|beta:S\d{1,3}|clan|event:[A-Z0-9-]{2,24}|quest:[a-z0-9_]{1,40}|secret|season_set|admin)$/;
+  /^(pass:[a-z0-9-]{1,40}:\d{1,3}|hof:\d{1,4}|first_hof|tutorial|beta:S\d{1,3}|clan|event:[A-Z0-9-]{2,24}|quest:[a-z0-9_]{1,40}|secret|season_set|admin|shop)$/;
 
 /** Expressions toujours disponibles ; les autres se débloquent (`mood_<nom>`). */
 export const PIX_FREE_MOODS: readonly PixMood[] = ['neutral', 'happy', 'sad', 'thinking'];
@@ -34,6 +36,9 @@ const SOURCES: Record<string, string> = {
   tester_s0: 'beta:S0',
   clan_scarf: 'clan',
   holo_shine: 'admin',
+  shop_crown: 'shop',
+  shop_red_scarf: 'shop',
+  shop_blue_band: 'shop',
 };
 
 /** Tenues et expressions livrées avec le jeu (amorcées en base au démarrage). */
