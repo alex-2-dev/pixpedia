@@ -267,6 +267,15 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   pixpedia-stripe-listen --network pixpedia_pixpedia-net stripe/stripe-cli:v1.30.0 listen --forward-to
   http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec.ts` (carte française 4000 0025 0000
   0003) ; contestation 0259 : `STRIPE_TEST_CARD_ANY_COUNTRY=1`, accepté avec une clé de test seulement.
+- **Publicités** (chantier C1, `FEATURE_ADS` et `FEATURE_REWARDED_ADS` fermés ; à faire : `docs/legal/monetisation.md`) :
+  règles pures shared `ads.ts` (`AD_PLACES` liste blanche, `AD_FORBIDDEN_PATHS`, `isMinorForAds` : âge inconnu = mineur,
+  `adMode` selon le TCF, `gptPrivacy`). Front `apps/web/src/ads/` : `AdsProvider` (CMP Google, **aucun script
+  publicitaire avant le choix**, GPT chargé ensuite), `<AdSlot place>` (place réservée, jamais sur un écran interdit :
+  ouverture, duel en cours, tutoriel, Octets, achats, CGV), `RewardedAdButton`. API `routes/ads.ts` (`/ads/config`, jamais
+  la date de naissance ; `/me/birth-month` ; `/ads.txt`), variables `ADS_GPT_NETWORK`, `ADS_PUBLISHER_ID`, `ADS_CMP`
+  (absentes en prod = aucune pub ; en dev, blocs de test Google). Pub récompensée `services/ad-rewards.ts` : jeton haché
+  avant la pub, réclamé après `rewardedSlotGranted`, plafond `ads.rewarded` par groupe de comptes liés, +1 pack classique.
+  Tests e2e `ads-consent`, `ads-places`, `ads-rewarded` (fausse `__tcfapi`, faux GPT).
 
 ## Sécurité et qualité
 

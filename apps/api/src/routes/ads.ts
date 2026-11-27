@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import { claimRewarded, startRewarded } from '../services/ad-rewards';
+import { setBirthMonth } from '../services/payments';
 import { featureFor } from '../services/feature-access';
 
 /** Identifiants Google (chantier C1), lus dans l'environnement. */
@@ -92,7 +93,13 @@ export const adsRoutes: FastifyPluginAsync<{
     { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
     async (req, reply) => {
       try {
-        return await startRewarded(db, settings, req.user!.id, now());
+        return await startRewarded(
+          db,
+          settings,
+          req.user!.id,
+          now(),
+          !!env.network || !env.production,
+        );
       } catch (err) {
         return fail(reply, err);
       }
@@ -108,10 +115,53 @@ export const adsRoutes: FastifyPluginAsync<{
         .safeParse(req.body);
       if (!body.success) return sendInvalid(reply, body.error);
       try {
-        return await claimRewarded(db, settings, req.user!.id, body.data.token, now());
+        return await claimRewarded(
+          db,
+          settings,
+          req.user!.id,
+          body.data.token,
+          now(),
+          !!env.network || !env.production,
+        );
       } catch (err) {
         return fail(reply, err);
       }
     },
   );
+
+  /**
+   * Mois de naissance (réglages) : déclaré une seule fois, comme avant un premier achat
+   * d'Octets. Sans lui, le joueur est traité comme mineur pour la publicité.
+   */
+  app.get('/me/birth-month', { preHandler: requireUser }, async (req) => {
+    const [u] = await db
+      .select({ set: sql<boolean>`${users.birthMonth} is not null` })
+      .from(users)
+      .where(eq(users.id, req.user!.id));
+    return { set: !!u?.set };
+  });
+  app.post(
+    '/me/birth-month',
+    { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const body = z
+        .object({ birthMonth: z.string().regex(/^\d{4}-\d{2}$/) })
+        .strict()
+        .safeParse(req.body);
+      if (!body.success) return sendInvalid(reply, body.error);
+      try {
+        return await setBirthMonth(db, req.user!.id, body.data.birthMonth, now());
+      } catch (err) {
+        return fail(reply, err);
+      }
+    },
+  );
+
+  /** ads.txt (vendeurs autorisés) : seulement quand le numéro d'éditeur est configuré. */
+  app.get('/ads.txt', async (_req, reply) => {
+    if (!env.publisherId) return reply.code(404).send('');
+    return reply
+      .type('text/plain; charset=utf-8')
+      .send(`google.com, ${env.publisherId}, DIRECT, f08c47fec0942fa0\n`);
+  });
 };

@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
  * Éditeurs repris du site alex2.fr ; le GIE « Alex 2 Dev » est en cours de constitution.
  * Texte de travail, à faire relire avant toute fonction payante.
  */
-const UPDATED = '27 novembre 2026';
+const UPDATED = '28 novembre 2026';
 const CONTACT = 'contact@alex2.fr';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -196,11 +196,24 @@ export function Privacy() {
         Europe (Irlande), qui traite tes données de paiement pour son propre compte et pour la lutte
         contre la fraude, et reçoit ton email pour le reçu et la facture.
       </p>
-      <h2>Cookies</h2>
+      <h2>Cookies et publicité</h2>
       <p>
-        Un seul cookie, indispensable : ta session de connexion. Quelques préférences d’affichage
-        sont gardées dans ton navigateur. Aucun traceur publicitaire ni statistique, donc pas de
-        bandeau.
+        Un cookie indispensable : ta session de connexion. Quelques préférences d’affichage sont
+        gardées dans ton navigateur.
+      </p>
+      <p>
+        Le jeu peut afficher des publicités de Google (Ad Manager) sur quelques écrans (accueil,
+        classeur, fin de duel, classements), jamais pendant l’ouverture d’un pack, un duel, le
+        tutoriel, ni sur les pages d’achat. Aucun script ni cookie publicitaire n’est déposé avant
+        ton choix dans la fenêtre de consentement (certifiée TCF v2.2), où « Tout refuser » est
+        aussi simple que « Tout accepter ». Tu peux changer d’avis à tout moment avec le lien «
+        Gérer mes cookies » en bas de page. Destinataire : Google Ireland Ltd.
+      </p>
+      <p>
+        Si tu as moins de 18 ans, ou si tu n’as pas déclaré ton mois de naissance, les publicités ne
+        sont jamais personnalisées et Google est prévenu que tu es sous l’âge du consentement. La
+        pub récompensée (« 1 pack gratuit ») note seulement son jeton et l’heure, pour le plafond de
+        2 par jour.
       </p>
       <h2>Tes droits</h2>
       <p>

@@ -55,6 +55,7 @@ const MESSAGES: Record<string, string> = {
   rewarded_too_early: 'La pub n’est pas encore finie.',
   rewarded_expired: 'Trop tard : relance une pub.',
   rewarded_invalid_token: 'Cette pub a déjà été comptée.',
+  rewarded_too_many: 'Trop de pubs lancées sans aller au bout : réessaie dans quelques minutes.',
   offer_not_found: 'Cette offre n’est plus disponible.',
   shop_pack_unavailable: 'Ce pack n’est plus en boutique : la sélection a changé.',
   unauthenticated: 'Connecte-toi pour continuer.',

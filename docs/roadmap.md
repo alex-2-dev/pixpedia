@@ -39,7 +39,7 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 | ----- | ------------------------ | ----------------------------------------------------------------------------------------- | ------------------------- |
 | A     | Taux de drop fiables     | Audit `audit:drops`, corrections, `pack_draw_log`, simulation 1 M, dashboard Taux de drop | Fait et déployé (18/11)   |
 | B     | Monnaie payante (Stripe) | Octets : paiement, webhook, plafonds, objets fixes, Paiements ; validation légale à faire | Fait en mode test (27/11) |
-| C     | Publicités et abonnement | Plan à valider (consentement TCF, mineurs, simulation `sim:economy` de l'abonnement)      | À planifier               |
+| C     | Publicités et abonnement | C1 pubs Google (TCF, mineurs, récompensée) ; C2 abonnement : proposition simulée          | C1 fait (blocs de test)   |
 
 ## Hors de ce plan (volontairement)
 

@@ -21,6 +21,7 @@ import { useSession } from '../session';
 import { AccountSwitcher, SwitchedBanner } from './AccountSwitcher';
 import { useScrollRestoration } from '../useScrollRestoration';
 import { useUiTheme } from '../uiTheme';
+import { ManageCookiesLink } from '../ads/ManageCookiesLink';
 
 const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/', label: 'Accueil', icon: 'navHome', end: true },
@@ -453,7 +454,9 @@ export function Layout() {
             </a>
             <br />
             <Link to="/mentions-legales">Mentions légales</Link> ·{' '}
-            <Link to="/confidentialite">Confidentialité</Link> · <Link to="/cgu">CGU</Link>
+            <Link to="/confidentialite">Confidentialité</Link> · <Link to="/cgu">CGU</Link> ·{' '}
+            <Link to="/cgv">CGV</Link>
+            <ManageCookiesLink />
           </footer>
         )}
       </div>

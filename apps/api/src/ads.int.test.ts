@@ -103,6 +103,30 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
     expect(cfg.units.codex).toBe('/12345678/pixpedia_codex');
   });
 
+  it('ads.txt seulement avec un numéro d’éditeur ; mois de naissance déclaré une fois', async () => {
+    const none = await make({});
+    expect((await none.inject({ url: '/ads.txt' })).statusCode).toBe(404);
+    const app = await make({ ADS_PUBLISHER_ID: 'pub-1234567890123456' });
+    const txt = await app.inject({ url: '/ads.txt' });
+    expect(txt.body).toBe('google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n');
+    const p = await register(app, 'Majeur');
+    const call = (method: 'GET' | 'POST', payload?: object) =>
+      app.inject({
+        method,
+        url: '/me/birth-month',
+        headers: { cookie: p.cookie },
+        ...(payload ? { payload } : {}),
+      });
+    expect((await call('GET')).json()).toEqual({ set: false });
+    expect((await call('POST', { birthMonth: '1990-05' })).json()).toEqual({ minor: false });
+    expect((await call('POST', { birthMonth: '1970-01' })).json().error).toBe(
+      'birth_month_already_set',
+    );
+    expect(
+      (await app.inject({ url: '/ads/config', headers: { cookie: p.cookie } })).json().minor,
+    ).toBe(false);
+  });
+
   it('lot coupé : désactivé', async () => {
     await db.execute(sql`update feature_flags set enabled = false where key = 'FEATURE_ADS'`);
     const app = await make({});
@@ -123,6 +147,22 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
           sql`select packs_available as n from users where id = ${id}`,
         )
       ).rows[0]!.n;
+
+    it('relecture de sécurité : production sans code réseau refusée ; 3 jetons en attente au plus', async () => {
+      await db.execute(
+        sql`insert into feature_flags (key, enabled) values ('FEATURE_REWARDED_ADS', true)`,
+      );
+      const prod = await make({ NODE_ENV: 'production' });
+      const p = await register(prod, 'Prod');
+      expect((await call(prod, p.cookie, '/ads/reward/start')).statusCode).toBe(404);
+      const app = await make({});
+      const q = await register(app, 'Presse');
+      for (let i = 0; i < 3; i++)
+        expect((await call(app, q.cookie, '/ads/reward/start')).statusCode).toBe(200);
+      expect((await call(app, q.cookie, '/ads/reward/start')).json().error).toBe(
+        'rewarded_too_many',
+      );
+    });
 
     it('lot fermé : refusé', async () => {
       const app = await make({});

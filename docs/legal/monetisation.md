@@ -83,3 +83,38 @@ Points à préciser auprès de l'ANJ (formulaire `anj.fr/form/contact-jonum`) :
 - [ ] Compte Stripe de production prêt, clé restreinte, webhook, Radar (point 5)
 - [ ] Accord commercial IGDB et droits sur les jaquettes (spec §17.7)
 - [ ] Un achat réel de bout en bout en production par l'équipe, puis remboursé
+
+## Publicités Google (chantier C1, lots `FEATURE_ADS` et `FEATURE_REWARDED_ADS`, fermés)
+
+Construit le 27-28/11 avec les blocs de test publics de Google (aucun compte encore).
+
+- **Consentement** : CMP Google « Confidentialité et messages » (certifiée TCF v2.2). Aucun script ni cookie
+  publicitaire avant le choix ; GPT n'est chargé qu'après `tcloaded` / `useractioncomplete`. Refus : pubs non
+  personnalisées si le TCF les autorise (finalités 1, 3, 4 et Google, fournisseur 755), sinon aucune. Sans CMP : aucune
+  pub. Lien « Gérer mes cookies » en pied de page (rouvre la CMP).
+- **Mineurs** : âge inconnu ou moins de 18 ans → `nonPersonalizedAds` + `underAgeOfConsent`. Le mois de naissance se
+  déclare une fois (Réglages ou premier achat d'Octets) ; le serveur ne renvoie qu'un booléen.
+- **Écrans** : accueil, classeur, fin de duel classé ou amical, classements. Jamais : ouverture de pack, duel en cours,
+  tutoriel, Octets, achats, CGV, dashboard (liste blanche + garde, testés en e2e). Place réservée (CLS < 0,1 mesuré).
+- **Pub récompensée** : jeton à usage unique (haché, 10 min, au moins 15 s), plafond 2 par jour pour le groupe de comptes
+  liés, +1 pack classique (cartes libres, pack gratuit). Pas de vérification côté serveur de Google sur le web :
+  limite connue et acceptée (27/11), la récompense reste petite et plafonnée.
+
+### À faire avant d'ouvrir les lots
+
+1. Créer le compte Google Ad Manager (et AdSense / Ad Exchange lié), récupérer le **code réseau** et le **numéro
+   d'éditeur** `pub-…`.
+2. Créer les blocs `pixpedia_home`, `pixpedia_codex`, `pixpedia_duel_end`, `pixpedia_leaderboard` (bannières 320×50,
+   320×100, 728×90) et `pixpedia_rewarded` (récompensé).
+3. Dans « Confidentialité et messages » : message RGPD (TCF), **bouton « Ne pas consentir » au premier niveau**, langue
+   française, lien vers `/confidentialite` ; message de retrait activé.
+4. Dans Ad Manager : traitement des mineurs (le signal `underAgeOfConsent` est envoyé par le jeu), catégories sensibles
+   bloquées (jeux d'argent, alcool, rencontres, contenus pour adultes).
+5. Variables dans `.env.prod` (avec ton accord) : `ADS_GPT_NETWORK=<code réseau>`, `ADS_PUBLISHER_ID=pub-…`,
+   `ADS_CMP=google`. Sans `ADS_GPT_NETWORK` en production, rien ne se charge.
+6. **`ads.txt` à la racine du domaine** (`https://alex2-server.fr/ads.txt`) : l'API le sert sur `/api/ads.txt`, mais
+   Google ne lit que la racine. Bloc NGINX à ajouter (ton accord requis) :
+   `location = /ads.txt { proxy_pass <api pixpedia>/ads.txt; }`. Le domaine étant partagé avec d'autres sites,
+   vérifier qu'aucun autre `ads.txt` n'existe.
+7. Ouvrir `FEATURE_ADS` aux admins, vérifier la CMP réelle (accepter, refuser, retirer), puis aux joueurs ;
+   `FEATURE_REWARDED_ADS` ensuite.

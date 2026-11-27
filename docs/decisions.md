@@ -682,3 +682,12 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Stock** : finir le set de saison en Or donne 11 packs de stock maximum la saison suivante, 12 en Or rapide.
 - **Rappel « stock plein »** à 18 h en message privé, pour ceux qui ont activé les rappels.
 - **Paliers de collection** : 20 éclats toutes les 100 cartes différentes jusqu'à 1 000 (mesure à part des succès « Collection » ; les titres Collectionneur, Archiviste et Conservateur existaient déjà).
+
+## Publicités (C1, 27/11)
+
+- **Google Ad Manager** (GPT) avec la CMP Google certifiée TCF v2.2 ; « Ne pas consentir » au premier niveau. Rien ne se charge avant le choix, ni sans CMP.
+- **Âge inconnu = mineur** : pubs non personnalisées et `underAgeOfConsent` tant que le mois de naissance n'est pas déclaré (Réglages, une seule fois).
+- **Écrans** : accueil, classeur, fin de duel classé ou amical, classements. Jamais pendant une ouverture, un duel, le tutoriel, ni sur les pages d'achat.
+- **Pub récompensée** (`FEATURE_REWARDED_ADS`) : +1 pack classique, 2 par jour pour le groupe de comptes liés. Pas de vérification côté serveur de Google sur le web : limite acceptée, récompense petite et plafonnée.
+- Abonnés : aucune pub (branchement `adsFree`, faux tant que l'abonnement n'existe pas).
+

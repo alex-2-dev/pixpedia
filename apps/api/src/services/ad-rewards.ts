@@ -18,7 +18,12 @@ async function claimedToday(db: Exec, ids: number[], day: string) {
   return rows[0]!.n;
 }
 
-async function assertOpen(db: Db, settings: Settings, userId: number) {
+/** Jetons non utilisés tolérés par joueur sur 10 minutes (pubs fermées, essais). */
+const MAX_PENDING_TOKENS = 3;
+
+async function assertOpen(db: Db, settings: Settings, userId: number, configured: boolean) {
+  // Mêmes conditions que /ads/config : pubs configurées (jamais en prod sans code réseau).
+  if (!configured) throw new ApiError(404, 'feature_disabled');
   const ok =
     (await featureFor(db, settings, userId, 'FEATURE_ADS')) &&
     (await featureFor(db, settings, userId, 'FEATURE_REWARDED_ADS'));
@@ -29,13 +34,25 @@ async function assertOpen(db: Db, settings: Settings, userId: number) {
  * Pub récompensée (chantier C1.4) : jeton à usage unique délivré AVANT la pub, si le groupe
  * de comptes liés n'a pas atteint son plafond du jour. Seul le hachage est gardé.
  */
-export async function startRewarded(db: Db, settings: Settings, userId: number, now: Date) {
-  await assertOpen(db, settings, userId);
+export async function startRewarded(
+  db: Db,
+  settings: Settings,
+  userId: number,
+  now: Date,
+  configured: boolean,
+) {
+  await assertOpen(db, settings, userId, configured);
   const rule = (await settings.economy(null))['ads.rewarded'];
   const day = parisDayKey(now);
   const ids = await groupIds(db, userId);
   const done = await claimedToday(db, ids, day);
   if (!canStartRewarded(done, rule.perDay)) throw new ApiError(409, 'rewarded_daily_limit');
+  const { rows: pending } = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from ad_rewards
+    where user_id = ${userId} and claimed_at is null
+      and created_at > ${new Date(now.getTime() - 600_000).toISOString()}::timestamptz
+  `);
+  if (pending[0]!.n >= MAX_PENDING_TOKENS) throw new ApiError(429, 'rewarded_too_many');
   const token = randomBytes(24).toString('base64url');
   await db.insert(adRewards).values({ userId, tokenHash: hash(token), day, createdAt: now });
   return { token, left: rule.perDay - done, minSeconds: rule.minSeconds };
@@ -45,6 +62,8 @@ export async function startRewarded(db: Db, settings: Settings, userId: number, 
  * Récompense après l'événement `rewardedSlotGranted` : jeton du joueur, non consommé, ni trop
  * tôt ni expiré, plafond du groupe revérifié (comptes verrouillés dans l'ordre) ; +1 pack
  * classique au stock (au-delà du maximum si besoin, cartes libres : pack gratuit).
+ * Limite connue (relecture de sécurité, choix validé le 27/11) : sur le web, Google n'offre
+ * pas de vérification côté serveur ; la récompense reste petite et plafonnée.
  */
 export async function claimRewarded(
   db: Db,
@@ -52,8 +71,9 @@ export async function claimRewarded(
   userId: number,
   token: string,
   now: Date,
+  configured: boolean,
 ) {
-  await assertOpen(db, settings, userId);
+  await assertOpen(db, settings, userId, configured);
   const rule = (await settings.economy(null))['ads.rewarded'];
   return db.transaction(async (tx) => {
     const ids = await groupIds(tx, userId);

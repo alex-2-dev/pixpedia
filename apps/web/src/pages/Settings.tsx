@@ -8,6 +8,7 @@ import { useFeature } from '../flags';
 import { api, errorMessage } from '../api';
 import { useSession } from '../session';
 import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
+import { BirthMonthSetting } from '../ads/BirthMonthSetting';
 
 /** Suppression du compte (RGPD) : définitive, mot de passe et confirmation demandés. */
 function DeleteAccount() {
@@ -132,6 +133,7 @@ export function Settings() {
     <>
       <EmailVerificationBanner />
       {community && <LinkedAccounts />}
+      <BirthMonthSetting />
       <section className="panel form">
         <h1>Paramètres</h1>
         {community && (
