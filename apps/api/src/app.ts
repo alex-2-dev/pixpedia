@@ -60,6 +60,7 @@ import type { PackConfig } from './services/open-pack';
 import { createMailer, type Mailer } from './services/mailer';
 import { createStripeGateway, type StripeGateway } from './services/stripe';
 import { paymentRoutes } from './routes/payments';
+import { adminPaymentsRoutes } from './routes/admin-payments';
 
 export interface AppDeps {
   db: Db;
@@ -271,10 +272,17 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     now: deps.now ?? (() => new Date()),
   });
+  // Passerelle Stripe (chantier B) : une seule pour le jeu et le dashboard.
+  const stripeGateway = deps.stripe !== undefined ? deps.stripe : createStripeGateway(process.env);
+  await app.register(adminPaymentsRoutes, {
+    db: deps.db,
+    gateway: stripeGateway,
+    now: deps.now ?? (() => new Date()),
+  });
   await app.register(paymentRoutes, {
     db: deps.db,
     settings,
-    gateway: deps.stripe !== undefined ? deps.stripe : createStripeGateway(process.env),
+    gateway: stripeGateway,
     mailer: deps.mailer ?? createMailer(process.env, (m) => app.log.warn(m)),
     publicUrl: deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
     now: deps.now ?? (() => new Date()),

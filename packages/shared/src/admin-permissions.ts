@@ -34,6 +34,8 @@ export const PERMISSIONS = [
   'events.write',
   'economy.read',
   'economy.write',
+  'payments.read',
+  'payments.write',
   'duel.read',
   'duel.write',
   'discord.read',
@@ -91,6 +93,8 @@ const SECTIONS: Record<string, [Permission, Permission]> = {
   events: ['events.read', 'events.write'],
   economy: ['economy.read', 'economy.write'],
   odds: ['economy.read', 'economy.write'],
+  // Octets (chantier B) : admins seulement (ni modérateur ni lecture seule).
+  payments: ['payments.read', 'payments.write'],
   duel: ['duel.read', 'duel.write'],
   feedback: ['beta.read', 'beta.write'],
   invites: ['beta.read', 'beta.write'],
@@ -139,6 +143,9 @@ const SENSITIVE: RegExp[] = [
   /^POST \/admin\/seasons\/[^/]+\/beta-reset$/,
   /^GET \/admin\/[^?]*export[^?]*$/,
   /^GET \/admin\/log\.csv$/,
+  // Argent réel : remboursement manuel et déblocage des paiements.
+  /^POST \/admin\/payments\/[^/]+\/refund$/,
+  /^POST \/admin\/payments\/users\/[^/]+\/unblock$/,
 ];
 export const REAUTH_SECONDS = 300;
 export function needsReauth(method: string, url: string): boolean {

@@ -12,6 +12,7 @@ import { NAV, Shell } from './components/Shell';
 import { CataloguePage } from './pages/Catalogue';
 import { DiscordPage } from './pages/Discord';
 import { DuelPage, EconomyPage } from './pages/Economy';
+import { PaymentsPage } from './pages/Payments';
 import { Home } from './pages/Home';
 import { PlayerSheet, PlayersPage } from './pages/Players';
 import {
@@ -54,6 +55,7 @@ function App() {
     '/saisons': <SeasonsPage />,
     '/evenements': <EventsPage />,
     '/economie': <EconomyPage />,
+    '/paiements': <PaymentsPage />,
     '/duel': <DuelPage />,
     '/discord': <DiscordPage />,
     '/beta': <BetaPage />,

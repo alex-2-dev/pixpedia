@@ -91,6 +91,8 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
   });
 
   afterAll(async () => {
+    // Journal du dashboard écrit par ces tests : rien ne doit fuiter vers les autres fichiers.
+    await db?.execute(sql`truncate moderation_log, stripe_events`);
     await app?.close();
     await end?.();
   });
@@ -540,7 +542,9 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
         { delta: -200, reason: 'spend', external_ref: 'pix-echarpe-rouge' },
       ]);
       // Le titre est proposé dans le profil, la tenue dans « Mon Pix ».
-      await db.execute(sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true)`);
+      await db.execute(
+        sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true)`,
+      );
       const profile = (await call(p.cookie, 'GET', '/me/profile')).json();
       expect(JSON.stringify(profile)).toContain('Mécène');
       const mine = (await call(p.cookie, 'GET', '/me/pix')).json();
@@ -597,6 +601,95 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
           `),
         ).rejects.toThrow();
       }
+    });
+  });
+
+  describe('dashboard → Paiements (B5)', () => {
+    async function staff(role: 'admin' | 'moderator') {
+      const p = await adult(`Staff${role}`);
+      await db.execute(sql`update users set role = ${role} where id = ${p.id}`);
+      const cookie = await staffCookie(db, p.id);
+      return (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
+        app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+    }
+
+    it('admins seulement : un modérateur est refusé', async () => {
+      const mod = await staff('moderator');
+      expect((await mod('GET', '/admin/payments/overview')).statusCode).toBe(403);
+    });
+
+    it('vue d’ensemble, recherche, remboursement manuel (Stripe puis webhook), déblocage, offre', async () => {
+      const admin = await staff('admin');
+      const p = await adult('Ursule');
+      await checkout(p.cookie, 'octets-1080');
+      const n = sessionSeq;
+      await completed('cs_test_' + n);
+      const overview = (await admin('GET', '/admin/payments/overview')).json();
+      expect(overview).toMatchObject({ revenue_month: 999, purchases_month: 1, available: true });
+      const list = (await admin('GET', '/admin/payments?q=urs')).json();
+      expect(list.payments).toHaveLength(1);
+      const id = list.payments[0].id;
+      // Raison obligatoire.
+      expect(
+        (await admin('POST', `/admin/payments/${id}/refund`, { reason: 'x' })).statusCode,
+      ).toBe(400);
+      const refund = await admin('POST', `/admin/payments/${id}/refund`, {
+        reason: 'Achat par erreur, demande du joueur',
+        cents: 500,
+      });
+      expect(refund.json()).toMatchObject({ cents: 500 });
+      expect(refunds.at(-1)).toMatchObject({
+        pi: 'pi_test_' + n,
+        cents: 500,
+        idempotencyKey: `admin-refund-${id}-0-500`,
+      });
+      // Les Octets ne bougent qu'au webhook de Stripe.
+      expect(await octetsOf(p.id)).toBe(1080);
+      await webhook('charge.refunded', {
+        id: 'ch_test_' + n,
+        object: 'charge',
+        payment_intent: 'pi_test_' + n,
+        amount_refunded: 500,
+      });
+      expect(await octetsOf(p.id)).toBe(1080 - Math.ceil((1080 * 500) / 999));
+      // Journal du dashboard.
+      // Journal du dashboard (écrit après la réponse : on attend un instant).
+      await new Promise((r) => setTimeout(r, 200));
+      const log = await db.execute<{ route: string; reason: string }>(sql`
+        select details ->> 'route' as route, details -> 'body' ->> 'reason' as reason from moderation_log
+        where action = 'admin_request' and details ->> 'route' like '/admin/payments/%/refund'
+      `);
+      expect(log.rows.at(-1)).toEqual({
+        route: '/admin/payments/:id/refund',
+        reason: 'Achat par erreur, demande du joueur',
+      });
+
+      // Déblocage : refusé tant que le solde est négatif.
+      await db.execute(
+        sql`update users set octets = -10, payments_blocked_at = now(), payments_blocked_reason = 'negative_balance' where id = ${p.id}`,
+      );
+      const body = { reason: 'Régularisé par virement' };
+      expect((await admin('POST', `/admin/payments/users/${p.id}/unblock`, body)).statusCode).toBe(
+        409,
+      );
+      await db.execute(sql`update users set octets = 0 where id = ${p.id}`);
+      expect((await admin('POST', `/admin/payments/users/${p.id}/unblock`, body)).json()).toEqual({
+        unblocked: true,
+      });
+
+      const offer = await admin('PUT', '/admin/payments/offers/titre-mecene', {
+        name: 'Titre « Mécène »',
+        priceOctets: 120,
+        active: false,
+      });
+      expect(offer.json().offer).toMatchObject({ priceOctets: 120, active: false });
+      const shop = (await call(p.cookie, 'GET', '/octets/offers')).json();
+      expect(shop.offers.map((o: { code: string }) => o.code)).not.toContain('titre-mecene');
+      await admin('PUT', '/admin/payments/offers/titre-mecene', {
+        name: 'Titre « Mécène »',
+        priceOctets: 100,
+        active: true,
+      });
     });
   });
 });

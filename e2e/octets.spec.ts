@@ -23,7 +23,11 @@ test.beforeAll(async () => {
   );
 });
 test.afterAll(async () => {
-  if (created.length) await pool.query(`delete from users where id = any($1::int[])`, [created]);
+  if (created.length) {
+    // Paiements de test : supprimés d'abord (un vrai paiement survit au compte, sans lien).
+    await pool.query(`delete from payments where user_id = any($1::int[])`, [created]);
+    await pool.query(`delete from users where id = any($1::int[])`, [created]);
+  }
   await pool.query(
     flagBefore === null
       ? `delete from feature_flags where key = 'FEATURE_PAYMENTS'`
