@@ -6,10 +6,12 @@ import {
   profileVisibility,
   startOfParisDay,
   tradeIssues,
+  tradeNeedsConfirm,
   tradeOfferCopies,
   type Rarity,
 } from '@pixpedia/shared';
 import { applyLooks, loadCardViews } from '../cards';
+import { checkConfirm, issueConfirm } from '../auth/confirm';
 import { ApiError } from '../errors';
 import { giveCopy, takeCopy } from './copies';
 import { findUser, isBlocked, notify, profileSettings, relationOf } from './community';
@@ -243,12 +245,23 @@ async function moveOne(tx: Tx, src: CopyRow, toUser: number, now: Date) {
  * Acceptation : tout ou rien, dans une transaction. Les exemplaires sont revérifiés (et
  * verrouillés) : si l'un n'est plus là, l'échange échoue et rien ne bouge.
  */
+/**
+ * Confirmation renforcée (04/12) : `session` signe le jeton ; `token` et `username` (pseudo de
+ * l'autre joueur retapé) viennent du deuxième appel.
+ */
+export interface TradeConfirm {
+  session: string;
+  token?: string;
+  username?: string;
+}
+
 export async function acceptTrade(
   db: Db,
   settings: Settings,
   userId: number,
   id: number,
   now: Date,
+  confirm: TradeConfirm,
 ) {
   const cfg = await config(settings);
   await expire(db, now);
@@ -273,6 +286,27 @@ export async function acceptTrade(
       return 'failed' as const;
     }
     await assertLinkedTrade(tx, t.fromUser, t.toUser, rows, [...give, ...take]);
+    // Celui qui accepte cède le côté `take` : au-dessus du seuil, il confirme avec le pseudo.
+    const given = take.map((c) => rows.find((r) => r.id === c)!.rarity);
+    if (tradeNeedsConfirm(cfg, given)) {
+      const [partner] = await tx
+        .select({ username: users.username })
+        .from(users)
+        .where(eq(users.id, t.fromUser));
+      const scope = `trade:${userId}:${id}`;
+      const ask = () =>
+        new ApiError(428, 'trade_confirm_required', {
+          confirm: issueConfirm(confirm.session, scope, now),
+          partner: partner!.username,
+        });
+      if (!confirm.token) throw ask();
+      const check = checkConfirm(confirm.session, scope, confirm.token, now);
+      if (check === 'invalid') throw ask();
+      if (check === 'too_soon') throw new ApiError(409, 'trade_confirm_too_soon');
+      if (confirm.username?.trim().toLowerCase() !== partner!.username.toLowerCase()) {
+        throw new ApiError(409, 'trade_confirm_username');
+      }
+    }
     for (const c of give)
       await moveOne(
         tx,

@@ -160,7 +160,7 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
     );
     return rows[0]!.n;
   };
-  const setTrades = (patch: Record<string, number>) =>
+  const setTrades = (patch: Record<string, number | string | null>) =>
     db.execute(sql`
       insert into economy_config (season_id, key, value)
       values (null, 'trades', ${JSON.stringify({ ...ECONOMY_DEFAULTS.trades, ...patch })}::jsonb)
@@ -193,6 +193,65 @@ describe.skipIf(!url)('Échanges (intégration, FEATURE_TRADES)', () => {
       take: [await copyOf(b.id, 3)],
     });
     expect(res.statusCode).toBe(409);
+  });
+
+  it('confirmation renforcée : céder un Boss ou plus demande le pseudo, après un délai', async () => {
+    // Alice offre un Combo contre un Boss de Bruno : c'est Bruno qui cède le Boss.
+    const a = await player('Alice', [[201, 2]]);
+    const b = await player('Bruno', [[301, 2]]);
+    const res = await call(a.cookie, 'POST', '/trades', {
+      to: 'Bruno',
+      give: [await copyOf(a.id, 201)],
+      take: [await copyOf(b.id, 301)],
+    });
+    const id = res.json().id as number;
+    const url = `/trades/${id}/accept`;
+
+    // Premier appel : rien ne bouge, un jeton et le pseudo à retaper.
+    let r = await call(b.cookie, 'POST', url);
+    expect(r.statusCode).toBe(428);
+    expect(r.json()).toMatchObject({ error: 'trade_confirm_required', partner: 'Alice' });
+    const confirm = r.json().confirm as string;
+    expect(await qty(b.id, 301)).toBe(2);
+
+    // Clic réflexe : trop tôt.
+    r = await call(b.cookie, 'POST', url, { confirm, username: 'Alice' });
+    expect(r.json().error).toBe('trade_confirm_too_soon');
+    now = new Date(now.getTime() + 3_000);
+    // Mauvais pseudo, jeton d'un autre joueur ou falsifié : refusés.
+    r = await call(b.cookie, 'POST', url, { confirm, username: 'Alicia' });
+    expect(r.json().error).toBe('trade_confirm_username');
+    r = await call(b.cookie, 'POST', url, { confirm: `${confirm}x`, username: 'Alice' });
+    expect(r.statusCode).toBe(428);
+    expect(await qty(b.id, 301)).toBe(2);
+
+    // Bon pseudo (casse libre) : l'échange se fait.
+    r = await call(b.cookie, 'POST', url, { confirm, username: ' alice ' });
+    expect(r.json().status).toBe('accepted');
+    expect([await qty(a.id, 301), await qty(b.id, 301)]).toEqual([1, 1]);
+  });
+
+  it('confirmation renforcée : sous le seuil ou coupée, acceptation directe', async () => {
+    const a = await player('Alice', [[201, 3]]);
+    const b = await player('Bruno', [
+      [202, 2],
+      [301, 2],
+    ]);
+    const offer = async (take: number) =>
+      (
+        await call(a.cookie, 'POST', '/trades', {
+          to: 'Bruno',
+          give: [await copyOf(a.id, 201)],
+          take: [await copyOf(b.id, take)],
+        })
+      ).json().id as number;
+    // Bruno cède un Combo : pas de confirmation.
+    let id = await offer(202);
+    expect((await call(b.cookie, 'POST', `/trades/${id}/accept`)).json().status).toBe('accepted');
+    // Réglage à null : jamais de confirmation, même pour un Boss.
+    await setTrades({ confirmFromRarity: null });
+    id = await offer(301);
+    expect((await call(b.cookie, 'POST', `/trades/${id}/accept`)).json().status).toBe('accepted');
   });
 
   it('lot coupé : pas d’échange', async () => {

@@ -2,11 +2,19 @@ import { PixLoading } from '../../pix/PixMoments';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { tradeIssues, type Rarity } from '@pixpedia/shared';
-import { api, errorMessage, type TradeCard, type TradeView, type TradesView } from '../../api';
+import {
+  api,
+  ApiError,
+  errorMessage,
+  type TradeCard,
+  type TradeView,
+  type TradesView,
+} from '../../api';
 import { toCardData } from '../../card/adapt';
 import { Card } from '../../card/Card';
 import { CardGrid } from '../../components/CardGrid';
 import { CardZoom } from '../../components/CardZoom';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CommunityNav } from '../../components/community/CommunityNav';
 import { useGridCardWidth } from '../../useCardWidth';
 import { PlayerLink } from '../../components/community/PlayerLink';
@@ -46,14 +54,89 @@ function Cards({ cards, testId }: { cards: TradeCard[]; testId?: string }) {
   );
 }
 
+/**
+ * Confirmation renforcée (anti-fraude, 04/12) : céder une carte Boss ou plus (réglage
+ * `trades.confirmFromRarity`) demande de retaper le pseudo de l'autre joueur. Le serveur donne
+ * le jeton et refuse une confirmation trop rapide.
+ */
+function ConfirmTrade({
+  partner,
+  given,
+  pending,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  partner: string;
+  given: TradeCard[];
+  pending: boolean;
+  error: string | null;
+  onConfirm: (username: string) => void;
+  onCancel: () => void;
+}) {
+  const [typed, setTyped] = useState('');
+  const ok = typed.trim().toLowerCase() === partner.toLowerCase();
+  return (
+    <ConfirmDialog
+      title="Confirmer l’échange"
+      confirmLabel="Céder mes cartes"
+      pending={pending || !ok}
+      onConfirm={() => ok && onConfirm(typed)}
+      onCancel={onCancel}
+    >
+      <p>Tu cèdes à {partner} :</p>
+      <ul className="small" data-testid="trade-confirm-given">
+        {given.map((c, i) => (
+          <li key={`${c.cardId}-${i}`}>
+            {c.name} ({c.rarityLabel})
+          </li>
+        ))}
+      </ul>
+      <p className="small muted">
+        Pixpedia ne te demandera jamais d’accepter un échange en dehors du jeu. Un échange fait ne
+        s’annule pas.
+      </p>
+      <label className="field">
+        <span className="px-label">Retape « {partner} » pour confirmer</span>
+        <input
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && ok && !pending && onConfirm(typed)}
+          maxLength={40}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          data-testid="trade-confirm-username"
+        />
+      </label>
+      {error && <p className="error small">{error}</p>}
+    </ConfirmDialog>
+  );
+}
+
 function TradeRow({ t, reload }: { t: TradeView; reload: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const act = (action: 'accept' | 'close') => {
+  const [ask, setAsk] = useState<{ confirm: string; partner: string } | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+  const act = (action: 'accept' | 'close', body?: { confirm: string; username: string }) => {
     setPending(true);
     setError(null);
-    api(`/trades/${t.id}/${action}`, { method: 'POST' })
-      .then(reload, (err) => setError(errorMessage(err)))
+    setAskError(null);
+    api(`/trades/${t.id}/${action}`, { method: 'POST', body })
+      .then(
+        () => {
+          setAsk(null);
+          reload();
+        },
+        (err) => {
+          // Au-dessus du seuil, le serveur demande une confirmation (jeton neuf).
+          if (err instanceof ApiError && err.code === 'trade_confirm_required') {
+            setAsk({ confirm: String(err.body.confirm), partner: String(err.body.partner) });
+          } else if (body) setAskError(errorMessage(err));
+          else setError(errorMessage(err));
+        },
+      )
       .finally(() => setPending(false));
   };
   // Vu de mon côté : « je donne » et « je reçois ».
@@ -108,6 +191,16 @@ function TradeRow({ t, reload }: { t: TradeView; reload: () => void }) {
         </div>
       )}
       {error && <p className="error small">{error}</p>}
+      {ask && (
+        <ConfirmTrade
+          partner={ask.partner}
+          given={mine}
+          pending={pending}
+          error={askError}
+          onConfirm={(username) => act('accept', { confirm: ask.confirm, username })}
+          onCancel={() => setAsk(null)}
+        />
+      )}
     </li>
   );
 }

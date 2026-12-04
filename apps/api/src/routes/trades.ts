@@ -5,6 +5,7 @@ import { trades, type Db, type Settings } from '@pixpedia/db';
 import { eq } from 'drizzle-orm';
 import { profileVisibility } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
+import { SESSION_COOKIE } from '../auth/sessions';
 import { ApiError, sendInvalid } from '../errors';
 import { findUser, isBlocked, profileSettings, relationOf } from '../services/community';
 import { acceptTrade, closeTrade, createTrade, listTrades, tradeableOf } from '../services/trades';
@@ -78,8 +79,19 @@ export const tradeRoutes: FastifyPluginAsync<{
   app.post('/trades/:id/accept', { preHandler: guard }, async (req, reply) => {
     const p = idParams.safeParse(req.params);
     if (!p.success) return sendInvalid(reply, p.error);
+    // Deuxième appel d'une confirmation renforcée : jeton reçu au premier, pseudo retapé.
+    const b = z
+      .object({ confirm: z.string().max(200), username: z.string().max(40) })
+      .partial()
+      .strict()
+      .safeParse(req.body ?? {});
+    if (!b.success) return sendInvalid(reply, b.error);
     try {
-      const res = await acceptTrade(db, settings, req.user!.id, p.data.id, now());
+      const res = await acceptTrade(db, settings, req.user!.id, p.data.id, now(), {
+        session: req.cookies[SESSION_COOKIE]!,
+        token: b.data.confirm,
+        username: b.data.username,
+      });
       // Succès « échanges » des deux côtés.
       const [t] = await db
         .select({ from: trades.fromUser })

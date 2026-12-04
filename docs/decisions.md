@@ -692,3 +692,11 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Plus de bannières** (27/11) : catalogue, sets, albums, profil d'un joueur, toujours en bas et après le chargement de la liste ; pas de pub plein écran (interstitielle). Pas de vérification côté serveur de Google sur le web : limite acceptée, récompense petite et plafonnée.
 - Abonnés : aucune pub (branchement `adsFree`, faux tant que l'abonnement n'existe pas).
 
+
+## Anti-CSRF et confirmation des échanges (04/12)
+
+- **Constat** : aucune protection CSRF, seulement `SameSite=lax`. Or Fastify lisait le `text/plain` (formulaire HTML sans contrôle CORS) : un `<form>` pouvait déclencher `POST /trades/:id/accept`. Et `SameSite` ne protège pas des autres sous-domaines d'alex2-server.fr.
+- **Origine** : toute requête qui modifie doit venir du site (`Origin` = même hôte, `PUBLIC_URL` ou `CORS_ORIGIN` ; sans `Origin`, `Sec-Fetch-Site` ni `same-site` ni `cross-site`). Le `text/plain` n'est plus lu (415).
+- **Jeton** : dès qu'un cookie de session est présent, en-tête `x-csrf-token` = HMAC de la session (jeu, ou cookie admin sur `/admin`). Pas de table : renvoyé dans chaque réponse, gardé en mémoire par le front, rejoué une fois sur un refus `csrf_token`. Bot, webhook Stripe (sans cookie) : non concernés.
+- **Confirmation renforcée** : accepter un échange où l'on cède une carte Boss ou plus (réglage `trades.confirmFromRarity`, `null` = jamais) demande de retaper le pseudo de l'autre joueur, avec un jeton signé par la session (428 au premier appel), valable de 2 s à 10 min.
+- **Limite connue** : Pixpedia partage l'origine `alex2-server.fr` avec d'autres applis (`/orbital`, `/love`, `/brainstorm`, `/app-fournier`). Une faille XSS dans l'une d'elles lirait le jeton. Seul un sous-domaine dédié l'empêcherait (modification NGINX et DNS, à décider).

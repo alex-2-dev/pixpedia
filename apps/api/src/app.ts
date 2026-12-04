@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { createSettings, type Db, type Settings } from '@pixpedia/db';
 import { PACK_MAX, PACK_REGEN_MINUTES } from '@pixpedia/shared';
 import { authPlugin } from './auth/plugin';
+import { csrfPlugin } from './auth/csrf';
 import { clientIp } from './client-ip';
 import { authRoutes } from './routes/auth';
 import { gamesRoutes } from './routes/games';
@@ -66,6 +67,11 @@ import { adsEnvFrom, adsRoutes, type AdsEnv } from './routes/ads';
 export interface AppDeps {
   db: Db;
   corsOrigins?: string[];
+  /**
+   * Protection CSRF (origine + jeton, `auth/csrf.ts`). Toujours active en production ; ailleurs,
+   * `PIXPEDIA_CSRF=off` la coupe (posé pour les tests d'intégration, qui la testent à part).
+   */
+  csrf?: boolean;
   /** false seulement en dev HTTP hors localhost. */
   cookieSecure?: boolean;
   /** Chemin du cookie de session (`/` par défaut). */
@@ -106,6 +112,16 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   const settings = deps.settings ?? createSettings(deps.db);
   await app.register(cors, { origin: deps.corsOrigins ?? false, credentials: true });
   await app.register(cookie);
+  // Un formulaire HTML peut envoyer du text/plain sans contrôle CORS : l'API n'en lit jamais.
+  app.removeContentTypeParser('text/plain');
+  await app.register(csrfPlugin, {
+    enabled:
+      deps.csrf ?? (process.env.NODE_ENV === 'production' || process.env.PIXPEDIA_CSRF !== 'off'),
+    origins: [
+      ...(deps.corsOrigins ?? []),
+      deps.publicUrl ?? process.env.PUBLIC_URL ?? 'http://localhost:5186',
+    ],
+  });
   // Liste des routes (test : toute route /admin/* a une permission et refuse sans session).
   const routeList: { method: string; url: string }[] = [];
   app.decorate('routeList', routeList);

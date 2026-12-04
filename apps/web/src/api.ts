@@ -154,6 +154,11 @@ const MESSAGES: Record<string, string> = {
   trade_failed: 'Cet échange a échoué.',
   trade_daily_limit: 'Tu as fait tous tes échanges du jour. Reviens demain !',
   trade_daily_limit_other: 'Ce joueur a fait tous ses échanges du jour.',
+  trade_confirm_required: 'Confirme l’échange en retapant le pseudo de l’autre joueur.',
+  trade_confirm_too_soon: 'Prends une seconde pour vérifier l’échange, puis confirme.',
+  trade_confirm_username: 'Ce n’est pas le bon pseudo : l’échange n’a pas eu lieu.',
+  csrf_origin: 'Action refusée : elle ne vient pas de Pixpedia.',
+  csrf_token: 'Action refusée pour ta sécurité. Recharge la page et réessaie.',
   market_account_too_new: 'La vente s’ouvre aux comptes de plus de {days}.',
   market_country: 'La vente n’est pas disponible dans ton pays.',
   market_active_full: 'Tu as déjà le maximum d’annonces en cours.',
@@ -221,24 +226,51 @@ export function errorMessage(err: unknown): string {
     });
 }
 
-/** Appelle l'API sur `<base>/api` (même origine : le cookie de session suit). */
-export async function api<T>(
+/**
+ * Jeton anti-CSRF (04/12) : renvoyé par l'API dans l'en-tête `x-csrf-token` de chaque réponse
+ * (dérivé de la session), gardé en mémoire seulement et renvoyé sur toute requête qui modifie.
+ */
+let csrf: string | null = null;
+
+async function send(
   path: string,
-  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
-): Promise<T> {
+  init: { method?: string; body?: unknown; signal?: AbortSignal },
+): Promise<Response> {
+  const method = init.method ?? 'GET';
+  const headers: Record<string, string> = {};
+  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET' && csrf) headers['x-csrf-token'] = csrf;
   let res: Response;
   try {
     res = await fetch(`${import.meta.env.BASE_URL}api${path}`, {
       signal: init.signal,
-      method: init.method ?? 'GET',
+      method,
       credentials: 'same-origin',
-      headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
+      headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch (err) {
     // Requête annulée (nouvelle recherche) : on la laisse remonter telle quelle.
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError(0, 'network');
+  }
+  csrf = res.headers.get('x-csrf-token') ?? csrf;
+  return res;
+}
+
+/** Appelle l'API sur `<base>/api` (même origine : le cookie de session suit). */
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  let res = await send(path, init);
+  // Jeton absent ou périmé (première action après un rechargement) : le refus porte le bon.
+  if (res.status === 403) {
+    const err = await res
+      .clone()
+      .json()
+      .catch(() => ({}));
+    if (err.error === 'csrf_token') res = await send(path, init);
   }
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({}));
@@ -910,6 +942,8 @@ export interface TradesView {
     maxCardsPerSide: number;
     expiryHours: number;
     maxRarityGap: number;
+    /** Rareté cédée à partir de laquelle l'acceptation demande le pseudo (`null` = jamais). */
+    confirmFromRarity: Rarity | null;
   };
   acceptedToday: number;
   pending: TradeView[];

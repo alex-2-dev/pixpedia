@@ -554,6 +554,12 @@ export const ECONOMY_SCHEMAS = {
       maxCardsPerSide: z.number().int().min(1).max(10),
       expiryHours: z.number().int().min(1),
       maxRarityGap: z.number().int().min(0).max(5),
+      /**
+       * Confirmation renforcée (anti-fraude, 04/12) : céder une carte de cette rareté ou plus
+       * demande de retaper le pseudo de l'autre joueur. `null` = jamais. Valeur par défaut pour
+       * les réglages déjà enregistrés sans cette clé.
+       */
+      confirmFromRarity: z.enum(RARITY_KEYS).nullable().default('boss'),
     })
     .strict(),
   clans: z
@@ -960,6 +966,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     maxCardsPerSide: 3,
     expiryHours: 48,
     maxRarityGap: 1,
+    confirmFromRarity: 'boss',
   },
   clans: {
     maxMembers: 30,

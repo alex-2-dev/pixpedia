@@ -283,6 +283,11 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 
 - Secrets (`TWITCH_*`, `DATABASE_URL`, …) dans `.env` uniquement, jamais dans le code ni git.
 - Auth : email + mot de passe (argon2id), sessions en base (jeton haché), 15 ans minimum, email non vérifié pour l'instant.
+- **Anti-CSRF** (04/12, `apps/api/src/auth/csrf.ts`) : toute requête qui modifie vérifie l'origine, et l'en-tête
+  `x-csrf-token` (HMAC de la session, renvoyé dans chaque réponse) dès qu'un cookie de session est là ; le `text/plain`
+  n'est jamais lu. Tout nouvel appel du front passe par `api()` (web ou admin), qui gère le jeton. Coupé dans les tests
+  par `PIXPEDIA_CSRF=off` (`vitest.setup.ts`), jamais en production ; test `csrf.int.test.ts`. Action sensible à
+  confirmer : jeton `auth/confirm.ts` (ex. échange où l'on cède un Boss ou plus, `trades.confirmFromRarity`).
 - Entrées validées avec zod. IGDB : jamais plus de 4 req/s ni 8 requêtes en parallèle (plafond codé dans `apps/worker/src/config.ts`).
 - Commits petits, clairs, **en français**.
 

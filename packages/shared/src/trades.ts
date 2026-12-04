@@ -55,3 +55,14 @@ export function tradeIssues(
   }
   return issues;
 }
+
+/**
+ * Confirmation renforcée avant d'accepter (anti-fraude, 04/12) : le joueur qui accepte cède
+ * une carte de rareté `confirmFromRarity` ou plus. Il retape alors le pseudo de l'autre joueur,
+ * après un court délai, pour qu'un clic réflexe ou une page piégée ne vide pas son classeur.
+ */
+export function tradeNeedsConfirm(cfg: TradesConfig, given: readonly Rarity[]): boolean {
+  if (cfg.confirmFromRarity === null) return false;
+  const min = rank(cfg.confirmFromRarity);
+  return given.some((r) => rank(r) >= min);
+}

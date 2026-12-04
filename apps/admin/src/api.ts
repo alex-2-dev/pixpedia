@@ -38,22 +38,53 @@ export const setUnauthenticatedHandler = (fn: (() => void) | null) => {
   onUnauthenticated = fn;
 };
 
-async function raw(
+/**
+ * Jetons anti-CSRF (04/12), renvoyés par l'API dans `x-csrf-token` : celui du dashboard (cookie
+ * admin, routes `/admin`) et celui du jeu, gardés en mémoire et renvoyés sur toute requête qui
+ * modifie.
+ */
+const csrf: { admin: string | null; game: string | null } = { admin: null, game: null };
+const scopeOf = (path: string) => (/^\/admin(\/|$|\?)/.test(path) ? 'admin' : 'game');
+
+async function send(
   path: string,
   init: { method?: string; body?: unknown; signal?: AbortSignal },
 ): Promise<Response> {
+  const method = init.method ?? 'GET';
+  const scope = scopeOf(path);
+  const headers: Record<string, string> = {};
+  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  const token = csrf[scope];
+  if (method !== 'GET' && token) headers['x-csrf-token'] = token;
+  let res: Response;
   try {
-    return await fetch(`${API_BASE}${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       signal: init.signal,
-      method: init.method ?? 'GET',
+      method,
       credentials: 'same-origin',
-      headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
+      headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError(0, 'network');
   }
+  csrf[scope] = res.headers.get('x-csrf-token') ?? csrf[scope];
+  return res;
+}
+
+/** Envoi, rejoué une fois si le jeton anti-CSRF manquait (le refus porte le bon). */
+async function raw(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal },
+): Promise<Response> {
+  const res = await send(path, init);
+  if (res.status !== 403) return res;
+  const json = await res
+    .clone()
+    .json()
+    .catch(() => ({}));
+  return json.error === 'csrf_token' ? send(path, init) : res;
 }
 
 /** Appelle l'API admin. Une action sensible sans code récent redemande le code, puis rejoue. */

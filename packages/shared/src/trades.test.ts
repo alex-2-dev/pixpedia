@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ECONOMY_DEFAULTS } from './economy';
-import { tradeIssues, tradeOfferCopies } from './trades';
+import { ECONOMY_DEFAULTS, parseEconomyValue } from './economy';
+import { tradeIssues, tradeNeedsConfirm, tradeOfferCopies } from './trades';
 
 const cfg = ECONOMY_DEFAULTS.trades;
 const copy = {
@@ -32,5 +32,21 @@ describe('échanges', () => {
     expect(tradeIssues(cfg, [], ['bonus'])).toHaveLength(1);
     expect(tradeIssues(cfg, ['bonus', 'bonus', 'bonus', 'bonus'], ['bonus'])).toHaveLength(1);
     expect(tradeIssues({ ...cfg, maxRarityGap: 0 }, ['boss'], ['final'])).toHaveLength(1);
+  });
+
+  it('confirmation renforcée dès la rareté réglée, du côté de celui qui accepte', () => {
+    expect(cfg.confirmFromRarity).toBe('boss');
+    expect(tradeNeedsConfirm(cfg, ['starter', 'combo'])).toBe(false);
+    expect(tradeNeedsConfirm(cfg, ['starter', 'boss'])).toBe(true);
+    expect(tradeNeedsConfirm(cfg, ['hof'])).toBe(true);
+    expect(tradeNeedsConfirm({ ...cfg, confirmFromRarity: 'hof' }, ['final'])).toBe(false);
+    expect(tradeNeedsConfirm({ ...cfg, confirmFromRarity: null }, ['hof'])).toBe(false);
+  });
+
+  it('un réglage enregistré avant la confirmation renforcée reste valable', () => {
+    const old: Partial<typeof cfg> = { ...cfg };
+    delete old.confirmFromRarity;
+    const res = parseEconomyValue('trades', old);
+    expect(res.ok && res.value.confirmFromRarity).toBe('boss');
   });
 });
