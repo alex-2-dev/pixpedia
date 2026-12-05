@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 /**
  * Stock de packs : quand le décompte arrive à 0, le front redemande le stock au serveur et met

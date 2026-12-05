@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 const hidden = async (page: Page) => {
   const card = page.getByTestId('reveal-down');

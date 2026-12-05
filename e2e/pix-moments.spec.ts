@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Pix ailleurs (25/10) : page 404 « Game Over », surprise d'une seconde aux grosses cartes. */
 test('404 : Pix triste et retour à l’accueil ; surprise de Pix', async ({ page, context }) => {

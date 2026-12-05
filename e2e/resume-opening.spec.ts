@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 /**
  * Ouverture interrompue (API de dev réelle) : le tirage est fait au clic, il attend sur le serveur

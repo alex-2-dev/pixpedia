@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { ADMIN_URL, mockStaff } from './staff';
 
 test('signaler un jeu depuis sa fiche (API de dev réelle)', async ({ page }) => {

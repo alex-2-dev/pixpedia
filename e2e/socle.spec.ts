@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { ECONOMY_DEFAULTS, ECONOMY_KEYS } from '../packages/shared/src/economy';
 import { FEATURE_FLAGS, FEATURE_FLAG_KEYS } from '../packages/shared/src/flags';
 import { ADMIN_URL, mockStaff } from './staff';

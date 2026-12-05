@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /**
  * Écran des doublons (API simulée : la logique serveur est couverte par les tests d'intégration).

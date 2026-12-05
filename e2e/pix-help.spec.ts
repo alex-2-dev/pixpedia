@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /**
  * « Demande à Pix » (25/10) : bouton flottant, questions de la page, réponse à « c'est quoi

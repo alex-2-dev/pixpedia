@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 /** Accueil, fiche carte et ouverture sur iPhone SE, iPhone 14 et desktop (points 8.1 à 8.4). */
 const VIEWPORTS = [

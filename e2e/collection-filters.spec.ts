@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Tri et filtres du Codex : URL > profil > défauts, rafraîchissement et « Réinitialiser » (API simulée). */
 test('les filtres du Codex survivent au rafraîchissement, au profil et se réinitialisent', async ({

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Pix (25/10) : toutes les expressions et tenues s'affichent sur /dev/pix (dev seulement). */
 test('/dev/pix : expressions, tailles, tenues, bulle', async ({ page }) => {

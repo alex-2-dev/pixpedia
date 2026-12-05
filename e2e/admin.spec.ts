@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { createDb } from '../packages/db/src/index';
 import { totpCode, totpStep } from '../apps/api/src/auth/totp';
 import { staffSession } from './staff';

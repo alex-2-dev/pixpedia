@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Sets (API de dev réelle) : chercher un jeu → ouvrir son set → trier par rareté → rafraîchir. */
 test('recherche de jeu dans les sets, tri par rareté conservé au rafraîchissement', async ({

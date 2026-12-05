@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Éditions (remake, remaster, portage) : bandeau sur la carte et éditions possédées sur la fiche. */
 const VIEWPORTS = [
