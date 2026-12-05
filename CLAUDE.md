@@ -277,6 +277,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   avant la pub, réclamé après `rewardedSlotGranted`, types `AD_REWARD_KINDS` (+1 pack, relance de mission comptée par
   `adRerollsToday`, éclats de connexion doublés), plafonds `ads.rewarded` par groupe de comptes liés ; jamais d'XP.
   Prod sans `ADS_GPT_NETWORK` : aperçu des admins seulement (blocs de test, pubs limitées, sans CMP).
+  Accueil (05/12) : offres en tuiles `.pack-offer` à côté de l'achat en éclats (`RewardedOffers`), pack seulement stock vide (affichage ; le serveur garde 3 par jour).
   Tests e2e `ads-consent`, `ads-places`, `ads-rewarded` (fausse `__tcfapi`, faux GPT).
 
 ## Sécurité et qualité
@@ -288,6 +289,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   n'est jamais lu. Tout nouvel appel du front passe par `api()` (web ou admin), qui gère le jeton. Coupé dans les tests
   par `PIXPEDIA_CSRF=off` (`vitest.setup.ts`), jamais en production ; test `csrf.int.test.ts`. Action sensible à
   confirmer : jeton `auth/confirm.ts` (ex. échange où l'on cède un Boss ou plus, `trades.confirmFromRarity`).
+- **Erreurs** (05/12) : gestionnaire global dans `app.ts` ; une erreur inattendue renvoie `{ error: 'internal_error' }`, jamais le message brut (SQL). Recyclage et marquage pour l'échange depuis la fiche : `copyId` (exemplaire exact, `copyTarget`) ; toute requête qui vise un exemplaire par sa clé inclut `combat`.
 - Entrées validées avec zod. IGDB : jamais plus de 4 req/s ni 8 requêtes en parallèle (plafond codé dans `apps/worker/src/config.ts`).
 - Commits petits, clairs, **en français**.
 
@@ -321,7 +323,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Arène, VIP, Événement) que si `specialBack && discovered`, où `discovered` (calculé par le serveur dans `/cards/:id`,
   `/sets/:type/:key`, `/collection`) = le joueur a une ligne `user_cards` pour la carte. Sinon dos standard partout :
   catalogue, fiche, silhouettes des sets, drops du catalogue. `getCardBack(card, { special, discovered })` (shared).
-- **Anti-fuite des packs** : le tirage complet reste privé dans `pack_openings`. `/packs/open` ne renvoie que l'identifiant et le nombre ; ne crée pas l'exemplaire dans `user_cards` et ne révèle pas son lien au joueur via `/collection` ou les exemplaires de `/cards/:id` avant la révélation serveur. L'upsert `user_cards` se fait dans la transaction de reveal. Garder le test WebKit `e2e/anti-leak.spec.ts` vert.
+- **Anti-fuite des packs** : le tirage complet reste privé dans `pack_openings`. `/packs/open` (et `/packs/open-batch`, plusieurs clés, 05/12) ne renvoie que l'identifiant et le nombre ; ne crée pas l'exemplaire dans `user_cards` et ne révèle pas son lien au joueur via `/collection` ou les exemplaires de `/cards/:id` avant la révélation serveur. L'upsert `user_cards` se fait dans la transaction de reveal. Garder le test WebKit `e2e/anti-leak.spec.ts` vert.
 - Ombres dures en pixel, pas de halos flous.
 - **Animations** : référence exacte `docs/design/pixpedia-cartes-animations.html` (section 6 ; sections 3 et 4 : saison PRESS START, Édition Combat). Ouverture dans `apps/web/src/features/pack-opening/` (keyframes `op-`), révélations plein écran dans `apps/web/src/components/reveal/` (`RevealOverlay` enchaîne drop puis finition ; préfixes `bs-`, `ff-`, `hf-` pour les drops, `hl-`, `fa-`, `ae-` pour les finitions, jamais de nom de keyframe sans préfixe). Rareté + finition → étapes : `getRevealAnimation(rarity, finish)` (shared). Uniquement `transform` et `opacity` (sauf halos flous et holo), 40 particules max, tout démonté à la fin, pas de `will-change` permanent.
 - Saut des animations, blocage 1,5 s du premier Hall of Fame (profil), mode réduit (`prefers-reduced-motion` ou option du profil) : à respecter pour toute nouvelle animation.
