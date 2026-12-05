@@ -47,7 +47,8 @@ export function Duplicates() {
 
   const recycleAll = async (key: string) => {
     setPending(true);
-    setMessage('Recyclage en cours…');
+    // L'avancement s'affiche dans la fenêtre de confirmation (un seul message à la fois).
+    setMessage(null);
     setError(null);
     try {
       const r = await api<RecycleResult>('/cards/recycle-duplicates', {
