@@ -11,7 +11,7 @@ import { featureFor, isAdmin } from '../services/feature-access';
 
 /** Identifiants Google (chantier C1), lus dans l'environnement. */
 export interface AdsEnv {
-  /** Code réseau Ad Manager (`/12345678/…`). Absent : blocs de test de Google, en dev seulement. */
+  /** Code réseau Ad Manager (`/12345678/…`). Absent : unités de test pour les aperçus admin. */
   network: string | null;
   /** Numéro d'éditeur (`pub-…`) : CMP Google et `ads.txt`. */
   publisherId: string | null;
@@ -34,7 +34,7 @@ export function adsEnvFrom(env: Record<string, string | undefined> = process.env
 /**
  * Publicités (chantier C1) : configuration lue par le front. Le serveur ne donne qu'un booléen
  * « mineur » (âge inconnu = mineur), jamais la date de naissance. Sans identifiants en
- * production, `enabled` est faux : rien ne se charge.
+ * production, seuls les admins ont accès à l'aperçu avec les unités de test.
  */
 export const adsRoutes: FastifyPluginAsync<{
   db: Db;
@@ -54,9 +54,8 @@ export const adsRoutes: FastifyPluginAsync<{
         .where(eq(users.id, userId));
       birthMonth = u?.birthMonth ?? null;
     }
-    // Prod sans code réseau Google : seulement l'aperçu des admins (blocs de test, pubs limitées).
-    const preview =
-      env.production && !env.network && userId !== null && (await isAdmin(db, userId));
+    // Sans code réseau Google, seuls les admins ont l'aperçu avec les unités de test.
+    const preview = !env.network && userId !== null && (await isAdmin(db, userId));
     const configured = !!env.network || !env.production || preview;
     const units = env.network
       ? {

@@ -222,7 +222,6 @@ function PackHome() {
       {economy && me.streak && me.streak.days > 0 && <StreakBar streak={me.streak} />}
       {economy && <FirstWeek />}
       <PendingOpenings />
-      <RewardedOffers onReward={() => void refresh()} />
       <EventBanner />
       {standard && (
         <HomePack
@@ -286,23 +285,38 @@ function PackHome() {
               </button>
             )}
           </div>
-        ) : (
-          <div className="pack-buttons">
-            {(multi ? [1, 5, 10] : [1]).map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={n === 1 ? 'btn' : 'btn btn-ghost'}
-                disabled={me.shards < extraCost * n || opening}
-                onClick={() => go(standard.id, true, true, n)}
-                data-testid={`buy-standard-${n}`}
-              >
-                {n === 1 ? 'Acheter un pack' : `Acheter ${n} packs`} ·{' '}
-                {(extraCost * n).toLocaleString('fr-FR')} éclats
-              </button>
-            ))}
-          </div>
-        )}
+        ) : null}
+        {/* Options pour avoir plus (05/12) : l'achat en éclats et les pubs récompensées dans la
+            même rangée, pour les comparer ; l'achat seulement stock vide, comme avant. */}
+        <div className="pack-offers" data-testid="pack-offers">
+          {me.packsAvailable === 0 && standard && (
+            <div className="pack-offer" data-testid="buy-standard">
+              <p className="px-label pack-offer__label">Avec tes éclats</p>
+              <p className="pack-offer__text">
+                <strong>1 pack classique</strong>
+                <span className="muted small"> · {extraCost.toLocaleString('fr-FR')} éclats</span>
+              </p>
+              <div className="pack-offer__actions">
+                {(multi ? [1, 5, 10] : [1]).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={n === 1 ? 'btn' : 'btn btn-ghost'}
+                    disabled={me.shards < extraCost * n || opening}
+                    onClick={() => go(standard.id, true, true, n)}
+                    data-testid={`buy-standard-${n}`}
+                    aria-label={`Acheter ${n === 1 ? 'un pack' : `${n} packs`} pour ${(
+                      extraCost * n
+                    ).toLocaleString('fr-FR')} éclats`}
+                  >
+                    {n === 1 ? 'Acheter' : `×${n}`} · {(extraCost * n).toLocaleString('fr-FR')} ◆
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <RewardedOffers packsAvailable={me.packsAvailable} onReward={() => void refresh()} />
+        </div>
         <p className="muted small">
           <span className="px-label shards">{me.shards} éclats</span> · gagnés en recyclant tes
           doublons

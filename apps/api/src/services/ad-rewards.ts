@@ -42,6 +42,18 @@ async function loginShardsToday(db: Exec, userId: number, day: string) {
   return rows[0]?.shards ?? 0;
 }
 
+/**
+ * Stock de packs classiques. Il ne sert qu'à l'affichage (`useful`) : la règle des pubs (27/11)
+ * reste 3 packs par jour, quel que soit le stock ; l'accueil ne pousse l'offre que stock vide.
+ */
+async function classicPacksAvailable(db: Db, userId: number) {
+  const [user] = await db
+    .select({ packsAvailable: users.packsAvailable })
+    .from(users)
+    .where(eq(users.id, userId));
+  return user?.packsAvailable ?? null;
+}
+
 /** Une mission du jour pas réussie ni déjà remplacée : une relance servirait à quelque chose. */
 async function hasReplaceableMission(db: Exec, userId: number, day: string) {
   const { rows } = await db.execute<{ n: number }>(sql`
@@ -54,17 +66,18 @@ async function hasReplaceableMission(db: Exec, userId: number, day: string) {
 
 /**
  * Ce que le joueur peut encore gagner en pub aujourd'hui, par type (écran d'accueil, missions).
- * `useful` : la récompense servirait maintenant (connexion versée, mission à remplacer).
+ * `useful` : la récompense servirait maintenant (stock vide, connexion versée ou mission à remplacer).
  */
 export async function rewardedStatus(db: Db, settings: Settings, userId: number, now: Date) {
   const rule = (await settings.economy(null))['ads.rewarded'];
   const day = parisDayKey(now);
   const ids = await groupIds(db, userId);
+  const packsAvailable = await classicPacksAvailable(db, userId);
   const left = async (kind: AdRewardKind) =>
     Math.max(0, rewardedCap(rule, kind) - (await claimedToday(db, ids, day, kind)));
   const loginShards = await loginShardsToday(db, userId, day);
   return {
-    pack: { left: await left('pack'), useful: true },
+    pack: { left: await left('pack'), useful: packsAvailable === 0 },
     mission_reroll: {
       left: await left('mission_reroll'),
       useful: await hasReplaceableMission(db, userId, day),

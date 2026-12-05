@@ -12,14 +12,14 @@ import { useSession } from '../session';
 
 /**
  * Publicités (chantier C1) : configuration du serveur, consentement TCF v2.2 et chargement de
- * Google Publisher Tag. RIEN ne se charge avant le choix du joueur : sans CMP (dev, compte
- * absent), `__tcfapi` n'existe pas, le mode reste `wait` et aucune pub n'est demandée.
+ * Google Publisher Tag. Sans CMP, les joueurs restent en `wait`; seuls les admins utilisent
+ * l'aperçu avec des unités de test limitées.
  */
 export interface AdsConfig {
   enabled: boolean;
   rewarded: boolean;
   testUnits: boolean;
-  /** Aperçu des admins en prod (pas encore de code réseau) : blocs de test, pubs limitées, sans CMP. */
+  /** Aperçu admin sans code réseau : unités de test, pubs limitées, sans CMP. */
   preview?: boolean;
   cmp: 'google' | null;
   publisherId: string | null;

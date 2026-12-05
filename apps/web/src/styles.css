@@ -6515,7 +6515,58 @@ button.duel-tile:disabled {
   }
 }
 
-/* Pubs récompensées (27/11) : bloc de l'accueil, version compacte dans les missions. */
+/* Pubs récompensées (27/11) : version compacte dans les missions. Accueil (05/12) : tuiles
+   `.pack-offer` dans la rangée `.pack-offers`, à côté de l'achat d'un pack en éclats. */
+.pack-offers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: min(100%, 760px);
+}
+.pack-offers:empty {
+  display: none;
+}
+.pack-offer {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px;
+  background: var(--stone);
+  border: 4px solid var(--shadow);
+  box-shadow: 4px 4px 0 0 var(--hard);
+  text-align: center;
+}
+.pack-info .pack-offer p {
+  margin: 0;
+}
+.pack-offer__label {
+  color: var(--ash);
+  font-size: 0.7rem;
+}
+.pack-offer__text {
+  flex: 1;
+}
+.pack-offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.pack-offer .btn {
+  padding-inline: 12px;
+  font-size: 0.9rem;
+}
+@media (max-width: 520px) {
+  .pack-offer {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
 .rewarded-ad p {
   margin: 0 0 0.5rem;
 }

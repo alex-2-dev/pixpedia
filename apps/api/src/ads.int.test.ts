@@ -75,6 +75,7 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       minor: true,
       rewarded: false,
       cmp: null,
+      preview: false,
     });
     expect(anon.units.home).toBe('/6355419/Travel/Europe');
     const p = await register(app, 'Adulte');
@@ -82,6 +83,11 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
     const me = (await app.inject({ url: '/ads/config', headers: { cookie: p.cookie } })).json();
     expect(me.minor).toBe(false);
     expect(JSON.stringify(me)).not.toContain('1990');
+    const admin = await register(app, 'AdminPub');
+    await db.execute(sql`update users set role = 'admin' where id = ${admin.id}`);
+    expect(
+      (await app.inject({ url: '/ads/config', headers: { cookie: admin.cookie } })).json(),
+    ).toMatchObject({ enabled: true, preview: true, testUnits: true });
   });
 
   it('production sans code réseau : rien ne se charge ; avec : blocs du réseau, CMP Google', async () => {
@@ -180,6 +186,7 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       expect((await call(prod, p.cookie, '/ads/reward/start')).statusCode).toBe(404);
       const app = await make({});
       const q = await register(app, 'Presse');
+      await db.execute(sql`update users set packs_available = 0 where id = ${q.id}`);
       for (let i = 0; i < 3; i++)
         expect((await call(app, q.cookie, '/ads/reward/start')).statusCode).toBe(200);
       expect((await call(app, q.cookie, '/ads/reward/start')).json().error).toBe(
@@ -193,6 +200,24 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       expect((await call(app, p.cookie, '/ads/reward/start')).statusCode).toBe(404);
     });
 
+    it('pack récompensé : utile seulement stock vide, mais jamais refusé (règle du 27/11)', async () => {
+      await db.execute(
+        sql`insert into feature_flags (key, enabled) values ('FEATURE_REWARDED_ADS', true)`,
+      );
+      const app = await make({});
+      const p = await register(app, 'Stock');
+      const status = async () =>
+        (await app.inject({ url: '/ads/reward/status', headers: { cookie: p.cookie } })).json();
+
+      expect((await status()).pack).toMatchObject({ left: 3, useful: false });
+      // L'interface ne propose pas l'offre, mais le serveur garde la règle : 3 par jour.
+      expect((await call(app, p.cookie, '/ads/reward/start')).statusCode).toBe(200);
+
+      await db.execute(sql`update users set packs_available = 0 where id = ${p.id}`);
+      expect((await status()).pack).toMatchObject({ left: 3, useful: true });
+      expect((await call(app, p.cookie, '/ads/reward/start')).statusCode).toBe(200);
+    });
+
     it('jeton à usage unique, ni trop tôt ni expiré, +1 pack, 3 par jour pour le groupe lié', async () => {
       await db.execute(
         sql`insert into feature_flags (key, enabled) values ('FEATURE_REWARDED_ADS', true)`,
@@ -203,6 +228,9 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       await db.execute(sql`insert into discord_accounts (discord_id, username) values ('99', 'x')`);
       await db.execute(sql`
         insert into discord_links (discord_id, user_id, is_primary) values ('99', ${a.id}, true), ('99', ${b.id}, false)
+      `);
+      await db.execute(sql`
+        update users set packs_available = 0 where id in (${a.id}, ${b.id})
       `);
       const before = await packs(a.id);
       const t1 = (await call(app, a.cookie, '/ads/reward/start')).json();
@@ -229,17 +257,20 @@ describe.skipIf(!url)('Publicités (intégration)', () => {
       expect((await call(app, b.cookie, '/ads/reward/claim', { token: t2.token })).statusCode).toBe(
         200,
       );
+      await db.execute(sql`update users set packs_available = 0 where id = ${a.id}`);
       const t2b = (await call(app, a.cookie, '/ads/reward/start')).json();
       later(20);
       expect(
         (await call(app, a.cookie, '/ads/reward/claim', { token: t2b.token })).statusCode,
       ).toBe(200);
       // 3 par jour pour tout le groupe : la 4e est refusée, même pour l'autre compte.
+      await db.execute(sql`update users set packs_available = 0 where id = ${a.id}`);
       expect((await call(app, a.cookie, '/ads/reward/start')).json().error).toBe(
         'rewarded_daily_limit',
       );
       // Jeton expiré (plus de 10 minutes) : refusé.
       now = fromParis(2026, 11, 28, 9);
+      await db.execute(sql`update users set packs_available = 0 where id = ${a.id}`);
       const t3 = (await call(app, a.cookie, '/ads/reward/start')).json();
       later(700);
       expect(

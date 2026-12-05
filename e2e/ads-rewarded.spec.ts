@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { createDb } from '../packages/db/src/index';
 
 /**
  * Pub récompensée (chantier C1.4, types du 27/11) : bouton seulement après le consentement, pub
  * (faux GPT qui émet prêt → récompense → fermée), +1 pack au stock, plafond réglé à 2 par jour le
- * temps du test, puis le double des éclats de connexion. Délai minimal réglé à 5 s. Captures mobile.
+ * temps du test, puis le double des éclats de connexion. Accueil (05/12) : l'offre de pack ne
+ * s'affiche que stock vide, à côté de l'achat en éclats. Délai minimal réglé à 5 s. Captures
+ * mobile et desktop.
  */
 process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
 const { pool } = createDb(process.env.DATABASE_URL);
@@ -115,22 +117,39 @@ test('regarder une pub : +1 pack, puis plafond de 2 par jour', async ({ page }) 
         userId,
       ])
     ).rows[0]!.n;
-  const start = await packs();
+  const emptyStock = () =>
+    pool.query(`update users set packs_available = 0 where id = $1`, [userId]);
 
+  // Stock non vide : pas d'offre de pack (rien d'inutile à l'écran).
   await page.goto('/');
+  await expect(page.getByTestId('rewarded-ad-login_double')).toBeVisible();
+  await expect(page.getByTestId('rewarded-ad')).toHaveCount(0);
+
+  // Stock vide : l'offre pub est dans la même rangée que l'achat en éclats.
   const box = page.getByTestId('rewarded-ad');
-  await expect(box).toBeVisible();
-  await box.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'captures/pub-recompensee-mobile.png' });
   for (let i = 1; i <= 2; i++) {
+    await emptyStock();
+    await page.goto('/');
+    const offers = page.getByTestId('pack-offers');
+    await expect(offers.getByTestId('buy-standard')).toBeVisible();
+    await expect(offers.getByTestId('rewarded-ad')).toBeVisible();
+    if (i === 1) {
+      await offers.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: 'captures/pub-recompensee-mobile.png' });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await offers.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: 'captures/pub-recompensee-desktop.png' });
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
     await box.getByRole('button', { name: 'Regarder une pub' }).click();
     await expect(box).toContainText('+1 pack classique ajouté', { timeout: 15_000 });
-    expect(await packs()).toBe(start + i);
+    expect(await packs()).toBe(1);
   }
-  await expect(box).toContainText('plus de pub pour aujourd’hui');
-  await box.getByRole('button', { name: 'Regarder une pub' }).click();
-  await expect(box).toContainText('toutes tes pubs de ce type');
-  expect(await packs()).toBe(start + 2);
+  // Plafond du jour atteint (2 pendant le test) : l'offre disparaît, l'achat en éclats reste.
+  await emptyStock();
+  await page.goto('/');
+  await expect(page.getByTestId('buy-standard')).toBeVisible();
+  await expect(page.getByTestId('rewarded-ad')).toHaveCount(0);
 
   // Doubler les éclats de connexion du jour (27/11) : une fois, puis le bloc disparaît.
   const shards = async () =>
@@ -138,6 +157,7 @@ test('regarder une pub : +1 pack, puis plafond de 2 par jour', async ({ page }) 
       .rows[0]!.n;
   const login = page.getByTestId('rewarded-ad-login_double');
   await expect(login).toBeVisible();
+  await expect(page.getByTestId('pack-offers')).toContainText('Avec tes éclats');
   const before = await shards();
   const { rows } = await pool.query<{ s: number }>(
     `select shards as s from daily_logins where user_id = $1`,

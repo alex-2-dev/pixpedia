@@ -96,7 +96,7 @@ export interface TcData {
 /** Identifiant de Google dans la liste des partenaires TCF. */
 export const GOOGLE_TCF_VENDOR = 755;
 
-/** `preview` : aperçu des admins en prod avant la configuration Google (pubs limitées, sans CMP). */
+/** `preview` : aperçu des admins sans code réseau Google (pubs limitées, sans CMP). */
 export type AdMode = 'wait' | 'none' | 'npa' | 'personalized' | 'preview';
 
 /** Modes où GPT est chargé et où les emplacements demandent une pub. */
@@ -163,7 +163,7 @@ export function rewardClaimCheck(
   return 'ok';
 }
 
-/** Blocs de test publics de Google (dev, sans compte) : aucune impression facturée. */
+/** Unités de test Google utilisées pour les aperçus, jamais facturées. */
 export const GOOGLE_TEST_AD_UNITS = {
   banner: '/6355419/Travel/Europe',
   rewarded: '/22639388115/rewarded_web_example',
