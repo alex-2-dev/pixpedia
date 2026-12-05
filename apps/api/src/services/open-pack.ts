@@ -208,9 +208,14 @@ export async function openPack(
             .where(eq(drawPoolCounts.packTypeId, type.id))
       ).map((c) => [c.rarity as Rarity, c.n]),
     );
+    // Une requête indexée par tentative (≈ 0,1 ms), mémorisée : charger tout le pool éligible
+    // coûtait ≈ 90 ms par pack classique et jusqu'à 0,8 s pour un gros set (mesuré le 05/12).
     // Un jeu retiré par la modération (quarantaine, exclusion) depuis le dernier calcul de
     // série n'est jamais tiré : la case est ignorée et on retire au sort.
+    const seen = new Map<string, { cardId: number } | undefined>();
     const cardAt = async (rarity: Rarity, idx: number) => {
+      const key = `${rarity}:${idx}`;
+      if (seen.has(key)) return seen.get(key);
       const { rows } = await tx.execute<{ card_id: number }>(
         setId
           ? sql`select sc.card_id from set_cards sc
@@ -222,7 +227,8 @@ export async function openPack(
                 where dp.pack_type_id = ${type.id} and dp.rarity = ${rarity} and dp.idx = ${idx}
                   and g.status = 'eligible'`,
       );
-      const row = rows[0] ? { cardId: rows[0].card_id } : undefined;
+      const row = rows[0] ? { cardId: Number(rows[0].card_id) } : undefined;
+      seen.set(key, row);
       return row;
     };
 

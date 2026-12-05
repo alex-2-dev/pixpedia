@@ -8,7 +8,14 @@ import {
   type SeasonSeal,
   type SlotOdds,
 } from '@pixpedia/shared';
-import { api, errorMessage, type DrawnCard, type OpenResult, type PackType } from '../api';
+import {
+  api,
+  ApiError,
+  errorMessage,
+  type DrawnCard,
+  type OpenResult,
+  type PackType,
+} from '../api';
 import { toCardData } from '../card/adapt';
 import { PackOpening } from '../features/pack-opening/PackOpening';
 import type { OpeningCard, RevealSource } from '../features/pack-opening/types';
@@ -27,6 +34,9 @@ export interface OpenPackState {
    */
   keys: string[];
 }
+
+/** Packs ouverts ou révélés par requête groupée (limite du serveur). */
+const OPEN_BATCH_MAX = 20;
 
 export function openPackState(
   packTypeId: number,
@@ -109,24 +119,40 @@ export function OpenPack() {
     let cancelled = false;
     (async () => {
       const opened: OpenResult[] = [];
-      for (const [i, key] of keys.entries()) {
-        try {
+      const useShards = state?.useShards ?? false;
+      const partial = (err: unknown) =>
+        opened.length
+          ? `Seuls ${opened.length} pack${opened.length > 1 ? 's ont pu être ouverts' : ' a pu être ouvert'}. ${errorMessage(err)}`
+          : errorMessage(err);
+      try {
+        if (keys.length === 1) {
           opened.push(
             await api<OpenResult>('/packs/open', {
               method: 'POST',
-              body: { packTypeId, idempotencyKey: key, useShards: state?.useShards ?? false },
+              body: { packTypeId, idempotencyKey: keys[0], useShards },
             }),
           );
-        } catch (err) {
-          if (!cancelled) {
-            setError(
-              opened.length
-                ? `Seuls ${i} pack${i > 1 ? 's ont pu être ouverts' : ' a pu être ouvert'}. ${errorMessage(err)}`
-                : errorMessage(err),
-            );
+        } else {
+          // Plusieurs packs : une requête par lot de 20 (05/12), ouverts dans l'ordre par le
+          // serveur ; au premier refus, il renvoie ceux déjà ouverts avec l'erreur.
+          for (let from = 0; from < keys.length; from += OPEN_BATCH_MAX) {
+            const r = await api<{ openings: OpenResult[]; error?: string }>('/packs/open-batch', {
+              method: 'POST',
+              body: {
+                packTypeId,
+                idempotencyKeys: keys.slice(from, from + OPEN_BATCH_MAX),
+                useShards,
+              },
+            });
+            opened.push(...r.openings);
+            if (r.error) {
+              if (!cancelled) setError(partial(new ApiError(409, r.error)));
+              break;
+            }
           }
-          break;
         }
+      } catch (err) {
+        if (!cancelled) setError(partial(err));
       }
       if (cancelled || !opened.length) return;
       // L'URL désigne désormais ce tirage : rafraîchir, ou revenir d'une fiche, le reprend là
@@ -237,12 +263,24 @@ function serverSource(openings: readonly OpenResult[]): RevealSource {
       return toOpening(r.card, slots[at]!);
     },
     async revealAll() {
+      if (openings.length === 1) {
+        const r = await api<{ cards: DrawnCard[] }>(
+          `/packs/openings/${openings[0]!.openingId}/reveal-all`,
+          { method: 'POST' },
+        );
+        return r.cards.map((c) => toOpening(c, 1));
+      }
+      // Plusieurs packs : une requête par lot de 20 (05/12), révélés dans l'ordre par le serveur.
       const all: OpeningCard[] = [];
-      for (const [p, o] of openings.entries()) {
-        const r = await api<{ cards: DrawnCard[] }>(`/packs/openings/${o.openingId}/reveal-all`, {
-          method: 'POST',
-        });
-        all.push(...r.cards.map((c) => toOpening(c, p + 1)));
+      for (let from = 0; from < openings.length; from += OPEN_BATCH_MAX) {
+        const r = await api<{ openings: { openingId: number; cards: DrawnCard[] }[] }>(
+          '/packs/openings/reveal-batch',
+          {
+            method: 'POST',
+            body: { ids: openings.slice(from, from + OPEN_BATCH_MAX).map((o) => o.openingId) },
+          },
+        );
+        r.openings.forEach((o, i) => all.push(...o.cards.map((c) => toOpening(c, from + i + 1))));
       }
       return all;
     },

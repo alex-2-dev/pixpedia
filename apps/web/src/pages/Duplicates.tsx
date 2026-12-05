@@ -26,13 +26,19 @@ export function Duplicates() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const query = rarities.length ? `?rarity=${rarities.join(',')}` : '';
 
   useEffect(() => {
     let cancelled = false;
     api<DuplicatesResponse>(`/collection/duplicates${query}`).then(
-      (r) => !cancelled && setData(r),
-      (err) => !cancelled && setMessage(errorMessage(err)),
+      (r) => {
+        if (!cancelled) {
+          setData(r);
+          setError(null);
+        }
+      },
+      (err) => !cancelled && setError(errorMessage(err)),
     );
     return () => {
       cancelled = true;
@@ -41,6 +47,8 @@ export function Duplicates() {
 
   const recycleAll = async (key: string) => {
     setPending(true);
+    setMessage('Recyclage en cours…');
+    setError(null);
     try {
       const r = await api<RecycleResult>('/cards/recycle-duplicates', {
         method: 'POST',
@@ -57,10 +65,17 @@ export function Duplicates() {
             ? ' Plafond de la semaine atteint : les autres doublons restent dans ton codex jusqu’à lundi.'
             : ''),
       );
-      await refresh();
+      try {
+        await refresh();
+      } catch (err) {
+        setError(
+          `Recyclage terminé, mais le profil n’a pas pu être actualisé : ${errorMessage(err)}`,
+        );
+      }
       setVersion((v) => v + 1);
     } catch (err) {
-      setMessage(errorMessage(err));
+      setMessage(null);
+      setError(errorMessage(err));
     } finally {
       setPending(false);
     }
@@ -119,6 +134,11 @@ export function Duplicates() {
         />
       </div>
 
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       {message && (
         <p className="panel" role="status">
           {message}
@@ -136,7 +156,10 @@ export function Duplicates() {
             type="button"
             className="btn btn-small"
             disabled={!data.copies}
-            onClick={() => setConfirm(crypto.randomUUID())}
+            onClick={() => {
+              setError(null);
+              setConfirm(crypto.randomUUID());
+            }}
           >
             Garder 1 exemplaire de chaque, transformer le reste
           </button>
@@ -146,7 +169,7 @@ export function Duplicates() {
       {data && data.items.length > 0 && (
         <ul className="dup-list">
           {data.items.map((i) => (
-            <li key={`${i.cardId}-${i.finish}-${i.isBound}`}>
+            <li key={`${i.cardId}-${i.finish}-${i.isBound}-${i.combat}`}>
               <Link to={`/carte/${i.cardId}`}>{i.name}</Link>
               <span className="px-label" style={{ color: RARITIES[i.rarity].color ?? '#FFD23F' }}>
                 {RARITIES[i.rarity].label}
@@ -154,6 +177,7 @@ export function Duplicates() {
               <span className="muted small">
                 {FINISH_LABEL[i.finish] ?? i.finish}
                 {i.isBound ? ' · liée' : ''}
+                {i.combat ? ' · Combat' : ''}
               </span>
               <span className="px-label">×{i.quantity}</span>
               <span className="small">+{shardsLabel(i.value, i.currency === 'bound_shards')}</span>
@@ -166,12 +190,25 @@ export function Duplicates() {
       {confirm && data && (
         <ConfirmDialog
           title={'Transformer les doublons\u00a0?'}
-          confirmLabel="Transformer"
+          confirmLabel={error ? 'Réessayer' : 'Transformer'}
           pending={pending}
-          onCancel={() => setConfirm(null)}
+          // Pas de fermeture pendant le traitement : le résultat doit rester visible.
+          onCancel={() => !pending && setConfirm(null)}
+          // Même clé pour réessayer : si le serveur avait fini, rien n'est recyclé deux fois.
           onConfirm={() => void recycleAll(confirm)}
         >
           <p>Un exemplaire de chaque carte est gardé. Seront transformés :</p>
+          {pending && (
+            <p role="status" aria-live="polite">
+              Recyclage de {data.copies} doublon{data.copies > 1 ? 's' : ''} en cours…
+            </p>
+          )}
+          {error && !pending && (
+            <p className="error" role="alert" data-testid="recycle-error">
+              Le recyclage n’a pas abouti : {error} Tu peux réessayer, rien ne sera transformé deux
+              fois.
+            </p>
+          )}
           <ul className="small">
             {byRarity.map((r) => (
               <li key={r.rarity}>

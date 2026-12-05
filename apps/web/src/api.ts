@@ -63,6 +63,7 @@ const MESSAGES: Record<string, string> = {
   unauthenticated: 'Connecte-toi pour continuer.',
   rate_limited: 'Trop de tentatives, réessaie dans un moment.',
   network: 'Le serveur ne répond pas. Vérifie ta connexion.',
+  internal_error: 'Le serveur a rencontré un problème. Réessaie dans un instant.',
   invalid_invite: 'Code d’invitation invalide, déjà utilisé ou expiré.',
   beta_full: 'La bêta est complète pour l’instant. Inscris-toi sur la liste d’attente.',
   wrong_password: 'Mot de passe incorrect.',
@@ -539,6 +540,7 @@ export interface DuplicateItem {
   name: string;
   finish: Finish;
   isBound: boolean;
+  combat: boolean;
   /** Doublons transformables (un exemplaire toujours gardé, réservés exclus). */
   quantity: number;
   rarity: Rarity;

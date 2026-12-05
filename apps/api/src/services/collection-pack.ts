@@ -144,6 +144,26 @@ export async function drawStandardCards(
     join pack_types t on t.id = d.pack_type_id and t.code = 'standard'
   `);
   const countOf = new Map(counts.map((c) => [c.rarity, c.n]));
+  // Requête indexée par tentative, mémorisée (charger tout le pool : ≈ 90 ms, mesuré le 05/12).
+  const seen = new Map<string, { card_id: number; game_id: number } | undefined>();
+  const cardAt = async (rarity: Rarity, idx: number) => {
+    const key = `${rarity}:${idx}`;
+    if (seen.has(key)) return seen.get(key);
+    const { rows } = await tx.execute<{ card_id: number; game_id: number }>(sql`
+      select p.card_id, c.game_id from draw_pool p
+      join pack_types t on t.id = p.pack_type_id and t.code = 'standard'
+      join cards c on c.id = p.card_id
+      join games g on g.id = c.game_id
+      where p.rarity = ${rarity} and p.idx = ${idx}
+        -- Audit A3 : jeu retiré par la modération depuis le calcul de série → on retire au sort.
+        and g.status = 'eligible'
+    `);
+    const row = rows[0]
+      ? { card_id: Number(rows[0].card_id), game_id: rows[0].game_id }
+      : undefined;
+    seen.set(key, row);
+    return row;
+  };
 
   const drawn: { cardId: number; gameId: number; rarity: Rarity }[] = [];
   for (let slot = 0; slot < size; slot++) {
@@ -158,16 +178,7 @@ export async function drawStandardCards(
       const n = countOf.get(rarity) ?? 0;
       if (!n) continue;
       for (let attempt = 0; attempt < 12 && !picked; attempt++) {
-        const { rows } = await tx.execute<{ card_id: number; game_id: number }>(sql`
-          select p.card_id, c.game_id from draw_pool p
-          join pack_types t on t.id = p.pack_type_id and t.code = 'standard'
-          join cards c on c.id = p.card_id
-          join games g on g.id = c.game_id
-          where p.rarity = ${rarity} and p.idx = ${randomInt(n) + 1}
-            -- Audit A3 : jeu retiré par la modération depuis le calcul de série → on retire au sort.
-            and g.status = 'eligible'
-        `);
-        const row = rows[0];
+        const row = await cardAt(rarity, randomInt(n) + 1);
         if (row && !excluded.has(row.card_id) && !drawn.some((d) => d.cardId === row.card_id)) {
           picked = { ...row, rarity };
         }

@@ -132,6 +132,51 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       .rows[0]!.shards;
 
   describe('recyclage', () => {
+    it('action groupée sur beaucoup de lignes : plafond partagé, rien perdu ni dupliqué', async () => {
+      const { cookie, id } = await register();
+      await db.execute(sql`update users set shards = 0 where id = ${id}`);
+      // 18 cartes Starter, Bonus et Combo à 40 exemplaires : 1 170 éclats possibles pour 700.
+      for (const rarity of ['starter', 'bonus', 'combo'] as const)
+        for (let n = 1; n <= 6; n++) await give(id, cardOf(rarity, n), 40);
+      const total = async () =>
+        (
+          await db.execute<{ n: number; min: number }>(
+            sql`select sum(quantity)::int n, min(quantity)::int min from user_cards where user_id = ${id}`,
+          )
+        ).rows[0]!;
+      const bulk = () =>
+        app.inject({
+          method: 'POST',
+          url: '/cards/recycle-duplicates',
+          headers: { cookie },
+          payload: { idempotencyKey: randomUUID() },
+        });
+
+      const res = await bulk();
+      expect(res.statusCode).toBe(200);
+      // Les Combo (3 éclats) d'abord : 233 copies = 699, puis 1 Bonus pour finir à 700.
+      expect(res.json()).toMatchObject({
+        copies: 234,
+        shardsGained: 700,
+        capped: true,
+        weekly: { earned: 700, cap: 700 },
+      });
+      expect(await total()).toEqual({ n: 18 * 40 - 234, min: 1 });
+      expect(await shards(id)).toBe(700);
+      const ledger = await db.execute<{ s: number; rows: number }>(sql`
+        select sum(delta)::int s, count(*)::int rows from currency_ledger
+        where user_id = ${id} and reason = 'recycle'
+      `);
+      expect(ledger.rows[0]).toEqual({ s: 700, rows: 7 });
+
+      // Plafond atteint : refus clair, rien ne bouge.
+      const again = await bulk();
+      expect(again.statusCode).toBe(409);
+      expect(again.json().error).toBe('recycle_cap_reached');
+      expect(await total()).toEqual({ n: 18 * 40 - 234, min: 1 });
+      expect(await shards(id)).toBe(700);
+    });
+
     it('nouveau barème et plafond de 700 par semaine, doublons gardés au-delà', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 0 where id = ${id}`);

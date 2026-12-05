@@ -63,6 +63,7 @@ import { createStripeGateway, testCardsAnyCountry, type StripeGateway } from './
 import { paymentRoutes } from './routes/payments';
 import { adminPaymentsRoutes } from './routes/admin-payments';
 import { adsEnvFrom, adsRoutes, type AdsEnv } from './routes/ads';
+import { ApiError } from './errors';
 
 export interface AppDeps {
   db: Db;
@@ -109,6 +110,17 @@ export interface AppDeps {
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
+  // Erreurs (05/12) : une erreur inattendue est journalisée, jamais décrite au client (le message
+  // par défaut contenait la requête SQL et ses paramètres). Une ApiError non interceptée garde son
+  // code ; les erreurs 4xx de Fastify (validation, corps trop gros…) passent telles quelles.
+  app.setErrorHandler(function (error, req, reply) {
+    if (error instanceof ApiError) return reply.code(error.status).send({ error: error.code });
+    const status = (error as { statusCode?: number }).statusCode;
+    if ((error as { validation?: unknown }).validation || (status && status < 500))
+      return reply.send(error);
+    req.log.error({ err: error }, 'erreur interne');
+    return reply.code(500).send({ error: 'internal_error' });
+  });
   const settings = deps.settings ?? createSettings(deps.db);
   await app.register(cors, { origin: deps.corsOrigins ?? false, credentials: true });
   await app.register(cookie);

@@ -1,6 +1,12 @@
-import { and, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { cards, currencyLedger, recycleRequests, userCards, users, type Db } from '@pixpedia/db';
-import { recycleCurrency, recyclableCopies, tradeableCopies, type Rarity } from '@pixpedia/shared';
+import {
+  recycleCurrency,
+  recyclableCopies,
+  tradeableCopies,
+  type Finish,
+  type Rarity,
+} from '@pixpedia/shared';
 import { ApiError } from '../errors';
 import {
   addRecycled,
@@ -16,6 +22,7 @@ export interface RecycleItem {
   cardId: number;
   finish: string;
   isBound: boolean;
+  combat: boolean;
   quantity: number;
 }
 
@@ -31,6 +38,9 @@ export interface RecycleResult {
   capped: boolean;
   weekly: { earned: number; cap: number | null };
 }
+
+const copyKey = (item: Pick<RecycleItem, 'cardId' | 'finish' | 'isBound' | 'combat'>) =>
+  `${item.cardId}:${item.finish}:${item.isBound}:${item.combat}`;
 
 /**
  * Transforme des doublons en éclats (spec §5.6), dans une transaction tracée dans
@@ -69,56 +79,95 @@ export async function recycle(
 
     // Plafond hebdomadaire (spec §26.6) : au-delà, les doublons restent dans le classeur.
     const allowance = await lockRecycleWeek(tx, userId, opts.rules, opts.now);
+    const requested = new Map<string, RecycleItem>();
+    for (const item of items) {
+      const key = copyKey(item);
+      const previous = requested.get(key);
+      if (previous) previous.quantity += item.quantity;
+      else requested.set(key, { ...item });
+    }
+    const requestedItems = [...requested.values()];
+    const cardIds = [...new Set(requestedItems.map((item) => item.cardId))];
+    const rows = cardIds.length
+      ? await tx
+          .select({
+            id: userCards.id,
+            cardId: userCards.cardId,
+            finish: userCards.finish,
+            isBound: userCards.isBound,
+            combat: userCards.combat,
+            quantity: userCards.quantity,
+            forTrade: userCards.forTrade,
+            locked: userCards.lockedQuantity,
+            rarity: cards.rarity,
+          })
+          .from(userCards)
+          .innerJoin(cards, eq(cards.id, userCards.cardId))
+          .where(
+            and(
+              eq(userCards.userId, userId),
+              sql`${userCards.cardId} = any(${sql.param(cardIds)}::int[])`,
+              isNull(userCards.eventId),
+              eq(userCards.forged, false),
+              isNull(userCards.seasonId),
+            ),
+          )
+          .orderBy(asc(userCards.id))
+          .for('update', { of: userCards })
+      : [];
+    const rowByKey = new Map(rows.map((row) => [copyKey(row), row]));
     let capped = false;
     let copies = 0;
     const gained = { shards: 0, bound_shards: 0 };
-    for (const item of items) {
-      const where = and(
-        eq(userCards.userId, userId),
-        eq(userCards.cardId, item.cardId),
-        eq(userCards.finish, item.finish),
-        eq(userCards.isBound, item.isBound),
-        sql`${userCards.eventId} is null`,
-        // Une carte fabriquée à la forge ne se recycle jamais (spec §26.7).
-        eq(userCards.forged, false),
-        isNull(userCards.seasonId),
-        // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
-        sql`${userCards.seasonId} is null`,
-      );
-      const [row] = await tx
-        .select({
-          quantity: userCards.quantity,
-          forTrade: userCards.forTrade,
-          locked: userCards.lockedQuantity,
-          rarity: cards.rarity,
-        })
-        .from(userCards)
-        .innerJoin(cards, eq(cards.id, userCards.cardId))
-        .where(where)
-        .for('update', { of: userCards });
-      const available = row
-        ? recyclableCopies({ ...row, isBound: item.isBound, finish: item.finish as never })
-        : 0;
+    const capAllowance = { ...allowance };
+    const changes: {
+      id: number;
+      item: RecycleItem;
+      quantity: number;
+      currency: 'shards' | 'bound_shards';
+      value: number;
+    }[] = [];
+    for (const item of requestedItems) {
+      const row = rowByKey.get(copyKey(item));
+      const available = row ? recyclableCopies({ ...row, finish: item.finish as Finish }) : 0;
       if (item.quantity > available) throw new ApiError(409, 'not_enough_duplicates');
 
       const currency = recycleCurrency(item);
       const unit = recycleUnit(opts.rules, row!.rarity as Rarity);
-      const quantity = copiesWithinCap(allowance, unit, item.quantity);
+      const quantity = copiesWithinCap(capAllowance, unit, item.quantity);
       if (quantity < item.quantity) capped = true;
       if (quantity === 0) continue;
       const value = unit * quantity;
-      await addRecycled(tx, userId, allowance, value);
-      await tx
-        .update(userCards)
-        .set({ quantity: sql`${userCards.quantity} - ${quantity}` })
-        .where(where);
-      await tx
-        .insert(currencyLedger)
-        .values({ userId, currency, delta: value, reason: 'recycle', refId: item.cardId });
+      capAllowance.earned += value;
+      changes.push({ id: row!.id, item, quantity, currency, value });
       copies += quantity;
       gained[currency] += value;
     }
     if (copies === 0 && capped) throw new ApiError(409, 'recycle_cap_reached');
+    const totalValue = changes.reduce((total, change) => total + change.value, 0);
+    if (totalValue) await addRecycled(tx, userId, allowance, totalValue);
+    for (let offset = 0; offset < changes.length; offset += 500) {
+      const batch = changes.slice(offset, offset + 500);
+      const values = sql.join(
+        batch.map((change) => sql`(${change.id}::bigint, ${change.quantity}::integer)`),
+        sql`, `,
+      );
+      await tx.execute(sql`
+        update user_cards as owned
+        set quantity = owned.quantity - requested.quantity
+        from (values ${values}) as requested(id, quantity)
+        where owned.id = requested.id
+      `);
+      await tx.insert(currencyLedger).values(
+        batch.map(({ item, currency, value }) => ({
+          userId,
+          currency,
+          delta: value,
+          reason: 'recycle',
+          refId: item.cardId,
+        })),
+      );
+    }
     await trackMissions(tx, userId, [{ type: 'recycled', copies }], opts.rules, opts.now);
 
     const result: RecycleResult = {
@@ -145,6 +194,40 @@ export async function recycle(
   });
 }
 
+/**
+ * Ligne de collection désignée par son identifiant (fiche carte) : clé carte, finition, liaison
+ * et Combat lue en base. Refus si elle n'est pas au joueur, pas à cette carte, ou hors du
+ * classeur recyclable (événement, forge, saison) : la clé seule viserait alors une autre ligne.
+ */
+export async function copyTarget(
+  db: Db,
+  userId: number,
+  cardId: number,
+  copyId: number,
+): Promise<Pick<RecycleItem, 'cardId' | 'finish' | 'isBound' | 'combat'>> {
+  const [copy] = await db
+    .select({
+      cardId: userCards.cardId,
+      finish: userCards.finish,
+      isBound: userCards.isBound,
+      combat: userCards.combat,
+      eventId: userCards.eventId,
+      forged: userCards.forged,
+      seasonId: userCards.seasonId,
+    })
+    .from(userCards)
+    .where(and(eq(userCards.id, copyId), eq(userCards.userId, userId)));
+  if (
+    !copy ||
+    copy.cardId !== cardId ||
+    copy.eventId !== null ||
+    copy.forged ||
+    copy.seasonId !== null
+  )
+    throw new ApiError(409, 'not_enough_duplicates');
+  return { cardId: copy.cardId, finish: copy.finish, isBound: copy.isBound, combat: copy.combat };
+}
+
 export interface DuplicateItem extends RecycleItem {
   rarity: Rarity;
   /** Éclats gagnés en transformant tous les doublons transformables de la ligne. */
@@ -167,6 +250,7 @@ export async function listDuplicates(
       cardId: userCards.cardId,
       finish: userCards.finish,
       isBound: userCards.isBound,
+      combat: userCards.combat,
       quantity: userCards.quantity,
       forTrade: userCards.forTrade,
       locked: userCards.lockedQuantity,
@@ -178,6 +262,7 @@ export async function listDuplicates(
       and(
         eq(userCards.userId, userId),
         ne(userCards.finish, 'arena'),
+        isNull(userCards.eventId),
         eq(userCards.forged, false),
         isNull(userCards.seasonId),
         // Doublons d'une Édition Saison : des jetons de saison, jamais des éclats (§26.3).
@@ -193,6 +278,7 @@ export async function listDuplicates(
         cardId: r.cardId,
         finish: r.finish,
         isBound: r.isBound,
+        combat: r.combat,
         quantity,
         rarity: r.rarity as Rarity,
         value: recycleUnit(opts.rules, r.rarity as Rarity) * quantity,
@@ -220,7 +306,7 @@ export async function listDuplicates(
 export async function markForTrade(
   db: Db,
   userId: number,
-  item: { cardId: number; finish: string; quantity: number },
+  item: { cardId: number; finish: string; combat: boolean; quantity: number },
 ) {
   return db.transaction(async (tx) => {
     const where = and(
@@ -228,6 +314,8 @@ export async function markForTrade(
       eq(userCards.cardId, item.cardId),
       eq(userCards.finish, item.finish),
       eq(userCards.isBound, false),
+      // Sans ce filtre, la ligne Combat de la même carte était modifiée en même temps.
+      eq(userCards.combat, item.combat),
       sql`${userCards.eventId} is null`,
       eq(userCards.forged, false),
       isNull(userCards.seasonId),

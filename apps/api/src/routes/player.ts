@@ -23,6 +23,7 @@ import {
 import {
   EXTRA_STANDARD_PACK_SHARDS,
   computePackStock,
+  openPackBatchSchema,
   openPackSchema,
   LIST_KEYS,
   decodeList,
@@ -63,7 +64,7 @@ import { COMBAT_PACK_CODE, openCombatPack } from '../services/combat-pack';
 import { revealOpening } from '../services/reveal';
 import { claimDailyLogin, economyRules, lockRecycleWeek, shopWeekUsage } from '../services/economy';
 import { packMaxFor, streakStatus } from '../services/retention';
-import { listDuplicates, markForTrade, recycle } from '../services/recycle';
+import { copyTarget, listDuplicates, markForTrade, recycle } from '../services/recycle';
 
 export interface PlayerRouteOptions {
   db: Db;
@@ -97,6 +98,13 @@ const interfacePreferencesSchema = z
   .strict()
   .refine((p) => Object.keys(p).length > 0, 'Rien à enregistrer');
 const revealSchema = z.object({ index: z.number().int().min(0).max(99) });
+const revealBatchSchema = z.object({
+  ids: z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(20)
+    .refine((ids) => new Set(ids).size === ids.length, 'ids en double'),
+});
 
 export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, opts) => {
   const { db, pack, settings } = opts;
@@ -305,12 +313,19 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   app.post('/cards/recycle', { preHandler: requireUser }, async (req, reply) => {
     const parsed = recycleSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
-    const { idempotencyKey, ...item } = parsed.data;
+    const { idempotencyKey, copyId, ...item } = parsed.data;
     try {
-      return await recycle(db, req.user!.id, [item], idempotencyKey, {
-        rules: await economyRules(settings, db, now()),
-        now: now(),
-      });
+      const target = copyId ? await copyTarget(db, req.user!.id, item.cardId, copyId) : item;
+      return await recycle(
+        db,
+        req.user!.id,
+        [{ ...target, quantity: item.quantity }],
+        idempotencyKey,
+        {
+          rules: await economyRules(settings, db, now()),
+          now: now(),
+        },
+      );
     } catch (err) {
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
       throw err;
@@ -333,7 +348,13 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         // Plafond hebdomadaire : les doublons qui rapportent le plus passent d'abord.
         [...items]
           .sort((a, b) => b.value / b.quantity - a.value / a.quantity)
-          .map(({ cardId, finish, isBound, quantity }) => ({ cardId, finish, isBound, quantity })),
+          .map(({ cardId, finish, isBound, combat, quantity }) => ({
+            cardId,
+            finish,
+            isBound,
+            combat,
+            quantity,
+          })),
         parsed.data.idempotencyKey,
         { rules, now: now() },
       );
@@ -346,13 +367,70 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   app.post('/cards/trade-mark', { preHandler: requireUser }, async (req, reply) => {
     const parsed = tradeMarkSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
+    const { copyId, ...item } = parsed.data;
     try {
-      return await markForTrade(db, req.user!.id, parsed.data);
+      if (copyId) {
+        // Exemplaire précis : une carte liée ne s'échange jamais.
+        const target = await copyTarget(db, req.user!.id, item.cardId, copyId);
+        if (target.isBound) return reply.code(409).send({ error: 'not_tradeable' });
+        return await markForTrade(db, req.user!.id, { ...target, quantity: item.quantity });
+      }
+      return await markForTrade(db, req.user!.id, item);
     } catch (err) {
       if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
       throw err;
     }
   });
+
+  /**
+   * Ouverture d'un pack, quel que soit son type (même aiguillage pour `/packs/open` et
+   * `/packs/open-batch`). Chaque pack a sa propre transaction et sa clé d'idempotence.
+   */
+  const openOne = async (
+    userId: number,
+    input: { packTypeId: number; idempotencyKey: string; useShards: boolean },
+    code: string | undefined,
+    rules: Awaited<ReturnType<typeof economyRules>>,
+  ) => {
+    const deps = { db, settings, randomInt: rng, now };
+    const result =
+      code === REFERRAL_PACK_CODE || code === WELCOME_PACK_CODE
+        ? await openReferralPack(
+            code === REFERRAL_PACK_CODE ? 'referral' : 'welcome',
+            deps,
+            userId,
+            input.idempotencyKey,
+          )
+        : code === CLAN_PACK_CODE
+          ? await openClanPack(deps, userId, input.idempotencyKey)
+          : code === COMBAT_PACK_CODE
+            ? await openCombatPack(deps, userId, input.idempotencyKey)
+            : code === COLLECTION_PACK_CODE
+              ? await openCollectionPack(deps, userId, input.idempotencyKey)
+              : code === SEASON_PACK_CODE
+                ? // Pack de saison (lot 3a) : même route, même révélation, tirage dans le set de la saison.
+                  await openSeasonPack({ ...deps, rules }, userId, input.idempotencyKey)
+                : await openPack(
+                    { db, randomInt: rng, now, pack, rules },
+                    userId,
+                    input.packTypeId,
+                    input.idempotencyKey,
+                    input.useShards,
+                  );
+    // Règle anti-fuite : ni rareté ni finition avant la révélation. Seul le nombre de cartes
+    // part, plus celles déjà révélées si la requête est rejouée (rechargement de la page).
+    const { cards: all, revealedCount, ...rest } = result;
+    return {
+      ...rest,
+      total: all.length,
+      revealedCount,
+      revealed: await describeDrawn(all.slice(0, revealedCount)),
+    };
+  };
+  const packCode = async (packTypeId: number) =>
+    (
+      await db.select({ code: packTypes.code }).from(packTypes).where(eq(packTypes.id, packTypeId))
+    )[0]?.code;
 
   app.post(
     '/packs/open',
@@ -362,63 +440,47 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       if (!parsed.success) return sendInvalid(reply, parsed.error);
       try {
         const rules = await economyRules(settings, db, now());
-        // Pack de saison (lot 3a) : même route, même révélation, tirage dans le set de la saison.
-        const [type] = await db
-          .select({ code: packTypes.code })
-          .from(packTypes)
-          .where(eq(packTypes.id, parsed.data.packTypeId));
-        const result =
-          type?.code === REFERRAL_PACK_CODE || type?.code === WELCOME_PACK_CODE
-            ? await openReferralPack(
-                type.code === REFERRAL_PACK_CODE ? 'referral' : 'welcome',
-                { db, settings, randomInt: rng, now },
-                req.user!.id,
-                parsed.data.idempotencyKey,
-              )
-            : type?.code === CLAN_PACK_CODE
-              ? await openClanPack(
-                  { db, settings, randomInt: rng, now },
-                  req.user!.id,
-                  parsed.data.idempotencyKey,
-                )
-              : type?.code === COMBAT_PACK_CODE
-                ? await openCombatPack(
-                    { db, settings, randomInt: rng, now },
-                    req.user!.id,
-                    parsed.data.idempotencyKey,
-                  )
-                : type?.code === COLLECTION_PACK_CODE
-                  ? await openCollectionPack(
-                      { db, settings, randomInt: rng, now },
-                      req.user!.id,
-                      parsed.data.idempotencyKey,
-                    )
-                  : type?.code === SEASON_PACK_CODE
-                    ? await openSeasonPack(
-                        { db, settings, randomInt: rng, now, rules },
-                        req.user!.id,
-                        parsed.data.idempotencyKey,
-                      )
-                    : await openPack(
-                        { db, randomInt: rng, now, pack, rules },
-                        req.user!.id,
-                        parsed.data.packTypeId,
-                        parsed.data.idempotencyKey,
-                        parsed.data.useShards,
-                      );
-        // Règle anti-fuite : ni rareté ni finition avant la révélation. Seul le nombre de cartes
-        // part, plus celles déjà révélées si la requête est rejouée (rechargement de la page).
-        const { cards: all, revealedCount, ...rest } = result;
-        return {
-          ...rest,
-          total: all.length,
-          revealedCount,
-          revealed: await describeDrawn(all.slice(0, revealedCount)),
-        };
+        return await openOne(
+          req.user!.id,
+          parsed.data,
+          await packCode(parsed.data.packTypeId),
+          rules,
+        );
       } catch (err) {
         if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
         throw err;
       }
+    },
+  );
+
+  /**
+   * Plusieurs packs du même type en une requête (« Ouvrir 5 », « Tout ouvrir », 05/12) : un
+   * aller-retour au lieu d'un par pack. Ouverts dans l'ordre, chacun dans sa transaction avec sa
+   * clé (un nouvel envoi rejoue les tirages faits, sans rien débiter deux fois). Au premier refus
+   * (stock, éclats, limite), on s'arrête : les packs déjà ouverts sont renvoyés avec l'erreur.
+   */
+  app.post(
+    '/packs/open-batch',
+    { preHandler: requireUser, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const parsed = openPackBatchSchema.safeParse(req.body);
+      if (!parsed.success) return sendInvalid(reply, parsed.error);
+      const { packTypeId, idempotencyKeys, useShards } = parsed.data;
+      const rules = await economyRules(settings, db, now());
+      const code = await packCode(packTypeId);
+      const openings: Awaited<ReturnType<typeof openOne>>[] = [];
+      for (const idempotencyKey of idempotencyKeys) {
+        try {
+          openings.push(
+            await openOne(req.user!.id, { packTypeId, idempotencyKey, useShards }, code, rules),
+          );
+        } catch (err) {
+          if (!(err instanceof ApiError)) throw err;
+          if (!openings.length) return reply.code(err.status).send({ error: err.code });
+          return { openings, error: err.code };
+        }
+      }
+      return { openings };
     },
   );
 
@@ -530,6 +592,43 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
         throw err;
       }
+    },
+  );
+
+  /**
+   * « Tout révéler » sur plusieurs packs (05/12) : un aller-retour au lieu d'un par pack. Chaque
+   * ouverture est révélée dans sa propre transaction, dans l'ordre ; les succès sont vérifiés
+   * une fois à la fin. Une ouverture absente (ou d'un autre joueur) arrête tout avant la suite.
+   */
+  app.post(
+    '/packs/openings/reveal-batch',
+    { preHandler: requireUser, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const parsed = revealBatchSchema.safeParse(req.body);
+      if (!parsed.success) return sendInvalid(reply, parsed.error);
+      const rules = await economyRules(settings, db, now());
+      const openings: { openingId: number; cards: Awaited<ReturnType<typeof describeDrawn>> }[] =
+        [];
+      try {
+        for (const openingId of parsed.data.ids) {
+          const { cards: revealed } = await revealOpening(
+            db,
+            req.user!.id,
+            openingId,
+            Infinity,
+            now(),
+            rules,
+          );
+          openings.push({ openingId, cards: await describeDrawn(revealed) });
+        }
+      } catch (err) {
+        if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });
+        throw err;
+      } finally {
+        if (openings.length)
+          checkAchievementsLater(db, settings, req.user!.id, now(), (e) => app.log.error(e));
+      }
+      return { openings };
     },
   );
 

@@ -6,12 +6,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   cards,
   createDb,
+  createSettings,
   drawPool,
   drawPoolCounts,
   games,
   packTypes,
   series,
   type Db,
+  type Settings,
 } from '@pixpedia/db';
 import { DEFAULT_PACK_ODDS, DEFAULT_RARITY_PARAMS, type Rarity } from '@pixpedia/shared';
 import { buildApp } from './app';
@@ -32,10 +34,12 @@ const POOL: [Rarity, number][] = [
 
 describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
   let db: Db;
+  let settings: Settings;
   let end: () => Promise<void>;
   let app: Awaited<ReturnType<typeof buildApp>>;
   let now = new Date('2026-10-13T12:00:00Z');
   let counter = 0;
+  let seriesId = 0;
   /** Par défaut : rareté la plus basse de chaque emplacement, cartes qui défilent dans le pool. */
   let rng: (max: number) => number = (max) => (max === 10_000 ? 0 : counter++ % max);
   let packTypeId = 0;
@@ -43,6 +47,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
   beforeAll(async () => {
     const created = createDb(url);
     db = created.db;
+    settings = createSettings(db);
     end = () => created.pool.end();
     await migrate(db, {
       migrationsFolder: fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url)),
@@ -56,6 +61,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       .insert(series)
       .values({ code: 'T0', name: 'Test', rarityParams: DEFAULT_RARITY_PARAMS })
       .returning();
+    seriesId = s!.id;
     const [type] = await db
       .insert(packTypes)
       .values({ code: 'standard', name: 'Pack standard', odds: DEFAULT_PACK_ODDS })
@@ -87,6 +93,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
 
     app = await buildApp({
       db,
+      settings,
       rateLimit: false,
       cookieSecure: false,
       pack: { max: 10, regenMs: 5 * MIN },
@@ -315,6 +322,113 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       expect(total.rows[0]).toEqual({ n: 5 });
     });
 
+    it('ouverture groupée (05/12) : ordre, rejeu sans double débit, arrêt au stock vide', async () => {
+      const cookie = await register();
+      const batch = (idempotencyKeys: string[]) =>
+        app.inject({
+          method: 'POST',
+          url: '/packs/open-batch',
+          headers: { cookie },
+          payload: { packTypeId, idempotencyKeys },
+        });
+      const keys = Array.from({ length: 7 }, () => randomUUID());
+      const first = await batch(keys);
+      expect(first.statusCode).toBe(200);
+      const openings = first.json().openings as {
+        openingId: number;
+        total: number;
+        revealed: unknown[];
+        packsAvailable: number;
+        replayed: boolean;
+      }[];
+      expect(openings).toHaveLength(7);
+      // Anti-fuite : aucun détail de carte avant la révélation, comme `/packs/open`.
+      expect(openings.every((o) => o.total === 5 && o.revealed.length === 0)).toBe(true);
+      expect(openings.map((o) => o.packsAvailable)).toEqual([9, 8, 7, 6, 5, 4, 3]);
+      expect(JSON.stringify(first.json())).not.toMatch(/rarity|cardId|finish/);
+
+      // Même requête renvoyée (réponse perdue) : mêmes tirages, rien de débité en plus.
+      const again = (await batch(keys)).json();
+      expect(again.openings.map((o: { openingId: number }) => o.openingId)).toEqual(
+        openings.map((o) => o.openingId),
+      );
+      expect(again.openings.every((o: { replayed: boolean }) => o.replayed)).toBe(true);
+      expect((await me(cookie)).packsAvailable).toBe(3);
+
+      // 5 demandés pour 3 en stock : 3 ouverts, puis l'erreur, sans rien débiter de plus.
+      const partial = await batch(Array.from({ length: 5 }, () => randomUUID()));
+      expect(partial.statusCode).toBe(200);
+      expect(partial.json().openings).toHaveLength(3);
+      expect(partial.json().error).toBe('no_packs_available');
+      expect((await me(cookie)).packsAvailable).toBe(0);
+      const { rows } = await db.execute<{ n: number }>(
+        sql`select count(*)::int n from pack_openings`,
+      );
+      expect(rows[0]).toEqual({ n: 10 });
+
+      // Stock vide dès le premier : refus direct, comme une ouverture seule.
+      const empty = await batch([randomUUID(), randomUUID()]);
+      expect(empty.statusCode).toBe(409);
+      expect(empty.json()).toEqual({ error: 'no_packs_available' });
+
+      // Clés en double ou trop nombreuses : refusées avant toute ouverture.
+      const dup = randomUUID();
+      expect((await batch([dup, dup])).statusCode).toBe(400);
+      expect((await batch(Array.from({ length: 21 }, () => randomUUID()))).statusCode).toBe(400);
+    });
+
+    it('révélation groupée (05/12) : toutes les cartes au classeur, une fois, joueur seul', async () => {
+      const cookie = await register();
+      const opened = (
+        await app.inject({
+          method: 'POST',
+          url: '/packs/open-batch',
+          headers: { cookie },
+          payload: { packTypeId, idempotencyKeys: [randomUUID(), randomUUID(), randomUUID()] },
+        })
+      ).json().openings as { openingId: number }[];
+      const ids = opened.map((o) => o.openingId);
+      const reveal = (who: string, list = ids) =>
+        app.inject({
+          method: 'POST',
+          url: '/packs/openings/reveal-batch',
+          headers: { cookie: who },
+          payload: { ids: list },
+        });
+      const owned = async () =>
+        (
+          await db.execute<{ n: number }>(
+            sql`select coalesce(sum(quantity), 0)::int n from user_cards`,
+          )
+        ).rows[0]!.n;
+
+      // Rien au classeur avant la révélation (anti-fuite).
+      expect(await owned()).toBe(0);
+      // Ouverture d'un autre joueur : refusée, rien de révélé.
+      const other = await register({ ...account, username: 'Zelda_64', email: 'zelda@hyrule.fr' });
+      expect((await reveal(other)).statusCode).toBe(404);
+      expect(await owned()).toBe(0);
+
+      const res = await reveal(cookie);
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { openings: { openingId: number; cards: { cardId: number }[] }[] };
+      expect(body.openings.map((o) => o.openingId)).toEqual(ids);
+      expect(body.openings.every((o) => o.cards.length === 5)).toBe(true);
+      expect(await owned()).toBe(15);
+
+      // Nouvel envoi : mêmes cartes, aucun exemplaire ajouté deux fois.
+      const again = (await reveal(cookie)).json() as typeof body;
+      expect(again.openings.flatMap((o) => o.cards.map((c) => c.cardId))).toEqual(
+        body.openings.flatMap((o) => o.cards.map((c) => c.cardId)),
+      );
+      expect(await owned()).toBe(15);
+      const { rows } = await db.execute<{ n: number }>(sql`
+        select count(*)::int n from pack_openings
+        where revealed_count = jsonb_array_length(cards)
+      `);
+      expect(rows[0]).toEqual({ n: 3 });
+    });
+
     it('bloque à 0 pack puis recharge 1 pack toutes les 5 minutes', async () => {
       const cookie = await register();
       for (let i = 0; i < 10; i++) expect((await open(cookie)).statusCode).toBe(200);
@@ -541,6 +655,214 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
         await app.inject({ url: '/collection/duplicates', headers: { cookie } })
       ).json();
       expect(left).toMatchObject({ copies: 1, shards: 10 });
+    });
+
+    it('recycle séparément les exemplaires normaux et Combat de la même carte', async () => {
+      const cookie = await register();
+      const card = (await open(cookie)).json().cards[0]!;
+      const userId = (await me(cookie)).id as number;
+      await db.execute(sql`
+        update user_cards set quantity = 4
+        where user_id = ${userId} and card_id = ${card.cardId} and finish = ${card.finish}
+          and is_bound = false and combat = false
+      `);
+      await db.execute(sql`
+        insert into user_cards (user_id, card_id, finish, quantity, combat)
+        values (${userId}, ${card.cardId}, ${card.finish}, 3, true)
+      `);
+
+      const listed = (
+        await app.inject({ url: '/collection/duplicates', headers: { cookie } })
+      ).json();
+      expect(
+        listed.items.filter((item: { cardId: number }) => item.cardId === card.cardId),
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ combat: false, quantity: 3 }),
+          expect.objectContaining({ combat: true, quantity: 2 }),
+        ]),
+      );
+
+      const recycled = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle-duplicates',
+        headers: { cookie },
+        payload: { idempotencyKey: randomUUID() },
+      });
+      expect(recycled.statusCode).toBe(200);
+      expect(recycled.json()).toMatchObject({ copies: 5, shardsGained: 5 });
+      const remaining = await db.execute<{ combat: boolean; quantity: number }>(sql`
+        select combat, quantity from user_cards
+        where user_id = ${userId} and card_id = ${card.cardId} and finish = ${card.finish}
+        order by combat
+      `);
+      expect(remaining.rows).toEqual([
+        { combat: false, quantity: 1 },
+        { combat: true, quantity: 1 },
+      ]);
+    });
+
+    it('recycle un grand nombre de lignes sans perdre de cartes ni d’éclats', async () => {
+      const cookie = await register();
+      const userId = (await me(cookie)).id as number;
+      const size = 250;
+      await db.execute(sql`
+        insert into games (id, name, slug)
+        select 10000 + g, 'Bulk Recycle ' || g::text, 'bulk-recycle-' || g::text
+        from generate_series(1, ${size}) as g
+      `);
+      await db.execute(sql`
+        insert into cards (series_id, game_id, number, rarity, score_at_print, atk, def, hp, spd, family)
+        select ${seriesId}, 10000 + g, 10000 + g, 'starter', 0, 50, 50, 50, 50, 'action'
+        from generate_series(1, ${size}) as g
+      `);
+      await db.execute(sql`
+        insert into user_cards (user_id, card_id, quantity)
+        select ${userId}, id, 2 from cards
+        where series_id = ${seriesId} and number between 10001 and ${10000 + size}
+      `);
+
+      const key = randomUUID();
+      const recycled = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle-duplicates',
+        headers: { cookie },
+        payload: { idempotencyKey: key },
+      });
+      expect(recycled.statusCode).toBe(200);
+      expect(recycled.json()).toMatchObject({
+        copies: size,
+        shardsGained: size,
+        capped: false,
+      });
+      const inventory = await db.execute<{ rows: number; quantity: number }>(sql`
+        select count(*)::int as rows, sum(quantity)::int as quantity
+        from user_cards where user_id = ${userId}
+      `);
+      expect(inventory.rows[0]).toEqual({ rows: size, quantity: size });
+      const ledger = await db.execute<{ rows: number; shards: number }>(sql`
+        select count(*)::int as rows, sum(delta)::int as shards
+        from currency_ledger where user_id = ${userId} and reason = 'recycle'
+      `);
+      expect(ledger.rows[0]).toEqual({ rows: size, shards: size });
+
+      // Réponse perdue puis nouvel envoi (même clé) : résultat d'origine, rien recyclé deux fois.
+      const replay = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle-duplicates',
+        headers: { cookie },
+        payload: { idempotencyKey: key },
+      });
+      expect(replay.json()).toMatchObject({ copies: size, replayed: true });
+      expect(
+        (
+          await db.execute<{ quantity: number }>(
+            sql`select sum(quantity)::int as quantity from user_cards where user_id = ${userId}`,
+          )
+        ).rows[0],
+      ).toEqual({ quantity: size });
+    });
+
+    it('très grande quantité sur une seule ligne : un exemplaire gardé', async () => {
+      const cookie = await register();
+      const card = (await open(cookie)).json().cards[0]!;
+      const userId = (await me(cookie)).id as number;
+      await db.execute(sql`
+        update user_cards set quantity = 5001
+        where user_id = ${userId} and card_id = ${card.cardId} and combat = false
+      `);
+      const before = (await me(cookie)).shards as number;
+      const res = await app.inject({
+        method: 'POST',
+        url: '/cards/recycle-duplicates',
+        headers: { cookie },
+        payload: { idempotencyKey: randomUUID() },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().copies).toBeGreaterThanOrEqual(5000);
+      const { rows } = await db.execute<{ quantity: number }>(sql`
+        select quantity from user_cards where user_id = ${userId} and card_id = ${card.cardId}
+      `);
+      expect(rows).toEqual([{ quantity: 1 }]);
+      expect((await me(cookie)).shards).toBe(before + res.json().shardsGained);
+    });
+
+    it('fiche carte : l’exemplaire désigné (copyId) est le seul touché', async () => {
+      const cookie = await register();
+      const card = (await open(cookie)).json().cards[0]!;
+      const userId = (await me(cookie)).id as number;
+      await db.execute(sql`
+        update user_cards set quantity = 4
+        where user_id = ${userId} and card_id = ${card.cardId} and combat = false
+      `);
+      const [combatRow] = (
+        await db.execute<{ id: number }>(sql`
+          insert into user_cards (user_id, card_id, finish, quantity, combat)
+          values (${userId}, ${card.cardId}, ${card.finish}, 3, true) returning id
+        `)
+      ).rows;
+      const copyId = Number(combatRow!.id);
+      const quantities = async () =>
+        (
+          await db.execute<{ combat: boolean; quantity: number; for_trade: number }>(sql`
+            select combat, quantity, for_trade from user_cards
+            where user_id = ${userId} and card_id = ${card.cardId} order by combat
+          `)
+        ).rows;
+      const recycleCopy = (quantity: number, id = copyId, who = cookie) =>
+        app.inject({
+          method: 'POST',
+          url: '/cards/recycle',
+          headers: { cookie: who },
+          // `combat` absent : c'est l'exemplaire désigné qui compte, pas la clé envoyée.
+          payload: {
+            cardId: card.cardId,
+            finish: card.finish,
+            copyId: id,
+            quantity,
+            idempotencyKey: randomUUID(),
+          },
+        });
+
+      expect((await recycleCopy(3)).json().error).toBe('not_enough_duplicates');
+      expect((await recycleCopy(2)).statusCode).toBe(200);
+      expect(await quantities()).toEqual([
+        { combat: false, quantity: 4, for_trade: 0 },
+        { combat: true, quantity: 1, for_trade: 0 },
+      ]);
+
+      // « Garder pour l'échange » sur la ligne normale : la ligne Combat n'est pas touchée.
+      const [normalRow] = (
+        await db.execute<{ id: number }>(sql`
+          select id from user_cards where user_id = ${userId} and card_id = ${card.cardId} and not combat
+        `)
+      ).rows;
+      const mark = await app.inject({
+        method: 'POST',
+        url: '/cards/trade-mark',
+        headers: { cookie },
+        payload: {
+          cardId: card.cardId,
+          finish: card.finish,
+          copyId: Number(normalRow!.id),
+          quantity: 2,
+        },
+      });
+      expect(mark.statusCode).toBe(200);
+      expect(await quantities()).toEqual([
+        { combat: false, quantity: 4, for_trade: 2 },
+        { combat: true, quantity: 1, for_trade: 0 },
+      ]);
+
+      // L'exemplaire d'un autre joueur : refusé.
+      const other = await register({ ...account, username: 'Zelda_64', email: 'zelda@hyrule.fr' });
+      expect((await recycleCopy(1, Number(normalRow!.id), other)).json().error).toBe(
+        'not_enough_duplicates',
+      );
+      expect(await quantities()).toEqual([
+        { combat: false, quantity: 4, for_trade: 2 },
+        { combat: true, quantity: 1, for_trade: 0 },
+      ]);
     });
 
     it('carte liée : éclats liés, jamais des éclats normaux ; doublons marqués pour l’échange intouchables', async () => {
@@ -807,6 +1129,19 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
   });
 
   describe('boutique en rotation (01/11, FEATURE_SHOP_ROTATION)', () => {
+    beforeEach(async () => {
+      await db.execute(sql`truncate set_cards, sets restart identity cascade`);
+      await db.execute(sql`
+        insert into sets (series_id, type, key, name, total)
+          values (${seriesId}, 'genre', 'bonus', 'Genre Bonus', 6)
+      `);
+      await db.execute(sql`
+        insert into set_cards (set_id, card_id, rarity, draw_idx)
+        select 1, id, rarity, row_number() over (order by id)
+        from cards where rarity = 'bonus'
+      `);
+      await db.execute(sql`insert into set_draw_counts values (1, 'bonus', 6)`);
+    });
     afterEach(async () => {
       await db.execute(sql`
         delete from pack_openings where pack_type_id in (select id from pack_types where code like 'rot-%')
@@ -830,6 +1165,7 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
         on conflict (key) do update set enabled = true`);
       await db.execute(sql`insert into economy_config (season_id, key, value)
         values (null, 'shop.rotation', '{"weekly":1,"daily":1,"minDiscount":50,"maxDiscount":50}')`);
+      settings.invalidate();
       const cookie = await register();
       await db.execute(sql`update users set shards = 1000`);
       const shop = (await app.inject({ url: '/shop', headers: { cookie } })).json();

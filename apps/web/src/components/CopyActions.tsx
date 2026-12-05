@@ -55,7 +55,15 @@ export function CopyActions({
     try {
       const result = await api<RecycleResult>('/cards/recycle', {
         method: 'POST',
-        body: { cardId, finish, isBound: copy.isBound, quantity, idempotencyKey: key },
+        body: {
+          cardId,
+          finish,
+          isBound: copy.isBound,
+          combat: copy.combat,
+          copyId: copy.copyId,
+          quantity,
+          idempotencyKey: key,
+        },
       });
       setConfirm(null);
       onChanged(result);
@@ -67,7 +75,10 @@ export function CopyActions({
   };
   const markForTrade = async (n: number) => {
     try {
-      await api('/cards/trade-mark', { method: 'POST', body: { cardId, finish, quantity: n } });
+      await api('/cards/trade-mark', {
+        method: 'POST',
+        body: { cardId, finish, combat: copy.combat, copyId: copy.copyId, quantity: n },
+      });
       onChanged();
     } catch (err) {
       setError(errorMessage(err));

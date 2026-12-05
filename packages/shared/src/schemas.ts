@@ -116,11 +116,29 @@ export const openPackSchema = z.object({
   useShards: z.boolean().default(false),
 });
 
+/** Plusieurs packs du même type d'un coup (« Ouvrir 5 », « Tout ouvrir ») : une clé par pack. */
+export const openPackBatchSchema = z.object({
+  packTypeId: z.number().int().positive(),
+  idempotencyKeys: z
+    .array(z.uuid())
+    .min(1)
+    .max(20)
+    .refine((keys) => new Set(keys).size === keys.length, 'clés en double'),
+  useShards: z.boolean().default(false),
+});
+
 export const recycleSchema = z.object({
   cardId: z.number().int().positive(),
   finish: finishSchema,
   /** Exemplaires liés : transformés en éclats liés. */
   isBound: z.boolean().default(false),
+  /** Édition Combat : même carte et finition, mais exemplaires distincts. */
+  combat: z.boolean().default(false),
+  /**
+   * Exemplaire précis (fiche carte) : le serveur en tire finition, liaison et Combat, pour ne
+   * jamais viser une autre ligne de la même carte (Combat, événement, forge).
+   */
+  copyId: z.number().int().positive().optional(),
   /** Exemplaires à transformer ; un exemplaire est toujours gardé. */
   quantity: z.number().int().positive(),
   /** Contre les doubles clics : même clé = même résultat, rien de recyclé deux fois. */
@@ -146,6 +164,10 @@ export const duplicatesQuerySchema = z.object({
 export const tradeMarkSchema = z.object({
   cardId: z.number().int().positive(),
   finish: finishSchema,
+  /** Édition Combat : exemplaires distincts des classiques. */
+  combat: z.boolean().default(false),
+  /** Exemplaire précis (fiche carte), comme pour le recyclage. */
+  copyId: z.number().int().positive().optional(),
   quantity: z.number().int().min(0),
 });
 

@@ -105,7 +105,12 @@ export async function checkAchievements(db: Db, settings: Settings, userId: numb
   });
 }
 
-/** Vérification après une action : jamais d'erreur renvoyée au joueur pour un succès. */
+/**
+ * Vérification après une action : jamais d'erreur renvoyée au joueur pour un succès.
+ * Regroupée par joueur (05/12) : pendant une vérification, les demandes suivantes n'en lancent
+ * qu'une seule de plus, à la fin, sur l'état final (« Tout révéler » sur 10 packs en lançait 10
+ * en parallèle, en concurrence avec les révélations suivantes).
+ */
 export function checkAchievementsLater(
   db: Db,
   settings: Settings,
@@ -113,12 +118,28 @@ export function checkAchievementsLater(
   now: Date,
   log: (err: unknown) => void,
 ) {
-  const run = checkAchievements(db, settings, userId, now)
-    .catch(log)
-    .finally(() => running.delete(run));
+  const queued = pending.get(userId);
+  if (queued) {
+    queued.again = true;
+    queued.now = now;
+    return;
+  }
+  const entry = { again: false, now };
+  pending.set(userId, entry);
+  const run = (async () => {
+    try {
+      do {
+        entry.again = false;
+        await checkAchievements(db, settings, userId, entry.now).catch(log);
+      } while (entry.again);
+    } finally {
+      pending.delete(userId);
+    }
+  })().finally(() => running.delete(run));
   running.add(run);
 }
 
+const pending = new Map<number, { again: boolean; now: Date }>();
 const running = new Set<Promise<unknown>>();
 /** Attend les vérifications en cours (tests, arrêt du serveur). */
 export async function settleAchievements() {
