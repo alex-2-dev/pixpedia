@@ -50,8 +50,10 @@ test('carte de saison : la fiche s’ouvre sur sa version Saison', async ({ page
     await revealed.json()
   ).cards;
   expect(cards.every((c) => c.season?.code === code)).toBe(true);
+  // Ancienne adresse `?reprise=` : marche encore, puis l'adresse est nettoyée (05/12).
   await page.goto(`/ouverture?reprise=${openingId}&recap=1`);
   await expect(page.getByTestId('recap')).toBeVisible();
+  await expect(page).toHaveURL(/\/ouverture$/);
   await page.getByTestId('recap-grid').locator('[role="button"]').first().click();
 
   // Fiche en version Saison, avec la rareté du set de la saison.
@@ -61,6 +63,12 @@ test('carte de saison : la fiche s’ouvre sur sa version Saison', async ({ page
   await expect(page.getByTestId(`version-${code}`)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.detail-card .pxcard')).toHaveAttribute('data-rarity', drawn.rarity);
   await expect(page.locator('.detail-card [data-edition="season"]')).toHaveCount(1);
+  // Retour depuis la fiche : on retrouve le récap, adresse toujours propre.
+  await page.goBack();
+  await expect(page.getByTestId('recap')).toBeVisible();
+  await expect(page).toHaveURL(/\/ouverture$/);
+  await page.getByTestId('recap-grid').locator('[role="button"]').first().click();
+  await expect(page).toHaveURL(new RegExp(`/carte/${cardId}\\?version=${code}`));
 
   // Version classique : rareté de la série, sans le sceau de saison.
   const classic = await (await page.request.get(`/api/cards/${cardId}`)).json();

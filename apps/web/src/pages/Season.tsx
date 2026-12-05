@@ -20,7 +20,7 @@ import { Silhouette } from '../card/Silhouette';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Progress } from '../components/Progress';
 import { useGridCardWidth } from '../useCardWidth';
-import { openPackState } from './OpenPack';
+import { openPackState } from './openPackState';
 import { applyUiTheme, effectiveTheme, type ThemesView } from '../uiTheme';
 import { AdSlot } from '../ads/AdSlot';
 

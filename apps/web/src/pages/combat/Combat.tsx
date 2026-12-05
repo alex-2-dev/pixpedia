@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '../../api';
 import { CombatPackArt, SwordsIcon } from '../../card/combat';
-import { openPackState } from '../OpenPack';
+import { openPackState } from '../openPackState';
 import type {
   DuelChallenge,
   DuelChallenges,

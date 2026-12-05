@@ -303,7 +303,7 @@ for (const vp of VIEWPORTS) {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `captures/event-thematic-${vp.name}.png`, fullPage: true });
     await page.getByTestId('event-pack-open').click();
-    await expect(page).toHaveURL(/ouverture\?reprise=/);
+    await expect(page).toHaveURL(/\/ouverture$/);
     await page.getByTestId('reveal-all').click();
     await expect(page.getByTestId('pack-opening')).toHaveAttribute('data-phase', 'recap');
     await expect(page.getByTestId('recap-grid').locator('.op-best-card')).toHaveCount(5);

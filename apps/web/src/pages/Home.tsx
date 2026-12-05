@@ -12,7 +12,7 @@ import { HomeQuickBar } from '../components/HomeQuickBar';
 import { WishlistGauge } from '../components/economy/Wishlist';
 import { useFeature } from '../flags';
 import { useSession } from '../session';
-import { openPackState } from './OpenPack';
+import { openPackState, resumeState } from './openPackState';
 import { formatRemaining, usePackClock } from '../packClock';
 import { AdSlot } from '../ads/AdSlot';
 import { RewardedOffers } from '../ads/RewardedOffers';
@@ -149,7 +149,7 @@ function PendingOpenings() {
   }, []);
   if (!pending.length) return null;
   const hidden = pending.reduce((n, o) => n + o.total - o.revealedCount, 0);
-  const ids = pending.map((o) => o.openingId).join(',');
+  const ids = pending.map((o) => o.openingId);
   return (
     <div className="panel pending-opening" role="status" data-testid="pending-opening">
       <p>
@@ -158,13 +158,17 @@ function PendingOpenings() {
         {hidden > 1 ? 'ent' : ''}.
       </p>
       <div className="pack-buttons">
-        <button type="button" className="btn" onClick={() => navigate(`/ouverture?reprise=${ids}`)}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => navigate('/ouverture', { state: resumeState(ids) })}
+        >
           Reprendre
         </button>
         <button
           type="button"
           className="btn btn-ghost"
-          onClick={() => navigate(`/ouverture?reprise=${ids}&recap=1`)}
+          onClick={() => navigate('/ouverture', { state: resumeState(ids, true) })}
         >
           Tout révéler
         </button>

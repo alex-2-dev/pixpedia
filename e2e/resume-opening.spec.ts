@@ -89,9 +89,11 @@ test('rafraîchissement en pleine révélation : on reprend à la carte suivante
   await expect(page.getByTestId('reveal-down').locator('.op-card')).toBeVisible({ timeout: 8000 });
   await revealOne(page);
   await page.getByTestId('reveal-up').locator('.op-card').click({ force: true });
-  await expect(page).toHaveURL(/\/ouverture\?reprise=\d+$/);
+  // Adresse propre (05/12) : la reprise vit dans l'historique, pas dans l'URL.
+  await expect(page).toHaveURL(/\/ouverture$/);
 
   await page.reload();
+  await expect(page).toHaveURL(/\/ouverture$/);
   await expect(page.getByTestId('reveal-down').locator('.op-card')).toBeVisible({ timeout: 8000 });
   await expect(page.getByTestId('left-line')).toHaveText('ENCORE 3 CARTES');
   // Toujours le dos standard sur la carte cachée (règle anti-fuite).

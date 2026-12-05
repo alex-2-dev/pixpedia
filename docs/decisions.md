@@ -707,3 +707,18 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Recyclage en masse — cause** : `recycle()` sélectionnait et décrémentait les exemplaires par carte, finition et liaison, **sans `combat`**. Avec la même carte en version normale et en Édition Combat, les deux lignes baissaient : contrainte `quantity > 0` violée (500, tout annulé), ou exemplaires Combat perdus. Reproduit sur le code d'avant. Corrigé : une seule lecture verrouillée des lignes (clé carte, finition, liaison, Combat), mises à jour et journal par lots de 500. La fiche carte désigne l'exemplaire exact (`copyId`), recyclage et « garder pour l'échange » compris ; un exemplaire d'événement, de forge ou de saison est refusé au lieu de viser une autre ligne.
 - **Erreurs** : gestionnaire global de l'API. Une erreur inattendue renvoie `internal_error`, sans le message brut (qui contenait la requête SQL et ses paramètres). Une `ApiError` non interceptée garde son code.
 - **Ouverture plus rapide** : tirage par requête indexée mémorisée (≈ 0,1 ms) au lieu de charger tout le pool à chaque pack (≈ 90 ms pour le classique, jusqu'à 0,8 s pour un gros set) ; détection des sets terminés limitée aux sets pas plus grands que la collection (207 ms → 4 ms pour 8 000 cartes) ; vérification des succès regroupée par joueur ; `POST /packs/open-batch` et `POST /packs/openings/reveal-batch` (20 au plus, une transaction et une clé par pack, arrêt au premier refus avec les packs déjà ouverts) pour « Ouvrir 5 / Tout ouvrir / Tout révéler ».
+
+## Chargement plus léger et adresses propres (05/12)
+
+- **Pages chargées à la demande** : `main.tsx` ne charge d'emblée que le cadre, l'accueil et la
+  connexion ; les autres pages passent par `lazy()` (aide `page()`), avec Pix en attente sous
+  l'en-tête (`Suspense` autour de l'`Outlet` du `Layout`). JS du premier affichage : 278 → 172 Ko
+  compressés. Le service worker précache toujours tous les morceaux (hors ligne inchangé).
+- Les pages ne s'importent pas entre elles pour ce qui sert ailleurs : l'état de l'ouverture
+  (`openPackState`, `resumeState`) vit dans `pages/openPackState.ts`, pas dans `OpenPack.tsx`.
+- **Adresse d'ouverture propre** : plus de numéros de tirage dans l'URL (`/ouverture?reprise=…`).
+  La reprise passe par l'état de l'historique (`history.state.usr`, celui de React Router), qui
+  survit au rechargement et au bouton retour. Les anciennes adresses `?reprise=…&recap=1` marchent
+  encore et sont aussitôt ramenées à `/ouverture`.
+- Côté serveur, rien à changer : fichiers `assets/` en `immutable` un an, servis par le cache
+  Cloudflare.

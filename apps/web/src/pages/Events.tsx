@@ -11,6 +11,7 @@ import {
 } from '../api';
 import { Progress } from '../components/Progress';
 import { artSrc } from '../components/eventArt';
+import { resumeState } from './openPackState';
 
 const when = (s: string) =>
   new Date(s).toLocaleString('fr-FR', {
@@ -201,7 +202,7 @@ function ThematicPack({
       body: { idempotencyKey: crypto.randomUUID() },
     })
       .then(
-        (r) => navigate(`/ouverture?reprise=${r.openingId}`),
+        (r) => navigate('/ouverture', { state: resumeState([r.openingId]) }),
         (err) => setError(errorMessage(err)),
       )
       .finally(() => setPending(false));

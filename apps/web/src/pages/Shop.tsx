@@ -8,7 +8,7 @@ import { ResetButton, SearchField } from '../components/ListControls';
 import { PackArt } from '../features/pack-opening/PackStack';
 import { useSession } from '../session';
 import { useListState } from '../useListState';
-import { openPackState } from './OpenPack';
+import { openPackState } from './openPackState';
 import '../features/pack-opening/opening.css';
 
 interface ShopPack {

@@ -1,14 +1,14 @@
 import { AchievementToast } from './AchievementToast';
 import { PixDirector } from '../pix/PixDirector';
 import { PixHelp } from '../pix/PixHelp';
-import { PixMoments } from '../pix/PixMoments';
+import { PixLoading, PixMoments } from '../pix/PixMoments';
 import { MaintenanceBanner } from './MaintenanceBanner';
 import { setSoundEnabled, setSoundVolume } from '../sound/sfx';
 import { HofBanner } from './HofBanner';
 import { useHofStream } from './useHofStream';
 import { useOAuthProviders } from './community/oauth';
 import { NotificationBell } from './community/NotificationBell';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { formatRemaining } from '@pixpedia/shared';
 import { api } from '../api';
@@ -315,7 +315,10 @@ export function Layout() {
   if (location.pathname.startsWith('/ouverture')) {
     return (
       <main className="content-full">
-        <Outlet />
+        {/* Pages chargées à la demande (05/12) : l'en-tête reste, Pix patiente dans le contenu. */}
+        <Suspense fallback={<PixLoading />}>
+          <Outlet />
+        </Suspense>
       </main>
     );
   }
@@ -443,7 +446,10 @@ export function Layout() {
       {hof.drop && <HofBanner key={hof.drop.id} drop={hof.drop} onDismiss={hof.dismiss} />}
       <div className="shell-main">
         <main className="content">
-          <Outlet />
+          {/* Pages chargées à la demande (05/12) : l'en-tête reste, Pix patiente dans le contenu. */}
+          <Suspense fallback={<PixLoading />}>
+            <Outlet />
+          </Suspense>
         </main>
         {/* Duel : plein écran sans défilement (retours B2), pas de pied de page. */}
         {!location.pathname.startsWith('/combat/duel/') && (

@@ -21,38 +21,23 @@ import { PackOpening } from '../features/pack-opening/PackOpening';
 import type { OpeningCard, RevealSource } from '../features/pack-opening/types';
 import { useSession } from '../session';
 import { useReducedMotionPref } from '../useReducedMotion';
+import { openPackState, type OpenPackState } from './openPackState';
 
-export interface OpenPackState {
-  packTypeId: number;
-  /** Payer en éclats un pack standard quand le stock est vide. */
-  useShards: boolean;
-  /** Pack payé en éclats : « Rejouer » ramène à l'accueil au lieu de rouvrir. */
-  paid: boolean;
-  /**
-   * Une clé d'idempotence par pack, créées au clic et gardées dans l'historique du navigateur :
-   * recharger la page rejoue les mêmes tirages au lieu d'ouvrir de nouveaux packs.
-   */
-  keys: string[];
+/**
+ * Inscrit la reprise dans l'entrée d'historique courante (`history.state.usr`, là où React Router
+ * range l'état de navigation) et ramène l'adresse à `/ouverture`, sans notifier le routeur.
+ */
+function rememberResume(resume: number[], recap = false) {
+  const current = (window.history.state ?? {}) as { usr?: Partial<OpenPackState> | null };
+  window.history.replaceState(
+    { ...current, usr: { ...current.usr, resume, recap } },
+    '',
+    `${import.meta.env.BASE_URL}ouverture`,
+  );
 }
 
 /** Packs ouverts ou révélés par requête groupée (limite du serveur). */
 const OPEN_BATCH_MAX = 20;
-
-export function openPackState(
-  packTypeId: number,
-  {
-    count = 1,
-    useShards = false,
-    paid = useShards,
-  }: { count?: number; useShards?: boolean; paid?: boolean } = {},
-): OpenPackState {
-  return {
-    packTypeId,
-    useShards,
-    paid,
-    keys: Array.from({ length: count }, () => crypto.randomUUID()),
-  };
-}
 
 /**
  * Ouverture d'un ou plusieurs packs. Les tirages sont décidés par le serveur (spec §8.4) dès
@@ -65,13 +50,17 @@ export function OpenPack() {
   const { me, setMe, refresh } = useSession();
   const reduced = useReducedMotionPref();
   const [params] = useSearchParams();
-  // Reprise d'un tirage déjà ouvert : `?reprise=12,13` (et `&recap=1` pour « Tout révéler »).
-  const resumeIds = (params.get('reprise') ?? '')
+  const state = location.state as Partial<OpenPackState> | null;
+  // Reprise d'un tirage déjà ouvert : par l'état de l'historique (`resumeState`). Les anciennes
+  // adresses `?reprise=12,13&recap=1` (favoris, liens déjà partagés) marchent encore, puis
+  // l'adresse est nettoyée.
+  const legacyIds = (params.get('reprise') ?? '')
     .split(',')
     .map(Number)
     .filter((id) => Number.isInteger(id) && id > 0);
-  const resume = resumeIds.length ? (params.get('recap') === '1' ? 'recap' : 'reveal') : undefined;
-  const state = location.state as Partial<OpenPackState> | null;
+  const resumeIds = state?.resume?.length ? state.resume : legacyIds;
+  const recap = state?.resume?.length ? !!state.recap : params.get('recap') === '1';
+  const resume = resumeIds.length ? (recap ? 'recap' : 'reveal') : undefined;
   const keys = resume ? undefined : state?.keys;
   const [resumedType, setResumedType] = useState<number | undefined>(undefined);
   const packTypeId = state?.packTypeId ?? resumedType;
@@ -95,6 +84,12 @@ export function OpenPack() {
       () => {},
     );
   }, [packTypeId]);
+
+  // Ancienne adresse `?reprise=` : même reprise, adresse ramenée à `/ouverture`.
+  useEffect(() => {
+    if (legacyIds.length && !state?.resume?.length) rememberResume(legacyIds, recap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Reprise : les ouvertures sont relues sur le serveur (cartes révélées seulement).
   useEffect(() => {
@@ -155,13 +150,10 @@ export function OpenPack() {
         if (!cancelled) setError(partial(err));
       }
       if (cancelled || !opened.length) return;
-      // L'URL désigne désormais ce tirage : rafraîchir, ou revenir d'une fiche, le reprend là
-      // où il en est (sans repasser par React Router, pour ne pas remonter l'écran en cours).
-      window.history.replaceState(
-        window.history.state,
-        '',
-        `${import.meta.env.BASE_URL}ouverture?reprise=${opened.map((o) => o.openingId).join(',')}`,
-      );
+      // L'entrée d'historique désigne désormais ce tirage : rafraîchir, ou revenir d'une fiche,
+      // le reprend là où il en est (sans repasser par React Router, pour ne pas remonter
+      // l'écran en cours). L'adresse reste `/ouverture`.
+      rememberResume(opened.map((o) => o.openingId));
       setSource(serverSource(opened));
       setLast(opened[opened.length - 1]!);
     })();

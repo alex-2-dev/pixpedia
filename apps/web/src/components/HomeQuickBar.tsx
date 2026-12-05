@@ -4,7 +4,7 @@ import { api, type OpenResult, type PacksResponse } from '../api';
 import { CombatPackArt } from '../card/combat';
 import { BookMark } from '../card/pixel';
 import { SeasonPackArt } from '../card/season';
-import { openPackState } from '../pages/OpenPack';
+import { openPackState, resumeState } from '../pages/openPackState';
 import { useSession } from '../session';
 import { Missions, useMissions } from './economy/Missions';
 
@@ -281,7 +281,9 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
                 className="btn btn-ghost stock-pending"
                 onClick={() => {
                   close();
-                  navigate(`/ouverture?reprise=${pending.map((o) => o.openingId).join(',')}`);
+                  navigate('/ouverture', {
+                    state: resumeState(pending.map((o) => o.openingId)),
+                  });
                 }}
               >
                 Reprendre le tirage en cours ({hidden} carte{hidden > 1 ? 's' : ''})

@@ -41,7 +41,7 @@ export interface RevealRecapProps {
   onAddToCodex: () => void;
   onReplay: () => void;
   replayLabel: string;
-  /** Ouvre la fiche d'une carte ; le bouton retour ramène ici (URL `?reprise=`). */
+  /** Ouvre la fiche d'une carte ; le bouton retour ramène ici (reprise gardée dans l’historique). */
   onOpenCard?: (cardId: number, version?: string) => void;
 }
 

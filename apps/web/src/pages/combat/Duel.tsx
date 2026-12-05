@@ -21,7 +21,7 @@ import { ChargeIcon, CombatPackArt, ShieldIcon, SwordsIcon } from '../../card/co
 import { toCardData } from '../../card/adapt';
 import { Card } from '../../card/Card';
 import { useReducedMotionPref } from '../../useReducedMotion';
-import { openPackState } from '../OpenPack';
+import { openPackState } from '../openPackState';
 import { DuelTile } from './DuelTile';
 import type { DuelCardView, DuelGame, DuelHub } from './types';
 import { Pix } from '../../pix/Pix';
