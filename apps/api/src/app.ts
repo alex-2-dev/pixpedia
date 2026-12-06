@@ -24,6 +24,7 @@ import { seasonRoutes } from './routes/season';
 import { adminSeasonRoutes } from './routes/admin-seasons';
 import { clanRoutes } from './routes/clans';
 import { tradeRoutes } from './routes/trades';
+import { giftRoutes } from './routes/gifts';
 import { marketRoutes } from './routes/market';
 import { adminEventRoutes } from './routes/admin-events';
 import { eventRoutes } from './routes/events';
@@ -299,6 +300,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   await app.register(eventRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(marketRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(tradeRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
+  await app.register(giftRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(clanRoutes, { db: deps.db, settings, now: deps.now ?? (() => new Date()) });
   await app.register(communityRoutes, {
     db: deps.db,

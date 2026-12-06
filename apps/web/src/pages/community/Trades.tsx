@@ -6,6 +6,7 @@ import {
   api,
   ApiError,
   errorMessage,
+  type GiftsView,
   type TradeCard,
   type TradeView,
   type TradesView,
@@ -18,6 +19,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CommunityNav } from '../../components/community/CommunityNav';
 import { useGridCardWidth } from '../../useCardWidth';
 import { PlayerLink } from '../../components/community/PlayerLink';
+import { useFeature } from '../../flags';
 
 const STATUS_TEXT: Record<TradeView['status'], string> = {
   pending: 'En attente',
@@ -37,7 +39,7 @@ const left = (s: string) => {
  * Cartes d'une offre, à la taille du classeur (retours B5) ; un clic ou un appui ouvre la carte
  * en grand.
  */
-function Cards({ cards, testId }: { cards: TradeCard[]; testId?: string }) {
+export function Cards({ cards, testId }: { cards: TradeCard[]; testId?: string }) {
   const width = useGridCardWidth(150);
   const [zoom, setZoom] = useState<TradeCard | null>(null);
   return (
@@ -59,14 +61,16 @@ function Cards({ cards, testId }: { cards: TradeCard[]; testId?: string }) {
  * `trades.confirmFromRarity`) demande de retaper le pseudo de l'autre joueur. Le serveur donne
  * le jeton et refuse une confirmation trop rapide.
  */
-function ConfirmTrade({
+export function ConfirmTrade({
   partner,
   given,
   pending,
   error,
   onConfirm,
   onCancel,
+  gift = false,
 }: {
+  gift?: boolean;
   partner: string;
   given: TradeCard[];
   pending: boolean;
@@ -78,13 +82,15 @@ function ConfirmTrade({
   const ok = typed.trim().toLowerCase() === partner.toLowerCase();
   return (
     <ConfirmDialog
-      title="Confirmer l’échange"
-      confirmLabel="Céder mes cartes"
+      title={gift ? 'Confirmer le don' : 'Confirmer l’échange'}
+      confirmLabel={gift ? 'Offrir mes cartes' : 'Céder mes cartes'}
       pending={pending || !ok}
       onConfirm={() => ok && onConfirm(typed)}
       onCancel={onCancel}
     >
-      <p>Tu cèdes à {partner} :</p>
+      <p>
+        Tu {gift ? 'offres' : 'cèdes'} à {partner} :
+      </p>
       <ul className="small" data-testid="trade-confirm-given">
         {given.map((c, i) => (
           <li key={`${c.cardId}-${i}`}>
@@ -93,8 +99,8 @@ function ConfirmTrade({
         ))}
       </ul>
       <p className="small muted">
-        Pixpedia ne te demandera jamais d’accepter un échange en dehors du jeu. Un échange fait ne
-        s’annule pas.
+        Pixpedia ne te demandera jamais d’accepter un échange en dehors du jeu.{' '}
+        {gift ? 'Un don fait ne s’annule pas.' : 'Un échange fait ne s’annule pas.'}
       </p>
       <label className="field">
         <span className="px-label">Retape « {partner} » pour confirmer</span>
@@ -210,6 +216,7 @@ function TradeRow({ t, reload }: { t: TradeView; reload: () => void }) {
  * profil d'un joueur (« Proposer un échange »).
  */
 export function Trades() {
+  const giftsOn = useFeature('FEATURE_GIFTS');
   const [view, setView] = useState<TradesView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
@@ -264,14 +271,53 @@ export function Trades() {
           </ul>
         </>
       )}
+      {giftsOn && <GiftHistory />}
     </section>
+  );
+}
+
+/** Dons envoyés et reçus, sous les échanges. */
+export function GiftHistory() {
+  const [view, setView] = useState<GiftsView | null>(null);
+  useEffect(() => {
+    api<GiftsView>('/gifts').then(setView, () => setView(null));
+  }, []);
+  if (!view) return null;
+  return (
+    <>
+      <h2 className="px-label profile-section" id="dons">
+        Dons
+      </h2>
+      {view.gifts.length ? (
+        <ul className="trade-list" data-testid="gifts-history">
+          {view.gifts.map((g) => (
+            <li key={g.id} className="panel trade">
+              <header className="trade-head">
+                <span>
+                  {g.outgoing ? 'Offert à ' : 'Reçu de '}
+                  <PlayerLink username={g.outgoing ? g.to : g.from} />
+                </span>
+                <span className="px-label muted">
+                  {new Date(g.createdAt).toLocaleDateString('fr-FR')}
+                </span>
+              </header>
+              <Cards cards={g.cards} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">
+          Aucun don pour l’instant. Pour offrir une carte, ouvre le profil d’un joueur.
+        </p>
+      )}
+    </>
   );
 }
 
 type Side = 'give' | 'take';
 
 /** Choix des cartes : clic = un exemplaire de plus (jusqu'au nombre disponible). */
-function Picker({
+export function Picker({
   cards,
   picked,
   onPick,

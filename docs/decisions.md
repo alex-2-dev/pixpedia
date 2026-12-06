@@ -743,3 +743,12 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Proposer** ouvre la proposition d'échange habituelle déjà remplie (`?donner=…&recevoir=…`) : la bourse ne crée rien, toutes les règles des échanges (ancienneté, écart de rareté, limite du jour, confirmation renforcée) s'appliquent à l'envoi.
 - **Visibles** : mêmes joueurs que pour proposer un échange (profil public, ou amis et ami ; ni blocage ni banni). Jamais le dernier exemplaire ni un exemplaire engagé. La liste de souhaits, privée jusque-là, n'est montrée que pour les joueurs qui gardent au moins un doublon pour l'échange (revue de sécurité du 06/12) ; la page le dit.
 - Tests : `apps/api/src/trade-board.int.test.ts`, `e2e/trade-board.spec.ts`.
+
+## Dons de cartes (06/12)
+
+- **Décision d'Alexis** : don libre entre joueurs, contre l'interdit du §25.8 (risque de farm multi-comptes). Spec mise à jour (§25.8 bis). Drapeau `FEATURE_GIFTS`, fermé aux joueurs par défaut.
+- **Ce qui part** : des doublons libres seulement, comme les échanges (jamais le dernier exemplaire, ni carte liée, Arène, forgée ou de saison). La carte reçue reste libre.
+- **Sans acceptation** : reçu tout de suite, notification « X t'a offert des cartes ». Confirmation avant l'envoi ; pour un Boss ou plus, le pseudo du joueur est retapé (même règle que les échanges, `confirmFromRarity`).
+- **Garde-fous des échanges, sans nouveau réglage** : ancienneté des deux comptes, profil ouvert et pas de blocage, parrainage récent refusé, 3 cartes par don (`maxCardsPerSide`), 5 dons par jour envoyés ou reçus (`dailyLimit`, compte à part des échanges). Le plafond « reçus » freine l'entonnoir de plusieurs comptes vers un seul.
+- **Jamais entre comptes liés** (§25.3.1) : un joueur ne se fait pas de dons à lui-même.
+- Remise à zéro de la bêta : `gifts` vidée avec les échanges. Tests : `apps/api/src/gifts.int.test.ts`, `e2e/gifts.spec.ts`.

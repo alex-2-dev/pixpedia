@@ -158,6 +158,14 @@ const MESSAGES: Record<string, string> = {
   trade_confirm_required: 'Confirme l’échange en retapant le pseudo de l’autre joueur.',
   trade_confirm_too_soon: 'Prends une seconde pour vérifier l’échange, puis confirme.',
   trade_confirm_username: 'Ce n’est pas le bon pseudo : l’échange n’a pas eu lieu.',
+  gift_linked: 'Pas de don entre tes comptes liés.',
+  gift_too_many: 'Trop de cartes pour un seul don.',
+  gift_copy_unavailable: 'Une des cartes n’est plus disponible : le don n’a pas eu lieu.',
+  gift_daily_limit: 'Tu as fait tous tes dons du jour. Reviens demain !',
+  gift_daily_limit_other: 'Ce joueur a reçu ou fait tous ses dons du jour.',
+  gift_confirm_required: 'Confirme le don en retapant le pseudo du joueur.',
+  gift_confirm_too_soon: 'Prends une seconde pour vérifier le don, puis confirme.',
+  gift_confirm_username: 'Ce n’est pas le bon pseudo : le don n’a pas eu lieu.',
   csrf_origin: 'Action refusée : elle ne vient pas de Pixpedia.',
   csrf_token: 'Action refusée pour ta sécurité. Recharge la page et réessaie.',
   market_account_too_new: 'La vente s’ouvre aux comptes de plus de {days}.',
@@ -760,6 +768,7 @@ export interface NotificationItem {
     | 'trade_offer'
     | 'trade_accepted'
     | 'trade_declined'
+    | 'gift_received'
     | 'achievement'
     | 'market_sold'
     | 'event_result'
@@ -950,6 +959,20 @@ export interface TradesView {
   acceptedToday: number;
   pending: TradeView[];
   history: TradeView[];
+}
+/** Dons de cartes (`FEATURE_GIFTS`, 06/12). */
+export interface GiftsView {
+  dailyLimit: number;
+  maxCards: number;
+  today: number;
+  gifts: {
+    id: number;
+    from: string;
+    to: string;
+    outgoing: boolean;
+    createdAt: string;
+    cards: TradeCard[];
+  }[];
 }
 /** Bourse d'échange (`FEATURE_TRADE_BOARD`, 06/12). */
 export interface TradeBoardView {

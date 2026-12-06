@@ -2528,6 +2528,46 @@ export const tradeItems = pgTable(
   ],
 );
 
+/**
+ * Dons de cartes (`FEATURE_GIFTS`, décision du 06/12 qui remplace §25.8) : un joueur offre des
+ * doublons libres à un autre, sans contrepartie ni acceptation. Garde-fous des échanges
+ * (ancienneté, limite du jour, confirmation renforcée), jamais entre comptes liés.
+ */
+export const gifts = pgTable(
+  'gifts',
+  {
+    id: serial('id').primaryKey(),
+    fromUser: integer('from_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUser: integer('to_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('gifts_from_idx').on(t.fromUser, t.createdAt.desc()),
+    index('gifts_to_idx').on(t.toUser, t.createdAt.desc()),
+  ],
+);
+
+/** Cartes d'un don, un exemplaire par ligne (copie pour l'historique). */
+export const giftItems = pgTable(
+  'gift_items',
+  {
+    giftId: integer('gift_id')
+      .notNull()
+      .references(() => gifts.id, { onDelete: 'cascade' }),
+    idx: smallint('idx').notNull(),
+    cardId: integer('card_id')
+      .notNull()
+      .references(() => cards.id),
+    finish: text('finish').notNull(),
+    combat: boolean('combat').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.giftId, t.idx] })],
+);
+
 /** Succès atteints (lot 6, §5.8) : un palier par mesure, gardé pour toujours. */
 export const userAchievements = pgTable(
   'user_achievements',

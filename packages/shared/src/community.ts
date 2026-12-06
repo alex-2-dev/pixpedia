@@ -217,6 +217,7 @@ export const NOTIFICATION_KINDS = [
   'trade_offer',
   'trade_accepted',
   'trade_declined',
+  'gift_received',
   'achievement',
   'market_sold',
   'event_rewards',

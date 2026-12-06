@@ -42,6 +42,7 @@ export interface BetaResetReport {
  */
 export const BETA_RESET_TABLES = [
   'trades',
+  'gifts',
   'market_listings',
   'profile_showcase',
   'user_card_display',

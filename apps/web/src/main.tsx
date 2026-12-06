@@ -39,6 +39,7 @@ const Quests = page(() => import('./pages/community/Quests'), 'Quests');
 const MyPix = page(() => import('./pages/community/MyPix'), 'MyPix');
 const TradeNew = page(() => import('./pages/community/Trades'), 'TradeNew');
 const Trades = page(() => import('./pages/community/Trades'), 'Trades');
+const GiftNew = page(() => import('./pages/community/Gifts'), 'GiftNew');
 const TradeBoard = page(() => import('./pages/community/TradeBoard'), 'TradeBoard');
 const Clan = page(() => import('./pages/community/Clan'), 'Clan');
 const ClanPublic = page(() => import('./pages/community/ClanPublic'), 'ClanPublic');
@@ -334,6 +335,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                       element={
                         <Private>
                           <Trades />
+                        </Private>
+                      }
+                    />
+                    <Route
+                      path="dons/nouveau/:username"
+                      element={
+                        <Private>
+                          <GiftNew />
                         </Private>
                       }
                     />

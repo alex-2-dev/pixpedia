@@ -526,6 +526,13 @@
       "when": 1795812524429,
       "tag": "0074_ad_reward_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796558282582,
+      "tag": "0075_gifts",
+      "breakpoints": true
     }
   ]
 }

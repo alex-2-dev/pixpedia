@@ -153,6 +153,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   (`services/trade-board.ts`). Cherchées = liste de souhaits, proposées = doublons marqués `for_trade` ; joueurs
   visibles comme pour proposer un échange (profil ouvert, ni blocage ni banni). « Proposer » ouvre
   `/echanges/nouveau/:pseudo?donner=…&recevoir=…` (exemplaires) : rien de créé, les règles des échanges s'appliquent.
+- **Dons de cartes** (`FEATURE_GIFTS`, 06/12, spec §25.8 bis) : `services/gifts.ts`, `POST/GET /gifts`, tables `gifts`
+  et `gift_items`. Doublons libres, reçus tout de suite ; garde-fous des échanges (réglages `trades`), jamais entre
+  comptes liés. Page `/dons/nouveau/:pseudo` (bouton « Offrir une carte » du profil), historique sous les échanges.
 - **Marché en coins** (`FEATURE_MARKET`, fermé aux joueurs, ouvert aux admins pour tester) : `services/market.ts`
   (séquestre de l'exemplaire, achat en une transaction avec `for update`, taxe), transfert d'exemplaires commun aux
   échanges dans `services/copies.ts` (`takeCopy`, `giveCopy`), réglages `market`, règles pures shared `market.ts`.

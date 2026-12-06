@@ -39,6 +39,7 @@ export function Profile() {
   const [reload, setReload] = useState(0);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const trades = useFeature('FEATURE_TRADES');
+  const giftsOn = useFeature('FEATURE_GIFTS');
   const referralOn = useFeature('FEATURE_REFERRAL');
   const actions = useFriendActions(() => setReload((n) => n + 1));
 
@@ -156,6 +157,15 @@ export function Profile() {
                 data-testid="profile-trade"
               >
                 Proposer un échange
+              </Link>
+            )}
+            {trades && giftsOn && profile.visibility === 'full' && (
+              <Link
+                to={`/dons/nouveau/${encodeURIComponent(profile.username)}`}
+                className="btn btn-ghost btn-small"
+                data-testid="profile-gift"
+              >
+                Offrir une carte
               </Link>
             )}
             <button

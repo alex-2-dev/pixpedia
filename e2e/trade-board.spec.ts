@@ -112,6 +112,15 @@ for (const vp of VIEWPORTS) {
       wanted,
     ]);
 
+    // Drapeaux gardés 5 s en cache par l'API : attendre qu'il soit vu ouvert.
+    await expect
+      .poll(
+        async () => (await (await a.request.get('/api/flags')).json()).flags.FEATURE_TRADE_BOARD,
+        {
+          timeout: 15_000,
+        },
+      )
+      .toBe(true);
     await a.goto('/bourse');
     const match = a.getByTestId(`board-match-${bruno}`);
     await expect(match).toContainText('Échange possible');

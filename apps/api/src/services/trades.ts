@@ -23,7 +23,7 @@ type Exec = Db | Tx;
 
 const config = async (settings: Settings) => (await settings.economy(null)).trades;
 
-type CopyRow = {
+export type CopyRow = {
   id: number;
   user_id: number;
   card_id: number;
@@ -50,7 +50,7 @@ const tradeable = (r: CopyRow) =>
     eventId: r.event_id,
   });
 
-async function copies(db: Exec, ids: number[], lock = false) {
+export async function copies(db: Exec, ids: number[], lock = false) {
   if (!ids.length) return [];
   const { rows } = await db.execute<CopyRow>(sql`
     select uc.id, uc.user_id, uc.card_id, uc.finish, uc.combat, uc.quantity, uc.locked_quantity,
@@ -80,7 +80,7 @@ async function assertLinkedTrade(db: Exec, a: number, b: number, rows: CopyRow[]
 }
 
 /** Combien de fois chaque exemplaire est demandé, comparé à ce qui peut partir. */
-function checkCopies(rows: CopyRow[], ids: number[], owner: number) {
+export function checkCopies(rows: CopyRow[], ids: number[], owner: number) {
   const want = new Map<number, number>();
   for (const id of ids) want.set(id, (want.get(id) ?? 0) + 1);
   for (const [id, n] of want) {
@@ -150,7 +150,7 @@ async function acceptedToday(db: Exec, userId: number, now: Date) {
   return r?.n ?? 0;
 }
 
-async function assertOldEnough(db: Exec, ids: number[], days: number, now: Date) {
+export async function assertOldEnough(db: Exec, ids: number[], days: number, now: Date) {
   const { rows } = await db.execute<{ young: boolean }>(sql`
     select bool_or(created_at > ${new Date(now.getTime() - days * 86_400_000)}) as young
     from users where id = any(${sql.param(ids)}::int[])

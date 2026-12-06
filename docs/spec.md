@@ -2175,9 +2175,17 @@ Raison : un chat ouvert impose une modération rapide (obligations d'hébergeur,
 ### 25.8 Ce qu'on ne fait pas
 
 - **Chat global.**
-- **Don de cartes sans contrepartie** : ça permet le farm multi-comptes et contourne le marché.
 - **Récompenses de clan échangeables ou vendables** : elles sont toujours liées.
 - **Fonctions de clan payantes** (création, places en plus) : la communauté reste gratuite.
+
+### 25.8 bis Dons de cartes (décision du 06/12/2026)
+
+Le don sans contrepartie, d'abord exclu (risque de farm multi-comptes), est ouvert derrière `FEATURE_GIFTS` :
+
+- seulement des **doublons libres** (jamais le dernier exemplaire, ni une carte liée, Arène, forgée ou de saison) ;
+- **reçu tout de suite**, sans acceptation, avec une notification ; un don fait ne s'annule pas ;
+- **garde-fous des échanges** (réglages `trades`) : ancienneté des deux comptes, profil ouvert et pas de blocage, parrainage récent refusé, `maxCardsPerSide` cartes par don, `dailyLimit` dons par jour (envoyés ou reçus), pseudo retapé à partir de `confirmFromRarity` ;
+- **jamais entre comptes liés** (§25.3.1) : sinon un joueur se ferait des dons à lui-même.
 
 ### 25.9 Technique
 

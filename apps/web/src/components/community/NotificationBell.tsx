@@ -100,6 +100,7 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
         {n.kind === 'trade_offer' && <>{who} te propose un échange.</>}
         {n.kind === 'trade_accepted' && <>{who} a accepté ton échange.</>}
         {n.kind === 'trade_declined' && <>{who} a refusé ton échange.</>}
+        {n.kind === 'gift_received' && <>{who} t’a offert des cartes.</>}
         {n.kind === 'avatar_rejected' && (
           <>Ton image de profil n’a pas été acceptée : ton avatar pixel est revenu.</>
         )}
@@ -139,6 +140,11 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
       {n.kind === 'trade_offer' && (
         <Link to="/echanges" className="btn btn-small">
           Voir l’échange
+        </Link>
+      )}
+      {n.kind === 'gift_received' && (
+        <Link to="/echanges#dons" className="btn btn-small">
+          Voir le don
         </Link>
       )}
       {(n.kind === 'clan_invite' || n.kind === 'clan_request') && (
