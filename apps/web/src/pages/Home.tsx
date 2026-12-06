@@ -1,3 +1,4 @@
+import { AppLinksPanel } from '../components/AppLinks';
 import { PixDay } from '../pix/PixDirector';
 import { PixLoading } from '../pix/PixMoments';
 import { EventBanner } from '../components/EventBanner';
@@ -328,6 +329,7 @@ function PackHome() {
       </div>
 
       {economy && <WishlistGauge />}
+      <AppLinksPanel />
       <div className="panel shop-teaser">
         <div>
           <h2>Boutique</h2>

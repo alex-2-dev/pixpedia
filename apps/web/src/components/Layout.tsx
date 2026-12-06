@@ -1,3 +1,4 @@
+import { InstallButton } from './AppLinks';
 import { AchievementToast } from './AchievementToast';
 import { PixDirector } from '../pix/PixDirector';
 import { PixHelp } from '../pix/PixHelp';
@@ -393,6 +394,7 @@ export function Layout() {
             {collapsed ? 'DC' : 'Discord officiel ↗'}
           </a>
         )}
+        {!collapsed && <InstallButton className="btn-link sb-install px-label" />}
         {mode !== 'mobile' && <NotificationBell />}
         <FeedbackButton compact={collapsed} />
         <Account collapsed={collapsed} drawer={mode === 'mobile'} />

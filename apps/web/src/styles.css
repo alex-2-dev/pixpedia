@@ -1315,6 +1315,43 @@ h2 {
 .shop-teaser h2 {
   margin: 0 0 4px;
 }
+.app-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.app-links h2 {
+  margin: 0 0 4px;
+}
+.app-links__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+/* Couleur de Discord (#5865F2) : texte blanc, contraste 4,6:1. */
+.btn-discord {
+  background: #5865f2;
+  color: #fff;
+}
+.btn-discord:hover {
+  background: #4752c4;
+}
+.install-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+.sb-install {
+  padding: 6px 0;
+  text-align: left;
+}
+.sidebar:not(.is-collapsed):not(.is-drawer) .sb-bottom .sb-install {
+  flex-basis: 100%;
+}
 .report-reasons {
   display: grid;
   gap: 8px;

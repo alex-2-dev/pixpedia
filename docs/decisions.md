@@ -751,4 +751,13 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Sans acceptation** : reçu tout de suite, notification « X t'a offert des cartes ». Confirmation avant l'envoi ; pour un Boss ou plus, le pseudo du joueur est retapé (même règle que les échanges, `confirmFromRarity`).
 - **Garde-fous des échanges, sans nouveau réglage** : ancienneté des deux comptes, profil ouvert et pas de blocage, parrainage récent refusé, 3 cartes par don (`maxCardsPerSide`), 5 dons par jour envoyés ou reçus (`dailyLimit`, compte à part des échanges). Le plafond « reçus » freine l'entonnoir de plusieurs comptes vers un seul.
 - **Jamais entre comptes liés** (§25.3.1) : un joueur ne se fait pas de dons à lui-même.
+- Limite du jour sûre en cas de dons simultanés : les deux comptes sont verrouillés dans l'ordre des id avant le comptage (revue de sécurité du 06/12).
 - Remise à zéro de la bêta : `gifts` vidée avec les échanges. Tests : `apps/api/src/gifts.int.test.ts`, `e2e/gifts.spec.ts`.
+
+## Installer l'appli et rejoindre le Discord (06/12)
+
+- **Demande d'Alexis** : un bouton pour installer et un bouton pour rejoindre le Discord (https://discord.gg/kHtBhd982v).
+- Panneau « Pixpedia partout » sur l'accueil (`components/AppLinks.tsx`) et lien « Installer l'appli » dans le menu, sous « Discord officiel ».
+- **Installer** : invite du navigateur (`beforeinstallprompt`, gardée dès le chargement dans `install.ts`) sur Chrome, Edge et Android ; sur iPhone et iPad, la marche à suivre (Partager, Sur l'écran d'accueil). Caché dans l'appli déjà installée et sur les navigateurs sans installation (Firefox ordinateur).
+- **Discord** : invitation par défaut dans le code (`DISCORD_INVITE`, shared) ; `DISCORD_INVITE_URL` la remplace. Elle n'était réglée ni en dev ni en prod, donc le lien du menu ne s'affichait pas. Elle reste visible même lot Communauté coupé.
+- Test `e2e/app-links.spec.ts` (invite simulée, iPhone).

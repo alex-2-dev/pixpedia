@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { preregByToken } from '../services/preregistration';
 import { z } from 'zod';
 import type { Db, Settings } from '@pixpedia/db';
+import { DISCORD_INVITE } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { SESSION_COOKIE, createSession } from '../auth/sessions';
 import { ApiError, sendInvalid } from '../errors';
@@ -78,8 +79,8 @@ export const oauthRoutes: FastifyPluginAsync<{
   /** Fournisseurs proposés sur la page de connexion. */
   app.get('/auth/oauth/providers', { preHandler: flag }, async () => ({
     providers: OAUTH_PROVIDERS.filter((p) => oauth.credentials[p]),
-    // Invitation du serveur Discord officiel (menu), si elle est configurée.
-    discordInvite: process.env.DISCORD_INVITE_URL || null,
+    // Invitation du serveur Discord officiel (menu, accueil).
+    discordInvite: process.env.DISCORD_INVITE_URL || DISCORD_INVITE,
   }));
 
   app.get(

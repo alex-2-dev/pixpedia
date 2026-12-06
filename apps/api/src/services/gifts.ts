@@ -55,8 +55,12 @@ export async function sendGift(
   if (input.give.length > cfg.maxCardsPerSide) throw new ApiError(409, 'gift_too_many');
 
   const giftId = await db.transaction(async (tx) => {
-    // Verrou du donneur : deux dons simultanés ne dépassent pas la limite du jour.
-    await tx.execute(sql`select id from users where id = ${fromId} for update`);
+    // Verrou des deux comptes, toujours dans le même ordre (pas d'interblocage) : des dons
+    // simultanés ne dépassent la limite du jour ni du donneur ni du destinataire.
+    await tx.execute(sql`
+      select id from users where id = any(${sql.param([fromId, target.id])}::int[])
+      order by id for update
+    `);
     for (const u of [fromId, target.id]) {
       if ((await giftsToday(tx, u, now)) >= cfg.dailyLimit) {
         throw new ApiError(409, u === fromId ? 'gift_daily_limit' : 'gift_daily_limit_other');

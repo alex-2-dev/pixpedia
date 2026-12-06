@@ -16,6 +16,7 @@ import './styles.css';
 import './themes/press-start.css';
 import './themes/console-wars.css';
 import { takePreviewFromUrl } from './uiTheme';
+import { listenInstallPrompt } from './install';
 import './pix/pix.css';
 
 /**
@@ -141,6 +142,8 @@ registerSW({
 
 // Lien « aperçu du thème » du dashboard (`?apercu-theme=S1`) : gardé, puis retiré de l'adresse.
 takePreviewFromUrl();
+// Invite « Installer l'appli » : gardée dès le chargement, elle arrive avant React (06/12).
+listenInstallPrompt();
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

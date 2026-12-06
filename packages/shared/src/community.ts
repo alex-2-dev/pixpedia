@@ -202,6 +202,9 @@ export const profileUpdateSchema = z
   .strict();
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
 
+/** Serveur Discord officiel (06/12) ; `DISCORD_INVITE_URL` le remplace s'il est réglé. */
+export const DISCORD_INVITE = 'https://discord.gg/kHtBhd982v';
+
 /** Amis (§25.3) : 200 au plus, demandes comprises. */
 export const FRIENDS_MAX = 200;
 
