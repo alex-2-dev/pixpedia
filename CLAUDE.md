@@ -113,6 +113,8 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   vérification (`pnpm worker:season awards S0 --grant`). Thème d'interface : `data-ui-theme` sur `<html>`, suivi par toutes
   les pages, fenêtres et l'ouverture des packs, jamais par les cartes (`.pxcard-box`) ; fichiers `apps/web/src/themes/*.css`,
   `useUiTheme` ; écrans plein écran en jetons (`var(--ink)`…), jamais en couleurs en dur. Test `e2e/theme.spec.ts`.
+  Thèmes CSS : `press-start` (S0), `console-wars` (S1, depuis le 06/12). Aperçu d'un thème partout pour les admins :
+  `?apercu-theme=S1` (bouton du dashboard), `themePreview`/`setThemePreview` (`uiTheme.ts`), `ThemePreviewBanner`.
 - **Planificateur de saisons** (lot 3c, `FEATURE_SEASON_PLANNER`) : back-office onglet Saisons
   (`pages/admin/SeasonsTab.tsx`), routes `/admin/seasons*` (`routes/admin-seasons.ts`,
   `services/season-planner.ts`), règles pures `shared/season-planner.ts`. Un changement d'une saison prête la remet
@@ -239,7 +241,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 ## Bêta fermée (phase 7)
 
 - **Remise à zéro de la bêta** (lot 10, une seule fois avant S1) : `packages/db/src/beta-reset.ts`, `pnpm admin:beta-reset
-  --dry-run` puis `--confirm "REMISE A ZERO"`, ou bouton de la page Saisons du dashboard. Toute nouvelle table de
+--dry-run` puis `--confirm "REMISE A ZERO"`, ou bouton de la page Saisons du dashboard. Toute nouvelle table de
   progression d'un joueur doit être ajoutée à `BETA_RESET_TABLES` (et au test `beta-reset.int.test.ts`).
 - Grilles de cartes : `CardGrid` + `useGridCardWidth` (2 par ligne sous 400 px, 3 jusqu'à 640 px), jamais de largeur fixe.
 - Charge : `pnpm load-test [--players 100 --packs 10]` (local seulement).
@@ -264,9 +266,8 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `/octets`, `/achats`, `/cgv` ; dashboard → Paiements (admins, `payments.*`). Événements Stripe dans le désordre
   (contestation avant `checkout.session.completed`) : `paymentForIntent` retrouve le paiement par les métadonnées et
   traite d'abord sa session ; introuvable = erreur (Stripe renvoie). Test réel : relais `docker run -d --name
-  pixpedia-stripe-listen --network pixpedia_pixpedia-net stripe/stripe-cli:v1.30.0 listen --forward-to
-  http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec.ts` (carte française 4000 0025 0000
-  0003) ; contestation 0259 : `STRIPE_TEST_CARD_ANY_COUNTRY=1`, accepté avec une clé de test seulement.
+pixpedia-stripe-listen --network pixpedia_pixpedia-net stripe/stripe-cli:v1.30.0 listen --forward-to
+http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec.ts` (carte française 4000 0025 0000 0003) ; contestation 0259 : `STRIPE_TEST_CARD_ANY_COUNTRY=1`, accepté avec une clé de test seulement.
 - **Publicités** (chantier C1, `FEATURE_ADS` et `FEATURE_REWARDED_ADS` fermés ; à faire : `docs/legal/monetisation.md`) :
   règles pures shared `ads.ts` (`AD_PLACES` liste blanche, `AD_FORBIDDEN_PATHS`, `isMinorForAds` : âge inconnu = mineur,
   `adMode` selon le TCF, `gptPrivacy`). Front `apps/web/src/ads/` : `AdsProvider` (CMP Google, **aucun script

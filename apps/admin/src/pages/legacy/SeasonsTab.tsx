@@ -529,6 +529,16 @@ function SeasonEditor({
         >
           Aperçu jour J (dans le jeu)
         </a>
+        <a
+          className="btn btn-small"
+          href={`${GAME_URL}?apercu-theme=${s.code}`}
+          target="_blank"
+          rel="noreferrer"
+          data-testid="theme-preview-link"
+          title="Le thème de la saison sur toutes les pages du jeu, pour toi seul, jusqu’à « Quitter l’aperçu »"
+        >
+          Aperçu du thème partout
+        </a>
         <p className="muted">
           {day(s.startsAt)} → {day(s.endsAt)} · contrôle {ok}/{detail.checklist.length}
           {s.locked && ' · lancée : set, taux et dates verrouillés, textes et visuels corrigeables'}

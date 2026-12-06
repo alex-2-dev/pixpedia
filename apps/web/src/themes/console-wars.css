@@ -1,0 +1,55 @@
+/*
+ * Thème d'interface CONSOLE WARS (saison 1, maquette validée le 06/12) : écran de sélection
+ * des jeux de combat des années 90. Fond nuit, titres dorés à ombre dure, diagonale et liseré
+ * aux couleurs des cinq camps. Jamais dans les cartes (règle commune des thèmes).
+ * Jetons : ceux du planificateur (`seasons/S1-console-wars.json`) ; ceux-ci servent si les
+ * jetons ne sont pas encore arrivés. `--rune` suit le camp du joueur (`factionAccent`).
+ * Contraste : #F0F2FA sur #0D0F1A = 17,1:1, #FFCC33 = 12,7:1, #A9B0CC = 8,9:1 (AA).
+ */
+:root[data-ui-theme='console-wars'] {
+  --ink: #0d0f1a;
+  --stone: #171a2b;
+  --shadow: #2a2f4a;
+  --parch: #f0f2fa;
+  --ash: #a9b0cc;
+  --rune: #ffcc33;
+  --hard: #05060c;
+  --cw-stripe: linear-gradient(
+    90deg,
+    #e60012 0 20%,
+    #0070d1 20% 40%,
+    #107c10 40% 60%,
+    #1b3f8b 60% 80%,
+    #8a8f99 80%
+  );
+}
+:root[data-ui-theme='console-wars'] body {
+  background:
+    linear-gradient(115deg, transparent 0 62%, rgba(255, 204, 51, 0.05) 62% 64%, transparent 64%),
+    radial-gradient(ellipse 80% 60% at 60% 0%, #1c2142, #0d0f1a 60%, #05060c);
+  background-attachment: fixed;
+}
+/* Liseré des cinq camps en bas de l'écran (au-dessus de la barre d'onglets sur mobile). */
+:root[data-ui-theme='console-wars'] body::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--cw-stripe);
+  pointer-events: none;
+  z-index: 900;
+}
+:root[data-ui-theme='console-wars'] h1,
+:root[data-ui-theme='console-wars'] h2 {
+  color: var(--rune);
+  text-shadow: 3px 3px 0 var(--hard);
+}
+:root[data-ui-theme='console-wars'] .btn {
+  box-shadow: 4px 4px 0 var(--hard);
+}
+:root[data-ui-theme='console-wars'] .mobilebar,
+:root[data-ui-theme='console-wars'] .tabbar {
+  border-color: var(--rune);
+}

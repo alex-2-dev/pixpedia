@@ -692,7 +692,6 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Plus de bannières** (27/11) : catalogue, sets, albums, profil d'un joueur, toujours en bas et après le chargement de la liste ; pas de pub plein écran (interstitielle). Pas de vérification côté serveur de Google sur le web : limite acceptée, récompense petite et plafonnée.
 - Abonnés : aucune pub (branchement `adsFree`, faux tant que l'abonnement n'existe pas).
 
-
 ## Anti-CSRF et confirmation des échanges (04/12)
 
 - **Constat** : aucune protection CSRF, seulement `SameSite=lax`. Or Fastify lisait le `text/plain` (formulaire HTML sans contrôle CORS) : un `<form>` pouvait déclencher `POST /trades/:id/accept`. Et `SameSite` ne protège pas des autres sous-domaines d'alex2-server.fr.
@@ -728,3 +727,9 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **`recycle.weeklyCap` : 700 → 1 200 éclats par semaine** (demande d'Alexis : « monter un peu » le plafond des doublons). Valeur par défaut d'`economy_config` ; une valeur posée dans la page Économie reste prioritaire.
 - `pnpm sim:economy` (364 jours, 200 joueurs par profil) : occasionnels et réguliers presque inchangés (ils n'atteignent pas le plafond) ; les assidus forgent davantage : Hall of Fame 0,5 → 1 par saison (au-dessus de la cible 0,3 à 0,6, la limite de 1 par saison tient), Boss finals 2 → 7 par an. Set et passe de saison inchangés. Accepté tel quel.
 
+## CONSOLE WARS devient la S1 et aperçu du thème partout (06/12)
+
+- **CONSOLE WARS = saison 1** (décision d'Alexis) : `seasons/S1-console-wars.json`, ouverture le 08/01/2027 à 19 h après la remise à zéro de la bêta, 84 jours de jeu, passe à 100 XP par palier, 36 quêtes sur 12 semaines (les semaines 7 à 12 ajoutées). PRESS START bis est archivée (`seasons/archive/`) ; la S0 garde PRESS START jusqu'à sa fin. Événement INSERT COIN, annonces, bac à sable et tests suivent.
+- **Thème d'interface** `console-wars.css` (maquette validée le 06/12) : écran de sélection des jeux de combat des années 90, fond nuit, titres or à ombre dure, diagonale, liseré des cinq camps en bas de l'écran ; `--rune` suit le camp du joueur. Jamais dans les cartes.
+- **Aperçu du thème partout** (demande d'Alexis) : bouton « Aperçu du thème partout » dans l'éditeur de saison du dashboard → le jeu s'ouvre avec `?apercu-theme=S1`, gardé dans le navigateur (`pixpedia:theme-preview`) jusqu'à « Quitter l'aperçu ». Admins seulement : le serveur refuse `/themes?apercu=` aux autres (403) et l'aperçu est alors oublié. Pastille fixe en haut (en bas, au-dessus des onglets, sur mobile). Test `e2e/theme-preview.spec.ts` (Chromium et WebKit).
+- **À trancher avant de passer la S1 « prête »** : la simulation du planificateur donne un régulier qui finit le set au jour 66, hors de la cible `planner.simulationTarget` (jours 46 à 63) ; c'est l'écart accepté le 24/10, mais la liste de contrôle bloque tant qu'il reste.

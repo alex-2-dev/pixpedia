@@ -5267,6 +5267,44 @@ button.duel-tile:disabled {
   box-shadow: 0 4px 0 0 var(--hard);
 }
 
+/* Aperçu du thème d'une saison (admins, 06/12) : pastille fixe en haut, hors de la grille du
+   cadre, au-dessus de tout sauf l'ouverture des packs (plein écran). */
+.theme-preview-banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 4px 4px 4px 12px;
+  border-radius: 6px;
+  background: var(--rune);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: 3px 3px 0 0 var(--hard);
+}
+.theme-preview-banner .btn {
+  flex: none;
+  background: var(--ink);
+  color: var(--parch);
+}
+.theme-preview-banner > span {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .theme-preview-banner {
+    top: auto;
+    bottom: calc(var(--tabbar-h, 0px) + 10px);
+    font-size: 12px;
+  }
+  .theme-preview-banner__long {
+    display: none;
+  }
+}
+
 /* Constructeur de deck (retours de test A2) : jauge du budget, cartes qui ne rentrent plus. */
 .deck-budget {
   flex: 1 1 100%;

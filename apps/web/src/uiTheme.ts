@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { THEME_TOKENS, type ThemeVars } from '@pixpedia/shared';
 import { api } from './api';
 import { useSession } from './session';
@@ -20,6 +20,58 @@ export interface ThemesView {
 
 const KEY = 'pixpedia:ui-theme';
 const VARS_KEY = 'pixpedia:ui-theme-vars';
+const PREVIEW_KEY = 'pixpedia:theme-preview';
+/** Paramètre d'adresse posé par le bouton du dashboard : `?apercu-theme=S1`. */
+export const PREVIEW_PARAM = 'apercu-theme';
+const PREVIEW_EVENT = 'pixpedia:theme-preview';
+
+/**
+ * Aperçu du thème d'une saison sur tout le jeu (admins, décision du 06/12) : le code de la
+ * saison est gardé dans ce navigateur jusqu'à « Quitter l'aperçu ». Le serveur refuse
+ * `/themes?apercu=` à un non-admin (403) : l'aperçu est alors oublié.
+ */
+export function themePreview(): string | null {
+  try {
+    return localStorage.getItem(PREVIEW_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setThemePreview(code: string | null) {
+  try {
+    if (code) localStorage.setItem(PREVIEW_KEY, code);
+    else localStorage.removeItem(PREVIEW_KEY);
+  } catch {
+    /* stockage indisponible : pas d'aperçu */
+  }
+  window.dispatchEvent(new Event(PREVIEW_EVENT));
+}
+
+/** Lit `?apercu-theme=S1` (lien du dashboard), le garde et le retire de l'adresse. */
+export function takePreviewFromUrl() {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get(PREVIEW_PARAM);
+  if (code === null) return;
+  setThemePreview(/^S\d{1,3}$/.test(code) ? code : null);
+  url.searchParams.delete(PREVIEW_PARAM);
+  window.history.replaceState(window.history.state, '', url.toString());
+}
+
+/** Code de la saison en aperçu, suivi en direct (bandeau, hook du thème). */
+export function useThemePreview(): string | null {
+  const [code, setCode] = useState(themePreview);
+  useEffect(() => {
+    const update = () => setCode(themePreview());
+    window.addEventListener(PREVIEW_EVENT, update);
+    window.addEventListener('storage', update);
+    return () => {
+      window.removeEventListener(PREVIEW_EVENT, update);
+      window.removeEventListener('storage', update);
+    };
+  }, []);
+  return code;
+}
 
 /**
  * Thème réellement affiché : `pixpedia` = thème d'origine ; un slug = ce thème s'il est
@@ -63,19 +115,27 @@ export function applyUiTheme(slug: string | null, vars: ThemeVars = {}) {
 export function useUiTheme() {
   const { me } = useSession();
   const userId = me?.id;
+  const isAdmin = me?.role === 'admin';
+  const preview = useThemePreview();
   useEffect(() => {
     let alive = true;
     const load = () => {
       // Aperçu d'une saison (admins) : c'est la page qui pose le thème de la saison prévue.
       if (new URLSearchParams(window.location.search).has('apercu')) return Promise.resolve();
-      return api<ThemesView>('/themes').then(
+      // Aperçu partout : seulement un admin connecté ; sinon l'aperçu est oublié.
+      if (preview && userId && !isAdmin) setThemePreview(null);
+      const pv = preview && isAdmin ? `?apercu=${encodeURIComponent(preview)}` : '';
+      return api<ThemesView>(`/themes${pv}`).then(
         (v) => {
           // Réponse incomplète : on garde le thème affiché (jamais de retour au thème de base).
           if (!alive || !Array.isArray(v?.themes) || typeof v.preference !== 'string') return;
           const slug = effectiveTheme(v);
           applyUiTheme(slug, v.themes.find((t) => t.slug === slug)?.vars ?? {});
         },
-        () => undefined,
+        () => {
+          // Saison introuvable ou droits retirés : on sort de l'aperçu.
+          if (pv) setThemePreview(null);
+        },
       );
     };
     void load();
@@ -85,5 +145,5 @@ export function useUiTheme() {
       alive = false;
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [userId]);
+  }, [userId, isAdmin, preview]);
 }

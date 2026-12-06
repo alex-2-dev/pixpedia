@@ -14,6 +14,8 @@ import { PackClockProvider } from './packClock';
 import { SessionProvider, useSession } from './session';
 import './styles.css';
 import './themes/press-start.css';
+import './themes/console-wars.css';
+import { takePreviewFromUrl } from './uiTheme';
 import './pix/pix.css';
 
 /**
@@ -134,6 +136,9 @@ registerSW({
     if (registration) setInterval(() => void registration.update(), 30 * 60_000);
   },
 });
+
+// Lien « aperçu du thème » du dashboard (`?apercu-theme=S1`) : gardé, puis retiré de l'adresse.
+takePreviewFromUrl();
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
