@@ -6,7 +6,7 @@
   "description": "Saison de lancement public, après la remise à zéro de la bêta. Chaque joueur choisit son camp (Nintendo, PlayStation, Xbox, Sega, PC), verrouillé jusqu'à la fin. Set de 328 cartes réparti par constructeur, plus une partie multiplateforme. Taux, packs et passe identiques pour tous.",
   "teaser": "Pixpedia sort de la bêta. Choisis ton camp : cinq constructeurs, une seule bannière à la fin.",
   "startsAt": "2027-01-08T19:00:00+01:00",
-  "playDays": 84,
+  "playDays": 91,
   "transitionDays": 7,
   "requiresBetaReset": true,
   "rules": {
@@ -361,6 +361,33 @@
         "target": 60,
         "from": 1983,
         "to": 2012,
+        "passXp": 180,
+        "tokens": 70
+      },
+      {
+        "code": "cw_w13_tier",
+        "week": 13,
+        "label": "Atteins le palier 40 du passe",
+        "metric": "pass_tier",
+        "target": 40,
+        "passXp": 200,
+        "tokens": 80
+      },
+      {
+        "code": "cw_w13_album",
+        "week": 13,
+        "label": "Complète l’album de saison (328 cartes)",
+        "metric": "album",
+        "target": 328,
+        "passXp": 220,
+        "tokens": 90
+      },
+      {
+        "code": "cw_w13_missions",
+        "week": 13,
+        "label": "Réussis 60 missions",
+        "metric": "missions",
+        "target": 60,
         "passXp": 180,
         "tokens": 70
       }

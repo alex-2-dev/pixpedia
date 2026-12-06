@@ -14,13 +14,13 @@ import { buildApp } from './app';
  * horloge accélérée. Tout passe par la vraie API (en mémoire) et le vrai job `season-lifecycle`.
  * Aucun email ni webhook ne part. Lancement : `pnpm sandbox` (scripts/sandbox.sh).
  *
- *   --bots 20 --play-days 84 --transition-days 7 --seed 1   (vraies durées, par défaut)
+ *   --bots 20 --play-days 91 --transition-days 7 --seed 1   (vraies durées, par défaut)
  *   --play-days 7 --transition-days 2                       (essai rapide : simulation sautée)
  */
 const { values } = parseArgs({
   options: {
     bots: { type: 'string', default: '20' },
-    'play-days': { type: 'string', default: '84' },
+    'play-days': { type: 'string', default: '91' },
     'transition-days': { type: 'string', default: '7' },
     seed: { type: 'string', default: '1' },
   },
