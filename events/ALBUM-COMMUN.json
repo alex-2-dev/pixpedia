@@ -4,9 +4,9 @@
   "code": "ALBUM-COMMUN",
   "name": "L'album commun",
   "description": "Toute la communauté remplit le même album : 500 000 cartes révélées en dix jours. Badge pour chaque participant, fond de profil et titre « Archiviste du peuple » pour tous si la jauge est remplie.",
-  "startsAt": "2027-06-04T19:00:00+02:00",
-  "endsAt": "2027-06-14T00:00:00+02:00",
-  "rewardsAt": "2027-06-15T19:00:00+02:00",
+  "startsAt": "2027-05-14T19:00:00+02:00",
+  "endsAt": "2027-05-24T00:00:00+02:00",
+  "rewardsAt": "2027-05-25T19:00:00+02:00",
   "config": {
     "rewards": {
       "participation": "badge",

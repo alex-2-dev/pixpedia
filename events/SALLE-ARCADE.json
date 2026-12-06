@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "SALLE-ARCADE",
+  "name": "Salle d'arcade",
+  "description": "Les vacances commencent à la salle d'arcade : 2 packs gratuits par jour (arcade, flipper, beat 'em up, bornes Neo-Geo) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, fond de profil et titre « Roi du high score » pour tous si la jauge est remplie.",
+  "startsAt": "2027-06-25T19:00:00+02:00",
+  "endsAt": "2027-07-05T00:00:00+02:00",
+  "rewardsAt": "2027-07-06T19:00:00+02:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "background",
+          "title": "Roi du high score"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": ["arcade", "pinball", "hack-and-slash-beat-em-up"],
+      "themes": [],
+      "franchises": [],
+      "platforms": ["arcade", "neogeomvs"],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 150000,
+      "label": "150 000 packs ouverts à la salle d'arcade"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : SALLE D'ARCADE. Arcade, flipper et bornes Neo-Geo en packs gratuits pour lancer les vacances."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "La salle d'arcade est ouverte ! 2 packs gratuits par jour dans Événements. Insère une pièce."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours à la Salle d'arcade : fin dimanche à minuit. La jauge des 150 000 attend ton high score."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "La salle d'arcade ferme ses portes. Merci aux joueurs ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

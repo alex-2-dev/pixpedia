@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "type": "community",
+  "code": "FETE-DES-PACKS",
+  "name": "La fête des packs",
+  "description": "Début de l'été, toute la communauté ouvre ses packs : 250 000 packs ouverts en dix jours, stock, saison ou boutique en éclats. Badge pour chaque participant, avatar et titre « Roi de la fête » pour tous si la jauge est remplie.",
+  "startsAt": "2027-06-11T19:00:00+02:00",
+  "endsAt": "2027-06-21T00:00:00+02:00",
+  "rewardsAt": "2027-06-22T19:00:00+02:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "avatar",
+          "title": "Roi de la fête"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": null,
+    "goal": {
+      "metric": "packs_opened",
+      "target": 250000,
+      "label": "250 000 packs ouverts pour la fête"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : LA FÊTE DES PACKS. 250 000 packs à ouvrir ensemble pour fêter le début de l'été."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "La fête des packs commence ! Chaque pack ouvert fait monter la jauge des 250 000."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour la Fête des packs : fin dimanche à minuit. Vide ton stock, chaque pack compte."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "La fête des packs est terminée. Merci à tous ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

@@ -3,10 +3,10 @@
   "type": "community",
   "code": "S1-ASSAUT",
   "name": "Dernier assaut",
-  "description": "Les deux dernières semaines de CONSOLE WARS : 300 000 packs ouverts par toute la communauté avant la fin des packs de saison. Badge pour chaque participant, fond de profil et titre « Dernier carré » pour tous si la jauge est remplie.",
-  "startsAt": "2027-03-26T19:00:00+01:00",
-  "endsAt": "2027-04-05T00:00:00+02:00",
-  "rewardsAt": "2027-04-06T19:00:00+02:00",
+  "description": "Les dernières semaines de CONSOLE WARS : 300 000 packs ouverts par toute la communauté avant la fin des packs de saison, le 21 mars. Badge pour chaque participant, fond de profil et titre « Dernier carré » pour tous si la jauge est remplie.",
+  "startsAt": "2027-03-05T19:00:00+01:00",
+  "endsAt": "2027-03-15T00:00:00+01:00",
+  "rewardsAt": "2027-03-16T19:00:00+01:00",
   "config": {
     "rewards": {
       "participation": "badge",
@@ -45,13 +45,13 @@
     },
     {
       "kind": "reminder",
-      "offsetHours": 143,
-      "text": "Plus que trois jours pour le Dernier assaut : fin dimanche à minuit. Les packs de saison s'arrêtent le 9 avril."
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour le Dernier assaut : fin dimanche à minuit. Les packs de saison s'arrêtent le 21 mars."
     },
     {
       "kind": "end",
-      "offsetHours": 220,
-      "text": "Dernier assaut est terminé. Merci à tous les camps ! Récompenses mardi soir, et dernière ligne droite de CONSOLE WARS jusqu'au 9 avril."
+      "offsetHours": 221,
+      "text": "Dernier assaut est terminé. Merci à tous les camps ! Récompenses mardi soir, et dernière ligne droite de CONSOLE WARS jusqu'au 21 mars."
     }
   ],
   "matches": [],

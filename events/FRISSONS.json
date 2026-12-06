@@ -4,9 +4,9 @@
   "code": "FRISSONS",
   "name": "Frissons",
   "description": "Les jeux qui font peur : 2 packs gratuits par jour (horreur, survie, Resident Evil, Silent Hill) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, dos de carte et titre « Survivant » pour tous si la jauge est remplie.",
-  "startsAt": "2027-05-21T19:00:00+02:00",
-  "endsAt": "2027-05-31T00:00:00+02:00",
-  "rewardsAt": "2027-06-01T19:00:00+02:00",
+  "startsAt": "2027-04-30T19:00:00+02:00",
+  "endsAt": "2027-05-10T00:00:00+02:00",
+  "rewardsAt": "2027-05-11T19:00:00+02:00",
   "config": {
     "rewards": {
       "participation": "badge",
@@ -27,14 +27,8 @@
     },
     "pool": {
       "genres": [],
-      "themes": [
-        "horror",
-        "survival"
-      ],
-      "franchises": [
-        "resident-evil",
-        "silent-hill"
-      ],
+      "themes": ["horror", "survival"],
+      "franchises": ["resident-evil", "silent-hill"],
       "platforms": [],
       "dailyPacks": 2
     },

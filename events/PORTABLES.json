@@ -4,9 +4,9 @@
   "code": "PORTABLES",
   "name": "Dans la poche",
   "description": "Les consoles qui tiennent dans la poche : 2 packs gratuits par jour (Game Boy, Game Boy Color, Game Boy Advance, Game Gear, Neo-Geo Pocket Color, Nintendo DS et PSP) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, avatar et titre « Joueur de récré » pour tous si la jauge est remplie.",
-  "startsAt": "2027-04-23T19:00:00+02:00",
-  "endsAt": "2027-05-03T00:00:00+02:00",
-  "rewardsAt": "2027-05-04T19:00:00+02:00",
+  "startsAt": "2027-04-02T19:00:00+02:00",
+  "endsAt": "2027-04-12T00:00:00+02:00",
+  "rewardsAt": "2027-04-13T19:00:00+02:00",
   "config": {
     "rewards": {
       "participation": "badge",
@@ -29,15 +29,7 @@
       "genres": [],
       "themes": [],
       "franchises": [],
-      "platforms": [
-        "gb",
-        "gbc",
-        "gba",
-        "gamegear",
-        "neo-geo-pocket-color",
-        "nds",
-        "psp"
-      ],
+      "platforms": ["gb", "gbc", "gba", "gamegear", "neo-geo-pocket-color", "nds", "psp"],
       "dailyPacks": 2
     },
     "goal": {

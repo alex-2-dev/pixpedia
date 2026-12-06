@@ -4,9 +4,9 @@
   "code": "S1-16-BIT",
   "name": "16-bit forever",
   "description": "Retour à l'âge d'or des consoles 16-bit : 2 packs gratuits par jour (Super Nintendo, Super Famicom, Mega Drive, Mega-CD et Neo-Geo) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, cadre et titre « Enfant du 16-bit » pour tous si la jauge est remplie.",
-  "startsAt": "2027-03-12T19:00:00+01:00",
-  "endsAt": "2027-03-22T00:00:00+01:00",
-  "rewardsAt": "2027-03-23T19:00:00+01:00",
+  "startsAt": "2027-01-22T19:00:00+01:00",
+  "endsAt": "2027-02-01T00:00:00+01:00",
+  "rewardsAt": "2027-02-02T19:00:00+01:00",
   "config": {
     "rewards": {
       "participation": "badge",
@@ -29,13 +29,7 @@
       "genres": [],
       "themes": [],
       "franchises": [],
-      "platforms": [
-        "snes",
-        "sfam",
-        "genesis-slash-megadrive",
-        "sega-cd",
-        "neogeoaes"
-      ],
+      "platforms": ["snes", "sfam", "genesis-slash-megadrive", "sega-cd", "neogeoaes"],
       "dailyPacks": 2
     },
     "goal": {

@@ -5,7 +5,7 @@
   "name": "CONSOLE WARS",
   "description": "Saison de lancement public, après la remise à zéro de la bêta. Chaque joueur choisit son camp (Nintendo, PlayStation, Xbox, Sega, PC), verrouillé jusqu'à la fin. Set de 328 cartes réparti par constructeur, plus une partie multiplateforme. Taux, packs et passe identiques pour tous.",
   "teaser": "Pixpedia sort de la bêta. Choisis ton camp : cinq constructeurs, une seule bannière à la fin.",
-  "startsAt": "2027-01-08T19:00:00+01:00",
+  "startsAt": "2026-12-20T19:00:00+01:00",
   "playDays": 91,
   "transitionDays": 7,
   "requiresBetaReset": true,
@@ -491,7 +491,7 @@
     {
       "kind": "teaser",
       "title": "CONSOLE WARS : choisis ton camp dans 7 jours",
-      "body": "Le 8 janvier, Pixpedia sort de la bêta avec la saison 1. Nintendo, PlayStation, Xbox, Sega ou PC : trois Hall of Fame dévoilés aujourd'hui, un par grand camp."
+      "body": "Le 20 décembre, Pixpedia sort de la bêta avec la saison 1. Nintendo, PlayStation, Xbox, Sega ou PC : trois Hall of Fame dévoilés aujourd'hui, un par grand camp."
     },
     {
       "kind": "launch",

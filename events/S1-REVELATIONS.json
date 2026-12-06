@@ -4,9 +4,9 @@
   "code": "S1-REVELATIONS",
   "name": "La Grande Révélation",
   "description": "Toute la communauté retourne ses cartes : 600 000 cartes révélées en dix jours, avec tes packs du stock, de saison ou de la boutique en éclats. Badge pour chaque participant, dos de carte et titre « Œil du collectionneur » pour tous si la jauge est remplie.",
-  "startsAt": "2027-02-26T19:00:00+01:00",
-  "endsAt": "2027-03-08T00:00:00+01:00",
-  "rewardsAt": "2027-03-09T19:00:00+01:00",
+  "startsAt": "2027-02-05T19:00:00+01:00",
+  "endsAt": "2027-02-15T00:00:00+01:00",
+  "rewardsAt": "2027-02-16T19:00:00+01:00",
   "config": {
     "rewards": {
       "participation": "badge",

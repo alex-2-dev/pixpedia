@@ -3,14 +3,20 @@
   "type": "thematic",
   "code": "S1-LANCEMENT",
   "name": "INSERT COIN : le lancement",
-  "description": "Pixpedia sort de la bêta. Pendant les deux premières semaines de CONSOLE WARS : 2 packs INSERT COIN gratuits par jour (plateforme, tir, course, puzzle), pour tous les comptes, même créés le jour même, et une jauge commune de 300 000 packs ouverts par toute la communauté. Badge pour chaque participant, dos de carte et titre « Joueur 1 du lancement » pour tous si la jauge est remplie.",
-  "startsAt": "2027-01-08T19:00:00+01:00",
-  "endsAt": "2027-01-25T00:00:00+01:00",
-  "rewardsAt": "2027-01-26T19:00:00+01:00",
+  "description": "Pixpedia sort de la bêta, juste avant les fêtes. Pendant les deux premières semaines de CONSOLE WARS : 2 packs INSERT COIN gratuits par jour (plateforme, tir, course, puzzle), pour tous les comptes, même créés le jour même, et une jauge commune de 250 000 packs ouverts par toute la communauté. Badge pour chaque participant, dos de carte et titre « Joueur 1 du lancement » pour tous si la jauge est remplie.",
+  "startsAt": "2026-12-20T19:00:00+01:00",
+  "endsAt": "2027-01-04T00:00:00+01:00",
+  "rewardsAt": "2027-01-05T19:00:00+01:00",
   "config": {
     "rewards": {
       "participation": "badge",
-      "tiers": [{ "count": 1, "cosmetic": "cardBack", "title": "Joueur 1 du lancement" }]
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "cardBack",
+          "title": "Joueur 1 du lancement"
+        }
+      ]
     },
     "economy": {
       "xpPerCorrect": 0,
@@ -28,34 +34,34 @@
     },
     "goal": {
       "metric": "packs_opened",
-      "target": 300000,
-      "label": "300 000 packs ouverts pour le lancement"
+      "target": 250000,
+      "label": "250 000 packs ouverts pour le lancement"
     }
   },
   "announcements": [
     {
       "kind": "teaser",
       "offsetHours": -168,
-      "text": "Le 8 janvier à 19 h, la saison 1 CONSOLE WARS lance Pixpedia pour tout le monde. Et pour fêter ça : INSERT COIN, 2 packs gratuits par jour pendant deux semaines et une jauge de 300 000 packs à remplir ensemble."
+      "text": "Le 20 décembre à 19 h, la saison 1 CONSOLE WARS lance Pixpedia pour tout le monde. Et pour fêter ça : INSERT COIN, 2 packs gratuits par jour pendant les fêtes et une jauge de 250 000 packs à remplir ensemble."
     },
     {
       "kind": "launch",
       "offsetHours": 0,
-      "text": "INSERT COIN ! La saison 1 est lancée et tes 2 packs du lancement t'attendent dans Événements, dès ton premier jour. Chaque pack ouvert fait monter la jauge des 300 000."
+      "text": "INSERT COIN ! La saison 1 est lancée et tes 2 packs du lancement t'attendent dans Événements, dès ton premier jour. Chaque pack ouvert fait monter la jauge des 250 000."
     },
     {
       "kind": "reminder",
       "offsetHours": 168,
-      "text": "Une semaine de CONSOLE WARS : la jauge INSERT COIN avance. Encore 9 jours de packs gratuits, invite tes amis à rejoindre un camp."
+      "text": "Une semaine de CONSOLE WARS : la jauge INSERT COIN avance. Encore une semaine de packs gratuits, invite tes amis à rejoindre un camp pendant les fêtes."
     },
     {
       "kind": "reminder",
-      "offsetHours": 357,
+      "offsetHours": 309,
       "text": "Dernier week-end d'INSERT COIN : fin dimanche à minuit. Dos de carte et titre pour tout le monde si la jauge est pleine."
     },
     {
       "kind": "end",
-      "offsetHours": 389,
+      "offsetHours": 341,
       "text": "INSERT COIN est terminé. Merci d'avoir lancé CONSOLE WARS avec nous ! Récompenses mardi soir sur les profils."
     }
   ],
