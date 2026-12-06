@@ -741,5 +741,5 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Cherchées** = liste de souhaits (5 cartes, celle de la forge) ; **proposées** = doublons gardés « pour échange » depuis la fiche d'une carte. Pas de nouvelle liste à remplir : les deux existent déjà.
 - **Correspondances par joueur** : « tu l'as, il la cherche » et « il l'a, tu la cherches », les échanges possibles dans les deux sens en premier. Sections « Proposées par les joueurs » et « Cherchées par les joueurs » (celles que j'ai en double d'abord).
 - **Proposer** ouvre la proposition d'échange habituelle déjà remplie (`?donner=…&recevoir=…`) : la bourse ne crée rien, toutes les règles des échanges (ancienneté, écart de rareté, limite du jour, confirmation renforcée) s'appliquent à l'envoi.
-- **Visibles** : mêmes joueurs que pour proposer un échange (profil public, ou amis et ami ; ni blocage ni banni). Jamais le dernier exemplaire ni un exemplaire engagé.
+- **Visibles** : mêmes joueurs que pour proposer un échange (profil public, ou amis et ami ; ni blocage ni banni). Jamais le dernier exemplaire ni un exemplaire engagé. La liste de souhaits, privée jusque-là, n'est montrée que pour les joueurs qui gardent au moins un doublon pour l'échange (revue de sécurité du 06/12) ; la page le dit.
 - Tests : `apps/api/src/trade-board.int.test.ts`, `e2e/trade-board.spec.ts`.

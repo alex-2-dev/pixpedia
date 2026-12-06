@@ -11,11 +11,7 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import {
-  DEFAULT_RARITY_PARAMS,
-  FAMILY_KEYS,
-  RARITY_KEYS,
-} from '@pixpedia/shared';
+import { DEFAULT_RARITY_PARAMS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/shared';
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
 
@@ -227,6 +223,23 @@ describe.skipIf(!url)('Bourse d’échange (intégration, FEATURE_TRADE_BOARD)',
     const b = (await call(alice.cookie, 'GET', '/trades/board')).json();
     expect(b.offers).toEqual([]);
     expect(b.matches).toEqual([]);
+  });
+
+  it('ne montre la liste de souhaits que des joueurs qui gardent un doublon pour l’échange', async () => {
+    const y = ids[13]!;
+    const alice = await player('alice', [[y, 2]]);
+    const gus = await player('gus');
+    await wish(gus.id, y);
+    let b = (await call(alice.cookie, 'GET', '/trades/board')).json();
+    expect(b.wants).toEqual([]);
+    expect(b.matches).toEqual([]);
+    // Gus garde un doublon pour l'échange : sa liste devient visible.
+    await db.execute(
+      sql`insert into user_cards (user_id, card_id, quantity, for_trade) values (${gus.id}, ${ids[0]!}, 2, 1)`,
+    );
+    b = (await call(alice.cookie, 'GET', '/trades/board')).json();
+    expect(b.wants.map((w: { card: { cardId: number } }) => w.card.cardId)).toEqual([y]);
+    expect(b.matches.map((m: { username: string }) => m.username)).toEqual(['gus']);
   });
 
   it('fermée sans FEATURE_TRADE_BOARD', async () => {

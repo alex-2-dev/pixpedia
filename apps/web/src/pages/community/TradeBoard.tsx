@@ -69,7 +69,9 @@ export function TradeBoard() {
       <p className="muted small">
         Tes cartes cherchées : ta liste de souhaits ({plural(view.wished, 'carte')}), à remplir
         depuis la fiche d’une carte. Tes doublons proposés : ceux que tu gardes pour l’échange (
-        {view.marked} pour l’instant). Un échange se propose toujours carte contre carte.
+        {view.marked} pour l’instant). Ta liste de souhaits n’est visible des autres que si tu
+        gardes au moins un doublon pour l’échange. Un échange se propose toujours carte contre
+        carte.
       </p>
 
       <h2 className="px-label profile-section">Correspondances</h2>

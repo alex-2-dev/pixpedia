@@ -11,7 +11,8 @@ import { ownedCounts } from './trades';
  * règles des échanges s'appliquent à l'envoi.
  *
  * Joueurs visibles : pas soi, pas bannis, aucun blocage dans un sens ou l'autre, profil ouvert
- * au joueur qui regarde (public, ou amis et ami). Comme pour proposer un échange.
+ * au joueur qui regarde (public, ou amis et ami). Comme pour proposer un échange. La liste de
+ * souhaits d'un joueur n'apparaît que s'il garde au moins un doublon pour l'échange.
  */
 
 /** Joueurs dont le profil m'est ouvert (CTE `visible`). */
@@ -124,6 +125,9 @@ export async function tradeBoard(db: Db, me: number) {
     sql`
     with ${visible(me)}
     select w.user_id, v.username, w.card_id from wishlist w join visible v on v.id = w.user_id
+    -- Liste de souhaits privée jusqu'ici : montrée seulement si le joueur échange déjà
+    -- (au moins un doublon gardé pour l'échange). Garder un doublon vaut accord.
+    where exists (select 1 from user_cards m where m.user_id = w.user_id and m.for_trade > 0)
     order by w.created_at desc
   `,
   );
