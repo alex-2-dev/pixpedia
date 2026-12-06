@@ -53,8 +53,8 @@ describe('simulation de l’économie', () => {
       { days: 28, checkpoints: [7, 28] },
       seededRandom(1),
     );
-    expect(out.shardsAt[7]).toBe(700);
-    expect(out.shardsAt[28]).toBe(2800);
+    expect(out.shardsAt[7]).toBe(eco['recycle.weeklyCap']);
+    expect(out.shardsAt[28]).toBe(4 * eco['recycle.weeklyCap']);
     expect(out.backlogAtEnd).toBeGreaterThan(0);
   });
 

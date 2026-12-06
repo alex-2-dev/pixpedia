@@ -633,7 +633,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'shards.signup': 300,
   'shards.daily': { normal: 15, firstWeek: 30, firstWeekDays: 7 },
   'recycle.shardsPerDuplicate': rarities([1, 1, 3, 10, 30, 100]),
-  'recycle.weeklyCap': 700,
+  'recycle.weeklyCap': 1200,
   'shop.weeklyLimit': 10,
   'shop.prices': { large: 75, medium: 100, small: 150, largeAbove: 1000, smallBelow: 200 },
   'classicPack.odds': rarities([55, 28, 12, 4, 0.9, 0.1]),

@@ -330,7 +330,7 @@ Décisions prises en cours de développement, en complément de la spec (`spec.m
 - **Passe à 140 XP par palier** (100 dans la spec) : régulier fini en semaine 10, assidu en semaine 7-8 ; l'occasionnel s'arrête vers le palier 19 (cible de la spec : 26 à 28), largement au-dessus du palier 5 de participation.
 - **Forge** : 0,75 Hall of Fame par régulier et par saison (cible 0,3 à 0,6) ; rien changé avant la bêta, la limite de 1 par saison suffit, à ajuster sur le tableau de bord.
 - **S0 accélérée** (`docs/sim/s0-accelere.json`, à appliquer à la saison S0 au lot 3) : 10 packs de saison par jour, jetons ×2, Hall of Fame garanti tous les 60 packs, passe à 60 XP par palier ; régulier : set fini en J23, passe en J22.
-- **Recyclage** : barème d'`economy_config`, plafond de 700 éclats par semaine (lundi 0 h, Paris) compté sur les éclats et les éclats liés ; au-delà, les doublons restent dans le classeur ; l'action groupée recycle d'abord ce qui rapporte le plus ; le recyclage automatique des Starter s'arrête au plafond.
+- **Recyclage** : barème d'`economy_config`, plafond de 700 éclats par semaine, **1 200 depuis le 06/12** (lundi 0 h, Paris) compté sur les éclats et les éclats liés ; au-delà, les doublons restent dans le classeur ; l'action groupée recycle d'abord ce qui rapporte le plus ; le recyclage automatique des Starter s'arrête au plafond.
 - **Boutique** : 10 packs payés en éclats par semaine, pack standard en plus compris ; refus sans débit.
 - **Éclats de départ et de connexion** : 300 à l'inscription, 15 par jour de connexion (30 les 7 premiers jours du compte), versés au premier `/me` du jour de Paris. La date de création du compte suit l'heure du jeu (temps accéléré).
 - **Forge** : cartes découvertes seulement, coût par rareté, 1 Hall of Fame et 3 Boss finals par saison (trimestre de Paris en attendant les saisons), exemplaire à part (`user_cards.forged`) lié, finition normale, jamais recyclé ni échangé ; idempotente. Liste de souhaits de 5 cartes découvertes, jauge à l'accueil.
@@ -722,3 +722,9 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
   encore et sont aussitôt ramenées à `/ouverture`.
 - Côté serveur, rien à changer : fichiers `assets/` en `immutable` un an, servis par le cache
   Cloudflare.
+
+## Plafond de recyclage relevé (06/12)
+
+- **`recycle.weeklyCap` : 700 → 1 200 éclats par semaine** (demande d'Alexis : « monter un peu » le plafond des doublons). Valeur par défaut d'`economy_config` ; une valeur posée dans la page Économie reste prioritaire.
+- `pnpm sim:economy` (364 jours, 200 joueurs par profil) : occasionnels et réguliers presque inchangés (ils n'atteignent pas le plafond) ; les assidus forgent davantage : Hall of Fame 0,5 → 1 par saison (au-dessus de la cible 0,3 à 0,6, la limite de 1 par saison tient), Boss finals 2 → 7 par an. Set et passe de saison inchangés. Accepté tel quel.
+

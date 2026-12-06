@@ -135,9 +135,9 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
     it('action groupée sur beaucoup de lignes : plafond partagé, rien perdu ni dupliqué', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 0 where id = ${id}`);
-      // 18 cartes Starter, Bonus et Combo à 40 exemplaires : 1 170 éclats possibles pour 700.
+      // 18 cartes Starter, Bonus et Combo à 70 exemplaires : 2 070 éclats possibles pour 1 200.
       for (const rarity of ['starter', 'bonus', 'combo'] as const)
-        for (let n = 1; n <= 6; n++) await give(id, cardOf(rarity, n), 40);
+        for (let n = 1; n <= 6; n++) await give(id, cardOf(rarity, n), 70);
       const total = async () =>
         (
           await db.execute<{ n: number; min: number }>(
@@ -154,34 +154,34 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
 
       const res = await bulk();
       expect(res.statusCode).toBe(200);
-      // Les Combo (3 éclats) d'abord : 233 copies = 699, puis 1 Bonus pour finir à 700.
+      // Les Combo (3 éclats) d'abord : 400 copies = 1 200, le plafond.
       expect(res.json()).toMatchObject({
-        copies: 234,
-        shardsGained: 700,
+        copies: 400,
+        shardsGained: 1200,
         capped: true,
-        weekly: { earned: 700, cap: 700 },
+        weekly: { earned: 1200, cap: 1200 },
       });
-      expect(await total()).toEqual({ n: 18 * 40 - 234, min: 1 });
-      expect(await shards(id)).toBe(700);
+      expect(await total()).toEqual({ n: 18 * 70 - 400, min: 1 });
+      expect(await shards(id)).toBe(1200);
       const ledger = await db.execute<{ s: number; rows: number }>(sql`
         select sum(delta)::int s, count(*)::int rows from currency_ledger
         where user_id = ${id} and reason = 'recycle'
       `);
-      expect(ledger.rows[0]).toEqual({ s: 700, rows: 7 });
+      expect(ledger.rows[0]).toEqual({ s: 1200, rows: 6 });
 
       // Plafond atteint : refus clair, rien ne bouge.
       const again = await bulk();
       expect(again.statusCode).toBe(409);
       expect(again.json().error).toBe('recycle_cap_reached');
-      expect(await total()).toEqual({ n: 18 * 40 - 234, min: 1 });
-      expect(await shards(id)).toBe(700);
+      expect(await total()).toEqual({ n: 18 * 70 - 400, min: 1 });
+      expect(await shards(id)).toBe(1200);
     });
 
-    it('nouveau barème et plafond de 700 par semaine, doublons gardés au-delà', async () => {
+    it('nouveau barème et plafond de 1 200 par semaine, doublons gardés au-delà', async () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 0 where id = ${id}`);
-      // 10 Hall of Fame : 9 doublons à 100 éclats, seuls 7 passent sous le plafond.
-      await give(id, cardOf('hof'), 10);
+      // 15 Hall of Fame : 14 doublons à 100 éclats, seuls 12 passent sous le plafond.
+      await give(id, cardOf('hof'), 15);
       const res = await app.inject({
         method: 'POST',
         url: '/cards/recycle',
@@ -189,16 +189,16 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
         payload: {
           cardId: cardOf('hof'),
           finish: 'normal',
-          quantity: 9,
+          quantity: 14,
           idempotencyKey: randomUUID(),
         },
       });
       expect(res.statusCode).toBe(200);
       expect(res.json()).toMatchObject({
-        copies: 7,
-        shardsGained: 700,
+        copies: 12,
+        shardsGained: 1200,
         capped: true,
-        weekly: { earned: 700, cap: 700 },
+        weekly: { earned: 1200, cap: 1200 },
       });
       const again = await app.inject({
         method: 'POST',
@@ -214,7 +214,7 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       expect(again.statusCode).toBe(409);
       expect(again.json().error).toBe('recycle_cap_reached');
       const dupes = await app.inject({ url: '/collection/duplicates', headers: { cookie } });
-      expect(dupes.json()).toMatchObject({ copies: 2, weekly: { earned: 700, cap: 700 } });
+      expect(dupes.json()).toMatchObject({ copies: 2, weekly: { earned: 1200, cap: 1200 } });
 
       // Lundi suivant, 0 h 30 à Paris : nouvelle semaine.
       now = new Date('2026-10-18T22:30:00Z');
@@ -236,15 +236,15 @@ describe.skipIf(!url)('Économie (intégration, FEATURE_ECONOMY)', () => {
       const { cookie, id } = await register();
       await db.execute(sql`update users set shards = 0 where id = ${id}`);
       await give(id, cardOf('starter'), 50);
-      await give(id, cardOf('hof'), 8);
+      await give(id, cardOf('hof'), 14);
       const res = await app.inject({
         method: 'POST',
         url: '/cards/recycle-duplicates',
         headers: { cookie },
         payload: { idempotencyKey: randomUUID() },
       });
-      // 7 Hall of Fame (700) d'abord : plus de place pour les Starter.
-      expect(res.json()).toMatchObject({ shardsGained: 700, copies: 7, capped: true });
+      // 12 Hall of Fame (1 200) d'abord : plus de place pour les Starter.
+      expect(res.json()).toMatchObject({ shardsGained: 1200, copies: 12, capped: true });
     });
 
     it('économie coupée : ancien barème, sans plafond', async () => {

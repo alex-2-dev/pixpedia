@@ -18,7 +18,7 @@ describe('ECONOMY_DEFAULTS', () => {
 
   it('reprend les valeurs de la spec', () => {
     expect(ECONOMY_DEFAULTS['classicPack.odds'].hof).toBe(0.1);
-    expect(ECONOMY_DEFAULTS['recycle.weeklyCap']).toBe(700);
+    expect(ECONOMY_DEFAULTS['recycle.weeklyCap']).toBe(1200);
     expect(ECONOMY_DEFAULTS['forge.costs'].hof).toBe(6000);
     // Passe : 40 paliers, composition de la spec §26.8.
     const rewards = ECONOMY_DEFAULTS['pass.rewards'];
@@ -82,7 +82,7 @@ describe('resolveEconomy', () => {
       ],
       null,
     );
-    expect(config['recycle.weeklyCap']).toBe(700);
+    expect(config['recycle.weeklyCap']).toBe(1200);
     expect(sources['recycle.weeklyCap']).toBe('default');
   });
 
