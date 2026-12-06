@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "FRISSONS",
+  "name": "Frissons",
+  "description": "Les jeux qui font peur : 2 packs gratuits par jour (horreur, survie, Resident Evil, Silent Hill) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, dos de carte et titre « Survivant » pour tous si la jauge est remplie.",
+  "startsAt": "2027-05-21T19:00:00+02:00",
+  "endsAt": "2027-05-31T00:00:00+02:00",
+  "rewardsAt": "2027-06-01T19:00:00+02:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "cardBack",
+          "title": "Survivant"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": [],
+      "themes": [
+        "horror",
+        "survival"
+      ],
+      "franchises": [
+        "resident-evil",
+        "silent-hill"
+      ],
+      "platforms": [],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 150000,
+      "label": "150 000 packs ouverts dans le noir"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : FRISSONS. Horreur et survie en packs gratuits pendant dix jours. Laisse la lumière allumée."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "Frissons commence ! 2 packs gratuits par jour dans Événements, si tu oses les ouvrir."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour Frissons : fin dimanche à minuit. La jauge des 150 000 attend les plus courageux."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "Frissons est terminé. Merci aux survivants ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

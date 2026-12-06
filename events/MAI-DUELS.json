@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "type": "community",
+  "code": "MAI-DUELS",
+  "name": "Le mois des duels",
+  "description": "Dix jours pour faire chauffer l'arène : 25 000 duels gagnés par toute la communauté. Badge pour chaque participant, cadre et titre « Gladiateur » pour tous si la jauge est remplie.",
+  "startsAt": "2027-05-07T19:00:00+02:00",
+  "endsAt": "2027-05-17T00:00:00+02:00",
+  "rewardsAt": "2027-05-18T19:00:00+02:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "frame",
+          "title": "Gladiateur"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": null,
+    "goal": {
+      "metric": "duel_wins",
+      "target": 25000,
+      "label": "25 000 duels gagnés par la communauté"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : LE MOIS DES DUELS. 25 000 victoires à aller chercher ensemble."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "Le mois des duels est ouvert ! Chaque victoire fait monter la jauge des 25 000."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour le Mois des duels : fin dimanche à minuit. L'arène t'attend."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "Le mois des duels est terminé. Merci aux gladiateurs ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

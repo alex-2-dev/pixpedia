@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "GRAND-PRIX",
+  "name": "Grand Prix d'été",
+  "description": "Les jeux de course pour lancer l'été : 2 packs gratuits par jour (course, Mario Kart, Gran Turismo, F-Zero, Need for Speed, Forza) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, cadre et titre « Pilote d'été » pour tous si la jauge est remplie.",
+  "startsAt": "2027-06-18T19:00:00+02:00",
+  "endsAt": "2027-06-28T00:00:00+02:00",
+  "rewardsAt": "2027-06-29T19:00:00+02:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "frame",
+          "title": "Pilote d'été"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": [
+        "racing"
+      ],
+      "themes": [],
+      "franchises": [
+        "mario-kart",
+        "gran-turismo",
+        "f-zero",
+        "need-for-speed",
+        "forza"
+      ],
+      "platforms": [],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 150000,
+      "label": "150 000 packs ouverts sur la ligne d'arrivée"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : GRAND PRIX D'ÉTÉ. Les jeux de course en packs gratuits pendant dix jours."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "Le Grand Prix d'été est lancé ! 2 packs gratuits par jour dans Événements. Feux verts !"
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour le Grand Prix d'été : fin dimanche à minuit. Dernier tour pour la jauge des 150 000."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "Le Grand Prix d'été est terminé. Merci aux pilotes ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

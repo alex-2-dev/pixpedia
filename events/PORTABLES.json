@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "PORTABLES",
+  "name": "Dans la poche",
+  "description": "Les consoles qui tiennent dans la poche : 2 packs gratuits par jour (Game Boy, Game Boy Color, Game Boy Advance, Game Gear, Neo-Geo Pocket Color, Nintendo DS et PSP) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, avatar et titre « Joueur de récré » pour tous si la jauge est remplie.",
+  "startsAt": "2027-04-23T19:00:00+02:00",
+  "endsAt": "2027-05-03T00:00:00+02:00",
+  "rewardsAt": "2027-05-04T19:00:00+02:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "avatar",
+          "title": "Joueur de récré"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": [],
+      "themes": [],
+      "franchises": [],
+      "platforms": [
+        "gb",
+        "gbc",
+        "gba",
+        "gamegear",
+        "neo-geo-pocket-color",
+        "nds",
+        "psp"
+      ],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 150000,
+      "label": "150 000 packs de poche ouverts"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : DANS LA POCHE. Game Boy, Game Gear, DS et PSP en packs gratuits pendant dix jours."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "Dans la poche commence ! 2 packs gratuits par jour dans Événements, piles neuves incluses."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour Dans la poche : fin dimanche à minuit. La jauge des 150 000 compte sur toi."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "Dans la poche est terminé. Merci d'avoir ressorti vos portables ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

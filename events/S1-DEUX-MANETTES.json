@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "S1-DEUX-MANETTES",
+  "name": "À deux manettes",
+  "description": "Pour la Saint-Valentin, les jeux qui se jouent à deux : 2 packs gratuits par jour (jeux de fête, combat, sport et romance) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, avatar et titre « Joueur 2 » pour tous si la jauge est remplie.",
+  "startsAt": "2027-02-12T19:00:00+01:00",
+  "endsAt": "2027-02-22T00:00:00+01:00",
+  "rewardsAt": "2027-02-23T19:00:00+01:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "avatar",
+          "title": "Joueur 2"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": [
+        "fighting",
+        "sport"
+      ],
+      "themes": [
+        "party",
+        "romance"
+      ],
+      "franchises": [],
+      "platforms": [],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 150000,
+      "label": "150 000 packs ouverts à deux manettes"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : À DEUX MANETTES. Les jeux qui se jouent à deux, en packs gratuits pour la Saint-Valentin."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "À deux manettes commence ! 2 packs gratuits par jour dans Événements : fête, combat, sport et romance."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour À deux manettes : fin dimanche à minuit. La jauge des 150 000 compte sur toi."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "À deux manettes est terminé. Merci d'avoir joué à deux ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

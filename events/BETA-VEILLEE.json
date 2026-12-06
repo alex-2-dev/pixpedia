@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "BETA-VEILLEE",
+  "name": "La Veillée pixel",
+  "description": "Les fêtes de la bêta : 2 packs Veillée gratuits par jour (jeux de société, musique, quiz, jeux de fête et jeux pour toute la famille) et une jauge commune de 12 000 packs ouverts par tous les testeurs. Badge pour chaque participant, fond de profil et titre « Gardien de la veillée » si la jauge est remplie.",
+  "startsAt": "2026-12-20T19:00:00+01:00",
+  "endsAt": "2027-01-04T00:00:00+01:00",
+  "rewardsAt": "2027-01-05T19:00:00+01:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "background",
+          "title": "Gardien de la veillée"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 0,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": [
+        "card-and-board-game",
+        "music",
+        "quiz-trivia"
+      ],
+      "themes": [
+        "party",
+        "kids"
+      ],
+      "franchises": [],
+      "platforms": [],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 12000,
+      "label": "12 000 packs ouverts pendant les fêtes"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : LA VEILLÉE PIXEL. 2 packs gratuits par jour pendant les fêtes, jeux de société, musique et quiz, et une jauge commune à remplir avant la nouvelle année."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "La Veillée pixel commence ! Tes 2 packs du jour t'attendent dans Événements. Chaque pack ouvert fait monter la jauge des 12 000."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 264,
+      "text": "Dernière ligne droite pour la Veillée pixel : fin dimanche à minuit. Ouvre tes packs du jour et aide la jauge à finir l'année en beauté."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 341,
+      "text": "La Veillée pixel est terminée. Merci d'avoir passé les fêtes avec nous ! Récompenses mardi soir sur les profils, avant la remise à zéro du 8 janvier."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

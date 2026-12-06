@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "type": "community",
+  "code": "S1-REVELATIONS",
+  "name": "La Grande Révélation",
+  "description": "Toute la communauté retourne ses cartes : 600 000 cartes révélées en dix jours, avec tes packs du stock, de saison ou de la boutique en éclats. Badge pour chaque participant, dos de carte et titre « Œil du collectionneur » pour tous si la jauge est remplie.",
+  "startsAt": "2027-02-26T19:00:00+01:00",
+  "endsAt": "2027-03-08T00:00:00+01:00",
+  "rewardsAt": "2027-03-09T19:00:00+01:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "cardBack",
+          "title": "Œil du collectionneur"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": null,
+    "goal": {
+      "metric": "cards_revealed",
+      "target": 600000,
+      "label": "600 000 cartes révélées par la communauté"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : LA GRANDE RÉVÉLATION. 600 000 cartes à retourner ensemble, et un dos de carte pour tous à la clé."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "La Grande Révélation commence ! Chaque carte que tu retournes fait avancer la jauge des 600 000."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour la Grande Révélation : fin dimanche à minuit. Ouvre ton stock, chaque carte compte."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "La Grande Révélation est terminée. Merci à tous les collectionneurs ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

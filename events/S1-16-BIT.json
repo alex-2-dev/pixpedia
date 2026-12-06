@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "type": "thematic",
+  "code": "S1-16-BIT",
+  "name": "16-bit forever",
+  "description": "Retour à l'âge d'or des consoles 16-bit : 2 packs gratuits par jour (Super Nintendo, Super Famicom, Mega Drive, Mega-CD et Neo-Geo) et une jauge commune de 150 000 packs ouverts. Badge pour chaque participant, cadre et titre « Enfant du 16-bit » pour tous si la jauge est remplie.",
+  "startsAt": "2027-03-12T19:00:00+01:00",
+  "endsAt": "2027-03-22T00:00:00+01:00",
+  "rewardsAt": "2027-03-23T19:00:00+01:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "frame",
+          "title": "Enfant du 16-bit"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": {
+      "genres": [],
+      "themes": [],
+      "franchises": [],
+      "platforms": [
+        "snes",
+        "sfam",
+        "genesis-slash-megadrive",
+        "sega-cd",
+        "neogeoaes"
+      ],
+      "dailyPacks": 2
+    },
+    "goal": {
+      "metric": "packs_opened",
+      "target": 150000,
+      "label": "150 000 packs 16-bit ouverts"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : 16-BIT FOREVER. Super Nintendo, Mega Drive et Neo-Geo en packs gratuits pendant dix jours."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "16-bit forever commence ! Tes 2 packs du jour t'attendent dans Événements. Souffle dans la cartouche et c'est parti."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour 16-bit forever : fin dimanche à minuit. La jauge des 150 000 attend ses derniers packs."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "16-bit forever est terminé. Merci d'avoir rallumé les vieilles consoles ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

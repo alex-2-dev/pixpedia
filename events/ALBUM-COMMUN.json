@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "type": "community",
+  "code": "ALBUM-COMMUN",
+  "name": "L'album commun",
+  "description": "Toute la communauté remplit le même album : 500 000 cartes révélées en dix jours. Badge pour chaque participant, fond de profil et titre « Archiviste du peuple » pour tous si la jauge est remplie.",
+  "startsAt": "2027-06-04T19:00:00+02:00",
+  "endsAt": "2027-06-14T00:00:00+02:00",
+  "rewardsAt": "2027-06-15T19:00:00+02:00",
+  "config": {
+    "rewards": {
+      "participation": "badge",
+      "tiers": [
+        {
+          "count": 1,
+          "cosmetic": "background",
+          "title": "Archiviste du peuple"
+        }
+      ]
+    },
+    "economy": {
+      "xpPerCorrect": 0,
+      "outsiderCoins": 0,
+      "outsiderCap": 0,
+      "accountAgeDays": 3,
+      "packSize": 3
+    },
+    "pool": null,
+    "goal": {
+      "metric": "cards_revealed",
+      "target": 500000,
+      "label": "500 000 cartes révélées par la communauté"
+    }
+  },
+  "announcements": [
+    {
+      "kind": "teaser",
+      "offsetHours": -168,
+      "text": "Dans 7 jours : L'ALBUM COMMUN. 500 000 cartes à révéler ensemble en dix jours."
+    },
+    {
+      "kind": "launch",
+      "offsetHours": 0,
+      "text": "L'album commun est ouvert ! Chaque carte retournée fait avancer la jauge des 500 000."
+    },
+    {
+      "kind": "reminder",
+      "offsetHours": 144,
+      "text": "Plus que trois jours pour l'Album commun : fin dimanche à minuit. Chaque carte compte."
+    },
+    {
+      "kind": "end",
+      "offsetHours": 221,
+      "text": "L'album commun est terminé. Merci à tous ! Récompenses mardi soir sur les profils."
+    }
+  ],
+  "matches": [],
+  "collections": []
+}

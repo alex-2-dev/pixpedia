@@ -761,3 +761,12 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Installer** : invite du navigateur (`beforeinstallprompt`, gardée dès le chargement dans `install.ts`) sur Chrome, Edge et Android ; sur iPhone et iPad, la marche à suivre (Partager, Sur l'écran d'accueil). Caché dans l'appli déjà installée et sur les navigateurs sans installation (Firefox ordinateur).
 - **Discord** : invitation par défaut dans le code (`DISCORD_INVITE`, shared) ; `DISCORD_INVITE_URL` la remplace. Elle n'était réglée ni en dev ni en prod, donc le lien du menu ne s'affichait pas. Elle reste visible même lot Communauté coupé.
 - Test `e2e/app-links.spec.ts` (invite simulée, iPhone).
+
+## Calendrier d'événements, un vendredi sur deux (06/12)
+
+- **Demande d'Alexis** : des événements plus réguliers, un tous les 15 jours, préparés au-delà de la S1. Fichiers prêts à importer dans `events/` (dashboard, onglet Événements, ou `content-cli`), statut brouillon : il reste à les valider (2 admins) et à les programmer.
+- **Rythme** : ouverture le vendredi à 19 h, fin le lundi à minuit dix jours plus tard (deux week-ends), puis quatre jours de pause. Thématique et communautaire en alternance. Rien pendant INSERT COIN (08/01 → 25/01) ni pendant la semaine de transition de la S1 (09/04 → 16/04).
+- **Calendrier** : BETA-VEILLEE (20/12 → 03/01, fêtes de la bêta), S1-LANCEMENT (INSERT COIN, déjà prêt), S1-FRONT (29/01, duels), S1-DEUX-MANETTES (12/02, Saint-Valentin), S1-REVELATIONS (26/02, cartes révélées), S1-16-BIT (12/03), S1-ASSAUT (26/03, fin de saison), PORTABLES (23/04), MAI-DUELS (07/05), FRISSONS (21/05), ALBUM-COMMUN (04/06), GRAND-PRIX (18/06).
+- **Tout gratuit** (JONUM) : packs d'événement gratuits (2 par jour), aucun coin ni XP de pronostic, récompenses cosmétiques seulement (badge de participation, puis cadre, fond, avatar, dos de carte ou titre pour tous si la jauge commune est remplie). 3 jours d'ancienneté pour participer, 0 pour la Veillée (bêta) comme INSERT COIN.
+- **Jauges à ajuster** selon le nombre de joueurs actifs une fois la S1 lancée : 150 000 packs pour un thématique, 300 000 pour le Dernier assaut, 20 000 à 25 000 duels gagnés, 500 000 à 600 000 cartes révélées (repère : INSERT COIN vise 300 000 packs en 17 jours).
+- **À savoir** : les récompenses de la Veillée (bêta) disparaissent avec la remise à zéro du 08/01, comme tout le reste de la bêta. Les événements après le 16/04 tombent dans la future S2 : à revoir quand elle sera planifiée (thème, dates).
