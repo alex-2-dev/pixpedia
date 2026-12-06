@@ -361,7 +361,12 @@ export const seasonRoutes: FastifyPluginAsync<{
         rows.map((r) => r.card_id),
       ),
     );
-    const seal = { code: ctx.season.code, number: ctx.season.number, cards: rows.length };
+    const seal = {
+      code: ctx.season.code,
+      number: ctx.season.number,
+      cards: rows.length,
+      theme: ctx.season.themeSlug,
+    };
     return {
       code: ctx.season.code,
       cards: rows.map((r) => ({
@@ -463,7 +468,12 @@ export const seasonRoutes: FastifyPluginAsync<{
         rows.map((r) => r.card_id),
       ),
     );
-    const seal = { code: season.code, number: season.number, cards: rows.length };
+    const seal = {
+      code: season.code,
+      number: season.number,
+      cards: rows.length,
+      theme: season.themeSlug,
+    };
     return {
       album: {
         code: season.code,

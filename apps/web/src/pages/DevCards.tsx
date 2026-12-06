@@ -3,9 +3,10 @@ import { RARITY_KEYS, type Finish, type Rarity } from '@pixpedia/shared';
 import { Card } from '../card/Card';
 import type { CardData } from '../card/types';
 import { DEMO_BY_RARITY } from '../dev/fixtures';
+import { SeasonEventCard, SeasonPackArt } from '../card/season';
 
 /** Éditions et finitions de la grille de contrôle (maquette pixpedia-rarete-editions.html). */
-const EDITIONS = ['normale', 'holo', 'fullart', 'arena', 'vip', 'saison', 'combat'] as const;
+const EDITIONS = ['normale', 'holo', 'fullart', 'arena', 'vip', 'saison', 'cw', 'combat'] as const;
 type EditionKey = (typeof EDITIONS)[number];
 
 const LABEL: Record<EditionKey, string> = {
@@ -15,6 +16,7 @@ const LABEL: Record<EditionKey, string> = {
   arena: 'Arène',
   vip: 'VIP',
   saison: 'Saison',
+  cw: 'Console Wars',
   combat: 'Combat',
 };
 
@@ -33,6 +35,10 @@ function withEdition(base: CardData, e: EditionKey): CardData {
   if (e === 'saison') {
     card.isBound = true;
     card.season = { code: 'S1', number: 1, cards: 328 };
+  }
+  if (e === 'cw') {
+    card.isBound = true;
+    card.season = { code: 'S1', number: 1, cards: 328, theme: 'console-wars' };
   }
   if (e === 'combat') {
     card.isBound = true;
@@ -86,6 +92,38 @@ export function DevCards() {
           ))}
         </div>
       ))}
+      <h2>Saisons : pack et carte de participation</h2>
+      <div className="dev-cards__row" data-testid="row-season-visuals">
+        {(
+          [
+            ['press-start', 0, 'PRESS START'],
+            ['console-wars', 1, 'CONSOLE WARS'],
+          ] as const
+        ).map(([theme, n, name]) => (
+          <figure key={theme} className="dev-cards__cell">
+            <SeasonPackArt
+              season={{ code: `S${n}`, number: n, cards: 328, name, theme }}
+              width={180}
+            />
+            <figcaption className="px-label muted">PACK · {name}</figcaption>
+          </figure>
+        ))}
+        {(
+          [
+            ['press-start', 0],
+            ['console-wars', 1],
+          ] as const
+        ).map(([theme, n]) => (
+          <figure key={`ev-${theme}`} className="dev-cards__cell">
+            <SeasonEventCard
+              season={{ code: `S${n}`, number: n, theme }}
+              participant={42}
+              width={200}
+            />
+            <figcaption className="px-label muted">PARTICIPATION · {theme}</figcaption>
+          </figure>
+        ))}
+      </div>
     </section>
   );
 }

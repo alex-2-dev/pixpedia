@@ -1,3 +1,4 @@
+import { CW_THEME, CwBanner, CwSealOverlay } from './season-console-wars';
 import type { CSSProperties, ReactNode } from 'react';
 import type { CardLayers, EditionRing as RingKind } from '@pixpedia/shared';
 import { Illustration } from './editions';
@@ -221,9 +222,20 @@ const EMBLEM: Record<string, [string, string]> = {
 };
 
 /** Petit emblème de l'édition dans le coin du dos de rareté, et reflet holo. */
-export function BackEmblem({ layers, seasonCode }: { layers: CardLayers; seasonCode?: string }) {
+export function BackEmblem({
+  layers,
+  seasonCode,
+  seasonTheme,
+}: {
+  layers: CardLayers;
+  seasonCode?: string;
+  /** Thème de la saison : vert PRESS START, or CONSOLE WARS. */
+  seasonTheme?: string;
+}) {
   const e = layers.backEmblem;
-  const [text, color] = e === 'season' ? [seasonCode ?? 'S', '#39FF6A'] : e ? EMBLEM[e]! : ['', ''];
+  const seasonColor = seasonTheme === CW_THEME ? '#FFCC33' : '#39FF6A';
+  const [text, color] =
+    e === 'season' ? [seasonCode ?? 'S', seasonColor] : e ? EMBLEM[e]! : ['', ''];
   return (
     <>
       {layers.backReflection && (
@@ -672,7 +684,17 @@ export function EditionLayers({ d, layers }: { d: CardData; layers: CardLayers }
           VARIANTE VIP · LIÉE
         </Tag>
       )}
-      {layers.badges.includes('season') && d.season && (
+      {layers.badges.includes('season') && d.season && d.season.theme === CW_THEME && (
+        <>
+          <div style={abs({ right: 10, top: 96, zIndex: 7 })}>
+            <CwSealOverlay season={d.season} />
+          </div>
+          <BottomBanner bottom={-13}>
+            <CwBanner number={d.season.number} />
+          </BottomBanner>
+        </>
+      )}
+      {layers.badges.includes('season') && d.season && d.season.theme !== CW_THEME && (
         <>
           <div
             style={abs({

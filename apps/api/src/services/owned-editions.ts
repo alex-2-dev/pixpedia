@@ -95,7 +95,9 @@ export async function loadOwnedEditions(
           isBound: c.is_bound,
           eventName: c.event_name,
           rarity: sv ? sv.rarity : c.rarity,
-          season: sv ? { code: sv.code, number: sv.number, cards: sv.cards } : null,
+          season: sv
+            ? { code: sv.code, number: sv.number, cards: sv.cards, theme: sv.theme }
+            : null,
         };
       }),
     });

@@ -115,6 +115,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `useUiTheme` ; écrans plein écran en jetons (`var(--ink)`…), jamais en couleurs en dur. Test `e2e/theme.spec.ts`.
   Thèmes CSS : `press-start` (S0), `console-wars` (S1, depuis le 06/12). Aperçu d'un thème partout pour les admins :
   `?apercu-theme=S1` (bouton du dashboard), `themePreview`/`setThemePreview` (`uiTheme.ts`), `ThemePreviewBanner`.
+  Visuels de saison selon le thème (`SeasonSeal.theme` = `seasons.theme_slug`) : `card/season.tsx` (PRESS START) et
+  `card/season-console-wars.tsx` (pack, Édition Saison, dos, carte de participation) ; les cartes d'une saison gardent
+  son thème pour toujours.
 - **Planificateur de saisons** (lot 3c, `FEATURE_SEASON_PLANNER`) : back-office onglet Saisons
   (`pages/admin/SeasonsTab.tsx`), routes `/admin/seasons*` (`routes/admin-seasons.ts`,
   `services/season-planner.ts`), règles pures `shared/season-planner.ts`. Un changement d'une saison prête la remet

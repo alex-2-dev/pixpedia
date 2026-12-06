@@ -1800,6 +1800,22 @@ html[data-tabbar] {
   flex-direction: column;
   gap: 16px;
 }
+/* Page Saison au thème CONSOLE WARS (S1, 06/12) : or et acier, ombres dures au lieu des halos. */
+.season[data-season-theme='console-wars'] {
+  --ps-green: #ffcc33;
+  --ps-amber: #c7ccdf;
+  --ps-dim: #a9b0cc;
+  --ps-off: #5d6488;
+}
+.season[data-season-theme='console-wars'] .season-glow,
+.season[data-season-theme='console-wars'] .season-big {
+  text-shadow: 2px 2px 0 #05060c;
+}
+.season[data-season-theme='console-wars'] button.season-craft {
+  border-color: #ffcc33;
+  background: #171a2b;
+  color: #ffcc33;
+}
 .season-head__inner {
   position: relative;
   z-index: 1;

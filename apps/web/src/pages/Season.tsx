@@ -166,7 +166,12 @@ export function Season() {
   const { season, daily, pass } = view;
   // Aperçu : les décomptes partent du jour J (une minute après l'ouverture), pas d'aujourd'hui.
   const now = view.preview ? Date.parse(season.startsAt) + 60_000 : realNow;
-  const seal = { code: season.code, number: season.number, cards: view.set.total };
+  const seal = {
+    code: season.code,
+    number: season.number,
+    cards: view.set.total,
+    theme: season.themeSlug,
+  };
   const toOpen = Math.min(MAX_BATCH, daily.available + view.bonusPacks);
   const playEnd = season.playEndsAt ? Date.parse(season.playEndsAt) : null;
   const expiresIn = Date.parse(daily.expiresAt) - now;
@@ -222,7 +227,7 @@ export function Season() {
 
   const readOnly = view.preview;
   return (
-    <section className="season" data-testid="season-page">
+    <section className="season" data-testid="season-page" data-season-theme={season.themeSlug}>
       {readOnly && (
         <p className="panel season-preview" role="status" data-testid="season-preview">
           Aperçu de {season.code} « {season.name} » tel qu’il sera le jour J. Rien n’est enregistré,
@@ -230,12 +235,12 @@ export function Season() {
         </p>
       )}
       <header className="season-head">
-        <Crt style={{ padding: '14px 16px' }}>
+        <Crt style={{ padding: '14px 16px' }} theme={season.themeSlug}>
           <div className="season-head__inner">
             <div>
               <p className="season-kicker">{seasonMention(seal)}</p>
               <h1 className="season-title">
-                <PressStart size={18} text={season.name.toUpperCase()} />
+                <PressStart size={18} text={season.name.toUpperCase()} theme={season.themeSlug} />
               </h1>
             </div>
             <div className="season-countdown">
@@ -307,7 +312,7 @@ export function Season() {
           </div>
         </div>
 
-        <Crt style={{ borderRadius: 12 }}>
+        <Crt style={{ borderRadius: 12 }} theme={season.themeSlug}>
           <div className="season-pass" data-testid="season-pass">
             <div className="season-pass__head">
               <div className="season-row">
@@ -469,7 +474,7 @@ function SeasonRewardsPanel({
   q: string;
   view: SeasonView;
   rewards: SeasonRewards;
-  seal: { code: string; number: number; cards: number };
+  seal: { code: string; number: number; cards: number; theme?: string };
 }) {
   const navigate = useNavigate();
   const goldStock = useFeature('FEATURE_GOLD_STOCK');

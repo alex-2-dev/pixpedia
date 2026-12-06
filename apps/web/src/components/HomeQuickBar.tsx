@@ -14,6 +14,7 @@ interface PackStock {
     packTypeId: number | null;
     code: string;
     name: string;
+    theme?: string;
     available: number;
     bonus: number;
   } | null;
@@ -202,6 +203,7 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
                         number: 0,
                         cards: 0,
                         name: stock.season.name,
+                        theme: stock.season.theme,
                       }}
                       width={30}
                     />

@@ -2,11 +2,22 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Px } from './pixel';
 import type { SeasonSeal } from './types';
 import type { CardDesign } from '@pixpedia/shared';
+import {
+  CW_THEME,
+  CwBack,
+  CwEdition,
+  CwEventCard,
+  CwPackArt,
+  CwPanel,
+  CwTitle,
+} from './season-console-wars';
 
 /*
  * Saison PRESS START (maquette pixpedia-cartes-animations.html, section 3) : Édition Saison
  * (cadre vert et ambre, scanlines, sceau, bandeau « Liée »), dos BIOS et pack de saison.
  * Styles repris tels quels ; seuls le code, le numéro de la saison et le nombre de cartes changent.
+ * Une saison au thème CONSOLE WARS (`theme: 'console-wars'`) prend ses visuels dans
+ * `season-console-wars.tsx` ; les cartes de S0 gardent PRESS START pour toujours.
  */
 
 const GREEN = '#39FF6A';
@@ -21,7 +32,16 @@ export const seasonMention = (s: Pick<SeasonSeal, 'number'>) =>
   s.number === 0 ? 'SAISON 0 · BÊTA' : `SAISON ${s.number}`;
 
 /** Fond d'écran CRT vert phosphore : vignettage, scanlines, léger scintillement. */
-export function Crt({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+export function Crt({
+  children,
+  style,
+  theme,
+}: {
+  children: ReactNode;
+  style?: CSSProperties;
+  theme?: string;
+}) {
+  if (theme === CW_THEME) return <CwPanel style={style}>{children}</CwPanel>;
   return (
     <div
       className="ps-flick"
@@ -50,7 +70,16 @@ export function Crt({ children, style }: { children: ReactNode; style?: CSSPrope
 }
 
 /** Nom de la saison (« PRESS START » par défaut) avec le curseur qui clignote. */
-export function PressStart({ size, text = 'PRESS START' }: { size: number; text?: string }) {
+export function PressStart({
+  size,
+  text = 'PRESS START',
+  theme,
+}: {
+  size: number;
+  text?: string;
+  theme?: string;
+}) {
+  if (theme === CW_THEME) return <CwTitle size={size} text={text} />;
   return (
     <span className="ps-cursor">
       <span
@@ -95,6 +124,7 @@ function SeasonWordmark({ fs }: { fs: number }) {
  * scanlines légères, sceau « S0 · PRESS START » et bandeau « Édition Saison 0 · Liée ».
  */
 export function SeasonEdition({ season, children }: { season: SeasonSeal; children: ReactNode }) {
+  if (season.theme === CW_THEME) return <CwEdition season={season}>{children}</CwEdition>;
   return (
     <div style={{ position: 'absolute', inset: 0 }} data-edition="season">
       <div
@@ -195,6 +225,7 @@ export function SeasonEdition({ season, children }: { season: SeasonSeal; childr
 
 /** Dos de l'Édition Saison : écran de démarrage BIOS. */
 export function SeasonBiosBack({ season }: { season: SeasonSeal }) {
+  if (season.theme === CW_THEME) return <CwBack season={season} />;
   const line: CSSProperties = {
     ...SILK,
     fontSize: 8,
@@ -252,6 +283,7 @@ function packLines(name = 'PRESS START'): [string, string] {
 
 /** Pack de saison fermé (210 × 330 dans la maquette) : écran CRT, manette, nom de la saison. */
 export function SeasonPackArt({ season, width = 210 }: { season: SeasonSeal; width?: number }) {
+  if (season.theme === CW_THEME) return <CwPackArt season={season} width={width} />;
   const big: CSSProperties = {
     ...SILK,
     fontSize: 26,
@@ -409,14 +441,22 @@ function seasonCardText(n: number) {
  * l'ordre de participation, liée et jamais fabricable. Terminal CRT au recto, écran de saison
  * au dos. `holo` : version Holo numérotée du top 100 (« #3 / 100 »).
  */
-export function SeasonEventCard({
+export function SeasonEventCard(props: Parameters<typeof PressStartEventCard>[0]) {
+  return props.season.theme === CW_THEME ? (
+    <CwEventCard {...props} />
+  ) : (
+    <PressStartEventCard {...props} />
+  );
+}
+
+function PressStartEventCard({
   season,
   participant,
   holo,
   width = 240,
   design,
 }: {
-  season: Pick<SeasonSeal, 'code' | 'number'>;
+  season: Pick<SeasonSeal, 'code' | 'number' | 'theme'>;
   participant: number;
   holo?: number | null;
   width?: number;

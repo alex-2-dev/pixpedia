@@ -1278,7 +1278,7 @@ function CardDesignPanel({ detail, run }: { detail: Detail; run: Run }) {
       </p>
       <div className="planner-card-grid">
         <SeasonEventCard
-          season={{ code: s.code, number: s.number }}
+          season={{ code: s.code, number: s.number, theme: s.themeSlug }}
           participant={7}
           width={200}
           design={design}

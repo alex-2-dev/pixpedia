@@ -200,6 +200,8 @@ export interface SeasonSeal {
   cards: number;
   /** Nom de la saison (« PRESS START », « CONSOLE WARS ») : visuels du pack et de la page. */
   name?: string;
+  /** Thème de la saison (`seasons.theme_slug`) : visuels de saison (pack, édition, dos). */
+  theme?: string;
 }
 
 export interface CardView {

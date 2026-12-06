@@ -46,7 +46,7 @@ test('toutes les cartes tournent dans le même sens (−90°, jamais +90°)', as
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/dev/cards');
   await page.getByRole('button', { name: 'Toutes les raretés' }).click();
-  await expect(page.locator('.dev-cards__cell')).toHaveCount(42);
+  await expect(page.locator('.dev-cards__cell[data-testid^="cell-"]')).toHaveCount(48);
   const cards = await page.locator('.pxcard__inner').count();
   await watchFlips(page);
   for (const way of ['vers le dos', 'vers le recto']) {
@@ -231,7 +231,7 @@ test('captures recto et verso de chaque Boss+ × édition', async ({ page }, inf
   await page.goto('/dev/cards');
   await page.evaluate(() => document.fonts.ready);
   const engine = info.project.name.includes('webkit') ? 'webkit' : 'chromium';
-  const editions = ['normale', 'holo', 'fullart', 'arena', 'vip', 'saison', 'combat'];
+  const editions = ['normale', 'holo', 'fullart', 'arena', 'vip', 'saison', 'cw', 'combat'];
   for (const face of ['recto', 'verso']) {
     if (face === 'verso') {
       await page.getByTestId('flip-all').click();

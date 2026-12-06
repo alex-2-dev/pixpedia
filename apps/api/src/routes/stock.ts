@@ -69,6 +69,7 @@ export const stockRoutes: FastifyPluginAsync<{
         packTypeId: typeId(SEASON_PACK_CODE),
         code: ctx.season.code,
         name: ctx.season.name,
+        theme: ctx.season.themeSlug,
         available: stock.available,
         bonus: progress?.bonus ?? 0,
       };

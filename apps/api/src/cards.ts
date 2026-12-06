@@ -281,6 +281,8 @@ export interface SeasonVersion {
   rarity: Rarity;
   /** Taille du set (dos BIOS). */
   cards: number;
+  /** Thème de la saison : visuels de l'Édition Saison et de son dos. */
+  theme: string;
   /** Saison en cours (programmée, active ou en transition). */
   current: boolean;
 }
@@ -298,11 +300,12 @@ export async function loadSeasonVersions(
     code: string;
     number: number;
     name: string;
+    theme: string;
     rarity: Rarity;
     cards: number;
     current: boolean;
   }>(sql`
-    select sc.card_id, s.id as season_id, s.code, s.number, s.name, sc.rarity,
+    select sc.card_id, s.id as season_id, s.code, s.number, s.name, s.theme_slug as theme, sc.rarity,
            s.status in ('scheduled', 'active', 'transition') as current,
            (select count(*)::int from season_cards x where x.season_id = s.id) as cards
     from season_cards sc join seasons s on s.id = sc.season_id
@@ -318,6 +321,7 @@ export async function loadSeasonVersions(
       name: r.name,
       rarity: r.rarity,
       cards: r.cards,
+      theme: r.theme,
       current: r.current,
     });
     out.set(r.card_id, list);
@@ -329,6 +333,6 @@ export async function loadSeasonVersions(
 export function withSeasonVersion(view: CardView, v: SeasonVersion): CardView {
   return {
     ...withSeasonRarity(view, v.rarity),
-    season: { code: v.code, number: v.number, cards: v.cards },
+    season: { code: v.code, number: v.number, cards: v.cards, theme: v.theme },
   };
 }

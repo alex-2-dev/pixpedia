@@ -897,7 +897,13 @@ export function CardBack({
       ) : (
         <CardBackOf kind={kind} eventName={data?.eventName ?? undefined} />
       )}
-      {layers?.rarityLeads && <BackEmblem layers={layers} seasonCode={data?.season?.code} />}
+      {layers?.rarityLeads && (
+        <BackEmblem
+          layers={layers}
+          seasonCode={data?.season?.code}
+          seasonTheme={data?.season?.theme}
+        />
+      )}
     </div>
   );
 }

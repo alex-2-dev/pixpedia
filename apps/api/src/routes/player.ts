@@ -793,7 +793,9 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
               combat: c.combat,
               eventName: c.eventName,
               rarity: sv ? sv.rarity : base.rarity,
-              season: sv ? { code: sv.code, number: sv.number, cards: sv.cards } : null,
+              season: sv
+                ? { code: sv.code, number: sv.number, cards: sv.cards, theme: sv.theme }
+                : null,
             };
           }),
           gameId,
