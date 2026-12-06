@@ -951,6 +951,19 @@ export interface TradesView {
   pending: TradeView[];
   history: TradeView[];
 }
+/** Bourse d'échange (`FEATURE_TRADE_BOARD`, 06/12). */
+export interface TradeBoardView {
+  wished: number;
+  marked: number;
+  matches: { username: string; theyHave: TradeCard[]; theyWant: TradeCard[]; mutual: boolean }[];
+  offers: { card: TradeCard; players: { username: string; copyId: number }[]; count: number }[];
+  wants: {
+    card: CardView & { owned: number };
+    players: string[];
+    count: number;
+    mine: { copyId: number; available: number } | null;
+  }[];
+}
 /** Succès (lot 6, §5.8). */
 export interface AchievementTier {
   tier: number;

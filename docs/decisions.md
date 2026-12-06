@@ -734,3 +734,12 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Aperçu du thème partout** (demande d'Alexis) : bouton « Aperçu du thème partout » dans l'éditeur de saison du dashboard → le jeu s'ouvre avec `?apercu-theme=S1`, gardé dans le navigateur (`pixpedia:theme-preview`) jusqu'à « Quitter l'aperçu ». Admins seulement : le serveur refuse `/themes?apercu=` aux autres (403) et l'aperçu est alors oublié. Pastille fixe en haut (en bas, au-dessus des onglets, sur mobile). Test `e2e/theme-preview.spec.ts` (Chromium et WebKit).
 - **Visuels de saison selon le thème** : pack de saison, Édition Saison (écusson S1, bandeau, liseré des camps), dos « SELECT YOUR SIDE » et carte de participation « Soldat des CONSOLE WARS » (`card/season-console-wars.tsx`). Le choix suit le thème de la saison de la carte (`SeasonSeal.theme`), pas le thème d'interface : les cartes S0 restent PRESS START pour toujours, celles de la S1 sont CONSOLE WARS dès l'ouverture du 08/01. Avant, les admins les voient dans l'aperçu jour J et sur `/dev/cards`.
 - **Simulation de la S1** : avec 91 jours, un régulier médian finit le set au jour 66, dans la cible (jours 50 à 68). Restent à cocher dans le dashboard : cosmétiques validés en aperçu et validations.
+
+## Bourse d'échange (06/12)
+
+- **Demande d'Alexis** : mettre en commun les cartes recherchées et celles que les joueurs veulent échanger. Page `/bourse` (onglet Bourse de la Communauté), drapeau `FEATURE_TRADE_BOARD`, fermée aux joueurs par défaut.
+- **Cherchées** = liste de souhaits (5 cartes, celle de la forge) ; **proposées** = doublons gardés « pour échange » depuis la fiche d'une carte. Pas de nouvelle liste à remplir : les deux existent déjà.
+- **Correspondances par joueur** : « tu l'as, il la cherche » et « il l'a, tu la cherches », les échanges possibles dans les deux sens en premier. Sections « Proposées par les joueurs » et « Cherchées par les joueurs » (celles que j'ai en double d'abord).
+- **Proposer** ouvre la proposition d'échange habituelle déjà remplie (`?donner=…&recevoir=…`) : la bourse ne crée rien, toutes les règles des échanges (ancienneté, écart de rareté, limite du jour, confirmation renforcée) s'appliquent à l'envoi.
+- **Visibles** : mêmes joueurs que pour proposer un échange (profil public, ou amis et ami ; ni blocage ni banni). Jamais le dernier exemplaire ni un exemplaire engagé.
+- Tests : `apps/api/src/trade-board.int.test.ts`, `e2e/trade-board.spec.ts`.

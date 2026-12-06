@@ -12,6 +12,8 @@ export const FEATURE_FLAGS = {
   FEATURE_DUEL: 'Duel : combats, tutoriel, pack de combat (lot 4)',
   FEATURE_COMMUNITY: 'Communauté : profils, amis, fil, clans, Discord (lot 5)',
   FEATURE_TRADES: 'Échanges, succès et partage du tirage (lot 6)',
+  FEATURE_TRADE_BOARD:
+    'Bourse d’échange : cartes cherchées et doublons à échanger mis en face, échange prérempli (06/12)',
   FEATURE_MARKET: 'Marché : vente de doublons libres entre joueurs en coins, avec taxe (§17.5)',
   FEATURE_EVENTS: 'Événements esport, thématiques et communautaires (lot 7)',
   FEATURE_REFERRAL: 'Parrainage (lot 8)',

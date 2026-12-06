@@ -149,6 +149,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   Sons : `apps/web/src/sound/sfx.ts` (Web Audio) ; **un son lié à la rareté ne joue jamais avant la révélation
   serveur** (même règle que l'anti-fuite visuelle). Photos de profil importées : `services/avatars.ts`, visibles des
   autres après validation (back-office).
+- **Bourse d'échange** (`FEATURE_TRADE_BOARD`, 06/12, sous `FEATURE_TRADES`) : `/bourse`, `GET /trades/board`
+  (`services/trade-board.ts`). Cherchées = liste de souhaits, proposées = doublons marqués `for_trade` ; joueurs
+  visibles comme pour proposer un échange (profil ouvert, ni blocage ni banni). « Proposer » ouvre
+  `/echanges/nouveau/:pseudo?donner=…&recevoir=…` (exemplaires) : rien de créé, les règles des échanges s'appliquent.
 - **Marché en coins** (`FEATURE_MARKET`, fermé aux joueurs, ouvert aux admins pour tester) : `services/market.ts`
   (séquestre de l'exemplaire, achat en une transaction avec `for update`, taxe), transfert d'exemplaires commun aux
   échanges dans `services/copies.ts` (`takeCopy`, `giveCopy`), réglages `market`, règles pures shared `market.ts`.

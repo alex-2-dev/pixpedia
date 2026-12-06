@@ -1,6 +1,6 @@
 import { PixLoading } from '../../pix/PixMoments';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { tradeIssues, type Rarity } from '@pixpedia/shared';
 import {
   api,
@@ -316,9 +316,20 @@ function Picker({
   );
 }
 
+/** Exemplaires demandés dans l'adresse, gardés seulement s'ils sont encore disponibles. */
+function prefill(param: string | null, cards: TradeCard[], max: number) {
+  const ids = (param ?? '')
+    .split(',')
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
+  return [...new Set(ids)].filter((id) => cards.some((c) => c.copyId === id)).slice(0, max);
+}
+
 /** Nouvelle proposition à un joueur : ses doublons contre les miens. */
 export function TradeNew() {
   const { username = '' } = useParams();
+  // Proposition préremplie depuis la bourse : `?donner=…&recevoir=…` (exemplaires).
+  const [search] = useSearchParams();
   const navigate = useNavigate();
   const [mine, setMine] = useState<TradeCard[] | null>(null);
   const [theirs, setTheirs] = useState<TradeCard[] | null>(null);
@@ -337,9 +348,15 @@ export function TradeNew() {
         setMine(a.cards);
         setTheirs(b.cards);
         setRules(t.rules);
+        setPicked({
+          give: prefill(search.get('donner'), a.cards, t.rules.maxCardsPerSide),
+          take: prefill(search.get('recevoir'), b.cards, t.rules.maxCardsPerSide),
+        });
       },
       (err) => setError(errorMessage(err)),
     );
+    // Le préremplissage ne se relit qu'à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [username]);
 
   const rarityOf = useMemo(() => {

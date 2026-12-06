@@ -5,6 +5,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 export function CommunityNav() {
   const { pathname } = useLocation();
   const trades = useFeature('FEATURE_TRADES');
+  const board = useFeature('FEATURE_TRADE_BOARD');
   const cls = ({ isActive }: { isActive: boolean }) => (isActive ? 'is-active' : '');
   return (
     <nav className="segmented collection-nav" aria-label="Communauté">
@@ -17,6 +18,11 @@ export function CommunityNav() {
       {trades && (
         <NavLink to="/echanges" className={cls}>
           Échanges
+        </NavLink>
+      )}
+      {trades && board && (
+        <NavLink to="/bourse" className={cls}>
+          Bourse
         </NavLink>
       )}
       {/* La fiche d'un clan (`/clans/:tag`) reste sous l'onglet Clan. */}

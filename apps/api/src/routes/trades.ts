@@ -9,6 +9,7 @@ import { SESSION_COOKIE } from '../auth/sessions';
 import { ApiError, sendInvalid } from '../errors';
 import { findUser, isBlocked, profileSettings, relationOf } from '../services/community';
 import { acceptTrade, closeTrade, createTrade, listTrades, tradeableOf } from '../services/trades';
+import { tradeBoard } from '../services/trade-board';
 import { requireFlag } from './settings';
 
 const idParams = z.object({ id: z.coerce.number().int().positive() });
@@ -27,6 +28,13 @@ export const tradeRoutes: FastifyPluginAsync<{
     }
     throw err;
   };
+
+  /** Bourse : cherchées contre proposées, correspondances par joueur (`FEATURE_TRADE_BOARD`). */
+  app.get(
+    '/trades/board',
+    { preHandler: [...guard, requireFlag(settings, 'FEATURE_TRADE_BOARD')] },
+    async (req) => tradeBoard(db, req.user!.id),
+  );
 
   app.get('/trades', { preHandler: guard }, async (req) =>
     listTrades(db, settings, req.user!.id, now()),
