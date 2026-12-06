@@ -10,7 +10,7 @@ import { buildApp } from './app';
 /**
  * Bac à sable du planificateur (spec §26.3 quinquies, critère de la feuille de route) : sur une
  * **copie** de la base (`pixpedia_sandbox`, jamais la vraie), des comptes de test jouent S0,
- * la remise à zéro de la bêta (simulée : la commande arrive au lot 10), S1 puis S2, avec une
+ * la remise à zéro de la bêta (simulée : la commande arrive au lot 10), puis S1 CONSOLE WARS, avec une
  * horloge accélérée. Tout passe par la vraie API (en mémoire) et le vrai job `season-lifecycle`.
  * Aucun email ni webhook ne part. Lancement : `pnpm sandbox` (scripts/sandbox.sh).
  *
@@ -137,14 +137,14 @@ try {
     `S0 : fin des packs le ${s0End.playEndsAt.toISOString()}, fin le ${s0End.endsAt.toISOString()}.`,
   );
 
-  // 2. Deux admins de test, S1 et S2 importées puis préparées dans le planificateur.
+  // 2. Deux admins de test, S1 (CONSOLE WARS, décision du 06/12) importée puis préparée dans le planificateur.
   const tag = randomUUID().slice(0, 6);
   const admins = [await register(`bac_a_${tag}`), await register(`bac_b_${tag}`)];
   await db.execute(
     sql`update users set role = 'admin' where id in (${admins[0]!.id}, ${admins[1]!.id})`,
   );
   let start = s0End.endsAt;
-  for (const file of ['S1-press-start', 'S2-console-wars']) {
+  for (const file of ['S1-console-wars']) {
     const data = JSON.parse(
       readFileSync(new URL(`../../../seasons/${file}.json`, import.meta.url), 'utf8'),
     );
@@ -206,7 +206,7 @@ try {
     where username like ${`bac\\_%\\_${tag}`}
   `);
 
-  // 4. Horloge accélérée, par pas de 6 h, jusqu'au lendemain de la fin de S2.
+  // 4. Horloge accélérée, par pas de 6 h, jusqu'au lendemain de la fin de S1.
   const timeline: string[] = [];
   let opened = 0;
   let granted = new Set<string>();
@@ -329,11 +329,11 @@ try {
     players: number;
   }>(sql`
     select faction_slug, sum(points)::int as points, count(distinct user_id)::int as players
-    from faction_points p join seasons s on s.id = p.season_id where s.code = 'S2'
+    from faction_points p join seasons s on s.id = p.season_id where s.code = 'S1'
     group by faction_slug order by 2 desc
   `);
   if (factions.length) {
-    log('\nFactions de S2 :');
+    log('\nFactions de S1 :');
     for (const f of factions)
       log(`  ${f.faction_slug.padEnd(12)} ${f.points} points, ${f.players} joueurs`);
   }

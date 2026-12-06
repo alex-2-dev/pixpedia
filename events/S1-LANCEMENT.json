@@ -3,7 +3,7 @@
   "type": "thematic",
   "code": "S1-LANCEMENT",
   "name": "INSERT COIN : le lancement",
-  "description": "Pixpedia sort de la bêta. Pendant les deux premières semaines de PRESS START : 2 packs INSERT COIN gratuits par jour (plateforme, tir, course, puzzle), pour tous les comptes, même créés le jour même, et une jauge commune de 300 000 packs ouverts par toute la communauté. Badge pour chaque participant, dos de carte et titre « Joueur 1 du lancement » pour tous si la jauge est remplie.",
+  "description": "Pixpedia sort de la bêta. Pendant les deux premières semaines de CONSOLE WARS : 2 packs INSERT COIN gratuits par jour (plateforme, tir, course, puzzle), pour tous les comptes, même créés le jour même, et une jauge commune de 300 000 packs ouverts par toute la communauté. Badge pour chaque participant, dos de carte et titre « Joueur 1 du lancement » pour tous si la jauge est remplie.",
   "startsAt": "2027-01-08T19:00:00+01:00",
   "endsAt": "2027-01-25T00:00:00+01:00",
   "rewardsAt": "2027-01-26T19:00:00+01:00",
@@ -36,7 +36,7 @@
     {
       "kind": "teaser",
       "offsetHours": -168,
-      "text": "Le 8 janvier à 19 h, PRESS START lance Pixpedia pour tout le monde. Et pour fêter ça : INSERT COIN, 2 packs gratuits par jour pendant deux semaines et une jauge de 300 000 packs à remplir ensemble."
+      "text": "Le 8 janvier à 19 h, la saison 1 CONSOLE WARS lance Pixpedia pour tout le monde. Et pour fêter ça : INSERT COIN, 2 packs gratuits par jour pendant deux semaines et une jauge de 300 000 packs à remplir ensemble."
     },
     {
       "kind": "launch",
@@ -46,7 +46,7 @@
     {
       "kind": "reminder",
       "offsetHours": 168,
-      "text": "Une semaine de PRESS START : la jauge INSERT COIN avance. Encore 9 jours de packs gratuits, invite tes amis à appuyer sur START."
+      "text": "Une semaine de CONSOLE WARS : la jauge INSERT COIN avance. Encore 9 jours de packs gratuits, invite tes amis à rejoindre un camp."
     },
     {
       "kind": "reminder",
@@ -56,7 +56,7 @@
     {
       "kind": "end",
       "offsetHours": 389,
-      "text": "INSERT COIN est terminé. Merci d'avoir lancé PRESS START avec nous ! Récompenses mardi soir sur les profils."
+      "text": "INSERT COIN est terminé. Merci d'avoir lancé CONSOLE WARS avec nous ! Récompenses mardi soir sur les profils."
     }
   ],
   "matches": [],

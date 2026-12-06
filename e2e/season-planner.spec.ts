@@ -7,7 +7,7 @@ import { ADMIN_URL, staffSession } from './staff';
  * Planificateur de saisons (lot 3c, FEATURE_SEASON_PLANNER ouvert en dev) : frise, éditeur
  * (set, thème, carte de saison, factions, liste de contrôle), validation par un admin, et le
  * panneau des factions de la page Saison (API simulée). Captures mobile et desktop.
- * Base de dev : S1 et S2 importées depuis `seasons/*.json`.
+ * Base de dev : S1 (CONSOLE WARS) importée depuis `seasons/S1-console-wars.json`.
  */
 process.loadEnvFile(new URL('../.env', import.meta.url).pathname);
 const { pool } = createDb(process.env.DATABASE_URL);
@@ -49,8 +49,10 @@ test.beforeAll(async () => {
     insert into feature_flags (key, enabled) values ('FEATURE_SEASON_PLANNER', true)
     on conflict (key) do update set enabled = true
   `);
-  const { rows } = await pool.query(`select code from seasons where code in ('S1', 'S2')`);
-  expect(rows, 'S1 et S2 importées en dev (seasons/*.json)').toHaveLength(2);
+  const { rows } = await pool.query(`select name from seasons where code = 'S1'`);
+  expect(rows, 'S1 importée en dev (seasons/S1-console-wars.json)').toEqual([
+    { name: 'CONSOLE WARS' },
+  ]);
 });
 
 for (const vp of VIEWPORTS) {
@@ -66,13 +68,13 @@ for (const vp of VIEWPORTS) {
       const planner = page.getByTestId('season-planner');
       await expect(planner).toBeVisible();
       await expect(page.getByTestId('frise-S0')).toBeVisible();
-      await expect(page.getByTestId('frise-S2')).toContainText('CONSOLE WARS');
+      await expect(page.getByTestId('frise-S1')).toContainText('CONSOLE WARS');
       await page.screenshot({ path: `captures/planner-frise-${vp.name}.png`, fullPage: true });
 
-      // Éditeur de S2 : contrôle.
-      await page.getByTestId('frise-S2').getByRole('button').click();
+      // Éditeur de S1 : contrôle.
+      await page.getByTestId('frise-S1').getByRole('button').click();
       const editor = page.getByTestId('season-editor');
-      await expect(editor).toContainText('S2 · CONSOLE WARS');
+      await expect(editor).toContainText('S1 · CONSOLE WARS');
       await editor.getByRole('button', { name: /^Contrôle/ }).click();
       const checks = page.getByTestId('planner-checks');
       await expect(checks.locator('li')).toHaveCount(7);
@@ -115,10 +117,10 @@ for (const vp of VIEWPORTS) {
       await editor.getByRole('button', { name: 'Missions' }).click();
       await expect(page.getByTestId('mission-pool').locator('tbody tr')).toHaveCount(11);
 
-      // Aperçu jour J : page Saison de S2 en lecture seule, avec son thème.
+      // Aperçu jour J : page Saison de S1 en lecture seule, avec son thème.
       // Le lien ouvre le jeu dans un nouvel onglet : on suit son adresse.
       await page.goto((await page.getByTestId('season-preview-link').getAttribute('href'))!);
-      await expect(page).toHaveURL(/\/saison\?apercu=S2/);
+      await expect(page).toHaveURL(/\/saison\?apercu=S1/);
       await expect(page.getByTestId('season-preview')).toContainText('CONSOLE WARS');
       await expect(page.getByTestId('season-factions')).toContainText('Nintendo');
       await expect(page.getByRole('button', { name: /^Rejoindre/ })).toHaveCount(0);

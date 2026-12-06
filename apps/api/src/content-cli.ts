@@ -17,7 +17,7 @@ import { setSeasonEconomy } from './services/season-planner';
  * Contenu préparé dans le dépôt, importé comme depuis le dashboard (même code, même journal),
  * sans toucher la base à la main :
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> event events/BETA-CHASSE.json …
- *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-quests S2 seasons/S2-console-wars.json
+ *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-quests S1 seasons/S1-console-wars.json
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> announce-draft annonces/brouillons.json
  * Un événement importé est toujours un brouillon (liste de contrôle et 2 validations ensuite).
  */

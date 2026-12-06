@@ -388,8 +388,9 @@ const q = (
 ): SeasonQuest => ({ code, week, label, metric, target, passXp, tokens, ...extra });
 
 /**
- * Chaîne PRESS START (S0 bêta et S1, même thème : le jeu vidéo de toutes les époques, l'arcade
- * et le rétro) : 3 quêtes par semaine sur 12 semaines, de plus en plus longues.
+ * Chaîne PRESS START (S0 bêta ; la S1 est CONSOLE WARS depuis le 06/12) : le jeu vidéo de
+ * toutes les époques, l’arcade et le rétro. 3 quêtes par semaine sur 12 semaines, de plus en
+ * plus longues.
  */
 export const PRESS_START_QUESTS: SeasonQuest[] = [
   q(1, 'ps_w1_packs', 'Ouvre 10 packs de saison', 'season_packs', 10, 60, 20),

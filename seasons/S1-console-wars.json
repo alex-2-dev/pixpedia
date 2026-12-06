@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "code": "S2",
-  "number": 2,
+  "code": "S1",
+  "number": 1,
   "name": "CONSOLE WARS",
-  "description": "Première grosse saison communautaire. Chaque joueur choisit son camp (Nintendo, PlayStation, Xbox, Sega, PC), verrouillé jusqu'à la fin. Set de 328 cartes réparti par constructeur, plus une partie multiplateforme. Taux, packs et passe identiques pour tous.",
-  "teaser": "Choisis ton camp. Cinq constructeurs, une seule bannière à la fin.",
-  "startsAt": "2027-04-09T19:00:00+02:00",
+  "description": "Saison de lancement public, après la remise à zéro de la bêta. Chaque joueur choisit son camp (Nintendo, PlayStation, Xbox, Sega, PC), verrouillé jusqu'à la fin. Set de 328 cartes réparti par constructeur, plus une partie multiplateforme. Taux, packs et passe identiques pour tous.",
+  "teaser": "Pixpedia sort de la bêta. Choisis ton camp : cinq constructeurs, une seule bannière à la fin.",
+  "startsAt": "2027-01-08T19:00:00+01:00",
   "playDays": 84,
   "transitionDays": 7,
-  "requiresBetaReset": false,
+  "requiresBetaReset": true,
   "rules": {
     "generator": "factions",
     "quotas": {
@@ -21,6 +21,7 @@
     }
   },
   "economy": {
+    "pass.xpPerTier": 100,
     "quests.season": [
       {
         "code": "cw_w1_packs",
@@ -191,6 +192,177 @@
         "target": 60,
         "passXp": 90,
         "tokens": 35
+      },
+      {
+        "code": "cw_w7_5thgen",
+        "week": 7,
+        "label": "Gagne 8 duels avec des cartes de 1994 à 2001",
+        "metric": "duel_wins_years",
+        "target": 8,
+        "from": 1994,
+        "to": 2001,
+        "passXp": 120,
+        "tokens": 45
+      },
+      {
+        "code": "cw_w7_forge",
+        "week": 7,
+        "label": "Fabrique une carte à la forge",
+        "metric": "forged",
+        "target": 1,
+        "passXp": 100,
+        "tokens": 40
+      },
+      {
+        "code": "cw_w7_missions",
+        "week": 7,
+        "label": "Réussis 25 missions",
+        "metric": "missions",
+        "target": 25,
+        "passXp": 110,
+        "tokens": 40
+      },
+      {
+        "code": "cw_w8_album",
+        "week": 8,
+        "label": "Ajoute 150 cartes à l’album de saison",
+        "metric": "album",
+        "target": 150,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "cw_w8_tier",
+        "week": 8,
+        "label": "Atteins le palier 20 du passe",
+        "metric": "pass_tier",
+        "target": 20,
+        "passXp": 120,
+        "tokens": 45
+      },
+      {
+        "code": "cw_w8_hd",
+        "week": 8,
+        "label": "Possède 20 jeux de l’ère HD (2005 à 2012)",
+        "metric": "own_years",
+        "target": 20,
+        "from": 2005,
+        "to": 2012,
+        "passXp": 110,
+        "tokens": 40
+      },
+      {
+        "code": "cw_w9_packs",
+        "week": 9,
+        "label": "Ouvre 150 packs de saison",
+        "metric": "season_packs",
+        "target": 150,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "cw_w9_shooter",
+        "week": 9,
+        "label": "Possède 15 cartes Tir",
+        "metric": "own_family",
+        "target": 15,
+        "family": "tir",
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "cw_w9_duels",
+        "week": 9,
+        "label": "Gagne 15 duels pour ton camp",
+        "metric": "duel_wins",
+        "target": 15,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "cw_w10_album",
+        "week": 10,
+        "label": "Ajoute 220 cartes à l’album de saison",
+        "metric": "album",
+        "target": 220,
+        "passXp": 150,
+        "tokens": 60
+      },
+      {
+        "code": "cw_w10_recycle",
+        "week": 10,
+        "label": "Recycle 150 doublons",
+        "metric": "recycled",
+        "target": 150,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "cw_w10_predictions",
+        "week": 10,
+        "label": "Fais 3 pronostics",
+        "metric": "predictions",
+        "target": 3,
+        "passXp": 130,
+        "tokens": 50
+      },
+      {
+        "code": "cw_w11_tier",
+        "week": 11,
+        "label": "Atteins le palier 32 du passe",
+        "metric": "pass_tier",
+        "target": 32,
+        "passXp": 160,
+        "tokens": 60
+      },
+      {
+        "code": "cw_w11_8bit",
+        "week": 11,
+        "label": "Gagne 15 duels avec des cartes de 1983 à 1993",
+        "metric": "duel_wins_years",
+        "target": 15,
+        "from": 1983,
+        "to": 1993,
+        "passXp": 160,
+        "tokens": 60
+      },
+      {
+        "code": "cw_w11_missions",
+        "week": 11,
+        "label": "Réussis 50 missions",
+        "metric": "missions",
+        "target": 50,
+        "passXp": 150,
+        "tokens": 60
+      },
+      {
+        "code": "cw_w12_album",
+        "week": 12,
+        "label": "Ajoute 300 cartes à l’album de saison",
+        "metric": "album",
+        "target": 300,
+        "passXp": 200,
+        "tokens": 80
+      },
+      {
+        "code": "cw_w12_packs",
+        "week": 12,
+        "label": "Ouvre 250 packs de saison",
+        "metric": "season_packs",
+        "target": 250,
+        "passXp": 180,
+        "tokens": 70
+      },
+      {
+        "code": "cw_w12_all_gens",
+        "week": 12,
+        "label": "Possède 60 jeux sortis de 1983 à 2012",
+        "metric": "own_years",
+        "target": 60,
+        "from": 1983,
+        "to": 2012,
+        "passXp": 180,
+        "tokens": 70
       }
     ]
   },
@@ -292,12 +464,12 @@
     {
       "kind": "teaser",
       "title": "CONSOLE WARS : choisis ton camp dans 7 jours",
-      "body": "Nintendo, PlayStation, Xbox, Sega ou PC. Trois Hall of Fame dévoilés aujourd'hui, un par grand camp."
+      "body": "Le 8 janvier, Pixpedia sort de la bêta avec la saison 1. Nintendo, PlayStation, Xbox, Sega ou PC : trois Hall of Fame dévoilés aujourd'hui, un par grand camp."
     },
     {
       "kind": "launch",
-      "title": "La guerre des consoles commence",
-      "body": "Choisis ton camp à ta première connexion. Chaque pack de saison, chaque carte de ton camp et chaque set fini rapporte des points à ta faction."
+      "title": "La saison 1 CONSOLE WARS est lancée",
+      "body": "Choisis ton camp à ta première connexion. Packs de saison toutes les 6 heures, passe de 40 paliers, carte de saison numérotée pour les participants. Chaque pack et chaque carte de ton camp rapportent des points à ta faction."
     },
     {
       "kind": "end_reminder",
@@ -307,7 +479,7 @@
     {
       "kind": "recap",
       "title": "CONSOLE WARS : le camp vainqueur",
-      "body": "Le camp vainqueur reçoit son titre, sa bannière animée et un dos de carte exclusif. Merci à tous les soldats."
+      "body": "Le camp vainqueur reçoit son titre, sa bannière animée et un dos de carte exclusif. Les participants gardent le thème CONSOLE WARS pour toujours. Merci à tous les soldats."
     }
   ]
 }
