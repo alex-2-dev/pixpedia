@@ -1833,6 +1833,19 @@ html[data-tabbar] {
   --ps-amber: #ffb000;
   --ps-dim: #9fb89f;
   --ps-off: #5f7a5f;
+  --ps-halo: #39ff6a88;
+  --ps-line: #1b7a33;
+  --ps-line-dim: #0f2a14;
+  --ps-panel: #0b100b;
+  --ps-deep: #030803;
+  --ps-text: #e8f5e8;
+  --ps-hilite: #0e2a14;
+  --ps-disabled: #1b3a22;
+  --ps-hard: #050805;
+  --ps-amber-bg: #1a1200;
+  --ps-amber-wash: rgba(255, 176, 0, 0.08);
+  --ps-green-wash: rgba(57, 255, 106, 0.18);
+  --ps-muted: #7f9a7f;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1843,6 +1856,19 @@ html[data-tabbar] {
   --ps-amber: #c7ccdf;
   --ps-dim: #a9b0cc;
   --ps-off: #5d6488;
+  --ps-halo: transparent;
+  --ps-line: #2a2f4a;
+  --ps-line-dim: #1e2238;
+  --ps-panel: #11131f;
+  --ps-deep: #05060c;
+  --ps-text: #f0f2fa;
+  --ps-hilite: #2a2f4a;
+  --ps-disabled: #1e2238;
+  --ps-hard: #05060c;
+  --ps-amber-bg: #171a2b;
+  --ps-amber-wash: rgba(255, 204, 51, 0.08);
+  --ps-green-wash: rgba(255, 204, 51, 0.15);
+  --ps-muted: #8a91ad;
 }
 .season[data-season-theme='console-wars'] .season-glow,
 .season[data-season-theme='console-wars'] .season-big {
@@ -1905,21 +1931,21 @@ html[data-tabbar] {
   color: var(--ps-green);
   text-shadow:
     0 0 6px var(--ps-green),
-    0 0 14px #39ff6a88;
+    0 0 14px var(--ps-halo);
 }
 .season-banner,
 .season-notice {
   margin: 0;
   padding: 8px 12px;
   border: 1px solid var(--ps-amber);
-  background: #1a1200;
+  background: var(--ps-amber-bg);
   color: var(--ps-amber);
   font-size: 14px;
 }
 .season-notice {
   border-color: var(--ps-green);
-  background: #031006;
-  color: #e8f5e8;
+  background: var(--ps-deep);
+  color: var(--ps-text);
 }
 .season-grid {
   display: grid;
@@ -1940,10 +1966,10 @@ html[data-tabbar] {
   gap: 16px;
   align-items: center;
   padding: 16px;
-  background: #0b100b;
-  border: 2px solid #1b7a33;
+  background: var(--ps-panel);
+  border: 2px solid var(--ps-line);
   border-radius: 12px;
-  box-shadow: 4px 4px 0 #050805;
+  box-shadow: 4px 4px 0 var(--ps-hard);
 }
 .season-packs__art {
   flex: none;
@@ -1969,12 +1995,12 @@ html[data-tabbar] {
 .season-big {
   font-size: 14px;
   color: var(--ps-green);
-  text-shadow: 0 0 6px #39ff6a88;
+  text-shadow: 0 0 6px var(--ps-halo);
 }
 .season-btn {
   margin-top: 6px;
   background: var(--ps-green);
-  color: #030803;
+  color: var(--ps-deep);
   box-shadow: 0 0 8px var(--ps-green);
 }
 .season-pass {
@@ -1986,7 +2012,7 @@ html[data-tabbar] {
 }
 .season-pass__head {
   padding: 12px 14px;
-  border-bottom: 1px solid #1b7a33;
+  border-bottom: 1px solid var(--ps-line);
 }
 .season-row {
   display: flex;
@@ -2043,9 +2069,9 @@ html[data-tabbar] {
   align-items: center;
   gap: 10px;
   padding: 7px 12px;
-  border-bottom: 1px solid #0f2a14;
+  border-bottom: 1px solid var(--ps-line-dim);
   font-size: 9px;
-  color: #7f9a7f;
+  color: var(--ps-muted);
 }
 .season-tier__n {
   flex: none;
@@ -2055,7 +2081,7 @@ html[data-tabbar] {
   align-items: center;
   justify-content: center;
   border: 2px solid var(--ps-off);
-  background: #030803;
+  background: var(--ps-deep);
   color: var(--ps-off);
   font-size: 10px;
 }
@@ -2067,19 +2093,19 @@ html[data-tabbar] {
   font-size: 8px;
 }
 .season-tier--done {
-  color: #e8f5e8;
+  color: var(--ps-text);
 }
 .season-tier--done .season-tier__n {
   border-color: var(--ps-green);
-  background: #0e2a14;
+  background: var(--ps-hilite);
   color: var(--ps-green);
 }
 .season-tier--done .season-tier__state {
   color: var(--ps-green);
 }
 .season-tier--current {
-  color: #e8f5e8;
-  background: rgba(255, 176, 0, 0.08);
+  color: var(--ps-text);
+  background: var(--ps-amber-wash);
 }
 .season-tier--current .season-tier__n {
   border-color: var(--ps-amber);
@@ -2095,7 +2121,7 @@ html[data-tabbar] {
 .season-pass__bonus {
   margin: 0;
   padding: 8px 12px;
-  border-top: 1px solid #1b7a33;
+  border-top: 1px solid var(--ps-line);
   line-height: 1.6;
 }
 .season-tokens {
@@ -2115,20 +2141,20 @@ html[data-tabbar] {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border-top: 1px solid #1b7a33;
+  border-top: 1px solid var(--ps-line);
 }
 .season-shop {
   border: 0;
   cursor: pointer;
   background: var(--ps-green);
-  color: #030803;
+  color: var(--ps-deep);
   font-size: 9px;
   padding: 7px 10px;
   box-shadow: 0 0 8px var(--ps-green);
 }
 .season-shop:disabled {
   cursor: not-allowed;
-  background: #1b3a22;
+  background: var(--ps-disabled);
   color: var(--ps-dim);
   box-shadow: none;
 }
@@ -2146,9 +2172,9 @@ html[data-tabbar] {
 button.season-craft {
   width: 100%;
   padding: 6px 4px;
-  border: 1px solid #ffb000;
-  background: #1a1200;
-  color: #ffb000;
+  border: 1px solid var(--ps-amber);
+  background: var(--ps-amber-bg);
+  color: var(--ps-amber);
   text-decoration: none;
   cursor: pointer;
 }
@@ -2409,7 +2435,7 @@ button.season-craft:disabled {
   position: relative;
   height: 12px;
   border: 1px solid var(--ps-green, #39ff6a);
-  background: #030803;
+  background: var(--ps-deep);
 }
 .season-tiers-bar__fill {
   position: absolute;
@@ -2423,10 +2449,10 @@ button.season-craft:disabled {
   bottom: -4px;
   width: 2px;
   margin-left: -1px;
-  background: #ffb000;
+  background: var(--ps-amber);
 }
 .season-tiers-bar__mark.is-claimed {
-  background: #e8f5e8;
+  background: var(--ps-text);
 }
 .season-tiers-scale {
   position: relative;
@@ -2438,7 +2464,7 @@ button.season-craft:disabled {
   top: 0;
   transform: translateX(-50%);
   white-space: nowrap;
-  color: #ffb000;
+  color: var(--ps-amber);
 }
 .season-tiers-scale__label.is-end {
   transform: translateX(-100%);
@@ -2447,7 +2473,7 @@ button.season-craft:disabled {
   transform: none;
 }
 .season-tiers-scale__label.is-claimed {
-  color: #e8f5e8;
+  color: var(--ps-text);
 }
 .season-tier-list {
   list-style: none;
@@ -2462,13 +2488,13 @@ button.season-craft:disabled {
   flex-direction: column;
   gap: 4px;
   padding: 10px;
-  border: 1px solid #1b7a33;
-  background: #0b100b;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-panel);
   min-width: 0;
 }
 .season-tier-list li.is-claimed {
-  border-color: #39ff6a;
-  box-shadow: inset 0 0 12px rgba(57, 255, 106, 0.18);
+  border-color: var(--ps-green);
+  box-shadow: inset 0 0 12px var(--ps-green-wash);
 }
 .season-reward-grid {
   display: grid;
@@ -2486,9 +2512,9 @@ button.season-craft:disabled {
   align-items: flex-start;
   gap: 8px;
   padding: 14px;
-  border: 2px solid #1b7a33;
+  border: 2px solid var(--ps-line);
   border-radius: 12px;
-  background: #0b100b;
+  background: var(--ps-panel);
   min-width: 0;
 }
 .season-box h3 {
@@ -2517,27 +2543,27 @@ button.season-craft:disabled {
   padding: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid #1b7a33;
+  border: 1px solid var(--ps-line);
 }
 .season-board li {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 6px 10px;
-  border-bottom: 1px solid #0f2a14;
+  border-bottom: 1px solid var(--ps-line-dim);
   font-family: Silkscreen, monospace;
   font-size: 11px;
 }
 .season-board__rank {
   width: 32px;
-  color: #ffb000;
+  color: var(--ps-amber);
 }
 .season-board__name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #e8f5e8;
+  color: var(--ps-text);
 }
 
 /* Profil : choix du thème d'interface. */
