@@ -83,7 +83,7 @@ const patchBody = z
 /** Champs encore corrigeables une fois la saison lancée (textes et visuels). */
 const TEXT_FIELDS = new Set(['name', 'description', 'teaser', 'cardDesign']);
 
-const generatorBody = z.discriminatedUnion('generator', [
+export const generatorBody = z.discriminatedUnion('generator', [
   z
     .object({
       generator: z.literal('best-of'),

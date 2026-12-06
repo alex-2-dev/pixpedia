@@ -8,15 +8,24 @@ import {
   announcementSchema,
   eventExportSchema,
   inviteCreateSchema,
+  seasonExportSchema,
 } from '@pixpedia/shared';
+import { generatorBody } from './routes/admin-seasons';
 import { newInviteCode } from './routes/beta';
-import { importEvent } from './services/event-planner';
-import { setSeasonEconomy } from './services/season-planner';
+import { deleteEvent, importEvent } from './services/event-planner';
+import {
+  generateSeasonSet,
+  importSeason,
+  setSeasonEconomy,
+  type SetGenerator,
+} from './services/season-planner';
 
 /**
  * Contenu préparé dans le dépôt, importé comme depuis le dashboard (même code, même journal),
  * sans toucher la base à la main :
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> event events/BETA-CHASSE.json …
+ *   tsx apps/api/src/content-cli.ts --admin <pseudo> event-list | event-delete CODE …
+ *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-import seasons/S1-console-wars.json
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-quests S1 seasons/S1-console-wars.json
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> announce-draft annonces/brouillons.json
  * Un événement importé est toujours un brouillon (liste de contrôle et 2 validations ensuite).
@@ -52,6 +61,42 @@ try {
         const r = await importEvent(db, adminId, data, {}, new Date());
         console.log(`Événement ${r.code} importé (brouillon).`);
       }
+    }
+  } else if (action === 'event-list') {
+    const { rows } = await db.execute<{
+      code: string;
+      name: string;
+      status: string;
+      starts_at: Date;
+    }>(sql`select code, name, status, starts_at from events order by starts_at`);
+    for (const r of rows) {
+      console.log(`${r.code} · ${r.status} · ${new Date(r.starts_at).toISOString()} · ${r.name}`);
+    }
+  } else if (action === 'event-delete') {
+    // Même travail que « Supprimer » du dashboard : brouillon ou prêt seulement.
+    for (const code of rest) {
+      if (values['dry-run']) console.log(`[essai] suppression de ${code}`);
+      else {
+        await deleteEvent(db, adminId, code);
+        console.log(`Événement ${code} supprimé.`);
+      }
+    }
+  } else if (action === 'season-import') {
+    // Même travail que « Importer » de l'onglet Saisons : brouillon, set généré si vide.
+    const [file] = rest;
+    if (!file) throw new Error('season-import <saison.json>');
+    const data = seasonExportSchema.parse(read(file));
+    if (values['dry-run']) console.log(`[essai] ${data.code} · ${data.name}`);
+    else {
+      const settings = createSettings(db, 0);
+      const { season, missing } = await importSeason(db, data, adminId);
+      const rules = generatorBody.safeParse(data.rules);
+      if (!data.set.length && rules.success) {
+        await generateSeasonSet(db, settings, season.code, rules.data as SetGenerator, adminId);
+      }
+      console.log(
+        `Saison ${season.code} importée (brouillon)${missing.length ? `, jeux absents : ${missing.join(', ')}` : ''}.`,
+      );
     }
   } else if (action === 'season-quests') {
     const [code, file] = rest;

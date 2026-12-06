@@ -40,6 +40,7 @@ export const stockRoutes: FastifyPluginAsync<{
       packTypeId: number | null;
       code: string;
       name: string;
+      theme: string | null;
       available: number;
       bonus: number;
     };

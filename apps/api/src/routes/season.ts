@@ -438,9 +438,10 @@ export const seasonRoutes: FastifyPluginAsync<{
       number: number;
       name: string;
       status: string;
+      theme_slug: string | null;
       completed_at: Date | null;
     }>(sql`
-      select s.id, s.code, s.number, s.name, s.status, us.completed_at from seasons s
+      select s.id, s.code, s.number, s.name, s.status, s.theme_slug, us.completed_at from seasons s
       left join user_seasons us on us.season_id = s.id and us.user_id = ${req.user!.id}
       where s.code = ${code.data}
         and (s.status in ('active', 'transition', 'ended')
@@ -472,7 +473,7 @@ export const seasonRoutes: FastifyPluginAsync<{
       code: season.code,
       number: season.number,
       cards: rows.length,
-      theme: season.themeSlug,
+      theme: season.theme_slug,
     };
     return {
       album: {
