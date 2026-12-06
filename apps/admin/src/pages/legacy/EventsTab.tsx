@@ -688,6 +688,25 @@ function Editor({
               Repasser en brouillon
             </button>
           )}
+          {(e.status === 'draft' || e.status === 'ready') && (
+            <button
+              type="button"
+              className="btn-link danger"
+              data-testid="event-delete"
+              onClick={() => {
+                if (!window.confirm(`Supprimer l’événement ${e.code} ?`)) return;
+                void api(`/admin/events/${e.code}`, { method: 'DELETE' }).then(
+                  () => {
+                    onChange();
+                    onClose();
+                  },
+                  (err) => setError(fail(err)),
+                );
+              }}
+            >
+              Supprimer
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-small"
