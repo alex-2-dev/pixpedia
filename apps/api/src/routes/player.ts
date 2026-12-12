@@ -1,4 +1,6 @@
 import { REFERRAL_PACK_CODE, WELCOME_PACK_CODE, openReferralPack } from '../services/referral-pack';
+import { openSubscriberPack } from '../services/subscription';
+import { cardBackOf } from '../services/octets-shop';
 import { checkAchievementsLater } from '../services/achievements';
 import { CLAN_PACK_CODE, openClanPack } from '../services/clan-pack';
 import { randomInt } from 'node:crypto';
@@ -43,6 +45,7 @@ import {
   perCardSlots,
   settingsSchema,
   pixPrefsSchema,
+  SUBSCRIBER_PACK_CODE,
 } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import {
@@ -197,6 +200,8 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         daily?.streak && (daily.streak.shards || daily.streak.seasonPacks) ? daily.streak : null,
       /** Série de connexion (01/11, `FEATURE_LOGIN_STREAK`), `null` si le lot est fermé. */
       streak: await streakStatus(db, u!.id, rules, at),
+      /** Dos de carte décoratif acheté en Octets (12/12), s'il est encore possédé. */
+      cardBackRef: await cardBackOf(db, u!.id),
       /** Jauges de la semaine (économie ouverte), `null` sinon. */
       economy: rules.enabled
         ? {
@@ -394,29 +399,32 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
   ) => {
     const deps = { db, settings, randomInt: rng, now };
     const result =
-      code === REFERRAL_PACK_CODE || code === WELCOME_PACK_CODE
-        ? await openReferralPack(
-            code === REFERRAL_PACK_CODE ? 'referral' : 'welcome',
-            deps,
-            userId,
-            input.idempotencyKey,
-          )
-        : code === CLAN_PACK_CODE
-          ? await openClanPack(deps, userId, input.idempotencyKey)
-          : code === COMBAT_PACK_CODE
-            ? await openCombatPack(deps, userId, input.idempotencyKey)
-            : code === COLLECTION_PACK_CODE
-              ? await openCollectionPack(deps, userId, input.idempotencyKey)
-              : code === SEASON_PACK_CODE
-                ? // Pack de saison (lot 3a) : même route, même révélation, tirage dans le set de la saison.
-                  await openSeasonPack({ ...deps, rules }, userId, input.idempotencyKey)
-                : await openPack(
-                    { db, randomInt: rng, now, pack, rules },
-                    userId,
-                    input.packTypeId,
-                    input.idempotencyKey,
-                    input.useShards,
-                  );
+      code === SUBSCRIBER_PACK_CODE
+        ? // Pack abonné Pixpedia+ (12/12) : un par jour, cartes liées.
+          await openSubscriberPack(deps, userId, input.idempotencyKey)
+        : code === REFERRAL_PACK_CODE || code === WELCOME_PACK_CODE
+          ? await openReferralPack(
+              code === REFERRAL_PACK_CODE ? 'referral' : 'welcome',
+              deps,
+              userId,
+              input.idempotencyKey,
+            )
+          : code === CLAN_PACK_CODE
+            ? await openClanPack(deps, userId, input.idempotencyKey)
+            : code === COMBAT_PACK_CODE
+              ? await openCombatPack(deps, userId, input.idempotencyKey)
+              : code === COLLECTION_PACK_CODE
+                ? await openCollectionPack(deps, userId, input.idempotencyKey)
+                : code === SEASON_PACK_CODE
+                  ? // Pack de saison (lot 3a) : même route, même révélation, tirage dans le set de la saison.
+                    await openSeasonPack({ ...deps, rules }, userId, input.idempotencyKey)
+                  : await openPack(
+                      { db, randomInt: rng, now, pack, rules },
+                      userId,
+                      input.packTypeId,
+                      input.idempotencyKey,
+                      input.useShards,
+                    );
     // Règle anti-fuite : ni rareté ni finition avant la révélation. Seul le nombre de cartes
     // part, plus celles déjà révélées si la requête est rejouée (rechargement de la page).
     const { cards: all, revealedCount, ...rest } = result;

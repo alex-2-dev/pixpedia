@@ -44,13 +44,15 @@ export const communityRoutes: FastifyPluginAsync<{
     throw err;
   };
 
-  app.get('/me/profile', { preHandler: guard }, async (req) => myProfile(db, req.user!.id));
+  app.get('/me/profile', { preHandler: guard }, async (req) =>
+    myProfile(db, req.user!.id, { settings, now: now() }),
+  );
 
   app.put('/me/profile', { preHandler: guard }, async (req, reply) => {
     const parsed = profileUpdateSchema.safeParse(req.body);
     if (!parsed.success) return sendInvalid(reply, parsed.error);
     try {
-      return await updateProfile(db, req.user!.id, parsed.data, now());
+      return await updateProfile(db, req.user!.id, parsed.data, now(), settings);
     } catch (err) {
       return fail(reply, err);
     }

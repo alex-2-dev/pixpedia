@@ -26,6 +26,7 @@ const PACK_FAMILY: Record<string, string> = {
   collection: 'Pack collection',
   event: 'Pack d’événement',
   referral: 'Pack de parrainage',
+  subscriber: 'Pack abonné Pixpedia+',
   welcome: 'Pack de bienvenue',
   clan: 'Pack de clan',
 };

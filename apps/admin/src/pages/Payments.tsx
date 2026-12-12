@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { formatEuros } from '@pixpedia/shared';
+import {
+  SHOP_OFFER_KINDS,
+  SHOP_OFFER_KIND_LABELS,
+  formatEuros,
+  shopCosmeticRef,
+  type ShopOfferKind,
+} from '@pixpedia/shared';
+import { Avatar } from '@web/components/community/Avatar';
+import { DecorBackOf, FramedAvatar, ProfileBackdrop } from '@web/components/cosmetics/ShopLooks';
+import { Pix } from '@web/pix/Pix';
 import { api, errorMessage } from '../api';
 import { DataTable } from '../components/DataTable';
 import { useDialogs } from '../components/Dialogs';
@@ -38,12 +47,18 @@ interface PaymentRow {
 interface Offer {
   id: number;
   code: string;
-  kind: string;
+  kind: ShopOfferKind;
   ref: string;
   name: string;
   priceOctets: number;
   active: boolean;
+  availableFrom: string | null;
+  availableUntil: string | null;
 }
+type Catalog = Record<
+  Exclude<ShopOfferKind, 'title'>,
+  { code: string; name: string; slot?: string }[]
+>;
 
 const STATUS: Record<string, string> = {
   pending: 'En attente',
@@ -309,14 +324,275 @@ function PaymentsTab() {
   );
 }
 
+/** Date ISO → valeur d'un champ `datetime-local` (heure locale du navigateur). */
+function toLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+
+function saleLabel(o: Offer): string {
+  const f = (iso: string) =>
+    new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  if (o.availableFrom && o.availableUntil)
+    return `du ${f(o.availableFrom)} au ${f(o.availableUntil)}`;
+  if (o.availableFrom) return `dès le ${f(o.availableFrom)}`;
+  if (o.availableUntil) return `jusqu’au ${f(o.availableUntil)}`;
+  return 'sans limite';
+}
+
+/** Aperçu de l'objet tel que le joueur le verra. */
+function OfferPreview({
+  kind,
+  refCode,
+  name,
+  slot,
+}: {
+  kind: ShopOfferKind;
+  refCode: string;
+  name: string;
+  slot?: string;
+}) {
+  if (!refCode) return <span className="muted small">Choisis un objet.</span>;
+  if (kind === 'pix') {
+    return <Pix size={4} still outfit={{ [slot ?? 'head']: refCode }} label={name} />;
+  }
+  if (kind === 'title') return <strong>« {refCode} »</strong>;
+  const ref = shopCosmeticRef(kind, refCode);
+  if (kind === 'avatar') return <Avatar avatar={ref} color="#4FE3D1" size={72} label={name} />;
+  if (kind === 'frame') {
+    return (
+      <FramedAvatar refId={ref}>
+        <Avatar avatar="logo" color="#4FE3D1" size={64} />
+      </FramedAvatar>
+    );
+  }
+  if (kind === 'background') {
+    return (
+      <span className="shop-look-bg" style={{ width: 200, height: 90 }}>
+        <ProfileBackdrop refId={ref} />
+      </span>
+    );
+  }
+  return (
+    <span className="shop-look-back" style={{ width: 80, height: 112 }}>
+      <span className="shop-look-back-inner" style={{ transform: 'scale(.3334)' }}>
+        <DecorBackOf refId={ref} />
+      </span>
+    </span>
+  );
+}
+
+const EMPTY: Offer = {
+  id: 0,
+  code: '',
+  kind: 'frame',
+  ref: '',
+  name: '',
+  priceOctets: 200,
+  active: true,
+  availableFrom: null,
+  availableUntil: null,
+};
+
+/** Création (sans `id`) ou modification d'une offre. Type et objet ne changent plus ensuite. */
+function OfferForm({
+  initial,
+  catalog,
+  onDone,
+  onCancel,
+}: {
+  initial: Offer;
+  catalog: Catalog | null;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const [o, setO] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const editing = initial.id !== 0;
+  const set = (patch: Partial<Offer>) => setO((x) => ({ ...x, ...patch }));
+  const choices = o.kind === 'title' ? null : (catalog?.[o.kind] ?? []);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    const common = {
+      name: o.name,
+      priceOctets: o.priceOctets,
+      active: o.active,
+      availableFrom: o.availableFrom,
+      availableUntil: o.availableUntil,
+    };
+    try {
+      if (editing) {
+        await api(`/admin/payments/offers/${o.code}`, { method: 'PUT', body: common });
+      } else {
+        await api('/admin/payments/offers', {
+          method: 'POST',
+          body: { ...common, code: o.code, kind: o.kind, ref: o.ref },
+        });
+      }
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="admin-form panel offer-form" data-testid="offer-form">
+      <h3>{editing ? `Modifier « ${initial.name} »` : 'Nouvelle offre'}</h3>
+      <div className="offer-form-grid">
+        <div className="offer-form-fields">
+          <label className="field">
+            <span>Type</span>
+            <select
+              value={o.kind}
+              disabled={editing}
+              onChange={(e) => set({ kind: e.target.value as ShopOfferKind, ref: '' })}
+              data-testid="offer-kind"
+            >
+              {SHOP_OFFER_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {SHOP_OFFER_KIND_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{o.kind === 'title' ? 'Texte du titre' : 'Objet'}</span>
+            {choices ? (
+              <select
+                value={o.ref}
+                disabled={editing}
+                onChange={(e) => {
+                  const pick = choices.find((c) => c.code === e.target.value);
+                  set({ ref: e.target.value, name: o.name || pick?.name || '' });
+                }}
+                data-testid="offer-ref"
+              >
+                <option value="">Choisir…</option>
+                {choices.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={o.ref}
+                maxLength={40}
+                disabled={editing}
+                onChange={(e) => set({ ref: e.target.value })}
+                data-testid="offer-ref"
+              />
+            )}
+          </label>
+          {o.kind === 'pix' && (
+            <p className="muted small">
+              Tenues « boutique » seulement (jamais celles du passe ou d’une saison). Pour en
+              dessiner une nouvelle : page Pix.
+            </p>
+          )}
+          <label className="field">
+            <span>Code (minuscules, chiffres, tirets)</span>
+            <input
+              value={o.code}
+              disabled={editing}
+              pattern="[a-z0-9-]{2,40}"
+              onChange={(e) => set({ code: e.target.value })}
+              data-testid="offer-code"
+            />
+          </label>
+          <label className="field">
+            <span>Nom affiché</span>
+            <input
+              value={o.name}
+              maxLength={80}
+              onChange={(e) => set({ name: e.target.value })}
+              data-testid="offer-name"
+            />
+          </label>
+          <label className="field">
+            <span>Prix en Octets</span>
+            <input
+              type="number"
+              min={1}
+              max={100000}
+              value={o.priceOctets}
+              onChange={(e) => set({ priceOctets: Number(e.target.value) })}
+              data-testid="offer-price"
+            />
+          </label>
+          <label className="field">
+            <span>En vente à partir du (vide = tout de suite)</span>
+            <input
+              type="datetime-local"
+              value={toLocalInput(o.availableFrom)}
+              onChange={(e) => set({ availableFrom: fromLocalInput(e.target.value) })}
+            />
+          </label>
+          <label className="field">
+            <span>Jusqu’au (vide = sans fin)</span>
+            <input
+              type="datetime-local"
+              value={toLocalInput(o.availableUntil)}
+              onChange={(e) => set({ availableUntil: fromLocalInput(e.target.value) })}
+            />
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={o.active}
+              onChange={(e) => set({ active: e.target.checked })}
+            />
+            <span>Active</span>
+          </label>
+        </div>
+        <div className="offer-form-preview" aria-label="Aperçu">
+          <OfferPreview
+            kind={o.kind}
+            refCode={o.ref}
+            name={o.name}
+            slot={catalog?.pix.find((p) => p.code === o.ref)?.slot}
+          />
+          <span className="small">{o.name || '…'}</span>
+          <span className="muted small">{o.priceOctets.toLocaleString('fr-FR')} Octets</span>
+        </div>
+      </div>
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button
+          type="button"
+          className="btn"
+          disabled={busy || !o.code || !o.ref || o.name.trim().length < 2}
+          onClick={() => void submit()}
+          data-testid="offer-save"
+        >
+          {editing ? 'Enregistrer' : 'Créer l’offre'}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function OffersTab() {
   const { can } = useSession();
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [editing, setEditing] = useState<Offer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(
     () =>
-      api<{ offers: Offer[] }>('/admin/payments/offers').then(
-        (r) => setOffers(r.offers),
+      api<{ offers: Offer[]; catalog: Catalog }>('/admin/payments/offers').then(
+        (r) => {
+          setOffers(r.offers);
+          setCatalog(r.catalog);
+        },
         (e) => setError(errorMessage(e)),
       ),
     [],
@@ -324,46 +600,80 @@ function OffersTab() {
   useEffect(() => {
     void load();
   }, [load]);
-  const save = async (o: Offer) => {
+  const toggle = async (o: Offer) => {
     try {
       await api(`/admin/payments/offers/${o.code}`, {
         method: 'PUT',
-        body: { name: o.name, priceOctets: o.priceOctets, active: o.active },
+        body: { name: o.name, priceOctets: o.priceOctets, active: !o.active },
       });
       void load();
     } catch (e) {
       setError(errorMessage(e));
     }
   };
+  const write = can('payments.write');
   return (
     <div data-testid="payments-offers">
       <p className="muted small">
-        Objets fixes seulement (tenues de Pix hors saison, titres) : jamais de pack, jamais de
-        hasard.
+        Objets fixes seulement (tenues de Pix hors saison, titres, avatars animés, cadres, fonds,
+        dos de carte) : jamais de pack, jamais de hasard.
       </p>
       {error && <p className="error">{error}</p>}
+      {write && !editing && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setEditing(EMPTY)}
+          data-testid="offer-new"
+        >
+          Nouvelle offre
+        </button>
+      )}
+      {editing && (
+        <OfferForm
+          key={editing.code || 'new'}
+          initial={editing}
+          catalog={catalog}
+          onCancel={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
+            void load();
+          }}
+        />
+      )}
       <DataTable
         columns={[
           { key: 'code', label: 'Code' },
           {
             key: 'kind',
             label: 'Type',
-            value: (r) => (r.kind === 'pix' ? 'Tenue de Pix' : 'Titre'),
+            value: (r) => SHOP_OFFER_KIND_LABELS[r.kind] ?? r.kind,
           },
           { key: 'name', label: 'Nom' },
           { key: 'priceOctets', label: 'Prix (Octets)', sortable: true },
+          { key: 'availableUntil', label: 'Vente', value: (r) => saleLabel(r) },
           {
             key: 'active',
             label: 'En vente',
             render: (r) =>
-              can('payments.write') ? (
-                <button
-                  type="button"
-                  className="btn btn-small btn-ghost"
-                  onClick={() => void save({ ...r, active: !r.active })}
-                >
-                  {r.active ? 'Oui (retirer)' : 'Non (remettre)'}
-                </button>
+              write ? (
+                <span className="row">
+                  <button
+                    type="button"
+                    className="btn btn-small btn-ghost"
+                    onClick={() => void toggle(r)}
+                  >
+                    {r.active ? 'Oui (retirer)' : 'Non (remettre)'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-small btn-ghost"
+                    onClick={() => setEditing(r)}
+                    data-testid={`offer-edit-${r.code}`}
+                  >
+                    Modifier
+                  </button>
+                </span>
               ) : r.active ? (
                 'Oui'
               ) : (

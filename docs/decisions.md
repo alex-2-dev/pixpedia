@@ -845,3 +845,33 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
   crédit vient toujours du seul webhook. Clé publique `STRIPE_PUBLISHABLE_KEY` lue par l'API (pas besoin de
   reconstruire le front) ; sans elle, repli automatique sur la page hébergée. Carte seulement (Apple Pay et Google Pay
   compris), cohérent avec la vérification du pays de la carte.
+
+## 12/12 — Abonnement Pixpedia+
+
+- 4,99 € par mois (`subscription.priceCents`), Stripe Checkout en mode abonnement dans la même fenêtre intégrée.
+  Chaque facture payée (`invoice.paid`) devient une ligne de `payments` (`bundle_code 'pixpedia-plus'`) qui crédite
+  150 Octets (`subscription.monthlyOctets`, motif `subscription`), une seule fois par facture (index unique sur
+  `invoice_id`). Les plafonds de dépense et l'accord parental s'appliquent comme pour les Octets.
+- Avantages tant que `subscriptions.paid_until` n'est pas passé : sans pub (`adsFree`), badge sur le profil, vitrine
+  de 12 au lieu de 6, pack abonné quotidien de 8 cartes **toujours liées** (pool du pack de base, taux classiques,
+  journal `pack_draw_log` catégorie `abonné`). Payant + hasard ⇒ lié : règle JONUM respectée.
+- Résiliation en fin de période (`cancel_at_period_end`), reprise possible avant ; portail client Stripe pour la carte et
+  les factures. Remboursement total, contestation ou pays hors de France : arrêt immédiat.
+- Lots `FEATURE_SUBSCRIPTION` et `FEATURE_SUBSCRIBER_PACK` fermés (admins seulement). Le pack abonné reste fermé
+  jusqu'à l'avis sur l'ANJ (`docs/legal/monetisation.md`). CGV : section « Résiliation de Pixpedia+ ».
+
+## 12/12 — Objets de profil en Octets
+
+- Nouveaux types d'offre : `avatar` (animé, images 8×8), `frame` (cadre d'avatar), `background` (fond de l'en-tête du
+  profil), `card_back` (dos de carte décoratif), en plus de `pix` et `title`. Les visuels sont des données du
+  catalogue shared `shop-cosmetics.ts` ; `shop_offers.ref` = code du visuel, l'objet obtenu est
+  `user_cosmetics` `shop:<type>:<code>`. Toujours un objet fixe, jamais un pack ni du hasard.
+- Dates de vente facultatives (`available_from`, `available_until`) : hors période, l'offre n'est ni montrée ni
+  achetable. Création et modification depuis le dashboard (Paiements → Offres, avec aperçu) ; une tenue de Pix
+  vendue doit avoir la source `shop` (jamais celles du passe ou d'une saison).
+- Le dos décoratif ne remplace que le **dos standard d'une carte découverte du joueur** (fiche, classeur…) ; jamais à
+  l'ouverture d'un pack (anti-fuite inchangée), et les dos de rareté et d'édition restent devant. Il suit le joueur qui
+  regarde (`/me.cardBackRef`).
+- Les cadres de saison existants restent des badges ; seuls les cadres `shop:frame:…` se portent autour de l'avatar.
+  Animations des cadres, fonds et avatars coupées en mode réduit.
+

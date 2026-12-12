@@ -412,6 +412,19 @@ export const ECONOMY_SCHEMAS = {
       mention: z.string().max(200),
     })
     .strict(),
+  /**
+   * Abonnement Pixpedia+ (12/12, `FEATURE_SUBSCRIPTION`) : prix mensuel TTC, Octets versés à
+   * chaque mois payé, taille de la vitrine, cartes du pack abonné quotidien (toujours liées,
+   * taux du pack classique, `FEATURE_SUBSCRIBER_PACK`).
+   */
+  subscription: z
+    .object({
+      priceCents: z.number().int().min(100).max(5000),
+      monthlyOctets: z.number().int().min(0).max(10_000),
+      showcaseSize: z.number().int().min(6).max(12),
+      dailyPackCards: z.number().int().min(1).max(10),
+    })
+    .strict(),
   /** Chantier C1 : pub récompensée (packs par jour et par groupe de comptes liés, délai minimal). */
   'ads.rewarded': z
     .object({
@@ -867,6 +880,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     { code: 'octets-2200', octets: 2200, cents: 1999 },
   ],
   'payments.caps': { monthlyCents: 20000, minorMonthlyCents: 3000, reminderCents: 5000 },
+  subscription: { priceCents: 499, monthlyOctets: 150, showcaseSize: 12, dailyPackCards: 8 },
   'payments.vat': {
     mode: 'franchise',
     ratePercent: 20,

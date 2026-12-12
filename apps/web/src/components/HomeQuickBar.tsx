@@ -23,6 +23,8 @@ interface PackStock {
   clan: { packTypeId: number | null; count: number } | null;
   referral?: { packTypeId: number | null; count: number } | null;
   welcome?: { packTypeId: number | null; count: number } | null;
+  /** Pack abonné Pixpedia+ du jour (8 cartes liées). */
+  subscriber?: { packTypeId: number | null; count: number } | null;
 }
 
 /** Au plus 10 packs par ouverture groupée (comme « Tout ouvrir »). */
@@ -152,7 +154,8 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
     (stock?.combat?.count ?? 0) +
     (stock?.clan?.count ?? 0) +
     (stock?.referral?.count ?? 0) +
-    (stock?.welcome?.count ?? 0);
+    (stock?.welcome?.count ?? 0) +
+    (stock?.subscriber?.count ?? 0);
   const open = (packTypeId: number | null, count: number) => {
     if (!packTypeId || count < 1) return;
     navigate('/ouverture', {
@@ -238,6 +241,20 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
                   count={stock.combat.count}
                   action="Ouvrir"
                   onAction={() => (close(), open(stock.combat!.packTypeId, stock.combat!.count))}
+                />
+              )}
+              {stock?.subscriber && (
+                <StockRow
+                  testId="stock-subscriber"
+                  art={<BookMark size={28} />}
+                  name="Pack abonné Pixpedia+"
+                  detail="Un par jour, 8 cartes liées"
+                  count={stock.subscriber.count}
+                  action="Ouvrir"
+                  onAction={() => (
+                    close(),
+                    open(stock.subscriber!.packTypeId, stock.subscriber!.count)
+                  )}
                 />
               )}
               {stock?.welcome && (

@@ -19,13 +19,18 @@ import {
   profileVisibility,
   rankOf,
   cosmeticName,
+  parseShopCosmetic,
   type AvatarSource,
   type NotificationKind,
   type ProfilePrivacy,
   type ProfileRelation,
   type ProfileUpdate,
   FAVORITE_FRANCHISES,
+  SHOWCASE_MAX,
+  SHOWCASE_SIZE,
+  showcaseSizeFor,
 } from '@pixpedia/shared';
+import { isSubscriber, showcaseSizeOf } from './subscription';
 import { applyLooks, loadCardViews, loadSeasonVersions, withSeasonVersion } from '../cards';
 import { featureFor } from './feature-access';
 import { ApiError } from '../errors';
@@ -100,6 +105,10 @@ export async function profileSettings(db: Db, userId: number) {
     avatarUploadId: p?.avatarUploadId ?? null,
     avatarImage: p?.avatarImage ?? null,
     titleRef: p?.titleRef ?? null,
+    /** Objets de profil achetés en Octets (12/12) : cadre, fond, dos de carte décoratif. */
+    frameRef: p?.frameRef ?? null,
+    backgroundRef: p?.backgroundRef ?? null,
+    cardBackRef: p?.cardBackRef ?? null,
     privacy: (p?.privacy ?? 'public') as ProfilePrivacy,
     hideActivity: p?.hideActivity ?? false,
     discordMention: p?.discordMention ?? null,
@@ -165,12 +174,16 @@ export async function profileOptions(db: Db, userId: number) {
   const s = await playerStats(db, userId);
   const { rows } = await db.execute<{ cosmetic_ref: string; kind: string }>(sql`
     select cosmetic_ref, kind from user_cosmetics
-    where user_id = ${userId} and kind in ('title', 'avatar', 'badge', 'frame', 'background')
+    where user_id = ${userId} and kind in ('title', 'avatar', 'badge', 'frame', 'background', 'cardBack')
     order by obtained_at
   `);
-  const cosmetic = (kind: string) =>
+  // Objets de la boutique (`shop:<type>:…`) : choisis à part ; le reste garde son usage d'avant.
+  const shop = (r: { cosmetic_ref: string }) => parseShopCosmetic(r.cosmetic_ref) !== null;
+  const cosmetic = (kind: string, fromShop = false) =>
     rows
-      .filter((r) => r.kind === kind)
+      .filter(
+        (r) => r.kind === kind && (kind === 'avatar' || kind === 'title' || shop(r) === fromShop),
+      )
       .map((r) => ({
         ref: r.cosmetic_ref,
         label: cosmeticName(r.cosmetic_ref, r.kind),
@@ -180,11 +193,14 @@ export async function profileOptions(db: Db, userId: number) {
     titles: [...earnedTitles({ ...s }), ...cosmetic('title')],
     avatars: [...BASE_AVATARS.map((a) => ({ ref: a, label: a })), ...cosmetic('avatar')],
     badges: [...cosmetic('badge'), ...cosmetic('frame')],
+    frames: cosmetic('frame', true),
+    backgrounds: cosmetic('background', true),
+    cardBacks: cosmetic('cardBack', true),
   };
 }
 
 /** Exemplaires de la vitrine, habillés comme dans le classeur de leur propriétaire. */
-async function showcase(db: Db, userId: number) {
+async function showcase(db: Db, userId: number, size: number = SHOWCASE_MAX) {
   const { rows } = await db.execute<{
     slot: number;
     copy_id: number;
@@ -195,7 +211,7 @@ async function showcase(db: Db, userId: number) {
   }>(sql`
     select ps.slot, uc.id as copy_id, uc.card_id, uc.finish, uc.combat, uc.season_id
     from profile_showcase ps join user_cards uc on uc.id = ps.copy_id
-    where ps.user_id = ${userId} and uc.quantity > 0
+    where ps.user_id = ${userId} and uc.quantity > 0 and ps.slot <= ${size}
     order by ps.slot
   `);
   const ids = [...new Set(rows.map((r) => r.card_id))];
@@ -273,8 +289,16 @@ export async function publicProfile(
   // Badge visible quand le lot est ouvert (ou pour un admin qui regarde, pendant les essais).
   const fanOn = await featureFor(db, settings, viewer, 'FEATURE_FAVORITE_BOOST');
   const fanOf = fanOn ? FAVORITE_FRANCHISES.find((f) => f.slug === fanRows[0]?.slug) : undefined;
+  // Abonné Pixpedia+ (12/12) : badge et vitrine agrandie tant que la période payée court.
+  const subscriber = await isSubscriber(db, owner.id, now);
+  // Cadre et fond achetés : montrés seulement s'ils sont encore possédés.
+  const owns = (list: { ref: string }[], ref: string | null) =>
+    ref && list.some((x) => x.ref === ref) ? ref : null;
   const card = {
     username: owner.username,
+    subscriber,
+    frameRef: owns(options.frames, p.frameRef),
+    backgroundRef: owns(options.backgrounds, p.backgroundRef),
     clan,
     fan: fanOf ? { slug: fanOf.slug, label: fanOf.label } : null,
     friend,
@@ -304,7 +328,11 @@ export async function publicProfile(
     stats: options.stats,
     duel: rating.career > 0 ? { rank: rankOf(rating.peak, ranks), rating: rating.rating } : null,
     badges: options.badges,
-    showcase: await showcase(db, owner.id),
+    showcase: await showcase(
+      db,
+      owner.id,
+      showcaseSizeFor(subscriber, await settings.economy(null)),
+    ),
     comparison: viewer && relation !== 'self' ? await comparison(db, viewer, owner.id) : null,
   };
 }
@@ -331,7 +359,9 @@ export async function missingFrom(db: Db, viewer: number, username: string) {
 }
 
 /** Réglages du profil (éditeur) : choix actuels, options et vitrine. */
-export async function myProfile(db: Db, userId: number) {
+export async function myProfile(db: Db, userId: number, ctx?: { settings: Settings; now: Date }) {
+  // Vitrine : 6 emplacements, 12 pour un abonné Pixpedia+ (sans contexte : tout est montré).
+  const showcaseSize = ctx ? await showcaseSizeOf(db, ctx.settings, userId, ctx.now) : SHOWCASE_MAX;
   const p = await profileSettings(db, userId);
   const options = await profileOptions(db, userId);
   const upload = p.avatarUploadId
@@ -346,17 +376,33 @@ export async function myProfile(db: Db, userId: number) {
     ...p,
     upload: upload ? { ...upload, url: avatarPath(upload.id) } : null,
     options,
-    showcase: await showcase(db, userId),
+    showcaseSize,
+    showcase: await showcase(db, userId, showcaseSize),
   };
 }
 
-export async function updateProfile(db: Db, userId: number, input: ProfileUpdate, now: Date) {
+export async function updateProfile(
+  db: Db,
+  userId: number,
+  input: ProfileUpdate,
+  now: Date,
+  settings?: Settings,
+) {
   const options = await profileOptions(db, userId);
   if (!options.avatars.some((a) => a.ref === input.avatar))
     throw new ApiError(409, 'avatar_locked');
   if (input.titleRef && !options.titles.some((t) => t.ref === input.titleRef)) {
     throw new ApiError(409, 'title_locked');
   }
+  // Objets achetés : indéfini = inchangé, `null` = retiré, sinon possédé.
+  const pick = (ref: string | null | undefined, list: { ref: string }[]) => {
+    if (ref === undefined || ref === null) return ref;
+    if (!list.some((x) => x.ref === ref)) throw new ApiError(409, 'cosmetic_locked');
+    return ref;
+  };
+  const frameRef = pick(input.frameRef, options.frames);
+  const backgroundRef = pick(input.backgroundRef, options.backgrounds);
+  const cardBackRef = pick(input.cardBackRef, options.cardBacks);
   // Photo de profil : jaquette d'une carte possédée, ou l'image importée (vue par les autres
   // seulement une fois validée).
   let avatarImage: string | null = null;
@@ -385,6 +431,8 @@ export async function updateProfile(db: Db, userId: number, input: ProfileUpdate
     avatarImage = up.status === 'approved' ? avatarPath(up.id) : null;
   }
   const copies = [...new Set(input.showcase)];
+  const size = settings ? await showcaseSizeOf(db, settings, userId, now) : SHOWCASE_SIZE;
+  if (copies.length > size) throw new ApiError(409, 'showcase_too_big');
   if (copies.length) {
     const { rows } = await db.execute<{ n: number }>(sql`
       select count(*)::int as n from user_cards
@@ -400,6 +448,9 @@ export async function updateProfile(db: Db, userId: number, input: ProfileUpdate
       avatarCopyId,
       avatarImage,
       titleRef: input.titleRef,
+      ...(frameRef !== undefined && { frameRef }),
+      ...(backgroundRef !== undefined && { backgroundRef }),
+      ...(cardBackRef !== undefined && { cardBackRef }),
       privacy: input.privacy,
       hideActivity: input.hideActivity,
       discordMention: input.discordMention,
@@ -416,7 +467,7 @@ export async function updateProfile(db: Db, userId: number, input: ProfileUpdate
         .values(copies.map((copyId, i) => ({ userId, slot: i + 1, copyId })));
     }
   });
-  return myProfile(db, userId);
+  return myProfile(db, userId, settings ? { settings, now } : undefined);
 }
 
 /* ---------- Amis, blocages, notifications (étape 2) ---------- */

@@ -55,6 +55,7 @@ const Profile = page(() => import('./pages/community/Profile'), 'Profile');
 const ProfileEdit = page(() => import('./pages/community/ProfileEdit'), 'ProfileEdit');
 const Forge = page(() => import('./pages/Forge'), 'Forge');
 const Octets = page(() => import('./pages/Octets'), 'Octets');
+const Subscription = page(() => import('./pages/Subscription'), 'Subscription');
 const Purchases = page(() => import('./pages/Purchases'), 'Purchases');
 const LegalNotice = page(() => import('./pages/Legal'), 'LegalNotice');
 const Privacy = page(() => import('./pages/Legal'), 'Privacy');
@@ -424,6 +425,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                         element={
                           <Private>
                             <Octets />
+                          </Private>
+                        }
+                      />
+                      <Route
+                        path="abonnement"
+                        element={
+                          <Private>
+                            <Subscription />
                           </Private>
                         }
                       />

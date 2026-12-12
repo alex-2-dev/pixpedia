@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { formatEuros } from '@pixpedia/shared';
+import { SHOP_OFFER_KINDS, SHOP_OFFER_KIND_LABELS, formatEuros } from '@pixpedia/shared';
 import { api, errorMessage, type OctetsOffer, type PaymentsView } from '../api';
 import { CheckoutDialog } from '../components/CheckoutDialog';
+import { Avatar } from '../components/community/Avatar';
+import { DecorBackOf, FramedAvatar, ProfileBackdrop } from '../components/cosmetics/ShopLooks';
+import { useFeature } from '../flags';
 import { Pix } from '../pix/Pix';
 import { PixLoading } from '../pix/PixMoments';
 
@@ -14,6 +17,7 @@ import { PixLoading } from '../pix/PixMoments';
 export function Octets() {
   const [params] = useSearchParams();
   const [view, setView] = useState<PaymentsView | null>(null);
+  const plusOn = useFeature('FEATURE_SUBSCRIPTION');
   const [offers, setOffers] = useState<OctetsOffer[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(
@@ -122,9 +126,10 @@ export function Octets() {
         </p>
       </header>
       <p className="muted small">
-        Les Octets achètent des objets fixes (tenues de Pix hors saison, titres) : aucun hasard,
-        aucun pack, rien de revendable. Ils ne se convertissent jamais en euros, en éclats ou en
-        autre chose, et ne se donnent pas à un autre joueur.
+        Les Octets achètent des objets fixes (tenues de Pix hors saison, titres, avatars, cadres,
+        fonds de profil, dos de carte) : aucun hasard, aucun pack, rien de revendable. Ils ne se
+        convertissent jamais en euros, en éclats ou en autre chose, et ne se donnent pas à un autre
+        joueur.
       </p>
       {notice && (
         <p className="panel" role="status">
@@ -237,39 +242,84 @@ export function Octets() {
         )}
       </div>
 
+      {plusOn && (
+        <p className="panel">
+          <Link to="/abonnement">Pixpedia+</Link> : des Octets chaque mois, sans pub, une vitrine
+          plus grande. Résiliable à tout moment.
+        </p>
+      )}
+
       <div className="panel octets-block">
         <h2 className="px-label profile-section">Dépenser mes Octets</h2>
-        <ul className="octets-offers">
-          {offers.map((o) => (
-            <li key={o.code} className="panel" data-testid={`offer-${o.code}`}>
-              {o.pix ? (
-                <Pix
-                  size={3}
-                  still
-                  outfit={{ [o.pix.slot ?? 'head']: o.pix.code }}
-                  label={o.name}
-                />
-              ) : (
-                <span className="octets-title">« {o.title} »</span>
-              )}
-              {o.pix && <strong>{o.name}</strong>}
-              <span>{o.price.toLocaleString('fr-FR')} Octets</span>
-              {o.owned ? (
-                <span className="px-label muted">Déjà à toi</span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={busy || view.blocked || view.octets < o.price}
-                  onClick={() => void spend(o.code)}
-                >
-                  Prendre
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        {SHOP_OFFER_KINDS.filter((k) => offers.some((o) => o.kind === k)).map((k) => (
+          <div key={k} className="octets-offer-group">
+            <h3 className="octets-offer-kind">{SHOP_OFFER_KIND_LABELS[k]}</h3>
+            <ul className="octets-offers">
+              {offers
+                .filter((o) => o.kind === k)
+                .map((o) => (
+                  <li key={o.code} className="panel" data-testid={`offer-${o.code}`}>
+                    <OfferPreview offer={o} />
+                    {o.kind !== 'title' && <strong>{o.name}</strong>}
+                    <span>{o.price.toLocaleString('fr-FR')} Octets</span>
+                    {o.until && (
+                      <span className="muted small">
+                        Jusqu’au{' '}
+                        {new Date(o.until).toLocaleDateString('fr-FR', {
+                          day: 'numeric',
+                          month: 'long',
+                        })}
+                      </span>
+                    )}
+                    {o.owned ? (
+                      <span className="px-label muted">Déjà à toi</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-small"
+                        disabled={busy || view.blocked || view.octets < o.price}
+                        onClick={() => void spend(o.code)}
+                      >
+                        Prendre
+                      </button>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </section>
+  );
+}
+
+/** Aperçu d'une offre : Pix habillé, titre, ou l'objet de profil lui-même. */
+function OfferPreview({ offer: o }: { offer: OctetsOffer }) {
+  if (o.pix) {
+    return <Pix size={3} still outfit={{ [o.pix.slot ?? 'head']: o.pix.code }} label={o.name} />;
+  }
+  if (o.kind === 'title') return <span className="octets-title">« {o.title} »</span>;
+  const ref = o.ref ?? '';
+  if (o.kind === 'avatar') return <Avatar avatar={ref} color="#4FE3D1" size={56} label={o.name} />;
+  if (o.kind === 'frame') {
+    return (
+      <FramedAvatar refId={ref}>
+        <Avatar avatar="logo" color="#4FE3D1" size={48} />
+      </FramedAvatar>
+    );
+  }
+  if (o.kind === 'background') {
+    return (
+      <span className="shop-look-bg octets-bg-preview">
+        <ProfileBackdrop refId={ref} />
+      </span>
+    );
+  }
+  return (
+    <span className="shop-look-back">
+      <span className="shop-look-back-inner">
+        <DecorBackOf refId={ref} />
+      </span>
+    </span>
   );
 }

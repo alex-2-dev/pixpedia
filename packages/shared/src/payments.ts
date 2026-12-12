@@ -17,6 +17,8 @@ export const OCTETS_LEDGER_REASONS = [
   'dispute',
   'dispute_won',
   'admin',
+  /** Octets du mois de l'abonnement Pixpedia+ (une fois par facture payée). */
+  'subscription',
 ] as const;
 export type OctetsLedgerReason = (typeof OCTETS_LEDGER_REASONS)[number];
 

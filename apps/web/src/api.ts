@@ -1,3 +1,4 @@
+import type { ShopOfferKind } from '@pixpedia/shared';
 import type { PixLook } from './pix/useMyPix';
 import type {
   CardDesign,
@@ -37,6 +38,13 @@ const MESSAGES: Record<string, string> = {
   // Octets (chantier B).
   payments_unavailable: 'Les paiements sont indisponibles pour le moment.',
   payments_closed: 'Les achats d’Octets ne sont pas encore ouverts.',
+  subscription_closed: 'Pixpedia+ n’est pas encore ouvert.',
+  already_subscribed: 'Tu es déjà abonné à Pixpedia+.',
+  no_subscription: 'Aucun abonnement Pixpedia+ en cours.',
+  not_subscriber: 'Le pack abonné est réservé aux abonnés Pixpedia+.',
+  subscriber_pack_used:
+    'Tu as déjà ouvert ton pack abonné aujourd’hui. Le prochain arrive à minuit.',
+  showcase_too_big: 'Ta vitrine a trop de cartes : 6 au plus, 12 avec Pixpedia+.',
   country: 'Les achats sont ouverts en France seulement.',
   birth_month_required: 'Indique d’abord ton mois de naissance.',
   too_young: 'Il faut avoir au moins 15 ans.',
@@ -328,6 +336,8 @@ export interface Me {
     next: { day: number; shards: number; seasonPacks: number } | null;
     inDays: number | null;
   } | null;
+  /** Dos de carte décoratif acheté en Octets (12/12), `null` sinon. */
+  cardBackRef?: string | null;
   /** Jauges de la semaine (économie ouverte), `null` sinon. */
   economy?: {
     shop: { packs: number; limit: number } | null;
@@ -709,6 +719,11 @@ export interface PublicProfile {
   relation: 'self' | 'friend' | 'none';
   friend: FriendStatus | null;
   clan: { name: string; tag: string; emblem: string; emblemColor: string } | null;
+  /** Abonné Pixpedia+ (badge). */
+  subscriber?: boolean;
+  /** Cadre d'avatar et fond de profil achetés en Octets (12/12). */
+  frameRef?: string | null;
+  backgroundRef?: string | null;
   visibility: 'full' | 'card';
   privacy?: 'public' | 'friends' | 'private';
   memberSince?: string;
@@ -726,6 +741,10 @@ export interface MyProfile {
   avatarImage: string | null;
   upload: { id: number; status: 'pending' | 'approved' | 'rejected'; url: string } | null;
   titleRef: string | null;
+  /** Objets achetés en Octets (12/12). */
+  frameRef?: string | null;
+  backgroundRef?: string | null;
+  cardBackRef?: string | null;
   privacy: 'public' | 'friends' | 'private';
   hideActivity: boolean;
   /** Mention Discord sur les grosses cartes : `null` = suivre la confidentialité. */
@@ -735,7 +754,12 @@ export interface MyProfile {
     titles: ProfileOption[];
     avatars: ProfileOption[];
     badges: ProfileOption[];
+    frames?: ProfileOption[];
+    backgrounds?: ProfileOption[];
+    cardBacks?: ProfileOption[];
   };
+  /** Emplacements de la vitrine : 6, 12 pour un abonné Pixpedia+. */
+  showcaseSize?: number;
   showcase: ProfileCard[];
 }
 export interface FriendEntry {
@@ -1188,14 +1212,38 @@ export interface PaymentsView {
   vat: { mode: 'franchise' | 'rate'; ratePercent: number; mention: string };
   texts: { waiver: string; parentalConsent: string };
 }
+/** Page Pixpedia+ (`GET /subscription`). */
+export interface SubscriptionView {
+  name: string;
+  available: boolean;
+  priceCents: number;
+  monthlyOctets: number;
+  showcaseSize: number;
+  dailyPackCards: number;
+  dailyPack: boolean;
+  active: boolean;
+  subscription: {
+    status: string;
+    paidUntil: string | null;
+    cancelAtPeriodEnd: boolean;
+    live: boolean;
+    canManage: boolean;
+  } | null;
+  texts: { waiver: string; parentalConsent: string };
+  payments: PaymentsView;
+}
 export interface OctetsOffer {
   code: string;
-  kind: 'pix' | 'title';
+  kind: ShopOfferKind;
   name: string;
   price: number;
   owned: boolean;
+  /** Fin de la vente (ISO), `null` = sans limite. */
+  until?: string | null;
   pix?: { code: string; slot: string | null; grid: string[] | null };
   title?: string;
+  /** Objet de profil (`shop:<type>:<code>`) : cadre, fond, avatar animé, dos de carte. */
+  ref?: string;
 }
 export interface PaymentRow {
   id: number;

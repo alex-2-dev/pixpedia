@@ -6622,7 +6622,7 @@ button.duel-tile:disabled {
 }
 .octets-title {
   font-family: Cinzel, serif;
-  color: var(--parchment, #eadfc8);
+  color: var(--parch);
 }
 
 /* ---------- Publicités (chantier C1) : place réservée, jamais de saut de page ---------- */
@@ -6817,4 +6817,264 @@ button.duel-tile:disabled {
     max-height: 100dvh;
     border-radius: 0;
   }
+}
+
+/* Pixpedia+ (12/12) : page d'abonnement et badge à côté du pseudo. La couronne pixel porte
+   l'identité ; le reste reprend les panneaux du jeu. */
+.plus {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+.plus-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--rune);
+  border-color: var(--rune);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+.plus-head h1 {
+  margin: 0;
+  color: var(--parch);
+}
+.plus-price {
+  margin: 4px 0 0;
+  color: var(--ash, #a79db3);
+}
+.plus-price strong {
+  font-family: 'Silkscreen', monospace;
+  font-size: 1.25rem;
+  color: var(--rune);
+}
+.plus-perks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 32px;
+}
+.plus-perks li::marker {
+  content: '+ ';
+  color: var(--rune);
+  font-family: 'Silkscreen', monospace;
+}
+.plus-state {
+  display: grid;
+  gap: 12px;
+}
+.plus-state p {
+  margin: 0;
+}
+.plus-cta {
+  justify-self: start;
+}
+.sub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 6px;
+  vertical-align: middle;
+  font-family: 'Silkscreen', monospace;
+  font-size: 0.65rem;
+  color: var(--ink, #120e1a);
+  background: var(--rune);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+@media (max-width: 560px) {
+  .plus-cta {
+    justify-self: stretch;
+  }
+}
+.plus-state .pack-buttons {
+  justify-content: flex-start;
+}
+
+/* ---------- Objets de profil en Octets (12/12) ---------- */
+.profile-head.has-backdrop {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.shop-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.shop-backdrop-pattern {
+  position: absolute;
+  inset: 0;
+}
+/* Lisibilité du texte posé sur le fond : voile sombre du côté du pseudo. */
+.shop-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0,
+    rgba(18, 14, 26, 0.55) 45%,
+    rgba(18, 14, 26, 0.7)
+  );
+}
+.shop-backdrop--stars.is-animated .shop-backdrop-pattern {
+  animation: shop-twinkle 3.2s steps(4) infinite;
+}
+.shop-backdrop--aurora.is-animated .shop-backdrop-pattern {
+  animation: shop-aurora 12s linear infinite;
+}
+@keyframes shop-twinkle {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes shop-aurora {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+.shop-frame {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 5px;
+  background: var(--frame-a);
+  box-shadow: 3px 3px 0 0 var(--hard);
+}
+.shop-frame > .px-avatar {
+  box-shadow: none;
+  border-color: var(--frame-b);
+}
+.shop-frame--double {
+  padding: 3px;
+  outline: 3px solid var(--frame-b);
+  outline-offset: -9px;
+  border: 3px solid var(--frame-a);
+}
+.shop-frame--dashed {
+  background: repeating-linear-gradient(90deg, var(--frame-a) 0 6px, var(--frame-b) 6px 12px);
+}
+.shop-frame--checker {
+  background: conic-gradient(
+    var(--frame-a) 25%,
+    var(--frame-b) 0 50%,
+    var(--frame-a) 0 75%,
+    var(--frame-b) 0
+  );
+  background-size: 10px 10px;
+}
+.shop-frame--corners {
+  background:
+    linear-gradient(var(--frame-a), var(--frame-a)) top left / 18px 5px no-repeat,
+    linear-gradient(var(--frame-a), var(--frame-a)) top left / 5px 18px no-repeat,
+    linear-gradient(var(--frame-a), var(--frame-a)) top right / 18px 5px no-repeat,
+    linear-gradient(var(--frame-a), var(--frame-a)) top right / 5px 18px no-repeat,
+    linear-gradient(var(--frame-a), var(--frame-a)) bottom left / 18px 5px no-repeat,
+    linear-gradient(var(--frame-a), var(--frame-a)) bottom left / 5px 18px no-repeat,
+    linear-gradient(var(--frame-a), var(--frame-a)) bottom right / 18px 5px no-repeat,
+    linear-gradient(var(--frame-a), var(--frame-a)) bottom right / 5px 18px no-repeat,
+    var(--frame-b);
+}
+.shop-frame--neon {
+  background: linear-gradient(90deg, var(--frame-a), var(--frame-b), var(--frame-a));
+  background-size: 200% 100%;
+}
+.shop-frame--rainbow {
+  background: linear-gradient(
+    90deg,
+    #ff4fb0,
+    #ff8a3d,
+    #f2c14e,
+    #3fb27f,
+    #4fe3d1,
+    #3d8bff,
+    #a05cff,
+    #ff4fb0
+  );
+  background-size: 400% 100%;
+}
+.shop-frame--neon.is-animated {
+  animation: shop-slide 2.4s linear infinite;
+}
+.shop-frame--rainbow.is-animated {
+  animation: shop-slide 6s linear infinite;
+}
+@keyframes shop-slide {
+  to {
+    background-position: 200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-frame.is-animated,
+  .shop-backdrop.is-animated .shop-backdrop-pattern {
+    animation: none;
+  }
+}
+.shop-look-group {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.shop-look-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shop-look-choice {
+  display: inline-grid;
+  place-items: center;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 4px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+  color: var(--ash);
+  font-family: Silkscreen, monospace;
+  font-size: 10px;
+  cursor: pointer;
+}
+.shop-look-choice[aria-checked='true'] {
+  border-color: var(--rune);
+  box-shadow: 3px 3px 0 0 var(--hard);
+}
+.shop-look-bg {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 64px;
+  height: 44px;
+  overflow: hidden;
+}
+.shop-look-bg .shop-backdrop::after {
+  display: none;
+}
+/* Dos de carte réduit : 240 × 336 ramené à 40 × 56. */
+.shop-look-back {
+  display: block;
+  width: 40px;
+  height: 56px;
+  overflow: hidden;
+}
+.shop-look-back-inner {
+  display: block;
+  width: 240px;
+  height: 336px;
+  transform: scale(0.1667);
+  transform-origin: 0 0;
+}
+.octets-offer-group + .octets-offer-group {
+  margin-top: 14px;
+}
+.octets-offer-kind {
+  margin: 0 0 8px;
+  font-family: Silkscreen, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ash);
+}
+.octets-bg-preview {
+  width: 100%;
+  height: 56px;
 }

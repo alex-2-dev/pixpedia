@@ -1,5 +1,6 @@
 import { SPECIAL_ACHIEVEMENTS } from './achievement-catalog';
 import { z } from 'zod';
+import { shopCosmeticName } from './shop-cosmetics';
 
 /**
  * Communauté (lot 5, spec §25) : profils publics, amis, fil d'activité, clans. Aucun texte libre
@@ -41,6 +42,8 @@ export const PROFILE_PRIVACY = ['public', 'friends', 'private'] as const;
 export type ProfilePrivacy = (typeof PROFILE_PRIVACY)[number];
 
 export const SHOWCASE_SIZE = 6;
+/** Vitrine la plus grande possible (abonnés Pixpedia+, réglage `subscription.showcaseSize`). */
+export const SHOWCASE_MAX = 12;
 
 /** Lien entre celui qui regarde et le profil regardé. */
 export type ProfileRelation = 'self' | 'friend' | 'none' | 'blocked';
@@ -148,6 +151,9 @@ export function cosmeticLabel(ref: string): string | null {
   // Titre acheté en Octets (chantier B) : son texte aussi.
   m = /^shop:title:(.+)$/.exec(ref);
   if (m) return m[1]!;
+  // Objet de profil acheté en Octets (12/12) : nom du catalogue.
+  const shop = shopCosmeticName(ref);
+  if (shop) return shop;
   m = /^(S\d+):(bronze|silver|gold|goldFast):(\w+)$/.exec(ref);
   if (m) return `${kindLabel(m[3])} ${TIER_LABEL[m[2]!]} du set ${m[1]}`;
   m = /^(S\d+):seasonCard$/.exec(ref);
@@ -193,11 +199,15 @@ export const profileUpdateSchema = z
     avatarSource: z.enum(AVATAR_SOURCES).default('icon'),
     avatarCopyId: z.number().int().positive().nullable().default(null),
     titleRef: z.string().max(60).nullable(),
+    /** Objets achetés en Octets (12/12) : absent = inchangé, `null` = retiré. */
+    frameRef: z.string().max(60).nullable().optional(),
+    backgroundRef: z.string().max(60).nullable().optional(),
+    cardBackRef: z.string().max(60).nullable().optional(),
     privacy: z.enum(PROFILE_PRIVACY),
     hideActivity: z.boolean(),
     /** Mention Discord sur les grosses cartes : `null` = suivre la confidentialité. */
     discordMention: z.boolean().nullable().default(null),
-    showcase: z.array(z.number().int().positive()).max(SHOWCASE_SIZE),
+    showcase: z.array(z.number().int().positive()).max(SHOWCASE_MAX),
   })
   .strict();
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;

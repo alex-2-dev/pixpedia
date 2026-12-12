@@ -58,6 +58,9 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
         invoiceNumber: `PIX-${String(sessionSeq).padStart(4, '0')}`,
         invoiceUrl: `https://invoice.stripe.com/i/${sessionSeq}`,
         invoicePdf: `https://invoice.stripe.com/i/${sessionSeq}/pdf`,
+        mode: 'payment',
+        subscriptionId: null,
+        customerId: null,
       });
       return gateway.publishableKey
         ? { id, clientSecret: `${id}_secret_test` }
@@ -68,6 +71,21 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
       if (!s) throw new Error('session inconnue');
       return s;
     },
+    // Abonnement Pixpedia+ : couvert par subscription.int.test.ts.
+    createSubscriptionCheckout: async () => {
+      throw new Error('non utilisé ici');
+    },
+    retrieveInvoice: async () => {
+      throw new Error('non utilisé ici');
+    },
+    retrieveSubscription: async () => {
+      throw new Error('non utilisé ici');
+    },
+    setCancelAtPeriodEnd: async () => {
+      throw new Error('non utilisé ici');
+    },
+    cancelNow: async () => undefined,
+    portalUrl: async () => 'https://billing.stripe.com/test',
     async refund(pi, opts) {
       if (failNextRefund) {
         failNextRefund = false;
@@ -143,7 +161,7 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
     const c = res.cookies.find((x) => x.name === 'pixpedia_session')!;
     return { cookie: `${c.name}=${c.value}`, id: res.json().user.id as number };
   }
-  const call = (cookie: string, method: 'GET' | 'POST', path: string, payload?: object) =>
+  const call = (cookie: string, method: 'GET' | 'POST' | 'PUT', path: string, payload?: object) =>
     app.inject({ method, url: path, headers: { cookie }, ...(payload ? { payload } : {}) });
   const adult = async (name: string, birthMonth = '1990-05') => {
     const p = await player(name);
@@ -649,6 +667,116 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
         ).rejects.toThrow();
       }
     });
+
+    it('objets de profil (12/12) : cadre, fond, dos et avatar animé achetés puis portés', async () => {
+      const p = await credited('Tibo');
+      // Assez pour tout acheter (test seulement).
+      await db.execute(sql`update users set octets = 2000 where id = ${p.id}`);
+      await db.execute(
+        sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true)`,
+      );
+      const list = (await call(p.cookie, 'GET', '/octets/offers')).json();
+      const frame = list.offers.find((o: { code: string }) => o.code === 'cadre-rune');
+      expect(frame).toMatchObject({ kind: 'frame', ref: 'shop:frame:rune', owned: false });
+      expect(list.offers.find((o: { code: string }) => o.code === 'dos-minuit')).toMatchObject({
+        kind: 'card_back',
+        ref: 'shop:cardBack:minuit',
+      });
+      // Pas encore acheté : refusé dans le profil.
+      const base = (await call(p.cookie, 'GET', '/me/profile')).json();
+      const put = (patch: object) =>
+        call(p.cookie, 'PUT', '/me/profile', {
+          avatar: base.avatar,
+          avatarColor: base.avatarColor,
+          titleRef: null,
+          privacy: 'public',
+          hideActivity: false,
+          showcase: [],
+          ...patch,
+        });
+      expect((await put({ frameRef: 'shop:frame:rune' })).json().error).toBe('cosmetic_locked');
+
+      for (const code of ['cadre-rune', 'fond-grille', 'dos-minuit']) {
+        expect((await call(p.cookie, 'POST', `/octets/offers/${code}`)).statusCode).toBe(200);
+      }
+      expect((await call(p.cookie, 'POST', '/octets/offers/cadre-rune')).json().error).toBe(
+        'offer_already_owned',
+      );
+      const owned = (await call(p.cookie, 'GET', '/octets/offers')).json();
+      expect(owned.offers.find((o: { code: string }) => o.code === 'cadre-rune').owned).toBe(true);
+      const kinds = await db.execute<{ kind: string; cosmetic_ref: string }>(
+        sql`select kind, cosmetic_ref from user_cosmetics where user_id = ${p.id} order by kind`,
+      );
+      expect(kinds.rows).toEqual([
+        { kind: 'background', cosmetic_ref: 'shop:background:grille' },
+        { kind: 'cardBack', cosmetic_ref: 'shop:cardBack:minuit' },
+        { kind: 'frame', cosmetic_ref: 'shop:frame:rune' },
+      ]);
+
+      const mine = (await call(p.cookie, 'GET', '/me/profile')).json();
+      expect(mine.options.frames.map((f: { ref: string }) => f.ref)).toEqual(['shop:frame:rune']);
+      // Un cadre de la boutique n'est pas un badge de saison.
+      expect(mine.options.badges.map((f: { ref: string }) => f.ref)).not.toContain(
+        'shop:frame:rune',
+      );
+      const saved = await put({
+        frameRef: 'shop:frame:rune',
+        backgroundRef: 'shop:background:grille',
+        cardBackRef: 'shop:cardBack:minuit',
+      });
+      expect(saved.statusCode).toBe(200);
+      // Champ absent = inchangé.
+      expect((await put({})).statusCode).toBe(200);
+      const pub = (await call(p.cookie, 'GET', '/profiles/tibo')).json();
+      expect(pub).toMatchObject({
+        frameRef: 'shop:frame:rune',
+        backgroundRef: 'shop:background:grille',
+      });
+      expect((await call(p.cookie, 'GET', '/me')).json().cardBackRef).toBe('shop:cardBack:minuit');
+      // `null` = retiré.
+      await put({ cardBackRef: null });
+      expect((await call(p.cookie, 'GET', '/me')).json().cardBackRef).toBeNull();
+
+      // Avatar animé : proposé dans les avatars une fois acheté.
+      await call(p.cookie, 'POST', '/octets/offers/avatar-fantome');
+      expect((await put({ avatar: 'shop:avatar:fantome' })).statusCode).toBe(200);
+    });
+
+    it('dates de vente : hors période, ni montrée ni achetable', async () => {
+      const p = await credited('Ulysse');
+      try {
+        await db.execute(sql`
+          update shop_offers set available_from = ${new Date(now.getTime() + 86_400_000).toISOString()}::timestamptz
+          where code = 'cadre-or'
+        `);
+        await db.execute(sql`
+          update shop_offers set available_until = ${new Date(now.getTime() - 1000).toISOString()}::timestamptz
+          where code = 'cadre-damier'
+        `);
+        await db.execute(sql`
+          update shop_offers set available_until = ${new Date(now.getTime() + 86_400_000).toISOString()}::timestamptz
+          where code = 'cadre-braise'
+        `);
+        const list = (await call(p.cookie, 'GET', '/octets/offers')).json();
+        const codes = list.offers.map((o: { code: string }) => o.code);
+        expect(codes).not.toContain('cadre-or');
+        expect(codes).not.toContain('cadre-damier');
+        expect(
+          list.offers.find((o: { code: string }) => o.code === 'cadre-braise').until,
+        ).toBeTruthy();
+        for (const code of ['cadre-or', 'cadre-damier']) {
+          expect((await call(p.cookie, 'POST', `/octets/offers/${code}`)).json().error).toBe(
+            'offer_not_found',
+          );
+        }
+        expect(await octetsOf(p.id)).toBe(520);
+      } finally {
+        await db.execute(sql`
+          update shop_offers set available_from = null, available_until = null
+          where code in ('cadre-or', 'cadre-damier', 'cadre-braise')
+        `);
+      }
+    });
   });
 
   describe('dashboard → Paiements (B5)', () => {
@@ -737,6 +865,91 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
         priceOctets: 100,
         active: true,
       });
+    });
+
+    it('création d’une offre (12/12) : catalogue, contrôles, dates, puis en vente', async () => {
+      const admin = await staff('admin');
+      const p = await adult('Victor');
+      const listed = (await admin('GET', '/admin/payments/offers')).json();
+      expect(listed.catalog.frame.map((c: { code: string }) => c.code)).toContain('neon');
+      expect(listed.catalog.pix.map((c: { code: string }) => c.code)).toContain('shop_red_scarf');
+      const body = {
+        code: 'cadre-neon-noel',
+        kind: 'frame',
+        ref: 'neon',
+        name: 'Cadre néon de Noël',
+        priceOctets: 350,
+        active: true,
+      };
+      try {
+        expect(
+          (await admin('POST', '/admin/payments/offers', { ...body, ref: 'nope' })).json(),
+        ).toEqual({
+          error: 'offer_ref_unknown',
+        });
+        // Une tenue qui n'est pas « boutique » (passe, saison) ne se vend jamais.
+        const notShop = await db.execute<{ code: string }>(
+          sql`select code from pix_items where source <> 'shop' and slot <> 'mood' limit 1`,
+        );
+        expect(
+          (
+            await admin('POST', '/admin/payments/offers', {
+              ...body,
+              kind: 'pix',
+              ref: notShop.rows[0]!.code,
+            })
+          ).json().error,
+        ).toBe('offer_ref_unknown');
+        expect(
+          (
+            await admin('POST', '/admin/payments/offers', {
+              ...body,
+              availableFrom: '2026-12-25T00:00:00Z',
+              availableUntil: '2026-12-01T00:00:00Z',
+            })
+          ).json().error,
+        ).toBe('offer_dates');
+        // Pas de pack : le type est fermé.
+        expect(
+          (await admin('POST', '/admin/payments/offers', { ...body, kind: 'pack' })).statusCode,
+        ).toBe(400);
+
+        const created = await admin('POST', '/admin/payments/offers', {
+          ...body,
+          availableUntil: '2026-12-31T23:00:00Z',
+        });
+        expect(created.json().offer).toMatchObject({ code: 'cadre-neon-noel', priceOctets: 350 });
+        expect((await admin('POST', '/admin/payments/offers', body)).json().error).toBe(
+          'offer_exists',
+        );
+        const shop = (await call(p.cookie, 'GET', '/octets/offers')).json();
+        expect(
+          shop.offers.find((o: { code: string }) => o.code === 'cadre-neon-noel'),
+        ).toMatchObject({
+          ref: 'shop:frame:neon',
+          until: expect.any(String),
+        });
+        // Modification : dates incohérentes refusées, sinon gardées si absentes.
+        expect(
+          (
+            await admin('PUT', '/admin/payments/offers/cadre-neon-noel', {
+              name: 'Cadre néon de Noël',
+              priceOctets: 300,
+              active: true,
+              availableFrom: '2027-02-01T00:00:00Z',
+            })
+          ).json().error,
+        ).toBe('offer_dates');
+        const edited = await admin('PUT', '/admin/payments/offers/cadre-neon-noel', {
+          name: 'Cadre néon de Noël',
+          priceOctets: 300,
+          active: true,
+        });
+        expect(edited.json().offer).toMatchObject({ priceOctets: 300 });
+        expect(edited.json().offer.availableUntil).toBeTruthy();
+      } finally {
+        await db.execute(sql`delete from shop_offers where code = 'cadre-neon-noel'`);
+      }
     });
   });
 

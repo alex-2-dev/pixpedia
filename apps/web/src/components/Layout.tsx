@@ -37,6 +37,7 @@ const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
 const SEASON_LINK: (typeof LINKS)[number] = { to: '/saison', label: 'Saison', icon: 'navSeason' };
 const FORGE_LINK: (typeof LINKS)[number] = { to: '/forge', label: 'Forge', icon: 'navForge' };
 const OCTETS_LINK: (typeof LINKS)[number] = { to: '/octets', label: 'Octets', icon: 'navShop' };
+const PLUS_LINK: (typeof LINKS)[number] = { to: '/abonnement', label: 'Pixpedia+', icon: 'crown' };
 const COMBAT_LINK: (typeof LINKS)[number] = { to: '/combat', label: 'Combat', icon: 'swords' };
 const EVENTS_LINK: (typeof LINKS)[number] = {
   to: '/evenements',
@@ -199,6 +200,7 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
   const eventsOn = useFeature('FEATURE_EVENTS');
   const forgeOn = useFeature('FEATURE_FORGE_PAGE');
   const octetsOn = useFeature('FEATURE_PAYMENTS');
+  const plusOn = useFeature('FEATURE_SUBSCRIPTION');
   const base = [
     LINKS[0]!,
     ...(seasons ? [SEASON_LINK] : []),
@@ -209,6 +211,7 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
     ...(eventsOn && me ? [EVENTS_LINK] : []),
     ...(market && me ? [MARKET_LINK] : []),
     ...(octetsOn && me ? [OCTETS_LINK] : []),
+    ...(plusOn && me ? [PLUS_LINK] : []),
     ...(community && me ? [FRIENDS_LINK] : []),
     LINKS[LINKS.length - 1]!,
     ...(me ? [SETTINGS_LINK] : []),

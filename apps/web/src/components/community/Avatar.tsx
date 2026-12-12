@@ -1,4 +1,5 @@
 import { BOOK_SHAPE, PX } from '../../card/pixel';
+import { AnimatedAvatarSvg, animatedAvatarOf } from '../cosmetics/ShopLooks';
 
 /** Avatars pixel 8×8 de la bibliothèque de base (shared `BASE_AVATARS`). */
 const AVATAR_PX: Record<string, readonly string[]> = {
@@ -166,6 +167,21 @@ export function Avatar({
           loading="lazy"
           draggable={false}
         />
+      </span>
+    );
+  }
+  // Avatar animé acheté en Octets (12/12).
+  const animated = animatedAvatarOf(avatar);
+  if (animated) {
+    return (
+      <span
+        className="px-avatar px-avatar--animated"
+        style={{ width: size, height: size, ['--avatar-color' as string]: color }}
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
+      >
+        <AnimatedAvatarSvg look={animated} color={color} size={size} />
       </span>
     );
   }

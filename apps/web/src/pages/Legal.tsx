@@ -309,6 +309,13 @@ export function Sales() {
         jetons, Pixels, coins), ne se donnent pas et ne se vendent pas à un autre joueur. Ils
         restent attachés au compte qui les a achetés, y compris entre comptes liés.
       </p>
+      <p>
+        L’abonnement <strong>Pixpedia+</strong> (4,99 € par mois au lancement, prix affiché avant de
+        s’abonner) : des Octets chaque mois payé, aucune publicité, un badge sur le profil, une
+        vitrine agrandie et, s’il est ouvert, un pack abonné par jour dont les cartes sont{' '}
+        <strong>toujours liées</strong> au compte (jamais vendues ni échangées). Il se renouvelle
+        chaque mois à la même date jusqu’à sa résiliation.
+      </p>
       <h2>3. Prix et paiement</h2>
       <p>
         Prix en euros, toutes taxes comprises, affichés avant l’achat. TVA non applicable, article
@@ -324,27 +331,42 @@ export function Sales() {
         14 jours (article L221-28, 13° du Code de la consommation) ; cette renonciation est rappelée
         dans l’email de confirmation.
       </p>
-      <h2>5. Mineurs et plafonds</h2>
+      <p>
+        Pixpedia+ : l’accès et les Octets du mois sont fournis dès le paiement, à chaque
+        renouvellement. Avant de t’abonner, tu demandes cet accès immédiat et tu renonces à ton
+        droit de rétractation pour le premier mois (même article).
+      </p>
+      <h2>5. Résiliation de Pixpedia+</h2>
+      <p>
+        Tu résilies à tout moment, en deux clics depuis la page{' '}
+        <Link to="/abonnement">Pixpedia+</Link> (« Résilier », puis confirmer). Tu gardes les
+        avantages jusqu’à la fin du mois déjà payé, puis plus rien n’est prélevé ; le mois en cours
+        n’est pas remboursé. Tu peux reprendre l’abonnement tant que ce mois n’est pas fini. Un
+        prélèvement refusé est retenté par Stripe ; sans paiement, les avantages s’arrêtent à la fin
+        du mois payé. Les Octets, cartes et objets obtenus restent à toi.
+      </p>
+      <h2>6. Mineurs et plafonds</h2>
       <p>
         Le jeu est ouvert dès 15 ans. Avant le premier achat, tu indiques ton mois de naissance.
         Entre 15 et 17 ans, l’accord de tes parents (ou de ton représentant légal) est obligatoire
         et les dépenses sont plafonnées à 30 € par mois. Pour tous, le plafond est de 200 € par
         mois, avec un rappel à partir de 50 €. Les plafonds s’appliquent à l’ensemble des comptes
-        liés au même Discord.
+        liés au même Discord et comptent l’abonnement Pixpedia+.
       </p>
-      <h2>6. Remboursements et contestations</h2>
+      <h2>7. Remboursements et contestations</h2>
       <p>
         En cas de remboursement ou de contestation d’un paiement, les Octets correspondants sont
         retirés. S’ils ont déjà été dépensés, le solde devient négatif et les achats sont bloqués
-        jusqu’à régularisation ; les objets déjà obtenus sont conservés.
+        jusqu’à régularisation ; les objets déjà obtenus sont conservés. Un mois de Pixpedia+
+        remboursé en entier ou contesté arrête l’abonnement tout de suite.
       </p>
-      <h2>7. Fin du service ou du compte</h2>
+      <h2>8. Fin du service ou du compte</h2>
       <p>
         Si tu supprimes ton compte, les Octets non dépensés sont perdus. Si le jeu devait fermer,
         nous préviendrions au moins 30 jours à l’avance et arrêterions la vente d’Octets dès
         l’annonce.
       </p>
-      <h2>8. Litiges</h2>
+      <h2>9. Litiges</h2>
       <p>
         Écris-nous d’abord à <Mail />. Droit français. Médiation de la consommation : le nom du
         médiateur sera indiqué ici avant l’ouverture des ventes.

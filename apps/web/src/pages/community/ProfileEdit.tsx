@@ -1,5 +1,5 @@
 import { PixLoading } from '../../pix/PixMoments';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AVATAR_COLORS, SHOWCASE_SIZE } from '@pixpedia/shared';
 import {
@@ -17,6 +17,7 @@ import { SearchField } from '../../components/ListControls';
 import { FavoritePicker } from '../../components/economy/FavoritePicker';
 import { useFeature } from '../../flags';
 import { useSession } from '../../session';
+import { DecorBackOf, FramedAvatar, ProfileBackdrop } from '../../components/cosmetics/ShopLooks';
 
 const PRIVACY = [
   ['public', 'Public', 'Tout le monde voit ta vitrine et tes statistiques.'],
@@ -51,7 +52,7 @@ async function toDataUrl(file: File): Promise<string> {
 export function ProfileEdit() {
   const economy = useFeature('FEATURE_ECONOMY');
   const favoriteBoost = useFeature('FEATURE_FAVORITE_BOOST');
-  const { me } = useSession();
+  const { me, refresh } = useSession();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [search, setSearch] = useState('');
@@ -117,12 +118,14 @@ export function ProfileEdit() {
     setProfile({ ...profile, ...patch });
     setSaved(false);
   };
+  // Vitrine : 6 emplacements, 12 pour un abonné Pixpedia+ (taille donnée par le serveur).
+  const showcaseSize = profile?.showcaseSize ?? SHOWCASE_SIZE;
   const toggle = (card: OwnedCard) => {
     setSaved(false);
     setPicks((list) =>
       list.some((p) => p.copyId === card.copyId)
         ? list.filter((p) => p.copyId !== card.copyId)
-        : list.length < SHOWCASE_SIZE
+        : list.length < showcaseSize
           ? [...list, { copyId: card.copyId, card }]
           : list,
     );
@@ -139,6 +142,9 @@ export function ProfileEdit() {
           avatarSource: profile.avatarSource,
           avatarCopyId: profile.avatarSource === 'card' ? profile.avatarCopyId : null,
           titleRef: profile.titleRef,
+          frameRef: profile.frameRef ?? null,
+          backgroundRef: profile.backgroundRef ?? null,
+          cardBackRef: profile.cardBackRef ?? null,
           privacy: profile.privacy,
           hideActivity: profile.hideActivity,
           discordMention: profile.discordMention,
@@ -147,6 +153,8 @@ export function ProfileEdit() {
       });
       setProfile(p);
       setSaved(true);
+      // Le dos de carte choisi est lu dans la session (`/me`).
+      void refresh();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -308,6 +316,8 @@ export function ProfileEdit() {
         </p>
       </div>
 
+      <ShopLooksPicker profile={profile} onPick={(patch) => set(patch)} />
+
       {economy && favoriteBoost && <FavoritePicker />}
 
       <div className="panel profile-edit-block">
@@ -353,10 +363,10 @@ export function ProfileEdit() {
 
       <div className="panel profile-edit-block">
         <h2 className="px-label profile-section">
-          Vitrine · {picks.length}/{SHOWCASE_SIZE}
+          Vitrine · {picks.length}/{showcaseSize}
         </h2>
         <ol className="showcase-picks" data-testid="showcase-picks">
-          {Array.from({ length: SHOWCASE_SIZE }, (_, i) => {
+          {Array.from({ length: showcaseSize }, (_, i) => {
             const p = picks[i];
             return (
               <li key={p ? p.copyId : `vide-${i}`} className={p ? '' : 'is-empty'}>
@@ -380,7 +390,7 @@ export function ProfileEdit() {
                 <div
                   className="showcase-result"
                   aria-pressed={chosen}
-                  data-full={!chosen && picks.length >= SHOWCASE_SIZE ? '' : undefined}
+                  data-full={!chosen && picks.length >= showcaseSize ? '' : undefined}
                 >
                   <Card data={toCardData(c)} width={88} onActivate={() => toggle(c)} />
                 </div>
@@ -404,5 +414,107 @@ export function ProfileEdit() {
         {saved && <span className="px-label success">Profil enregistré</span>}
       </div>
     </section>
+  );
+}
+
+type LookKey = 'frameRef' | 'backgroundRef' | 'cardBackRef';
+
+/** Objets achetés en Octets (12/12) : cadre d'avatar, fond de profil, dos de carte. */
+function ShopLooksPicker({
+  profile,
+  onPick,
+}: {
+  profile: MyProfile;
+  onPick: (patch: Partial<Record<LookKey, string | null>>) => void;
+}) {
+  const groups: {
+    key: LookKey;
+    label: string;
+    options: { ref: string; label: string }[];
+    preview: (ref: string) => ReactNode;
+  }[] = [
+    {
+      key: 'frameRef',
+      label: 'Cadre d’avatar',
+      options: profile.options.frames ?? [],
+      preview: (ref) => (
+        <FramedAvatar refId={ref}>
+          <Avatar avatar={profile.avatar} color={profile.avatarColor} size={36} />
+        </FramedAvatar>
+      ),
+    },
+    {
+      key: 'backgroundRef',
+      label: 'Fond de profil',
+      options: profile.options.backgrounds ?? [],
+      preview: (ref) => (
+        <span className="shop-look-bg">
+          <ProfileBackdrop refId={ref} />
+        </span>
+      ),
+    },
+    {
+      key: 'cardBackRef',
+      label: 'Dos de carte',
+      options: profile.options.cardBacks ?? [],
+      preview: (ref) => (
+        <span className="shop-look-back">
+          <span className="shop-look-back-inner">
+            <DecorBackOf refId={ref} />
+          </span>
+        </span>
+      ),
+    },
+  ];
+  const owned = groups.some((g) => g.options.length > 0);
+  return (
+    <div className="panel profile-edit-block" data-testid="profile-shop-looks">
+      <span className="px-label profile-section">Objets de la boutique</span>
+      {!owned && (
+        <p className="muted small">
+          Cadres, fonds et dos de carte s’achètent en Octets, dans la{' '}
+          <Link to="/octets">boutique</Link>.
+        </p>
+      )}
+      {groups
+        .filter((g) => g.options.length > 0)
+        .map((g) => (
+          <div key={g.key} className="shop-look-group">
+            <span className="small">{g.label}</span>
+            <div className="shop-look-grid" role="radiogroup" aria-label={g.label}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!profile[g.key]}
+                className="shop-look-choice shop-look-none"
+                onClick={() => onPick({ [g.key]: null })}
+              >
+                Aucun
+              </button>
+              {g.options.map((o) => (
+                <button
+                  key={o.ref}
+                  type="button"
+                  role="radio"
+                  aria-checked={profile[g.key] === o.ref}
+                  className="shop-look-choice"
+                  title={o.label}
+                  aria-label={o.label}
+                  onClick={() => onPick({ [g.key]: o.ref })}
+                  data-testid={`look-${o.ref}`}
+                >
+                  {g.preview(o.ref)}
+                </button>
+              ))}
+            </div>
+            {g.key === 'cardBackRef' && (
+              <p className="muted small">
+                Sur tes cartes découvertes qui ont le dos standard. Jamais pendant l’ouverture d’un
+                pack, et les dos de rareté et d’édition restent devant.
+              </p>
+            )}
+          </div>
+        ))}
+    </div>
   );
 }

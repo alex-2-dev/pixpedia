@@ -50,6 +50,10 @@ export const FEATURE_FLAGS = {
     'Pub récompensée : 1 pack classique gratuit, 2 par jour par groupe de comptes liés (chantier C1)',
   FEATURE_PAYMENTS:
     'Octets : achat par carte (Stripe), boutique d’Octets et Mes achats (chantier B, mode test)',
+  FEATURE_SUBSCRIPTION:
+    'Abonnement Pixpedia+ : 4,99 € par mois, Octets du mois, sans pub, badge, vitrine de 12 cartes',
+  FEATURE_SUBSCRIBER_PACK:
+    'Pack abonné quotidien (8 cartes liées) : fermé tant que l’ANJ n’a pas répondu (spec §17.2)',
 } as const;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { formatEuros } from '@pixpedia/shared';
+import { SUBSCRIPTION_BUNDLE_CODE, SUBSCRIPTION_NAME, formatEuros } from '@pixpedia/shared';
 import { api, errorMessage, type PaymentRow, type PaymentsView } from '../api';
 import { PixLoading } from '../pix/PixMoments';
 
@@ -88,8 +88,15 @@ export function Purchases() {
           {rows.map((r) => (
             <li key={r.id} className="panel">
               <div>
-                <strong>{r.octets.toLocaleString('fr-FR')} Octets</strong> · {formatEuros(r.cents)}{' '}
-                TTC
+                {r.bundle === SUBSCRIPTION_BUNDLE_CODE ? (
+                  <>
+                    <strong>{SUBSCRIPTION_NAME}</strong> (un mois,{' '}
+                    {r.octets.toLocaleString('fr-FR')} Octets compris)
+                  </>
+                ) : (
+                  <strong>{r.octets.toLocaleString('fr-FR')} Octets</strong>
+                )}{' '}
+                · {formatEuros(r.cents)} TTC
                 <br />
                 <span className="muted small">
                   {new Date(r.paidAt ?? r.createdAt).toLocaleString('fr-FR')} ·{' '}

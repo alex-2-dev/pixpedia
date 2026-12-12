@@ -10,12 +10,13 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import { parisDayKey, seasonDailyStock } from '@pixpedia/shared';
+import { SUBSCRIBER_PACK_CODE, parisDayKey, seasonDailyStock } from '@pixpedia/shared';
 import { requireUser } from '../auth/plugin';
 import { COLLECTION_PACK_CODE } from '../services/collection-pack';
 import { COMBAT_PACK_CODE } from '../services/combat-pack';
 import { seasonContext } from '../services/season';
 import { SEASON_PACK_CODE } from '../services/season-pack';
+import { subscriberPackAvailable } from '../services/subscription';
 
 /**
  * « Tous les packs » de l'accueil : les stocks autres que le pack standard (déjà dans `/me`),
@@ -87,8 +88,13 @@ export const stockRoutes: FastifyPluginAsync<{
       })
       .from(users)
       .where(eq(users.id, userId));
+    // Pack abonné Pixpedia+ (12/12) : un par jour pour les abonnés, lot fermé = admins seulement.
+    const subscriber = (await subscriberPackAvailable(db, settings, userId, t))
+      ? { packTypeId: typeId(SUBSCRIBER_PACK_CODE), count: 1 }
+      : null;
     return {
       season,
+      subscriber,
       collection:
         coll[0]!.n > 0 ? { packTypeId: typeId(COLLECTION_PACK_CODE), count: coll[0]!.n } : null,
       combat:

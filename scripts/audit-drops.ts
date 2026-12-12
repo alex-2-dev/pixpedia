@@ -82,7 +82,8 @@ type Category =
   | 'événement'
   | 'collection'
   | 'clan'
-  | 'parrainage';
+  | 'parrainage'
+  | 'abonné';
 const CATEGORY_LABEL: Record<Category, string> = {
   classique: 'Classique (pack de base)',
   boutique: 'Boutique (packs de set, en éclats)',
@@ -92,6 +93,7 @@ const CATEGORY_LABEL: Record<Category, string> = {
   collection: 'Collection',
   clan: 'Clan',
   parrainage: 'Parrainage et bienvenue',
+  abonné: 'Pack abonné Pixpedia+ (cartes liées)',
 };
 
 function categoryOf(code: string, isSet: boolean): Category {
@@ -102,6 +104,7 @@ function categoryOf(code: string, isSet: boolean): Category {
   if (code === 'collection') return 'collection';
   if (code === 'clan') return 'clan';
   if (code === 'referral' || code === 'welcome') return 'parrainage';
+  if (code === 'subscriber') return 'abonné';
   return 'événement';
 }
 
@@ -329,6 +332,12 @@ async function evaluate(data: Awaited<ReturnType<typeof load>>) {
         expected = guaranteedPackExpectation(
           globalEco['classicPack.odds'] as SlotOdds,
           PACK_SIZE,
+          'starter',
+        );
+      } else if (category === 'abonné') {
+        expected = guaranteedPackExpectation(
+          globalEco['classicPack.odds'] as SlotOdds,
+          globalEco.subscription.dailyPackCards,
           'starter',
         );
       } else {

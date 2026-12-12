@@ -170,7 +170,8 @@ describe.skipIf(!url)('Communauté (intégration, FEATURE_COMMUNITY)', () => {
     expect(res.json().error).toBe('showcase_not_owned');
     res = await call(a.cookie, 'PUT', '/me/profile', {
       ...baseProfile,
-      showcase: [...copies, ...copies.slice(0, 2)],
+      // 12 emplacements au plus dans le schéma (abonné Pixpedia+) ; 6 pour les autres (409).
+      showcase: [...copies, ...copies, ...copies],
     });
     expect(res.statusCode).toBe(400);
 

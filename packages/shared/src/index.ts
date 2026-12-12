@@ -12,6 +12,8 @@ export * from './audit-stats';
 export * from './drop-model';
 export * from './drop-rates';
 export * from './payments';
+export * from './subscription';
+export * from './shop-cosmetics';
 export * from './ads';
 export * from './player';
 export * from './progression';

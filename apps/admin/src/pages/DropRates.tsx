@@ -27,6 +27,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   collection: 'Collection',
   clan: 'Clan',
   parrainage: 'Parrainage',
+  abonné: 'Pack abonné Pixpedia+',
   événement: 'Événement',
 };
 const REFRESH_MS = 30_000;

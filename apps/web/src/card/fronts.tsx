@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { nameFit } from './nameFit';
-import { cardLayersOf, getCardBack } from '@pixpedia/shared';
+import { cardLayersOf, decorCardBackOf, getCardBack } from '@pixpedia/shared';
+import { useMaybeSession } from '../session';
+import { DecorBackOf } from '../components/cosmetics/ShopLooks';
 import { CardBackOf } from './backs';
 import { ArenaFront, FullArtFront, HoloOverlay } from './editions';
 import { BackEmblem, BackRing, CombatBanner, EditionLayers, EditionRing } from './layers';
@@ -887,6 +889,16 @@ export function CardBack({
   const kind =
     card && special ? getCardBack(card, { discovered: data.discovered ?? false }) : 'standard';
   const layers = card && kind !== 'standard' ? cardLayersOf(card) : null;
+  // Dos décoratif acheté en Octets (12/12) : remplace seulement le dos standard d'une carte
+  // découverte du joueur, jamais à l'ouverture (sans `special`) ni un dos de rareté ou d'édition.
+  const decor = useMaybeSession()?.me?.cardBackRef;
+  if (special && kind === 'standard' && data?.discovered && decorCardBackOf(decor)) {
+    return (
+      <div style={{ position: 'absolute', inset: 0 }} data-back="decor">
+        <DecorBackOf refId={decor} />
+      </div>
+    );
+  }
   return (
     <div style={{ position: 'absolute', inset: 0 }} data-back={kind}>
       {/* Boss et plus : dos de rareté, 2ᵉ cadre de l'édition autour, emblème dans un coin. */}

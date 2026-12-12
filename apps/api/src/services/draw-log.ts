@@ -21,7 +21,8 @@ export type DrawCategory =
   | 'collection'
   | 'clan'
   | 'parrainage'
-  | 'événement';
+  | 'événement'
+  | 'abonné';
 
 /** Empreinte des taux publiés d'un type de pack : change dès qu'un taux change. */
 export function oddsVersion(published: unknown): string {

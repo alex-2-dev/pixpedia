@@ -277,7 +277,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - **Règle JONUM : on ne peut jamais payer pour obtenir au hasard une carte revendable.** Payant + aléatoire ⇒ cartes liées.
 - Paiements **en France uniquement** au lancement (pays du compte, de facturation et de la carte).
 - **Octets** (chantier B, `FEATURE_PAYMENTS` fermé, mode test Stripe ; à valider : `docs/legal/monetisation.md`) :
-  monnaie payante qui n'achète que des objets **fixes** (`shop_offers` : tenues de Pix `shop`, titres `shop:title:…`),
+  monnaie payante qui n'achète que des objets **fixes** (`shop_offers` : tenues de Pix `shop`, titres `shop:title:…`, objets de profil),
   **jamais un pack ni rien d'aléatoire**, jamais convertie ni transférée. Seuls `services/payments.ts` (crédit par le
   webhook Stripe signé, idempotent par `stripe_events`, remboursements et contestations) et `services/octets-shop.ts`
   (dépense) écrivent des Octets (test `octets-guard.test.ts` ; contrainte de `currency_ledger` sur les motifs).
@@ -291,6 +291,16 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   traite d'abord sa session ; introuvable = erreur (Stripe renvoie). Test réel : relais `docker run -d --name
 pixpedia-stripe-listen --network pixpedia_pixpedia-net stripe/stripe-cli:v1.30.0 listen --forward-to
 http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec.ts` (carte française 4000 0025 0000 0003) ; contestation 0259 : `STRIPE_TEST_CARD_ANY_COUNTRY=1`, accepté avec une clé de test seulement.
+- **Pixpedia+** (12/12, `FEATURE_SUBSCRIPTION`, pack `FEATURE_SUBSCRIBER_PACK`, fermés) : abonnement Stripe
+  (`mode: 'subscription'`, réglages `subscription.*`), chaque `invoice.paid` = une ligne `payments` qui crédite les
+  Octets du mois (`creditInvoice`, motif `subscription`) ; état dans `subscriptions` (`paid_until` fait foi),
+  `services/subscription.ts` (`isSubscriber`, `showcaseSizeOf`, `openSubscriberPack` : 8 cartes **liées**, un par jour,
+  journal `abonné`), règles pures shared `subscription.ts`, page `/abonnement`. Webhook : ajouter `invoice.paid`,
+  `invoice.payment_failed`, `customer.subscription.*`. Toute vérification « abonné » passe par `isSubscriber`.
+- **Objets de profil en Octets** (12/12) : catalogue des visuels dans shared `shop-cosmetics.ts` (avatars animés,
+  cadres, fonds, dos de carte ; références `shop:<type>:<code>`), offres `shop_offers` (6 types, dates de vente),
+  création au dashboard (Paiements → Offres). Rendu `apps/web/src/components/cosmetics/ShopLooks.tsx`. Le dos
+  décoratif ne remplace que le dos standard d'une carte **découverte** avec `special` (jamais à l'ouverture).
 - **Publicités** (chantier C1, `FEATURE_ADS` et `FEATURE_REWARDED_ADS` fermés ; à faire : `docs/legal/monetisation.md`) :
   règles pures shared `ads.ts` (`AD_PLACES` liste blanche, `AD_FORBIDDEN_PATHS`, `isMinorForAds` : âge inconnu = mineur,
   `adMode` selon le TCF, `gptPrivacy`). Front `apps/web/src/ads/` : `AdsProvider` (CMP Google, **aucun script

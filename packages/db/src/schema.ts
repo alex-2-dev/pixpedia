@@ -19,6 +19,7 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  type AnyPgColumn,
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Preferences, FinishOdds, RarityParams, SlotOdds } from '@pixpedia/shared';
@@ -1041,16 +1042,50 @@ export const payments = pgTable(
     billingCountry: char('billing_country', { length: 2 }),
     cardCountry: char('card_country', { length: 2 }),
     paidAt: timestamptz('paid_at'),
+    /** Facture d'un mois de Pixpedia+ (`bundle_code` = `pixpedia-plus`), sinon nul. */
+    subscriptionId: integer('subscription_id').references((): AnyPgColumn => subscriptions.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
     index('payments_user_idx').on(t.userId, t.createdAt),
     index('payments_paid_idx').on(t.paidAt),
+    // Une facture Stripe ne crédite qu'une fois (abonnement : un paiement par facture).
+    uniqueIndex('payments_invoice_unique')
+      .on(t.invoiceId)
+      .where(sql`${t.invoiceId} is not null`),
     check(
       'payments_status_check',
       sql`${t.status} in ('pending', 'paid', 'failed', 'refunded', 'partially_refunded', 'disputed', 'refused_country', 'expired')`,
     ),
   ],
+);
+
+/**
+ * Abonnement Pixpedia+ (12/12, `FEATURE_SUBSCRIPTION`) : un abonnement Stripe par ligne. Les
+ * avantages courent jusqu'à `paid_until` (fin de la période de la dernière facture payée), même
+ * résilié. Chaque facture payée est aussi une ligne de `payments` (plafonds, reçus, remboursements).
+ */
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    id: serial('id').primaryKey(),
+    /** Compte supprimé : la ligne reste (comptabilité), sans lien vers le joueur. */
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    stripeSubscriptionId: text('stripe_subscription_id').notNull().unique(),
+    stripeCustomerId: text('stripe_customer_id'),
+    /** Statut Stripe (`active`, `past_due`, `canceled`…), recopié par les webhooks. */
+    status: text('status').notNull(),
+    /** Résiliation demandée : s'arrête à la fin de la période payée. */
+    cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
+    paidUntil: timestamptz('paid_until'),
+    priceCents: integer('price_cents').notNull(),
+    canceledAt: timestamptz('canceled_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('subscriptions_user_idx').on(t.userId, t.createdAt)],
 );
 
 /** Achats refusés avant paiement (plafond, âge, accord parental, pays, blocage) : statistiques. */
@@ -1114,10 +1149,16 @@ export const shopOffers = pgTable(
     name: text('name').notNull(),
     priceOctets: integer('price_octets').notNull(),
     active: boolean('active').notNull().default(true),
+    /** Dates de vente (12/12) : en vente seulement entre les deux (nul = sans limite). */
+    availableFrom: timestamptz('available_from'),
+    availableUntil: timestamptz('available_until'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
-    check('shop_offers_kind_check', sql`${t.kind} in ('pix', 'title')`),
+    check(
+      'shop_offers_kind_check',
+      sql`${t.kind} in ('pix', 'title', 'avatar', 'frame', 'background', 'card_back')`,
+    ),
     check('shop_offers_price_check', sql`${t.priceOctets} > 0`),
   ],
 );
@@ -1149,7 +1190,7 @@ export const currencyLedger = pgTable(
     // conversion ni de transfert (shared `OCTETS_LEDGER_REASONS`).
     check(
       'currency_ledger_octets_reason_check',
-      sql`${t.currency} <> 'octets' or ${t.reason} in ('purchase', 'spend', 'refund', 'dispute', 'dispute_won', 'admin')`,
+      sql`${t.currency} <> 'octets' or ${t.reason} in ('purchase', 'spend', 'refund', 'dispute', 'dispute_won', 'admin', 'subscription')`,
     ),
     index('currency_ledger_user_idx').on(t.userId, t.createdAt),
   ],
@@ -2004,6 +2045,10 @@ export const userProfiles = pgTable(
     avatarImage: text('avatar_image'),
     /** Référence d'un cosmétique `title` du joueur (`S0:title:…`), affiché sous le pseudo. */
     titleRef: text('title_ref'),
+    /** Objets de profil achetés en Octets (12/12) : cadre d'avatar, fond, dos de carte. */
+    frameRef: text('frame_ref'),
+    backgroundRef: text('background_ref'),
+    cardBackRef: text('card_back_ref'),
     /** `public`, `friends` (amis seulement) ou `private`. */
     privacy: text('privacy').notNull().default('public'),
     hideActivity: boolean('hide_activity').notNull().default(false),
@@ -2019,7 +2064,7 @@ export const userProfiles = pgTable(
   ],
 );
 
-/** Vitrine : 6 exemplaires choisis (avec leur finition et leur édition). */
+/** Vitrine : 6 exemplaires choisis, 12 pour les abonnés Pixpedia+ (finition et édition gardées). */
 export const profileShowcase = pgTable(
   'profile_showcase',
   {
@@ -2033,7 +2078,7 @@ export const profileShowcase = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.slot] }),
-    check('profile_showcase_slot_check', sql`${t.slot} between 1 and 6`),
+    check('profile_showcase_slot_check', sql`${t.slot} between 1 and 12`),
   ],
 );
 

@@ -12,6 +12,8 @@ import { ClanEmblem } from '../../components/community/ClanEmblem';
 import { FRIEND_LABEL, useFriendActions } from '../../components/community/useFriendActions';
 import { useGridCardWidth } from '../../useCardWidth';
 import { AdSlot } from '../../ads/AdSlot';
+import { SubscriberBadge } from '../../components/SubscriberBadge';
+import { FramedAvatar, ProfileBackdrop } from '../../components/cosmetics/ShopLooks';
 
 const date = (s: string) =>
   new Date(s).toLocaleDateString('fr-FR', {
@@ -70,13 +72,16 @@ export function Profile() {
   const s = profile.stats;
   return (
     <section className="profile" data-testid="profile">
-      <header className="profile-head panel">
-        <Avatar
-          avatar={profile.avatar}
-          color={profile.avatarColor}
-          image={profile.avatarImage}
-          size={96}
-        />
+      <header className={`profile-head panel${profile.backgroundRef ? ' has-backdrop' : ''}`}>
+        <ProfileBackdrop refId={profile.backgroundRef} />
+        <FramedAvatar refId={profile.frameRef}>
+          <Avatar
+            avatar={profile.avatar}
+            color={profile.avatarColor}
+            image={profile.avatarImage}
+            size={96}
+          />
+        </FramedAvatar>
         {profile.pix && (
           <span className="profile-pix" data-testid="profile-pix">
             <Pix
@@ -89,7 +94,10 @@ export function Profile() {
           </span>
         )}
         <div className="profile-id">
-          <h1>{profile.username}</h1>
+          <h1>
+            {profile.username}
+            {profile.subscriber && <SubscriberBadge />}
+          </h1>
           <p className="px-label profile-title">
             {profile.title}
             {profile.level ? (

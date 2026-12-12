@@ -540,6 +540,20 @@
       "when": 1797074908032,
       "tag": "0076_admin_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797086615728,
+      "tag": "0077_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797088268154,
+      "tag": "0078_shop_cosmetics",
+      "breakpoints": true
     }
   ]
 }

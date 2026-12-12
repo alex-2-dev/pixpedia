@@ -8,6 +8,7 @@ import { ApiError, sendInvalid } from '../errors';
 import { claimRewarded, rewardedStatus, startRewarded } from '../services/ad-rewards';
 import { setBirthMonth } from '../services/payments';
 import { featureFor, isAdmin } from '../services/feature-access';
+import { isSubscriber } from '../services/subscription';
 
 /** Identifiants Google (chantier C1), lus dans l'environnement. */
 export interface AdsEnv {
@@ -74,8 +75,8 @@ export const adsRoutes: FastifyPluginAsync<{
       cmp: env.cmp,
       publisherId: env.publisherId,
       minor: isMinorForAds(birthMonth, now()),
-      // Abonnés (chantier C2) : aucune pub. Faux tant que l'abonnement n'existe pas.
-      adsFree: false,
+      // Abonnés Pixpedia+ (12/12) : aucune pub (ni bannière ni pub récompensée).
+      adsFree: await isSubscriber(db, userId, now()),
       units: {
         ...Object.fromEntries(
           Object.entries(AD_PLACES).map(([place, spec]) => [place, units.banner(spec.unit)]),

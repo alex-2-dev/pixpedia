@@ -1,8 +1,14 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { payments, shopOffers, type Db } from '@pixpedia/db';
-import { startOfParisMonth } from '@pixpedia/shared';
+import { payments, pixItems, shopOffers, type Db } from '@pixpedia/db';
+import {
+  SHOP_OFFER_KINDS,
+  shopCatalogFor,
+  shopOfferError,
+  startOfParisMonth,
+  type ShopOfferKind,
+} from '@pixpedia/shared';
 import { requireAdmin } from '../auth/plugin';
 import { sendInvalid } from '../errors';
 import type { StripeGateway } from '../services/stripe';
@@ -124,9 +130,76 @@ export const adminPaymentsRoutes: FastifyPluginAsync<{
     return { unblocked: true };
   });
 
+  /** Offres, et le catalogue des visuels et tenues de Pix « boutique » pour le formulaire. */
   app.get('/admin/payments/offers', guard, async () => ({
-    offers: await db.select().from(shopOffers).orderBy(shopOffers.priceOctets),
+    offers: await db.select().from(shopOffers).orderBy(shopOffers.kind, shopOffers.priceOctets),
+    catalog: {
+      avatar: shopCatalogFor('avatar'),
+      frame: shopCatalogFor('frame'),
+      background: shopCatalogFor('background'),
+      card_back: shopCatalogFor('card_back'),
+      pix: await db
+        .select({ code: pixItems.code, name: pixItems.name, slot: pixItems.slot })
+        .from(pixItems)
+        .where(and(eq(pixItems.source, 'shop'), eq(pixItems.active, true)))
+        .orderBy(pixItems.name),
+    },
   }));
+
+  const dates = {
+    availableFrom: z.coerce.date().nullable().optional(),
+    availableUntil: z.coerce.date().nullable().optional(),
+  };
+
+  /** Vérifie la référence (catalogue, ou tenue de Pix « boutique » en base) et les dates. */
+  const offerError = async (o: {
+    kind: ShopOfferKind;
+    ref: string;
+    availableFrom?: Date | null;
+    availableUntil?: Date | null;
+  }) => {
+    const err = shopOfferError(o);
+    if (err) return err;
+    if (o.kind === 'pix') {
+      const [item] = await db
+        .select({ id: pixItems.id })
+        .from(pixItems)
+        .where(and(eq(pixItems.code, o.ref), eq(pixItems.source, 'shop')));
+      // Jamais une tenue du passe ou de saison (CLAUDE.md, « Mon Pix »).
+      if (!item) return 'offer_ref_unknown';
+    }
+    return null;
+  };
+
+  /** Création d'une offre (12/12) : objet fixe, jamais un pack ni rien d'aléatoire. */
+  app.post('/admin/payments/offers', guard, async (req, reply) => {
+    const body = z
+      .object({
+        code: z.string().regex(/^[a-z0-9-]{2,40}$/),
+        kind: z.enum(SHOP_OFFER_KINDS),
+        ref: z.string().trim().min(2).max(60),
+        name: z.string().trim().min(2).max(80),
+        priceOctets: z.number().int().min(1).max(100_000),
+        active: z.boolean(),
+        ...dates,
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    const err = await offerError(body.data);
+    if (err) return reply.code(409).send({ error: err });
+    const [row] = await db
+      .insert(shopOffers)
+      .values({
+        ...body.data,
+        availableFrom: body.data.availableFrom ?? null,
+        availableUntil: body.data.availableUntil ?? null,
+      })
+      .onConflictDoNothing({ target: shopOffers.code })
+      .returning();
+    if (!row) return reply.code(409).send({ error: 'offer_exists' });
+    return { offer: row };
+  });
 
   app.put('/admin/payments/offers/:code', guard, async (req, reply) => {
     const params = z.object({ code: z.string().regex(/^[a-z0-9-]{2,40}$/) }).safeParse(req.params);
@@ -135,17 +208,27 @@ export const adminPaymentsRoutes: FastifyPluginAsync<{
         name: z.string().trim().min(2).max(80),
         priceOctets: z.number().int().min(1).max(100_000),
         active: z.boolean(),
+        ...dates,
       })
       .strict()
       .safeParse(req.body);
     if (!params.success) return sendInvalid(reply, params.error);
     if (!body.success) return sendInvalid(reply, body.error);
+    const [current] = await db
+      .select()
+      .from(shopOffers)
+      .where(eq(shopOffers.code, params.data.code));
+    if (!current) return reply.code(404).send({ error: 'offer_not_found' });
+    const from =
+      body.data.availableFrom === undefined ? current.availableFrom : body.data.availableFrom;
+    const until =
+      body.data.availableUntil === undefined ? current.availableUntil : body.data.availableUntil;
+    if (from && until && until <= from) return reply.code(409).send({ error: 'offer_dates' });
     const [row] = await db
       .update(shopOffers)
-      .set(body.data)
+      .set({ ...body.data, availableFrom: from, availableUntil: until })
       .where(eq(shopOffers.code, params.data.code))
       .returning();
-    if (!row) return reply.code(404).send({ error: 'offer_not_found' });
     return { offer: row };
   });
 };

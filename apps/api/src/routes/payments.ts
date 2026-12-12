@@ -12,6 +12,12 @@ import {
   type PaymentsDeps,
 } from '../services/payments';
 import { buyOffer, listOffers } from '../services/octets-shop';
+import {
+  setSubscriptionCancel,
+  subscriptionPortal,
+  subscriptionView,
+} from '../services/subscription';
+import { SUBSCRIPTION_BUNDLE_CODE } from '@pixpedia/shared';
 import { requireFlag } from './settings';
 
 const checkoutBody = z
@@ -20,6 +26,9 @@ const checkoutBody = z
     withdrawalWaiver: z.boolean(),
     parentalConsent: z.boolean().default(false),
   })
+  .strict();
+const subscribeBody = z
+  .object({ withdrawalWaiver: z.boolean(), parentalConsent: z.boolean().default(false) })
   .strict();
 const birthBody = z.object({ birthMonth: z.string().regex(/^\d{4}-\d{2}$/) }).strict();
 
@@ -75,9 +84,70 @@ export const paymentRoutes: FastifyPluginAsync<PaymentsDeps> = async (app, deps)
     },
   );
 
+  /**
+   * Abonnement Pixpedia+ (12/12, `FEATURE_SUBSCRIPTION`) : état, souscription (même formulaire
+   * Stripe intégré), résiliation en fin de période et reprise (résiliation en trois clics),
+   * portail Stripe pour la carte et les factures.
+   */
+  const subGuard = [requireUser, requireFlag(deps.settings, 'FEATURE_SUBSCRIPTION')];
+  app.get('/subscription', { preHandler: subGuard }, async (req, reply) => {
+    try {
+      return {
+        ...(await subscriptionView(deps, req.user!.id)),
+        payments: await paymentsView(deps, req.user!.id),
+      };
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+  app.post(
+    '/subscription/checkout',
+    { preHandler: subGuard, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const body = subscribeBody.safeParse(req.body);
+      if (!body.success) return sendInvalid(reply, body.error);
+      try {
+        return await startCheckout(deps, req.user!.id, {
+          bundleCode: SUBSCRIPTION_BUNDLE_CODE,
+          withdrawalWaiver: body.data.withdrawalWaiver,
+          parentalConsent: body.data.parentalConsent,
+        });
+      } catch (err) {
+        return fail(reply, err);
+      }
+    },
+  );
+  for (const [path, cancel] of [
+    ['/subscription/cancel', true],
+    ['/subscription/resume', false],
+  ] as const) {
+    app.post(
+      path,
+      { preHandler: subGuard, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+      async (req, reply) => {
+        try {
+          return await setSubscriptionCancel(deps, req.user!.id, cancel);
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+  }
+  app.post(
+    '/subscription/portal',
+    { preHandler: subGuard, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      try {
+        return await subscriptionPortal(deps, req.user!.id);
+      } catch (err) {
+        return fail(reply, err);
+      }
+    },
+  );
+
   /** Boutique d'Octets : objets fixes (tenues de Pix hors saison, titres), jamais de pack. */
   app.get('/octets/offers', { preHandler: guard }, async (req) =>
-    listOffers(deps.db, req.user!.id),
+    listOffers(deps.db, req.user!.id, deps.now()),
   );
   app.post(
     '/octets/offers/:code',

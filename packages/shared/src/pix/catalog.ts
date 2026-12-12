@@ -39,6 +39,12 @@ const SOURCES: Record<string, string> = {
   shop_crown: 'shop',
   shop_red_scarf: 'shop',
   shop_blue_band: 'shop',
+  shop_wizard_hat: 'shop',
+  shop_headphones: 'shop',
+  shop_bow_tie: 'shop',
+  shop_sword: 'shop',
+  shop_flame_aura: 'shop',
+  shop_neon_aura: 'shop',
 };
 
 /** Tenues et expressions livrées avec le jeu (amorcées en base au démarrage). */
