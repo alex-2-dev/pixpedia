@@ -303,10 +303,7 @@ try {
           via: 'content-cli',
         })}::jsonb, 'admin', 'invite', ${code})
       `);
-      const base = (process.env.PUBLIC_URL ?? 'https://alex2-server.fr/pixpedia').replace(
-        /\/$/,
-        '',
-      );
+      const base = (process.env.PUBLIC_URL ?? 'https://beta.pixpedia.fr').replace(/\/$/, '');
       console.log(
         `Code ${code} (${opts.maxUses} inscriptions${opts.days ? `, ${opts.days} jours` : ''})`,
       );

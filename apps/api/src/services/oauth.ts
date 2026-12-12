@@ -70,7 +70,7 @@ const PROVIDERS: Record<OAuthProvider, ProviderDef> = {
 };
 
 export interface OAuthConfig {
-  /** Adresse publique du jeu (`https://alex2-server.fr/pixpedia`), pour les retours. */
+  /** Adresse publique du jeu (`https://beta.pixpedia.fr`), pour les retours. */
   publicUrl: string;
   credentials: Partial<Record<OAuthProvider, { clientId: string; clientSecret: string }>>;
   fetch?: typeof fetch;

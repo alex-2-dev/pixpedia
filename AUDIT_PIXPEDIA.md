@@ -39,22 +39,23 @@ S0 d'une semaine. Corrigé dans `seasons/S1-console-wars.json` ; **en prod, déc
 
 | Point | Statut | Existant | Manque / effort | Risques |
 |---|---|---|---|---|
-| `pixpedia.fr` (landing) | ❌ | Rien. Front sur `/pixpedia/` | Page statique légère + vhost. 1 j | Domaine acheté ? |
-| `play.pixpedia.fr` | ❌ | `VITE_BASE=/pixpedia/` dans `deploy/Dockerfile`, `PUBLIC_URL`, `COOKIE_PATH=/pixpedia/`, bloc `location ^~ /pixpedia/` dans `alex2-server.conf`, admin sur `/pixpedia/admin/` | Base `/`, cookies de domaine, CSRF/CORS (`PUBLIC_URL`, `CORS_ORIGIN`), redirection 301 de l'ancienne adresse, liens des emails, OAuth Discord/Twitch (URL de rappel), webhook Stripe, service worker PWA (portée change). 1,5 j | Tous les joueurs déconnectés une fois ; PWA installée à réinstaller ; **à ne pas faire avant le 20/12** |
-| `beta.pixpedia.fr` | ❌ | Pile de dev locale seulement | Troisième projet compose (`pixpedia-beta`) avec sa base, ses secrets, sans bot ni emails réels. 1 j | RAM du serveur (incident du 13/10) : une pile complète de plus |
-| SSL | ❌ | Les domaines du serveur passent par Cloudflare (`cloudflare-allow.inc`) | Certificat Let's Encrypt (DNS-01 Cloudflare) ou certificat d'origine Cloudflare | — |
+| `pixpedia.fr` | 🟡 code prêt | 301 vers `play.` (`deploy/nginx/pixpedia.fr.conf`) | Bascule après ta validation | — |
+| `play.pixpedia.fr` | 🟡 code prêt | Front à la racine, compte à rebours + pré-inscription jusqu'au lancement (`LaunchGate`, date `preregistration.openedAt`), puis le jeu ; session partagée `COOKIE_DOMAIN=pixpedia.fr` | Bascule ; régler `openedAt` dans le dashboard | Joueurs déconnectés une fois (changement de domaine) ; applis installées : service worker de transition qui renvoie vers `beta.` |
+| `beta.pixpedia.fr` | 🟡 code prêt | Le jeu actuel (même pile, même base : pas de remise à zéro) ; après le lancement, le front renvoie vers `play.` | Bascule | — |
+| `admin.pixpedia.fr` | 🟡 code prêt | Dashboard `/admin/`, Tailscale seulement (modèle `dash.alex2.fr`), `/admin/` et `/api/admin/` refusés sur les autres hôtes (NGINX de l'hôte et du conteneur) | DNS : A `admin` → 100.78.27.93 (DNS only) | — |
+| SSL | ❌ | certbot DNS-01 Cloudflare déjà utilisé (dash.alex2.fr, sarl-fournier.fr) | Jeton API Cloudflare limité à la zone `pixpedia.fr`, puis certificat `pixpedia.fr` + `*.pixpedia.fr` | — |
 | Stripe | 🟡 (test) | `services/payments.ts` (webhook signé, idempotent `stripe_events`, remboursements, contestations, désordre des événements), `services/stripe.ts`, pages `/octets`, `/achats`, `/cgv`, tests `payments.int.test.ts` + e2e. `FEATURE_PAYMENTS` fermé, **aucune clé Stripe dans `.env.prod`** | Checklist de passage en live (ci-dessous) ; validation juridique `docs/legal/monetisation.md` | Live = décision à toi |
 
-### Enregistrements DNS à créer (Cloudflare, proxy activé) — à faire par toi
+### Enregistrements DNS (créés le 12/12 par toi)
 
 | Type | Nom | Valeur | Proxy |
 |---|---|---|---|
-| A | `pixpedia.fr` | 86.206.213.245 (IP publique actuelle) | oui |
-| CNAME | `www` | `pixpedia.fr` | oui |
-| CNAME | `play` | `pixpedia.fr` | oui |
-| CNAME | `beta` | `pixpedia.fr` | oui |
+| A | `pixpedia.fr` | 86.206.213.245 | oui |
+| A | `beta` | 86.206.213.245 | oui |
+| A | `play` | 86.206.213.245 | oui |
+| A | `admin` | **100.78.27.93** (IP Tailscale du serveur, à corriger : 86.206.213.245 aujourd'hui) | **non** (DNS only) |
 
-SSL/TLS en « Full (strict) » comme pour alex2.fr. Si le domaine n'est pas chez Cloudflare : NS Cloudflare d'abord.
+SSL/TLS de la zone en « Full (strict) ». À déclarer aussi : retours OAuth `https://beta.pixpedia.fr/api/auth/oauth/discord/callback` et `…/twitch/callback` (portails Discord et Twitch). Webhook Stripe (test) : l'ancienne adresse `/pixpedia/api/stripe/webhook` reste relayée ; nouvelle adresse `https://beta.pixpedia.fr/api/stripe/webhook`.
 
 ### Checklist Stripe avant le live (rien n'est fait ici)
 

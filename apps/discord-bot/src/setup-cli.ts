@@ -19,7 +19,7 @@ const r = dry
   ? await previewSetup(guild, layout, client.user!.id, prune)
   : await applySetup(guild, layout, client.user!.id, {
       prune,
-      publicUrl: process.env.PUBLIC_URL ?? 'https://alex2-server.fr/pixpedia',
+      publicUrl: process.env.PUBLIC_URL ?? 'https://beta.pixpedia.fr',
     });
 for (const c of r.changes.filter((x) => x.action !== 'keep')) {
   console.log(

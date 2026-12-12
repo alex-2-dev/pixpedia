@@ -11,7 +11,9 @@ cd "$(dirname "$0")/.."
 
 COMPOSE=(docker compose -f docker-compose.prod.yml --profile bot)
 ENV_FILE=.env.prod
-PUBLIC=https://alex2-server.fr/pixpedia
+PUBLIC=${PIXPEDIA_PUBLIC:-https://beta.pixpedia.fr}
+# Dashboard : Tailscale seulement (le serveur y est, la vérification passe).
+ADMIN=${PIXPEDIA_ADMIN:-https://admin.pixpedia.fr}
 
 echo "1/5 Variables obligatoires"
 missing=()
@@ -60,5 +62,5 @@ echo "5/5 De bout en bout"
 health=$(curl -fsS -m 10 "$PUBLIC/api/health")
 echo "   $health"
 [[ "$health" == *'"ok"'* ]] || exit 1
-curl -fsS -o /dev/null -m 10 "$PUBLIC/admin/" && echo "   dashboard ok"
+curl -fsS -o /dev/null -m 10 "$ADMIN/admin/" && echo "   dashboard ok"
 echo "Mise en ligne terminée."

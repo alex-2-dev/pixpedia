@@ -9,7 +9,11 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Monorepo pnpm : `apps/{web,api,worker}`, `packages/{shared,db}`. TypeScript strict, ESLint, Prettier, Vitest.
 - Les paquets internes exportent leur `src/*.ts` directement (pas de build), exécutés via `tsx`.
 - Dev : `docker compose up` (pnpm install sur l'hôte avant). Ports hôte : Postgres 5436, API 3014, web 5186.
-- **Prod en ligne** : https://alex2-server.fr/pixpedia/ via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : **`pnpm deploy:prod`** (`deploy/deploy.sh` : variables de `deploy/required-env.txt`, sauvegarde,
+- **Prod en ligne** : https://beta.pixpedia.fr (bêta, S0), https://play.pixpedia.fr (S1 : compte à rebours et
+  pré-inscription jusqu'au lancement, `LaunchGate` + shared `launch-gate.ts`, date = `preregistration.openedAt`), dashboard
+  https://admin.pixpedia.fr/admin/ **par Tailscale seulement** ; ancienne adresse alex2-server.fr/pixpedia/ redirigée
+  (config NGINX de l'hôte dans `deploy/nginx/`). Jamais de contenu tiers sur un sous-domaine de pixpedia.fr
+  (cookie de session sur `COOKIE_DOMAIN=pixpedia.fr`). Via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : **`pnpm deploy:prod`** (`deploy/deploy.sh` : variables de `deploy/required-env.txt`, sauvegarde,
   images construites une à une, santé API/worker/bot, vérification publique) ; toute nouvelle variable obligatoire va dans
   `deploy/required-env.txt`. Un job en échec alerte les admins (une fois par série). Ne jamais tester avec des comptes dans la base de prod sans les supprimer ensuite.
 - `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm worker:{probe,import,sync,series,shop,admin,jobs,job}`, `pnpm db:{generate,migrate}`.
@@ -211,7 +215,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   `#staff-annonces-test`, même rendu (`announcementMessage`, bandeau « 🧪 TEST — non publié », mention simulée)
   avant de publier ou programmer (refus 409 côté serveur). Commande staff unique `/pix-staff` (règles,
   annonce-test, état, setup).
-- **Dashboard admin** (partie B, `apps/admin`, https://alex2-server.fr/pixpedia/admin/, dev port 5187) : session à part
+- **Dashboard admin** (partie B, `apps/admin`, https://admin.pixpedia.fr/admin/ par Tailscale, dev port 5187) : session à part
   (cookie `pixpedia_admin`, `admin_sessions`), TOTP obligatoire (`ADMIN_TOTP_KEY`), rôles `readonly`/`moderator`/`admin`
   (shared `admin-permissions.ts`, refus par défaut : toute nouvelle route `/admin/*` doit avoir sa permission),
   ré-authentification pour les actions sensibles, chaque requête qui modifie notée dans `moderation_log`. La session

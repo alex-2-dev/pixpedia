@@ -20,17 +20,20 @@ COPY packages packages
 COPY apps apps
 COPY docs/aide docs/aide
 
-# Front : build statique sous le sous-chemin /pixpedia/
+# Front : build statique à la racine des sous-domaines (12/12) : beta.pixpedia.fr jusqu'au
+# lancement de la S1, puis play.pixpedia.fr (écran de lancement, `LaunchGate`).
 FROM deps AS web-build
-ENV VITE_BASE=/pixpedia/
-RUN pnpm --filter @pixpedia/web build
-# Dashboard admin, sous /pixpedia/admin/ (même conteneur, pas de lien depuis le jeu).
-RUN VITE_BASE=/pixpedia/admin/ pnpm --filter @pixpedia/admin build
+ARG PLAY_HOST=play.pixpedia.fr
+ARG BETA_HOST=beta.pixpedia.fr
+RUN VITE_BASE=/ VITE_PLAY_HOST=$PLAY_HOST VITE_BETA_HOST=$BETA_HOST pnpm --filter @pixpedia/web build
+# Dashboard admin sous /admin/ (même conteneur), servi seulement sur admin.pixpedia.fr (Tailscale).
+RUN VITE_BASE=/admin/ VITE_GAME_URL=https://$PLAY_HOST/ pnpm --filter @pixpedia/admin build
 
 FROM nginx:1.27.3-alpine AS web
 COPY deploy/nginx.web.conf /etc/nginx/conf.d/default.conf
-COPY --from=web-build /repo/apps/web/dist /usr/share/nginx/html/pixpedia
-COPY --from=web-build /repo/apps/admin/dist /usr/share/nginx/html/pixpedia/admin
+COPY --from=web-build /repo/apps/web/dist /usr/share/nginx/html
+COPY --from=web-build /repo/apps/admin/dist /usr/share/nginx/html/admin
+COPY deploy/legacy/sw.js /usr/share/nginx/html/legacy/sw.js
 
 # API, worker et migrations : TypeScript exécuté par tsx (pas d'étape de build)
 FROM deps AS node

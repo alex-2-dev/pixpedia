@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  // Sous-chemin de déploiement : /pixpedia/ en production, racine en dev.
+  // Sous-chemin de déploiement : racine (sous-domaines pixpedia.fr depuis le 12/12, et dev).
   base: process.env.VITE_BASE ?? '/',
   plugins: [
     react(),

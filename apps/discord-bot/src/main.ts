@@ -27,7 +27,7 @@ const bot = new PixpediaBot(
   {
     token: need('DISCORD_BOT_TOKEN'),
     guildId: need('DISCORD_GUILD_ID'),
-    publicUrl: env.PUBLIC_URL ?? 'https://alex2-server.fr/pixpedia',
+    publicUrl: env.PUBLIC_URL ?? 'https://beta.pixpedia.fr',
     adminIds: (env.DISCORD_BOT_ADMIN_IDS ?? '')
       .split(',')
       .map((s) => s.trim())

@@ -28,12 +28,12 @@ const verifyBody = z.object({ token: z.string().min(20).max(100) }).strict();
 export interface AuthRouteOptions {
   db: Db;
   cookieSecure: boolean;
-  /** Chemin du cookie : /pixpedia/ en prod, pour ne pas l'envoyer aux autres sites du domaine. */
+  /** Chemin du cookie : / (sous-domaines pixpedia.fr depuis le 12/12 ; /pixpedia/ du temps de alex2-server.fr). */
   cookiePath: string;
   registrationMode: 'open' | 'invite';
   settings: Settings;
   mailer: Mailer;
-  /** Adresse publique du jeu, pour les liens des emails (`https://alex2-server.fr/pixpedia`). */
+  /** Adresse publique du jeu, pour les liens des emails (`https://beta.pixpedia.fr`). */
   publicUrl: string;
   /** Heure du jeu (accélérée en dev) : date de création du compte, 7 premiers jours. */
   now?: () => Date;

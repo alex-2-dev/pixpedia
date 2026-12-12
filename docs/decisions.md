@@ -822,3 +822,17 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
 - **En prod** : la S1 est un brouillon importé avec l'ancien fichier. Il faut y reporter ces
   réglages (dashboard → Saisons → S1 : réglages, puis « Générer le set » par faction avec les
   nouveaux quotas), relancer la simulation et refaire les 2 validations.
+
+## 12/12 — Sous-domaines pixpedia.fr
+
+- Une seule pile et une seule base (pas de remise à zéro) : `beta.pixpedia.fr` = le jeu pendant la S0 ;
+  `play.pixpedia.fr` = compte à rebours et pré-inscription jusqu'au lancement de la S1, puis le jeu ; à ce moment,
+  `beta.` renvoie vers `play.` (front, `launchGate` shared). Date du lancement : `preregistration.openedAt`
+  (réglage existant, qui ne servait qu'à la réservation des pseudos et à l'effacement RGPD).
+- `pixpedia.fr` renvoie vers `play.` ; `admin.pixpedia.fr` = dashboard, **Tailscale seulement** (demande d'Alexis),
+  `/admin/` et `/api/admin/` refusés ailleurs (NGINX de l'hôte et du conteneur).
+- Session partagée entre `beta.` et `play.` (`COOKIE_DOMAIN=pixpedia.fr`) : pas de reconnexion au lancement, et la
+  connexion Discord/Twitch qui revient sur `PUBLIC_URL` (beta.) garde son état. Contrepartie : jamais de contenu tiers
+  sur un sous-domaine de pixpedia.fr. Le cookie du dashboard reste limité à son hôte.
+- Ancienne adresse alex2-server.fr/pixpedia/ : 301 vers `beta.`, API relayée pendant la transition, service worker de
+  transition (`deploy/legacy/sw.js`) pour les applis installées.
