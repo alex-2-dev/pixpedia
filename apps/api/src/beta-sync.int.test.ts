@@ -98,10 +98,21 @@ describe.skipIf(!url)('Bêta séparée : synchro de nuit (intégration)', () => 
       `insert into sessions (token_hash, user_id, expires_at) values ('beta-token', $1, now() + interval '1 day')`,
       [lea.id],
     );
+    // Max a réinitialisé son mot de passe sur le jeu : sa session bêta doit tomber.
+    const max = await one<{ id: number }>(oldPool, user, ['Max', 'max@test.fr']);
+    await oldPool.query(
+      `insert into sessions (token_hash, user_id, expires_at) values ('max-token', $1, now() + interval '1 day')`,
+      [max.id],
+    );
 
     // Nouvelle copie du jeu : Léa existe (même id), « Partie » a été supprimée, la S1 du jeu a sa
     // propre progression, et une session du jeu (à effacer : autre cookie sur la bêta).
     await nextPool.query(user, ['Lea', 'lea@test.fr']);
+    await nextPool.query(
+      `insert into users (id, username, email, password_hash, country_code, age_confirmed_at)
+       values ($1, 'Max', 'max@test.fr', 'nouveau-hash', 'FR', now())`,
+      [max.id],
+    );
     await nextPool.query(
       `insert into seasons (code, number, name, theme_slug, starts_at, status)
        values ('S1', 1, 'S1', 'console-wars', now(), 'active')`,
@@ -119,6 +130,7 @@ describe.skipIf(!url)('Bêta séparée : synchro de nuit (intégration)', () => 
     expect(report.kept.seasons).toBe(1);
     expect(report.kept.user_seasons).toBe(1);
     expect(report.dropped.user_seasons).toBe(1);
+    expect(report.dropped.sessions).toBe(1);
 
     const { rows: progress } = await nextPool.query(
       `select s.code, us.xp from user_seasons us join seasons s on s.id = us.season_id order by s.code`,

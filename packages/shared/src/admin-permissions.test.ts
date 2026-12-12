@@ -15,6 +15,9 @@ describe('droits du dashboard admin', () => {
     expect(can('moderator', 'players.reset')).toBe(false);
     expect(can('moderator', 'seasons.write')).toBe(false);
     expect(can('moderator', 'staff.roles')).toBe(false);
+    // Accès à la bêta : comme un rôle, avec un code récent.
+    expect(permissionFor('PUT', '/admin/players/:id/beta-tester')).toBe('staff.roles');
+    expect(needsReauth('PUT', '/admin/players/12/beta-tester')).toBe(true);
   });
   it('lecture seule : statistiques et journal, aucune action', () => {
     expect(can('readonly', 'stats.read')).toBe(true);

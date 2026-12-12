@@ -117,6 +117,8 @@ const OVERRIDES: [RegExp, Permission][] = [
   [/^POST \/admin\/players\/[^/]+\/balance$/, 'players.balance'],
   [/^POST \/admin\/players\/[^/]+\/reset$/, 'players.reset'],
   [/^(PUT|POST) \/admin\/players\/[^/]+\/role$/, 'staff.roles'],
+  // Accès à la bêta (13/12) : comme un rôle, réservé à qui gère l'équipe.
+  [/^PUT \/admin\/players\/[^/]+\/beta-tester$/, 'staff.roles'],
 ];
 
 /**
@@ -140,7 +142,7 @@ export function permissionFor(method: string, url: string): Permission | null {
 const SENSITIVE: RegExp[] = [
   /^POST \/admin\/links\/sanction$/,
   /^POST \/admin\/players\/[^/]+\/(ban|sanction|reset|balance|role)$/,
-  /^PUT \/admin\/players\/[^/]+\/role$/,
+  /^PUT \/admin\/players\/[^/]+\/(role|beta-tester)$/,
   /^POST \/admin\/seasons\/[^/]+\/status$/,
   /^POST \/admin\/seasons\/[^/]+\/beta-reset$/,
   /^GET \/admin\/[^?]*export[^?]*$/,

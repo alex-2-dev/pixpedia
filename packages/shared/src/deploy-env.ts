@@ -29,13 +29,21 @@ export const BETA_DISABLED_JOBS = [
 ] as const;
 
 /** Variables qui ne doivent jamais être présentes sur la bêta (envoi vers l'extérieur). */
-const BETA_FORBIDDEN_VARS = [
+export const BETA_FORBIDDEN_VARS = [
   'COOKIE_DOMAIN',
   'SMTP_HOST',
   'DISCORD_BOT_TOKEN',
   'DISCORD_BOT_WEBHOOK_SECRET',
   'TWITCH_CLIENT_SECRET',
-  'ADMIN_DISCORD_WEBHOOK_URL',
+  // Annonces Discord directes, webhooks vers le bot, traductions : jamais depuis la bêta.
+  'DISCORD_ADMIN_WEBHOOK',
+  'DISCORD_ANNOUNCE_WEBHOOK',
+  'DISCORD_DROPS_WEBHOOK',
+  'DISCORD_BOT_WEBHOOK_URL',
+  'LIBRETRANSLATE_URL',
+  // Liaisons Discord et Twitch : effacées à chaque synchro, donc coupées sur la bêta.
+  'DISCORD_CLIENT_SECRET',
+  'TWITCH_OAUTH_CLIENT_SECRET',
 ] as const;
 
 /**

@@ -18,7 +18,10 @@ while read -r line; do
   [[ -z "$line" || "$line" == \#* ]] && continue
   grep -Eq "^${line}=.+" "$ENV_FILE" || missing+=("$line")
 done < deploy/required-env-beta.txt
-for key in COOKIE_DOMAIN SMTP_HOST DISCORD_BOT_TOKEN DISCORD_BOT_WEBHOOK_SECRET TWITCH_CLIENT_SECRET; do
+# Même liste que BETA_FORBIDDEN_VARS (shared deploy-env.ts).
+for key in COOKIE_DOMAIN SMTP_HOST DISCORD_BOT_TOKEN DISCORD_BOT_WEBHOOK_SECRET TWITCH_CLIENT_SECRET \
+  DISCORD_ADMIN_WEBHOOK DISCORD_ANNOUNCE_WEBHOOK DISCORD_DROPS_WEBHOOK DISCORD_BOT_WEBHOOK_URL \
+  LIBRETRANSLATE_URL DISCORD_CLIENT_SECRET TWITCH_OAUTH_CLIENT_SECRET; do
   if grep -Eq "^${key}=.+" "$ENV_FILE"; then
     echo "   $key interdit sur la bêta" >&2
     exit 1
@@ -55,7 +58,8 @@ done
 
 echo "4/4 Version"
 commit=$(git rev-parse HEAD)
-dirty=$(git status --porcelain -- apps packages deploy docker-compose.beta.yml | grep -v '^??' || true)
+# Seuls les fichiers qui entrent dans les images comptent.
+dirty=$(git status --porcelain -- apps packages deploy/Dockerfile deploy/nginx.web.conf deploy/nginx-web docker-compose.beta.yml | grep -v '^??' || true)
 if [[ -n "$dirty" ]]; then
   echo "   attention : modifications non commitées, version non notée pour deploy:prod"
 else

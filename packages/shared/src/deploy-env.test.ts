@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BETA_FORBIDDEN_VARS,
   BETA_SESSION_COOKIE,
   GAME_SESSION_COOKIE,
   betaEnvProblems,
@@ -39,6 +40,13 @@ describe('environnement de mise en ligne', () => {
     expect(problems.join('\n')).toMatch(/SESSION_COOKIE_NAME/);
     expect(problems.join('\n')).toMatch(/clé de test/);
     expect(betaEnvProblems({ ...beta, STRIPE_SECRET_KEY: 'rk_live_x' })).toHaveLength(1);
+  });
+
+  it('bêta : chaque variable interdite bloque le démarrage', () => {
+    for (const key of BETA_FORBIDDEN_VARS)
+      expect(betaEnvProblems({ ...beta, [key]: 'x' }).join('\n')).toMatch(key);
+    // Les webhooks Discord que le code lit vraiment sont dans la liste.
+    expect(BETA_FORBIDDEN_VARS).toContain('DISCORD_ADMIN_WEBHOOK');
   });
 
   it('nom du cookie : celui du jeu sauf réglage', () => {

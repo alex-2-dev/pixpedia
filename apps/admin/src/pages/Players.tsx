@@ -548,7 +548,7 @@ export function PlayerSheet() {
                 </select>
               </div>
             )}
-            {can('players.write') && (
+            {can('staff.roles') && (
               <label className="check" title="Accès à beta.pixpedia.fr (copié chaque nuit)">
                 <input
                   type="checkbox"

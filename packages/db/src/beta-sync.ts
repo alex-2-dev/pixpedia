@@ -168,6 +168,23 @@ export async function keepBetaData(
       if (kept < rows.length) report.dropped[rule.table] = rows.length - kept;
     }
 
+    // Session de la bêta d'un compte dont le mot de passe a changé sur le jeu (réinitialisation =
+    // toutes les sessions révoquées) : abandonnée, comme sur le jeu.
+    const { rows: creds } = await source.query<{ id: number; h: string }>(
+      `select u.id, u.password_hash as h from users u where exists (select 1 from sessions s where s.user_id = u.id)`,
+    );
+    if (creds.length) {
+      const revoked = await target.query(
+        `delete from sessions s using json_to_recordset($1::json) as o(id int, h text), users u
+         where s.user_id = o.id and u.id = o.id and u.password_hash is distinct from o.h`,
+        [JSON.stringify(creds)],
+      );
+      if (revoked.rowCount) {
+        report.kept.sessions = (report.kept.sessions ?? 0) - revoked.rowCount;
+        report.dropped.sessions = (report.dropped.sessions ?? 0) + revoked.rowCount;
+      }
+    }
+
     // Compteurs : au-dessus de la plage de la bêta (ou après la plus grande ligne gardée).
     for (const s of seqs) {
       await target.query(
