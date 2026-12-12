@@ -102,7 +102,7 @@ describe.skipIf(!url)('Pré-inscription (intégration)', () => {
     ).toEqual({ username: 'Pionnier' });
     const stats = (await app.inject({ url: '/preregistration/stats' })).json();
     expect(stats).toMatchObject({ count: 1 });
-    expect(stats.tiers.map((t: { count: number }) => t.count)).toEqual([500, 1000, 2500]);
+    expect(stats.tiers.map((t: { count: number }) => t.count)).toEqual([25, 50, 100]);
     expect(stats.openedAt).toBeNull();
     // Pseudo réservé pour une autre adresse ; même adresse = même réponse, rien ne change.
     expect((await prereg('b@test.fr', 'pionnier')).json()).toEqual({ error: 'username_reserved' });

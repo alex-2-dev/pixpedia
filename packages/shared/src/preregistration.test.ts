@@ -10,11 +10,11 @@ import {
 const cfg = ECONOMY_DEFAULTS.preregistration;
 
 describe('pré-inscription (D1)', () => {
-  it('paliers : 500 badge, 1 000 pack, 2 500 dos de carte', () => {
-    expect(preregTiers(1240, cfg).map((t) => [t.count, t.reached])).toEqual([
-      [500, true],
-      [1000, true],
-      [2500, false],
+  it('paliers : 25 badge, 50 pack, 100 dos de carte (12/12)', () => {
+    expect(preregTiers(62, cfg).map((t) => [t.count, t.reached])).toEqual([
+      [25, true],
+      [50, true],
+      [100, false],
     ]);
   });
   it('pseudo réservé jusqu’à 7 jours après l’ouverture', () => {

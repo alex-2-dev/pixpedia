@@ -809,9 +809,9 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     reserveDays: 7,
     purgeMonths: 6,
     tiers: [
-      { count: 500, reward: 'badge', label: 'Badge des pionniers' },
-      { count: 1000, reward: 'pack', label: 'Pack bonus au lancement' },
-      { count: 2500, reward: 'cardBack', label: 'Dos de carte des pionniers' },
+      { count: 25, reward: 'badge', label: 'Badge des pionniers' },
+      { count: 50, reward: 'pack', label: 'Pack bonus au lancement' },
+      { count: 100, reward: 'cardBack', label: 'Dos de carte des pionniers' },
     ],
   },
   'missions.pool': DEFAULT_MISSION_POOL,
