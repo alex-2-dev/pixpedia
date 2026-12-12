@@ -90,7 +90,7 @@ for (const vp of VIEWPORTS) {
 
       // Set : répartition conforme, camp de chaque carte.
       await editor.getByRole('button', { name: 'Set', exact: true }).click();
-      await expect(editor).toContainText('328 cartes sur 328 · conforme');
+      await expect(editor).toContainText('500 cartes sur 500 · conforme');
       await expect(editor.locator('table.planner-set tbody tr').first()).toBeVisible();
       await page.screenshot({ path: `captures/planner-set-${vp.name}.png` });
 
