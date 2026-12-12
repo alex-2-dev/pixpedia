@@ -62,5 +62,5 @@ echo "5/5 De bout en bout"
 health=$(curl -fsS -m 10 "$PUBLIC/api/health")
 echo "   $health"
 [[ "$health" == *'"ok"'* ]] || exit 1
-curl -fsS -o /dev/null -m 10 "$ADMIN/admin/" && echo "   dashboard ok"
+curl -fsS -o /dev/null -m 10 "$ADMIN/" && echo "   dashboard ok"
 echo "Mise en ligne terminée."

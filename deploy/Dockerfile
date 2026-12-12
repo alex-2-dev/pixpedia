@@ -26,13 +26,14 @@ FROM deps AS web-build
 ARG PLAY_HOST=play.pixpedia.fr
 ARG BETA_HOST=beta.pixpedia.fr
 RUN VITE_BASE=/ VITE_PLAY_HOST=$PLAY_HOST VITE_BETA_HOST=$BETA_HOST pnpm --filter @pixpedia/web build
-# Dashboard admin sous /admin/ (même conteneur), servi seulement sur admin.pixpedia.fr (Tailscale).
-RUN VITE_BASE=/admin/ VITE_GAME_URL=https://$PLAY_HOST/ pnpm --filter @pixpedia/admin build
+# Dashboard admin à la racine de admin.pixpedia.fr (Tailscale), même conteneur, dossier à part.
+RUN VITE_BASE=/ VITE_GAME_URL=https://$PLAY_HOST/ pnpm --filter @pixpedia/admin build
 
 FROM nginx:1.27.3-alpine AS web
 COPY deploy/nginx.web.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx-web/api-proxy.inc /etc/nginx/pixpedia/api-proxy.inc
 COPY --from=web-build /repo/apps/web/dist /usr/share/nginx/html
-COPY --from=web-build /repo/apps/admin/dist /usr/share/nginx/html/admin
+COPY --from=web-build /repo/apps/admin/dist /usr/share/nginx/admin
 COPY deploy/legacy/sw.js /usr/share/nginx/html/legacy/sw.js
 
 # API, worker et migrations : TypeScript exécuté par tsx (pas d'étape de build)
