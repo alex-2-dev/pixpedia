@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, errorMessage, type GiftsView, type TradeCard } from '../../api';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PixLoading } from '../../pix/PixMoments';
@@ -10,7 +10,10 @@ import { Cards, ConfirmTrade, Picker } from './Trades';
  * contrepartie. Reçus tout de suite. Garde-fous des échanges ; jamais entre comptes liés.
  */
 export function GiftNew() {
-  const { username = '' } = useParams();
+  const { username: fromUrl = '' } = useParams();
+  const [search] = useSearchParams();
+  // Sans pseudo dans l'adresse (fiche d'une carte, don par pseudo) : champ à remplir.
+  const [username, setUsername] = useState(fromUrl);
   const navigate = useNavigate();
   const [mine, setMine] = useState<TradeCard[] | null>(null);
   const [rules, setRules] = useState<GiftsView | null>(null);
@@ -26,10 +29,13 @@ export function GiftNew() {
       ([a, g]) => {
         setMine(a.cards);
         setRules(g);
+        // « Offrir » depuis la fiche : exemplaire déjà choisi s'il peut être offert.
+        const copy = Number(search.get('carte'));
+        if (copy && a.cards.some((c) => c.copyId === copy)) setPicked([copy]);
       },
       (err) => setError(errorMessage(err)),
     );
-  }, []);
+  }, [search]);
 
   if (error && !mine) return <p className="error">{error}</p>;
   if (!mine || !rules) return <PixLoading />;
@@ -49,7 +55,10 @@ export function GiftNew() {
     setError(null);
     setAskError(null);
     try {
-      await api('/gifts', { method: 'POST', body: { to: username, give: picked, ...confirm } });
+      await api('/gifts', {
+        method: 'POST',
+        body: { to: username.trim(), give: picked, ...confirm },
+      });
       navigate('/echanges#dons');
     } catch (err) {
       // Carte Boss ou plus : le serveur demande le pseudo retapé (jeton neuf).
@@ -66,8 +75,20 @@ export function GiftNew() {
   return (
     <section className="friends trades-page" data-testid="gift-new">
       <header className="collection-head">
-        <h1>Offrir à {username}</h1>
+        <h1>{fromUrl ? `Offrir à ${fromUrl}` : 'Offrir des cartes'}</h1>
       </header>
+      {!fromUrl && (
+        <label className="panel field" data-testid="gift-username">
+          <span className="px-label muted">Pseudo du joueur</span>
+          <input
+            className="input"
+            value={username}
+            maxLength={40}
+            autoComplete="off"
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </label>
+      )}
       <div className="panel trade-summary" data-testid="gift-summary">
         <span className="px-label muted">Tu offres</span>
         <Cards cards={cards} />
@@ -75,7 +96,7 @@ export function GiftNew() {
         <button
           type="button"
           className="btn"
-          disabled={pending || picked.length === 0}
+          disabled={pending || picked.length === 0 || !username.trim()}
           onClick={() => setSure(true)}
           data-testid="gift-submit"
         >

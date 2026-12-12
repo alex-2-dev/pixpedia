@@ -120,3 +120,43 @@ for (const vp of VIEWPORTS) {
     await ctxB.close();
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`don (${vp.name}) : depuis la fiche d’une carte, par pseudo`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000);
+    const ctxA = await browser.newContext({ viewport: vp });
+    const a = await ctxA.newPage();
+    await player(a, baseURL!, 70);
+    const ctxB = await browser.newContext({ viewport: vp });
+    const bruno = await player(await ctxB.newPage(), baseURL!, 80);
+    await expect
+      .poll(async () => (await (await a.request.get('/api/flags')).json()).flags.FEATURE_GIFTS, {
+        timeout: 15_000,
+      })
+      .toBe(true);
+    // Une carte en double d'Alice : la fiche propose « Offrir un exemplaire ».
+    const { rows } = await pool.query<{ card_id: number }>(
+      `select uc.card_id from user_cards uc join users u on u.id = uc.user_id
+       where u.username = (select username from users where id = $1) order by uc.card_id limit 1`,
+      [created[created.length - 2]],
+    );
+    await a.goto(`/carte/${rows[0]!.card_id}`);
+    await a.getByTestId('gift-from-card').click();
+    await expect(a.getByTestId('gift-new')).toBeVisible();
+    // Exemplaire déjà choisi ; il ne reste qu'à taper le pseudo.
+    await expect(a.getByTestId('gift-summary').locator('.pxcard')).toHaveCount(1);
+    await expect(a.getByTestId('gift-submit')).toBeDisabled();
+    await a.getByTestId('gift-username').locator('input').fill(bruno);
+    await a.evaluate(() => document.fonts.ready);
+    await a.screenshot({ path: `captures/gift-from-card-${vp.name}.png`, fullPage: true });
+    await a.getByTestId('gift-submit').click();
+    await a.getByRole('button', { name: 'Offrir', exact: true }).click();
+    await expect(a).toHaveURL(/\/echanges#dons$/);
+    await expect(a.getByTestId('gifts-history')).toContainText(`Offert à ${bruno}`);
+    await ctxA.close();
+    await ctxB.close();
+  });
+}

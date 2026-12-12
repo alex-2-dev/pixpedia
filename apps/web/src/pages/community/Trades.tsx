@@ -288,6 +288,9 @@ export function GiftHistory() {
       <h2 className="px-label profile-section" id="dons">
         Dons
       </h2>
+      <Link to="/dons/nouveau" className="btn btn-small" data-testid="gift-by-name">
+        🎁 Offrir par pseudo
+      </Link>
       {view.gifts.length ? (
         <ul className="trade-list" data-testid="gifts-history">
           {view.gifts.map((g) => (
@@ -317,7 +320,8 @@ export function GiftHistory() {
         </ul>
       ) : (
         <p className="muted small">
-          Aucun don pour l’instant. Pour offrir une carte, ouvre le profil d’un joueur.
+          Aucun don pour l’instant. Pour offrir une carte : le profil d’un joueur, la fiche d’une
+          carte en double ou « Offrir par pseudo ».
         </p>
       )}
     </>

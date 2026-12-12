@@ -131,6 +131,7 @@ export function CardDetail() {
     }
   };
   const economy = useFeature('FEATURE_ECONOMY');
+  const gifts = useFeature('FEATURE_GIFTS');
 
   useEffect(() => {
     let cancelled = false;
@@ -277,6 +278,20 @@ export function CardDetail() {
             ▶ Voir l'animation
           </button>
         )}
+        {/* Offrir (12/12) : un doublon libre de la version classique ; le serveur revérifie. */}
+        {gifts &&
+          selected &&
+          card.version === 'classic' &&
+          !selected.isBound &&
+          selected.quantity - selected.locked > 1 && (
+            <Link
+              to={`/dons/nouveau?carte=${selected.copyId}`}
+              className="btn btn-small"
+              data-testid="gift-from-card"
+            >
+              🎁 Offrir un exemplaire
+            </Link>
+          )}
         <CardMarketInfo cardId={card.cardId} name={card.name} />
         <ReportButton gameId={card.gameId} name={card.name} />
       </div>

@@ -349,6 +349,15 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                         </Private>
                       }
                     />
+                    {/* Don par pseudo, ou depuis la fiche d'une carte (« Offrir », 12/12). */}
+                    <Route
+                      path="dons/nouveau"
+                      element={
+                        <Private>
+                          <GiftNew />
+                        </Private>
+                      }
+                    />
                     <Route
                       path="bourse"
                       element={
