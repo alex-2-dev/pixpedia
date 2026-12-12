@@ -30,9 +30,9 @@ S0 d'une semaine. Corrigé dans `seasons/S1-console-wars.json` ; **en prod, déc
 | Récompenses de fin | ✅ | `grantSeasonAwards` : titres, cosmétiques, Holo numérotée, packs collection | — | B2 |
 | Rôles Discord (Top 100, Pionnier S1, Testeur S0) | ✅ (12/12) | shared `discord-roles.ts`, `bot-api.ts` | **B1** et **B3** à corriger. 0,5 j | Rôles retirés à tort après la remise à zéro |
 | Passage à la saison suivante | ✅ | `runSeasonLifecycle` : S1 attend la remise à zéro, sinon S0 prolongée d'une semaine (alerte J−3) | — | Dépend de la remise à zéro manuelle |
-| Plus de cartes dans la saison | 🟡 | `seasons/S1-console-wars.json` + `content-cli season-import` (liste de cartes de la saison) ; les cartes elles-mêmes viennent d'IGDB (`games` → `cards`) | Format CSV d'import en masse (une ligne = un jeu IGDB + rareté de saison) converti vers le JSON existant. 0,5 j | Une saison prête repasse en brouillon à chaque changement (`markChanged`) : re-valider après import |
-| Don de cartes entre joueurs | 🟡 | `services/gifts.ts`, `services/copies.ts` (transfert commun = « CardTransferService »), `routes/gifts.ts`, tables `gifts`/`gift_items`, page `/dons/nouveau/:pseudo`, historique, notification en jeu, limite du jour (5), ancienneté (réglages `trades`), comptes liés exclus, confirmation par pseudo pour Boss+ | Bouton « Offrir » sur la fiche d'une carte ; MP Discord au receveur (webhook bot `gift_received`). 0,5 j | Cartes liées, saison, forgées, Arène, verrouillées et dernier exemplaire déjà refusées par `checkCopies` |
-| Don de cartes par un admin | ❌ | `cli grant` existe pour coins, éclats et packs (journal `moderation_log`) | CLI `grant card` (un joueur, une liste, tous), motif obligatoire, route + écran dashboard, page d'historique filtrable (joueurs + admin). 1,5 j | Décision du 12/12 : cartes **liées par défaut**, libres sur option |
+| Plus de cartes dans la saison | ✅ (12/12) | `content-cli season-cards <code> <fichier.csv> [--replace] [--dry-run]`, format `igdb_id;rarete;faction;nom`, modèle `seasons/modele-cartes.csv` ; ou monter les `quotas` du générateur par faction | **À toi : la liste des cartes à ajouter** | Une saison prête repasse en brouillon à chaque changement : re-valider après import |
+| Don de cartes entre joueurs | ✅ (12/12) | `services/gifts.ts`, transfert commun `packages/db/src/card-transfer.ts`, depuis le profil, la fiche d'une carte en double (« Offrir un exemplaire ») ou par pseudo (`/dons/nouveau`), notification en jeu + MP Discord, limite du jour, ancienneté, comptes liés exclus, historique | — | Cartes liées, saison, forgées, Arène, verrouillées et dernier exemplaire refusées |
+| Don de cartes par un admin | ✅ (12/12) | `adminGiftCards` : CLI `grant card`, dashboard → Dons de cartes (aperçu, confirmation, historique filtrable joueurs + équipe), motif obligatoire, liées par défaut, relance sans doublon, journal | Déploiement (migration 0076) | — |
 | Commande bot staff de don | — | `/pix-staff` | **Écartée le 12/12** : la règle « le bot ne fait jamais d'action de jeu » est maintenue | Jeton interne du bot qui donne des cartes = surface d'attaque |
 
 ## P1 — Domaines et Stripe
@@ -128,3 +128,17 @@ SSL/TLS en « Full (strict) » comme pour alex2.fr. Si le domaine n'est pas chez
 
 - Journaux d'erreurs de la prod (`docker logs` API/worker/bot) et état des tables : lecture refusée.
 - Requêtes N+1 : pas de passe systématique faite.
+
+---
+
+## Avancement du 12/12 (commits)
+
+| Commit | Contenu |
+|---|---|
+| 2dfd67d | S1 sans remise à zéro (fichier de saison) ; rôle Top 100 gardé après la fin d'une saison |
+| b8d54cb | Dons de l'équipe : service commun, CLI, routes du dashboard, MP Discord, migration 0076 |
+| c00082d | Dashboard : page Dons de cartes |
+| 11d7c5c | Bouton « Offrir » sur la fiche, don par pseudo |
+| fd0bf86, 1e2243e | Import CSV des cartes d'un set |
+
+Rien n'est déployé : le déploiement attend ton accord (migration 0076, sauvegarde avant).

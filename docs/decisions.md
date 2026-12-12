@@ -772,3 +772,34 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Jauges à ajuster** selon le nombre de joueurs actifs une fois la S1 lancée : 150 000 packs pour un thématique, 250 000 à 300 000 pour les jauges de packs communautaires, 20 000 à 25 000 duels gagnés, 500 000 à 600 000 cartes révélées.
 - **À savoir** : les événements après le 28/03 tombent dans la future S2 : à revoir quand elle sera planifiée (thème, dates). Vérifiés avec `eventAlerts` et `eventChecklist` (aucune alerte, S0 finie le 20/12).
 - **En prod, avant le 20/12 à 19 h** : avancer la fin de la S0 (`pnpm worker:season end S0 --play-ends 2026-12-19T19:00:00+01:00 --transition-days 1`), importer et programmer la S1, sauvegarder la base puis faire la remise à zéro de la bêta (`beta-reset`) ; sans elle, la S1 attend (`waiting_beta_reset`).
+
+## Mission du 12/12 : S1 sans remise à zéro, dons de l'équipe, import CSV
+
+Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gravité).
+
+- **Pas de remise à zéro de la bêta avant la S1** (décision d'Alexis du 12/12, remplace la dernière
+  ligne de la section précédente). La S1 avait `requiresBetaReset: true` : le job `season-lifecycle`
+  ne l'aurait jamais lancée (`waiting_beta_reset`) et aurait prolongé la S0 d'une semaine. Corrigé
+  dans `seasons/S1-console-wars.json` ; **en prod, décocher la case dans le dashboard (onglet Saisons)**.
+- **Rôle Discord Top 100** : il lit aussi le classement archivé (`season_awards`, rang ≤ 100) de la
+  dernière saison classée ; avant, seul le classement en cours comptait et le Top 100 de la S0
+  perdait son rôle au lancement de la S1.
+- **Dons de cartes par l'équipe** (compensation, récompense d'événement) : cartes **liées par
+  défaut**, libres sur option ; motif obligatoire (contrainte `gifts_source_check`) ; un joueur, une
+  liste ou tous (bannis exclus) ; une transaction par joueur et une clé d'envoi (`batch`) pour
+  relancer sans doubler personne. CLI `grant card`, dashboard → Dons de cartes (admins, code de
+  double authentification, aperçu obligatoire, « TOUS » à recopier), historique de tous les dons
+  avec filtres (modérateurs en lecture). Les dons de l'équipe ne comptent pas dans la limite du jour
+  des joueurs. Migration 0076 ; retour arrière `packages/db/rollback/0076_admin_gifts.down.sql`.
+- **Pas de commande de don dans le bot** : la règle « le bot ne fait jamais d'action de jeu » est
+  maintenue (décision du 12/12). Le bot envoie seulement un **MP** au receveur d'un don (joueur ou
+  équipe, compte Discord lié), jamais pour un envoi à 20 joueurs ou plus.
+- **Service de transfert commun** : `takeCopy` / `giveCopy` déplacés dans `packages/db`
+  (`card-transfer.ts`), utilisés par échanges, marché, dons entre joueurs et dons de l'équipe.
+- **Offrir** depuis la fiche d'une carte en double (`/dons/nouveau?carte=<exemplaire>`) et par pseudo
+  (`/dons/nouveau`).
+- **Import en masse des cartes d'un set** : `content-cli season-cards <code> <fichier.csv>
+  [--replace] [--dry-run]`, format `igdb_id;rarete;faction;nom` (modèle `seasons/modele-cartes.csv`).
+  Jeux absents de la série ou factions inconnues : rien n'est écrit. Pour la S1, l'autre levier
+  reste d'augmenter les `quotas` du générateur par faction.
+- **Domaines** (`pixpedia.fr`, `play.`, `beta.`) : en dernier, après validation du reste par Alexis.

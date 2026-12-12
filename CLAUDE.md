@@ -113,7 +113,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   vérification (`pnpm worker:season awards S0 --grant`). Thème d'interface : `data-ui-theme` sur `<html>`, suivi par toutes
   les pages, fenêtres et l'ouverture des packs, jamais par les cartes (`.pxcard-box`) ; fichiers `apps/web/src/themes/*.css`,
   `useUiTheme` ; écrans plein écran en jetons (`var(--ink)`…), jamais en couleurs en dur. Test `e2e/theme.spec.ts`.
-  Thèmes CSS : `press-start` (S0), `console-wars` (S1, depuis le 06/12). Aperçu d'un thème partout pour les admins :
+  Thèmes CSS : `press-start` (S0), `console-wars` (S1, depuis le 06/12). **Pas de remise à zéro avant la S1** (décision du 12/12) :
+  `requiresBetaReset` à `false` pour la S1. Cartes d'un set en masse : `content-cli season-cards` (CSV, shared
+  `season-cards-import.ts`, `importSetCards`). Aperçu d'un thème partout pour les admins :
   `?apercu-theme=S1` (bouton du dashboard), `themePreview`/`setThemePreview` (`uiTheme.ts`), `ThemePreviewBanner`.
   Visuels de saison selon le thème (`SeasonSeal.theme` = `seasons.theme_slug`) : `card/season.tsx` (PRESS START) et
   `card/season-console-wars.tsx` (pack, Édition Saison, dos, carte de participation) ; les cartes d'une saison gardent
@@ -156,6 +158,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - **Dons de cartes** (`FEATURE_GIFTS`, 06/12, spec §25.8 bis) : `services/gifts.ts`, `POST/GET /gifts`, tables `gifts`
   et `gift_items`. Doublons libres, reçus tout de suite ; garde-fous des échanges (réglages `trades`), jamais entre
   comptes liés. Page `/dons/nouveau/:pseudo` (bouton « Offrir une carte » du profil), historique sous les échanges.
+  **Dons de l'équipe** (12/12) : `adminGiftCards` et `giftHistory` (packages/db `card-transfer.ts`, avec `takeCopy` /
+  `giveCopy`, service de transfert commun à tous les échanges de cartes), `gifts.from_user` nul + `admin_id`, `reason`
+  (obligatoire), `bound` (liées par défaut), `batch`. CLI `grant card`, routes `/admin/gifts*`, page Dons de cartes du
+  dashboard. MP Discord au receveur par l'événement bot `gift_received`. Jamais de don par le bot.
 - **Marché en coins** (`FEATURE_MARKET`, fermé aux joueurs, ouvert aux admins pour tester) : `services/market.ts`
   (séquestre de l'exemplaire, achat en une transaction avec `for update`, taxe), transfert d'exemplaires commun aux
   échanges dans `services/copies.ts` (`takeCopy`, `giveCopy`), réglages `market`, règles pures shared `market.ts`.
