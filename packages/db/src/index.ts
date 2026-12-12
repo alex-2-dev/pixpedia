@@ -13,3 +13,4 @@ export * from './beta-reset';
 export * from './card-transfer';
 export * from './preregistration-purge';
 export * from './help-purge';
+export * from './beta-sync';

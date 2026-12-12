@@ -1,0 +1,10 @@
+# 5 h 30, après les sauvegardes de la nuit (dump-all-db 4 h, backup-sites 5 h).
+[Unit]
+Description=Pixpedia : synchro de nuit de la bêta à 5 h 30
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

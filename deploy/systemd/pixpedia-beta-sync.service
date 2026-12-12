@@ -1,0 +1,19 @@
+# Synchro de nuit de la bêta séparée (jeu → bêta, sens unique) : deploy/beta-sync.sh.
+# Installation (sudo) : copier ce fichier et le .timer dans /etc/systemd/system, puis
+#   systemctl daemon-reload && systemctl enable --now pixpedia-beta-sync.timer
+[Unit]
+Description=Pixpedia : synchro de nuit de la bêta (jeu vers bêta)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=alex
+Group=docker
+WorkingDirectory=/mnt/docker-volumes/nodejs/sites/pixpedia
+ExecStart=/usr/bin/bash deploy/beta-sync.sh --source prod
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=45min
+StandardOutput=journal
+StandardError=journal
