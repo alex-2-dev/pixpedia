@@ -70,7 +70,7 @@ function splitLine(line: string, sep: string): string[] {
 }
 
 export function parseSeasonCardsCsv(text: string): SeasonCardsParse {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   const errors: SeasonCardsParse['errors'] = [];
   const rows: SeasonCardLine[] = [];
   const headerAt = lines.findIndex((l) => l.trim() && !l.trim().startsWith('#'));
