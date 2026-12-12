@@ -29,9 +29,15 @@ Le paiement n'achète jamais de hasard, et les objets achetés ne sont pas cessi
 
 Points à préciser auprès de l'ANJ (formulaire `anj.fr/form/contact-jonum`) :
 
-- les Octets ne se retirent pas, ne s'échangent pas et n'achètent aucun pack ;
-- les packs gratuits donnent des cartes revendables (marché en coins, encore fermé) ;
-- les coins du marché restent une monnaie distincte, sans lien avec les Octets.
+- les Octets ne se retirent pas et n'achètent aucun pack ;
+- les packs gratuits (payés en éclats, qui ne s'achètent jamais) donnent des cartes revendables ;
+- **changement du 12/12** : le marché passe en Octets (encore fermé). Un joueur peut vendre une carte **libre**
+  (jamais une carte d'un pack payant, toujours liée) à un autre joueur contre des Octets. L'acheteur voit la carte
+  et son prix : pas de hasard du côté payant. Le vendeur reçoit des Octets, sans retrait possible en euros.
+  Question à poser : ce montage reste-t-il hors du régime JONUM, la chaîne « paiement → hasard → gain revendable »
+  n'étant jamais complète ?
+- Autres points à vérifier pour le marché en Octets : déclaration DAC7 des vendeurs (art. 1649 ter A du CGI) et
+  récapitulatif annuel (art. 242 bis du CGI), à faire confirmer par le comptable.
 
 **Attention :** la spec §17.1 disait « Cosmétiques jamais vendus ». La vente de cosmétiques fixes en Octets est une décision du 18/11, à confirmer dans ce cadre.
 

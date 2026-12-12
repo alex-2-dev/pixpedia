@@ -2,6 +2,18 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-12-12 — Octets transférables par le marché (décision d'Alexis)
+
+- La règle « Octets jamais transférés » change : le marché entre joueurs passe des coins aux Octets (lot
+  `FEATURE_MARKET`, toujours fermé). Seul transfert permis : le prix d'une carte **libre** vendue au marché ; jamais
+  de don ni d'échange d'Octets, jamais de retrait en euros.
+- Raisonnement JONUM : la chaîne « paiement → hasard → gain revendable » n'est jamais complète. L'acheteur paie une
+  carte qu'il voit ; le vendeur l'a tirée dans un pack payé en éclats (jamais achetés) ; les cartes de packs payants
+  (abonné) sont liées. Interdits qui feraient basculer : pack ou éclats achetés en Octets ou en euros, carte d'un pack
+  payant rendue vendable, pack offert contre un achat. Question ajoutée au courrier pour l'ANJ.
+- À trancher avant l'ouverture : DAC7 (comptable), contestation d'un acheteur qui a dépensé ses Octets au marché.
+- Remplace la ligne « les coins restent la monnaie du marché » du 18/11.
+
 ## 2026-11-18 / 27 — Octets, monnaie payante (chantier B, mode test)
 
 - **Nom : Octets** (choix d'Alexis). Les coins restent la monnaie du marché entre joueurs, transférable, donc

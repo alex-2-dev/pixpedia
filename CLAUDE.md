@@ -278,7 +278,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Paiements **en France uniquement** au lancement (pays du compte, de facturation et de la carte).
 - **Octets** (chantier B, `FEATURE_PAYMENTS` fermé, mode test Stripe ; à valider : `docs/legal/monetisation.md`) :
   monnaie payante qui n'achète que des objets **fixes** (`shop_offers` : tenues de Pix `shop`, titres `shop:title:…`, objets de profil),
-  **jamais un pack ni rien d'aléatoire**, jamais convertie ni transférée. Seuls `services/payments.ts` (crédit par le
+  **jamais un pack ni rien d'aléatoire**, jamais convertie en euros. Seul transfert permis : le prix d'une carte **libre** vendue au marché (décision du 12/12, marché fermé, à faire valider par l'ANJ) ; jamais de don ni d'échange d'Octets. Seuls `services/payments.ts` (crédit par le
   webhook Stripe signé, idempotent par `stripe_events`, remboursements et contestations) et `services/octets-shop.ts`
   (dépense) écrivent des Octets (test `octets-guard.test.ts` ; contrainte de `currency_ledger` sur les motifs).
   Règles pures shared `payments.ts` (âge, plafonds du groupe de comptes liés, prorata) ; réglages `payments.*`.
