@@ -276,13 +276,23 @@ export async function botRoles(db: Db, settings: Settings, discordId: string, no
     seasons: string[];
     hof: number;
     leader: boolean;
+    top100_past: boolean;
   }>(sql`
     select
       coalesce((select array_agg(s.code) from user_seasons us join seasons s on s.id = us.season_id
                 where us.user_id = ${userId} and us.participant_number is not null), '{}') as seasons,
       (select count(distinct uc.card_id)::int from user_cards uc join cards c on c.id = uc.card_id
          where uc.user_id = ${userId} and uc.season_id is null and c.rarity = 'hof') as hof,
-      exists (select 1 from clan_members where user_id = ${userId} and role = 'leader') as leader
+      exists (select 1 from clan_members where user_id = ${userId} and role = 'leader') as leader,
+      -- Top 100 archivé (season_awards) de la dernière saison classée : le rôle reste après la
+      -- fin de la saison, même quand la suivante a commencé (audit du 12/12, B3).
+      exists (
+        select 1 from season_awards sa
+        where sa.user_id = ${userId} and sa.rank <= 100 and sa.season_id = (
+          select a2.season_id from season_awards a2 join seasons s2 on s2.id = a2.season_id
+          order by s2.starts_at desc limit 1
+        )
+      ) as top100_past
   `);
   const ctx = await seasonContext(db, settings, now);
   const rating = await ratingOf(db, settings, userId, now);
@@ -304,7 +314,8 @@ export async function botRoles(db: Db, settings: Settings, discordId: string, no
       banned: primary.banned,
       seasons: r.seasons,
       duelRank: rating.games > 0 ? rankOf(rating.rating, ranks).key : null,
-      top100: !!board?.entries.some((e) => e.userId === userId && e.rank <= 100),
+      top100:
+        r.top100_past || !!board?.entries.some((e) => e.userId === userId && e.rank <= 100),
       hofCards: r.hof,
       clanLeader: r.leader,
       faction: faction[0]?.slug ?? null,

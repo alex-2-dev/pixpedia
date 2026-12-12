@@ -3,12 +3,12 @@
   "code": "S1",
   "number": 1,
   "name": "CONSOLE WARS",
-  "description": "Saison de lancement public, après la remise à zéro de la bêta. Chaque joueur choisit son camp (Nintendo, PlayStation, Xbox, Sega, PC), verrouillé jusqu'à la fin. Set de 328 cartes réparti par constructeur, plus une partie multiplateforme. Taux, packs et passe identiques pour tous.",
+  "description": "Saison de lancement public : les collections de la bêta sont gardées (pas de remise à zéro, décision du 12/12). Chaque joueur choisit son camp (Nintendo, PlayStation, Xbox, Sega, PC), verrouillé jusqu'à la fin. Set de 328 cartes réparti par constructeur, plus une partie multiplateforme. Taux, packs et passe identiques pour tous.",
   "teaser": "Pixpedia sort de la bêta. Choisis ton camp : cinq constructeurs, une seule bannière à la fin.",
   "startsAt": "2026-12-20T19:00:00+01:00",
   "playDays": 91,
   "transitionDays": 7,
-  "requiresBetaReset": true,
+  "requiresBetaReset": false,
   "rules": {
     "generator": "factions",
     "quotas": {

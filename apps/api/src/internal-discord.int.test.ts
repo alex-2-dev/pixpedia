@@ -146,6 +146,29 @@ describe.skipIf(!url)('API interne du bot Discord (intégration)', () => {
     expect((await bot('GET', '/internal/discord/accounts/999')).statusCode).toBe(404);
   });
 
+  it('rôle Top 100 gardé après la fin de la saison (classement archivé, audit B3)', async () => {
+    const a = await player('Alice');
+    await db.execute(sql`insert into discord_accounts (discord_id, username) values ('61', 'alice')`);
+    await db.execute(
+      sql`insert into discord_links (discord_id, user_id, is_primary) values ('61', ${a}, true)`,
+    );
+    // Saison terminée, Alice 3e du classement archivé ; aucune saison en cours.
+    const { rows } = await db.execute<{ id: number }>(sql`
+      insert into seasons (code, number, name, theme_slug, starts_at, ends_at, status)
+      values ('S0', 0, 'PRESS START', 'press-start', '2026-09-01T00:00:00Z', '2026-10-01T00:00:00Z', 'ended')
+      returning id
+    `);
+    await db.execute(sql`
+      insert into season_awards (user_id, season_id, rank, kind) values (${a}, ${rows[0]!.id}, 3, 'top')
+    `);
+    const roles = (await bot('GET', '/internal/discord/roles/61')).json().roles as string[];
+    expect(roles).toContain('top100');
+    // Classé au-delà de 100 : pas de rôle.
+    await db.execute(sql`update season_awards set rank = 150 where user_id = ${a}`);
+    const after = (await bot('GET', '/internal/discord/roles/61')).json().roles as string[];
+    expect(after).not.toContain('top100');
+  });
+
   it('rappel de 18 h « stock plein » (01/11) : option activée, stock plein, lot ouvert', async () => {
     const a = await player('Alice');
     const b = await player('Bruno');
