@@ -40,7 +40,7 @@ describe.skipIf(!url)('Comptes liés (intégration)', () => {
 
   beforeEach(async () => {
     await db.execute(
-      sql`truncate users, seasons, feature_flags, economy_config, discord_accounts, moderation_log, bot_webhooks restart identity cascade`,
+      sql`truncate users, seasons, feature_flags, economy_config, discord_accounts, moderation_log, bot_webhooks, bot_commands_log restart identity cascade`,
     );
   });
 
