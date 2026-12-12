@@ -20,7 +20,7 @@ export const PIX_MESSAGES_FR = {
   'pix.guide.pack': 'Ton premier pack est là. Touche-le pour l’ouvrir\u00a0!',
   'pix.guide.codex': 'Tes cartes rejoignent ton classeur. Reviens-y pour admirer ta collection.',
   'pix.guide.season':
-    'La saison, c’est 4 packs bonus par jour et un passe à gravir. Bonne chasse\u00a0!',
+    'La saison, c’est des packs bonus tous les jours et un passe à gravir. Bonne chasse\u00a0!',
 
   // 7 premiers jours : la mission découverte du jour.
   'pix.day.disc_set':

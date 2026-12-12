@@ -803,3 +803,22 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
   Jeux absents de la série ou factions inconnues : rien n'est écrit. Pour la S1, l'autre levier
   reste d'augmenter les `quotas` du générateur par faction.
 - **Domaines** (`pixpedia.fr`, `play.`, `beta.`) : en dernier, après validation du reste par Alexis.
+
+### S1 à 500 cartes (12/12, demande d'Alexis : « 500 cartes en 3 mois »)
+
+- Simulation (`sim-economy`, 200 joueurs par profil, 91 jours de packs) : avec le rythme actuel
+  (4 packs de saison par jour), un set de 500 cartes est fini par un régulier au jour 86 à 89 et
+  seulement 8 à 59 % y arrivent : hors cible du planificateur (j50 à j68), la S1 serait bloquée.
+- Réglages retenus, **S1 seulement** (`seasons/S1-console-wars.json`) : quotas par camp ×1,52
+  (Nintendo 91, PlayStation 91, Xbox 69, Sega 69, PC 76, multiplateforme 104), répartition
+  Starter 170, Bonus 145, Combo 105, Boss 50, Boss final 22, Hall of Fame 8 (HoF inchangés),
+  **5 packs de saison par jour** (0 h, 5 h, 10 h, 15 h, 20 h) et anti-doublon dès 50 % du set
+  (1, 2 puis 3 cartes manquantes garanties à 50, 80 et 95 %).
+- Résultat simulé : occasionnel 25 % finissent, régulier jour 66, assidu jour 47 ; quasiment la
+  courbe du set de 328 avec les anciens réglages (27 %, j66, j46).
+- Vérifié sur la base de dev : 500 cartes générées, au moins un Hall of Fame par camp (Xbox le plus
+  juste : 115 exclusivités connues pour 69 places). Quête « Complète l'album » portée à 500, annonce
+  de lancement et réplique de Pix corrigées (plus de « 6 heures » ni de « 4 packs »).
+- **En prod** : la S1 est un brouillon importé avec l'ancien fichier. Il faut y reporter ces
+  réglages (dashboard → Saisons → S1 : réglages, puis « Générer le set » par faction avec les
+  nouveaux quotas), relancer la simulation et refaire les 2 validations.
