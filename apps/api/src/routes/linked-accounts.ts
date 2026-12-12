@@ -17,6 +17,7 @@ import {
 } from '../services/linked-accounts';
 import { requireFlag } from './settings';
 import { recordLogin } from '../services/login-events';
+import { cookieDomain } from '../auth/cookie-domain';
 
 /**
  * « Mes comptes liés » et sélecteur de compte (§25.3.1, `FEATURE_LINKED_ACCOUNTS`) : groupe
@@ -91,6 +92,7 @@ export const linkedAccountsRoutes: FastifyPluginAsync<{
         secure: cookieSecure,
         sameSite: 'lax',
         path: cookiePath,
+        domain: cookieDomain(),
         expires: session.expiresAt,
       });
       await recordLogin(db, req, target, 'switch', now());

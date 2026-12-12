@@ -25,6 +25,7 @@ import { requireAdmin, requireUser } from '../auth/plugin';
 import { verifyPassword } from '../auth/password';
 import { SESSION_COOKIE } from '../auth/sessions';
 import { sendInvalid } from '../errors';
+import { cookieDomain } from '../auth/cookie-domain';
 
 const idParams = z.object({ id: z.coerce.number().int().positive() });
 
@@ -81,7 +82,7 @@ export const betaRoutes: FastifyPluginAsync<{
         return reply.code(403).send({ error: 'wrong_password' });
       }
       await db.delete(users).where(eq(users.id, user.id));
-      reply.clearCookie(SESSION_COOKIE, { path: cookiePath });
+      reply.clearCookie(SESSION_COOKIE, { path: cookiePath, domain: cookieDomain() });
       return reply.code(204).send();
     },
   );

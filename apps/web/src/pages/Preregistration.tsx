@@ -58,7 +58,7 @@ function Counter() {
  * Pré-inscription (retours D1) : email, pseudo réservé, consentement ; email de confirmation
  * (double opt-in), Discord en option après confirmation.
  */
-export function Preregistration() {
+export function Preregistration({ embedded = false }: { embedded?: boolean } = {}) {
   const [params] = useSearchParams();
   const [form, setForm] = useState({ email: '', username: '', consent: false });
   const [done, setDone] = useState(false);
@@ -89,7 +89,7 @@ export function Preregistration() {
   };
   return (
     <section className="prereg" data-testid="prereg">
-      <h1>Pré-inscription</h1>
+      {embedded ? <h2>Pré-inscription</h2> : <h1>Pré-inscription</h1>}
       <p>
         Réserve ton pseudo et sois prévenu dès l’ouverture de Pixpedia, le jeu de cartes où chaque
         carte est un vrai jeu vidéo.

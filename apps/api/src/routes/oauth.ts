@@ -17,6 +17,7 @@ import {
 } from '../services/oauth';
 import { requireFlag } from './settings';
 import { recordLogin } from '../services/login-events';
+import { cookieDomain } from '../auth/cookie-domain';
 
 const providerParams = z.object({ provider: z.enum(OAUTH_PROVIDERS) });
 const STATE_COOKIE = 'pixpedia_oauth_state';
@@ -120,6 +121,7 @@ export const oauthRoutes: FastifyPluginAsync<{
           secure: cookieSecure,
           sameSite: 'lax',
           path: cookiePath,
+          domain: cookieDomain(),
           maxAge: 600,
         });
         return reply.redirect(url);
@@ -162,7 +164,7 @@ export const oauthRoutes: FastifyPluginAsync<{
       if (!q.success) return reply.redirect(`${base}/connexion?oauth=oauth_cancelled`);
       try {
         const browser = { state: req.cookies[STATE_COOKIE], userId: req.user?.id ?? null };
-        reply.clearCookie(STATE_COOKIE, { path: cookiePath });
+        reply.clearCookie(STATE_COOKIE, { path: cookiePath, domain: cookieDomain() });
         const done = await finishOAuth(
           db,
           oauth,
@@ -182,6 +184,7 @@ export const oauthRoutes: FastifyPluginAsync<{
           secure: cookieSecure,
           sameSite: 'lax',
           path: cookiePath,
+          domain: cookieDomain(),
           expires: session.expiresAt,
         });
         return reply.redirect(`${base}/`);

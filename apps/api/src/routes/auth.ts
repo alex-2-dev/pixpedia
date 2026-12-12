@@ -21,6 +21,7 @@ import type { Mailer } from '../services/mailer';
 import { assertUsernameNotReserved, grantPreregRewards } from '../services/preregistration';
 import { recordLogin } from '../services/login-events';
 import { siteSetting } from './admin-site';
+import { cookieDomain } from '../auth/cookie-domain';
 
 const verifyBody = z.object({ token: z.string().min(20).max(100) }).strict();
 
@@ -62,6 +63,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       secure: cookieSecure,
       sameSite: 'lax',
       path: cookiePath,
+      domain: cookieDomain(),
       expires,
     });
 
@@ -223,7 +225,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app.post('/auth/logout', async (req, reply) => {
     const token = req.cookies[SESSION_COOKIE];
     if (token) await deleteSession(db, token);
-    reply.clearCookie(SESSION_COOKIE, { path: cookiePath });
+    reply.clearCookie(SESSION_COOKIE, { path: cookiePath, domain: cookieDomain() });
     return reply.code(204).send();
   });
 

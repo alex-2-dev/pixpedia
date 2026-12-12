@@ -49,6 +49,7 @@ export * from './admin-permissions';
 export * from './faction-switch';
 export * from './feedback';
 export * from './preregistration';
+export * from './launch-gate';
 export * from './achievement-catalog';
 export * from './quests';
 export * from './pix';

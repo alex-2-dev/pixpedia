@@ -112,7 +112,9 @@ export async function preregistrationStats(db: Exec, settings: Settings) {
     sql`select count(*)::int as n from preregistrations where confirmed_at is not null`,
   );
   const count = rows[0]!.n;
-  return { count, tiers: preregTiers(count, await cfgOf(settings)) };
+  const cfg = await cfgOf(settings);
+  // `openedAt` : ouverture du jeu, sert aussi de compte à rebours à play.pixpedia.fr (12/12).
+  return { count, tiers: preregTiers(count, cfg), openedAt: cfg.openedAt };
 }
 
 /**

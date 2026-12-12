@@ -6713,3 +6713,55 @@ button.duel-tile:disabled {
 .rewarded-ad--compact {
   margin-top: 0.75rem;
 }
+
+/* Écran de lancement de play.pixpedia.fr (12/12) : compte à rebours de la S1 et pré-inscription. */
+.launch {
+  display: grid;
+  gap: 20px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+.launch-head {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+.launch-head h1 {
+  margin: 0;
+  font-size: clamp(1.3rem, 4vw, 1.9rem);
+}
+.launch-kicker {
+  margin: 0;
+  color: var(--rune);
+}
+.launch-countdown {
+  text-align: center;
+}
+.launch-units {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.launch-units li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 4px;
+  background: var(--ink);
+  border: 2px solid var(--shadow);
+  box-shadow: 3px 3px 0 #000;
+}
+.launch-units strong {
+  font-family: Silkscreen, monospace;
+  font-size: clamp(1.6rem, 8vw, 2.6rem);
+  line-height: 1;
+  color: var(--rune);
+  font-variant-numeric: tabular-nums;
+}
+.launch-beta {
+  text-align: center;
+}
