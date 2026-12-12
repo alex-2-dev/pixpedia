@@ -1,0 +1,8 @@
+# Variables obligatoires de .env.beta (vérifiées par deploy/deploy-beta.sh).
+POSTGRES_USER
+POSTGRES_PASSWORD
+POSTGRES_DB
+DATABASE_URL
+COOKIE_SECURE
+COOKIE_PATH
+ADMIN_TOTP_KEY

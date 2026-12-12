@@ -23,6 +23,7 @@ import { formatMergeReport, mergeOwnedEditions } from './merge-editions';
 import { refreshPopularity } from './popularity';
 import { formatReport, emptyReport } from './report';
 import { buildJobs } from './jobs';
+import { BETA_DISABLED_JOBS, betaEnvProblems, deployEnv } from '@pixpedia/shared';
 import { createScheduler, runSchedulerLoop } from './scheduler';
 import { printSeries } from './series';
 
@@ -138,7 +139,14 @@ async function main(): Promise<void> {
     return;
   }
 
-  const jobs = buildJobs({ makeIgdb, seriesCode: DEFAULT_SERIES });
+  // Bêta séparée : les jobs qui parlent à l'extérieur sont coupés (docs/plan-beta-separee.md).
+  const problems = betaEnvProblems(process.env);
+  if (problems.length)
+    throw new Error(`[worker] Configuration de la bêta refusée : ${problems.join(' ; ')}`);
+  const isBeta = deployEnv(process.env) === 'beta';
+  const jobs = buildJobs({ makeIgdb, seriesCode: DEFAULT_SERIES }).filter(
+    (j) => !isBeta || !(BETA_DISABLED_JOBS as readonly string[]).includes(j.name),
+  );
   if (command === 'schedule') {
     const { db } = createDb();
     // Un job en échec prévient les admins (Discord admin et email), une fois par série d'échecs.

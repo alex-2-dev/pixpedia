@@ -5,6 +5,8 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { currencyLedger, inviteCodes, users, type Db, type Settings } from '@pixpedia/db';
 import {
+  canEnterEnv,
+  deployEnv,
   loginSchema,
   passwordResetConfirmSchema,
   passwordResetSchema,
@@ -72,6 +74,9 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
     '/auth/register',
     { config: { rateLimit: { max: 5, timeWindow: '1 hour' } } },
     async (req, reply) => {
+      // Bêta séparée : pas d'inscription, les comptes viennent du jeu (synchro de nuit).
+      if (deployEnv(process.env) === 'beta')
+        return reply.code(403).send({ error: 'beta_testers_only' });
       const parsed = registerSchema.safeParse(req.body);
       if (!parsed.success) return sendInvalid(reply, parsed.error);
       const input = parsed.data;
@@ -205,6 +210,8 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
           username: users.username,
           passwordHash: users.passwordHash,
           bannedAt: users.bannedAt,
+          role: users.role,
+          betaTester: users.betaTester,
         })
         .from(users)
         .where(sql`lower(${users.email}) = ${email}`);
@@ -213,6 +220,8 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
         : await verifyAgainstDummy(password);
       if (!user || !ok) return reply.code(401).send({ error: 'invalid_credentials' });
       if (user.bannedAt) return reply.code(403).send({ error: 'account_banned' });
+      if (!canEnterEnv(deployEnv(process.env), user))
+        return reply.code(403).send({ error: 'beta_testers_only' });
 
       const session = await createSession(db, user.id);
       setSessionCookie(reply, session.token, session.expiresAt);

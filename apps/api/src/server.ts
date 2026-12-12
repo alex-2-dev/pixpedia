@@ -1,5 +1,5 @@
 import { createDb } from '@pixpedia/db';
-import { createGameClock, parseTimeScale } from '@pixpedia/shared';
+import { betaEnvProblems, createGameClock, deployEnv, parseTimeScale } from '@pixpedia/shared';
 import { buildApp } from './app';
 import { seedHelpArticles } from './services/help';
 import { seedPixItems } from './services/pix';
@@ -10,6 +10,12 @@ const corsOrigins = (process.env.CORS_ORIGIN ?? '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
+
+// Bêta séparée : refus de démarrer si la configuration peut toucher l'extérieur ou la session du jeu.
+const problems = betaEnvProblems(process.env);
+if (problems.length)
+  throw new Error(`[api] Configuration de la bêta refusée :\n- ${problems.join('\n- ')}`);
+if (deployEnv(process.env) === 'beta') console.warn('[api] Environnement : BÊTA');
 
 const { db, pool } = createDb();
 // Heure du jeu : temps réel en production, accéléré en dev avec SEASON_TIME_SCALE.

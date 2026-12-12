@@ -46,7 +46,8 @@ export function createMailer(
   env: NodeJS.ProcessEnv,
   log: (msg: string) => void = console.warn,
 ): Mailer {
-  if (!env.SMTP_HOST || !env.SMTP_FROM) {
+  // Bêta séparée : jamais d'email (sa base est une copie de celle du jeu).
+  if (!env.SMTP_HOST || !env.SMTP_FROM || env.PIXPEDIA_ENV === 'beta') {
     const dev = env.NODE_ENV !== 'production';
     return {
       configured: false,

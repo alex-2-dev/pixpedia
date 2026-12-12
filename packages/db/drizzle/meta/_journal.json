@@ -561,6 +561,20 @@
       "when": 1797091358246,
       "tag": "0079_reflective_reaper",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797117001634,
+      "tag": "0080_clever_tinkerer",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797117415531,
+      "tag": "0081_remarkable_mad_thinker",
+      "breakpoints": true
     }
   ]
 }

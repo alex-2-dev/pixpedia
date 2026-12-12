@@ -192,6 +192,7 @@ interface Sheet {
     banned_at: string | null;
     ban_reason: string | null;
     sanctioned_at: string | null;
+    beta_tester: boolean;
     shards: number;
     bound_shards: number;
     coins: number;
@@ -546,6 +547,24 @@ export function PlayerSheet() {
                   ))}
                 </select>
               </div>
+            )}
+            {can('players.write') && (
+              <label className="check" title="Accès à beta.pixpedia.fr (copié chaque nuit)">
+                <input
+                  type="checkbox"
+                  checked={u.beta_tester}
+                  data-testid="beta-tester"
+                  onChange={(e) =>
+                    void act(
+                      e.target.checked ? 'Ajouté aux testeurs' : 'Retiré des testeurs',
+                      'PUT',
+                      `/admin/players/${u.id}/beta-tester`,
+                      { betaTester: e.target.checked },
+                    )
+                  }
+                />
+                Bêta-testeur
+              </label>
             )}
             {can('players.sanction') && (
               <div className="row-actions">

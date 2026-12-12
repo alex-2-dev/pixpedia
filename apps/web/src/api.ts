@@ -204,6 +204,7 @@ const MESSAGES: Record<string, string> = {
   activity_not_found: 'Cette activité n’existe plus.',
   showcase_not_owned: 'Une carte de la vitrine n’est plus dans ta collection.',
   account_banned: 'Ce compte est suspendu par la modération.',
+  beta_testers_only: 'La bêta est réservée aux testeurs. Le jeu est sur play.pixpedia.fr.',
   link_group_full: 'Ce Discord a déjà 5 comptes Pixpedia liés : c’est le maximum.',
   link_cooldown:
     'Ce compte a été délié il y a moins de 30 jours : il ne peut pas encore être lié ailleurs.',

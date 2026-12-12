@@ -81,7 +81,7 @@ export const adminPlayerRoutes: FastifyPluginAsync<{
     const id = p.data.id;
     const { rows: u } = await db.execute<Record<string, unknown>>(sql`
       select id, username, email, role, country_code, created_at, last_active_at, email_verified_at,
-             banned_at, ban_reason, sanctioned_at, shards, bound_shards, coins, packs_available,
+             banned_at, ban_reason, sanctioned_at, beta_tester, shards, bound_shards, coins, packs_available,
              combat_packs, clan_packs, referral_packs, welcome_packs, invite_code
       from users where id = ${id}
     `);
@@ -316,6 +316,26 @@ export const adminPlayerRoutes: FastifyPluginAsync<{
     if (done === null) return reply.code(409).send({ error: 'balance_negative' });
     await log(req.staff!.id, 'player_balance', p.data.id, { ...b.data, balance: done });
     return { ok: true, balance: done };
+  });
+
+  /**
+   * Bêta séparée (13/12) : testeur ou non. Copié chaque nuit vers la bêta, qui n'accepte que les
+   * testeurs et les admins (`canEnterEnv`).
+   */
+  app.put('/admin/players/:id/beta-tester', guard, async (req, reply) => {
+    const p = idParams.safeParse(req.params);
+    const b = z.object({ betaTester: z.boolean(), reason }).strict().safeParse(req.body);
+    if (!p.success) return sendInvalid(reply, p.error);
+    if (!b.success) return sendInvalid(reply, b.error);
+    const { rows } = await db.execute<{ id: number }>(
+      sql`update users set beta_tester = ${b.data.betaTester} where id = ${p.data.id} returning id`,
+    );
+    if (!rows[0]) return reply.code(404).send({ error: 'player_not_found' });
+    await log(req.staff!.id, 'player_beta_tester', p.data.id, {
+      betaTester: b.data.betaTester,
+      reason: b.data.reason,
+    });
+    return { ok: true };
   });
 
   /** Rôle (admins seulement) : les sessions du dashboard du compte sont fermées. */

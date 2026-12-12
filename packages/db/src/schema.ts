@@ -698,6 +698,8 @@ export const users = pgTable(
     /** Bannissement (sanction grave, §25.3.1 : tout le groupe de comptes liés) : connexion refusée. */
     bannedAt: timestamptz('banned_at'),
     banReason: text('ban_reason'),
+    /** Bêta séparée (13/12) : seuls les testeurs (et les admins) se connectent sur beta.pixpedia.fr. */
+    betaTester: boolean('beta_tester').notNull().default(false),
     packsAvailable: smallint('packs_available').notNull().default(10),
     packsUpdatedAt: timestamptz('packs_updated_at').notNull().defaultNow(),
     pityCounter: smallint('pity_counter').notNull().default(0),
@@ -1590,6 +1592,13 @@ export const seasons = pgTable(
     betaResetAt: timestamptz('beta_reset_at'),
     /** Jours ajoutés par la prolongation automatique (saison suivante pas prête à J0). */
     extendedDays: integer('extended_days').notNull().default(0),
+    /**
+     * Bêta séparée (13/12, docs/plan-beta-separee.md). Côté jeu : « Ouvrir en bêta » (dashboard),
+     * la saison devient jouable sur la bêta tout de suite. Côté bêta seulement : `beta_of_id` = la
+     * saison du jeu dont celle-ci est la copie de test (progression à part, gardée à chaque synchro).
+     */
+    betaOpenedAt: timestamptz('beta_opened_at'),
+    betaOfId: integer('beta_of_id'),
   },
   (t) => [
     check(

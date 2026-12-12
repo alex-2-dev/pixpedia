@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { sessions, users, type Db } from '@pixpedia/db';
+import { canEnterEnv, deployEnv, sessionCookieName } from '@pixpedia/shared';
 
-export const SESSION_COOKIE = 'pixpedia_session';
+/** Cookie de session : celui du jeu, ou celui de la bêta séparée (`SESSION_COOKIE_NAME`). */
+export const SESSION_COOKIE = sessionCookieName(process.env);
 export const SESSION_DAYS = 30;
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -22,7 +24,12 @@ export interface SessionUser {
 
 export async function findSessionUser(db: Db, token: string, now = new Date()) {
   const [row] = await db
-    .select({ id: users.id, username: users.username, role: users.role })
+    .select({
+      id: users.id,
+      username: users.username,
+      role: users.role,
+      betaTester: users.betaTester,
+    })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(
@@ -33,7 +40,12 @@ export async function findSessionUser(db: Db, token: string, now = new Date()) {
         isNull(users.bannedAt),
       ),
     );
-  return row ?? null;
+  if (!row) return null;
+  // Bêta séparée : un compte retiré des testeurs perd l'accès tout de suite.
+  if (!canEnterEnv(deployEnv(process.env), row)) return null;
+  const user: Omit<typeof row, 'betaTester'> & { betaTester?: boolean } = { ...row };
+  delete user.betaTester;
+  return user as Omit<typeof row, 'betaTester'>;
 }
 
 export async function deleteSession(db: Db, token: string) {

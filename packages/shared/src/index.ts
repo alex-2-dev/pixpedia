@@ -60,3 +60,4 @@ export * from './help-search';
 export * from './discord-announce';
 export * from './drop-stats';
 export * from './streak';
+export * from './deploy-env';

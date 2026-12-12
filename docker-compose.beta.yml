@@ -1,0 +1,109 @@
+# Bêta séparée de Pixpedia (13/12, docs/plan-beta-separee.md) : https://beta.pixpedia.fr, testeurs
+# choisis, code en avance sur le jeu, base à part remplie chaque nuit depuis celle du jeu (sens unique).
+#   bash deploy/deploy-beta.sh   (pnpm deploy:beta)
+# Secrets dans .env.beta (jamais commité). Jamais d'email, de bot Discord ni de vrai paiement :
+# l'API et le worker refusent de démarrer sinon (shared deploy-env.ts).
+# Images à part (pixpedia-beta-*) : construire la bêta ne change jamais les images du jeu.
+
+name: pixpedia-beta
+
+x-node: &node
+  image: pixpedia-beta-node:latest
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+    target: node
+  env_file: .env.beta
+  environment: &env
+    PIXPEDIA_ENV: beta
+    # Session à part, limitée à beta.pixpedia.fr : se connecter ici ne déconnecte pas du jeu.
+    SESSION_COOKIE_NAME: pixpedia_beta_session
+  restart: unless-stopped
+  networks: [internal]
+  logging: &logging
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: .env.beta
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 3s
+    networks: [internal]
+
+  migrate:
+    <<: *node
+    restart: 'no'
+    command: ['node_modules/.bin/tsx', 'packages/db/src/migrate.ts']
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *node
+    command: ['node_modules/.bin/tsx', 'apps/api/src/server.ts']
+    environment:
+      <<: *env
+      # Pas d'inscription sur la bêta : les comptes viennent du jeu (synchro de nuit).
+      REGISTRATION_MODE: invite
+      PUBLIC_URL: https://beta.pixpedia.fr
+      COOKIE_PATH: /
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3014/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 40s
+
+  worker:
+    <<: *node
+    # Jobs qui parlent à l'extérieur coupés (BETA_DISABLED_JOBS).
+    command: ['node_modules/.bin/tsx', 'apps/worker/src/cli.ts', 'schedule']
+    healthcheck:
+      test: ['CMD-SHELL', 'test -n "$$(find /tmp/worker-heartbeat -mmin -3 2>/dev/null)"']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    image: pixpedia-beta-web:latest
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        PIXPEDIA_ENV: beta
+        PLAY_HOST: ''
+        BETA_HOST: ''
+    container_name: pixpedia-beta-web
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [internal, alex2-net]
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+  alex2-net:
+    external: true

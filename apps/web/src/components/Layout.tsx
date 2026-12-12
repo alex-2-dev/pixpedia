@@ -5,6 +5,7 @@ import { PixHelp } from '../pix/PixHelp';
 import { PixLoading, PixMoments } from '../pix/PixMoments';
 import { MaintenanceBanner } from './MaintenanceBanner';
 import { ThemePreviewBanner } from './ThemePreviewBanner';
+import { BetaBanner } from './BetaBanner';
 import { setSoundEnabled, setSoundVolume } from '../sound/sfx';
 import { HofBanner } from './HofBanner';
 import { useHofStream } from './useHofStream';
@@ -444,6 +445,7 @@ export function Layout() {
       )}
       {sidebar}
       <SwitchedBanner />
+      <BetaBanner />
       <MaintenanceBanner />
       <ThemePreviewBanner />
       <AchievementToast />

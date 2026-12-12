@@ -5353,6 +5353,27 @@ button.duel-tile:disabled {
   white-space: pre-wrap;
 }
 
+/* Bêta séparée (13/12) : bandeau permanent de beta.pixpedia.fr, couleur à part (jamais sur le jeu). */
+.beta-env-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 800;
+  padding: 6px 16px;
+  background: var(--rune);
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 4px 0 0 var(--hard);
+}
+.beta-env-banner a {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* Message de maintenance (dashboard, page Configuration). */
 .maintenance-banner {
   display: flex;
