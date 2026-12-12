@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { giftItems, gifts, users, type Db, type Settings } from '@pixpedia/db';
+import { enqueueBotEvent, giftItems, gifts, users, type Db, type Settings } from '@pixpedia/db';
 import { profileVisibility, startOfParisDay, tradeNeedsConfirm } from '@pixpedia/shared';
 import { loadCardViews } from '../cards';
 import { checkConfirm, issueConfirm } from '../auth/confirm';
@@ -28,6 +28,7 @@ async function giftsToday(db: Exec, userId: number, now: Date) {
   const { rows } = await db.execute<{ n: number }>(sql`
     select count(*)::int as n from gifts
     where (from_user = ${userId} or to_user = ${userId}) and created_at >= ${startOfParisDay(now)}
+      and from_user is not null -- les dons de l'équipe ne comptent pas dans la limite du jour
   `);
   return rows[0]?.n ?? 0;
 }
@@ -113,6 +114,14 @@ export async function sendGift(
       .from(users)
       .where(eq(users.id, fromId));
     await notify(tx, target.id, 'gift_received', { from: me!.username, giftId: g!.id }, now);
+    // Message privé Discord au receveur (s'il a lié son compte), envoyé par le bot.
+    await enqueueBotEvent(
+      tx,
+      'gift_received',
+      { userId: target.id, from: me!.username, team: false, cards: input.give.length },
+      now,
+      `gift_received:${g!.id}`,
+    );
     return g!.id;
   });
   return { id: giftId };
@@ -123,15 +132,18 @@ export async function listGifts(db: Db, settings: Settings, userId: number, now:
   const cfg = await config(settings);
   const { rows } = await db.execute<{
     id: number;
-    from_user: number;
-    from_name: string;
+    from_user: number | null;
+    from_name: string | null;
     to_name: string;
     created_at: Date;
+    reason: string | null;
+    bound: boolean;
   }>(sql`
-    select g.id, g.from_user, f.username as from_name, u.username as to_name, g.created_at
-    from gifts g join users f on f.id = g.from_user join users u on u.id = g.to_user
+    select g.id, g.from_user, f.username as from_name, u.username as to_name, g.created_at,
+      g.reason, g.bound
+    from gifts g left join users f on f.id = g.from_user join users u on u.id = g.to_user
     where g.from_user = ${userId} or g.to_user = ${userId}
-    order by g.created_at desc limit 20
+    order by g.created_at desc, g.id desc limit 20
   `);
   const ids = rows.map((r) => r.id);
   const items = ids.length
@@ -150,7 +162,11 @@ export async function listGifts(db: Db, settings: Settings, userId: number, now:
     today: await giftsToday(db, userId, now),
     gifts: rows.map((r) => ({
       id: r.id,
+      // Don de l'équipe (12/12) : pas de joueur donneur, motif affiché.
       from: r.from_name,
+      team: r.from_user === null,
+      reason: r.from_user === null ? r.reason : null,
+      bound: r.bound,
       to: r.to_name,
       outgoing: r.from_user === userId,
       createdAt: r.created_at,

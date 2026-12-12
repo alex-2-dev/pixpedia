@@ -10,5 +10,6 @@ export * from './translate';
 export * from './bot-webhooks';
 export * from './daily-stats';
 export * from './beta-reset';
+export * from './card-transfer';
 export * from './preregistration-purge';
 export * from './help-purge';

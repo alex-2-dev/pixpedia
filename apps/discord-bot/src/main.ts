@@ -63,6 +63,7 @@ const server = createHttpServer(
     feedbackStatus: (threadId, tags, message, channel) =>
       bot.feedbackStatus(threadId, tags, message, channel),
     dropKinds: parseDropFeed(env.DROP_FEED),
+    dm: (id, content, link) => bot.dm(id, content, link),
     log: (text) => bot.log(text),
   },
   {

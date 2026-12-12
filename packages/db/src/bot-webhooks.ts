@@ -29,6 +29,8 @@ export const BOT_EVENTS = [
   'announcement',
   /** Retour du forum #bugs : statut changé dans le dashboard (tag du post, réponse dans le fil). */
   'feedback_status',
+  /** Cartes reçues en don (joueur ou équipe, 12/12) : message privé au receveur. */
+  'gift_received',
 ] as const;
 export type BotEvent = (typeof BOT_EVENTS)[number];
 

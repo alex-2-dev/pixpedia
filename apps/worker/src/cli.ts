@@ -1,5 +1,5 @@
 import { adminNotify } from './season-lifecycle';
-import { betaReset, translateGames } from '@pixpedia/db';
+import { adminGiftCards, betaReset, translateGames, type AdminGiftFinish } from '@pixpedia/db';
 import { parseArgs } from 'node:util';
 import { desc, sql } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
@@ -61,6 +61,12 @@ const USAGE = `Usage : cli <commande> [options]
                                 Crédite des coins de test du marché (inscrit au journal)
   grant shards <pseudo> --count 10000
                                 Crédite des éclats (tests, compensation ; inscrit aux journaux)
+  grant card <pseudo[,pseudo…]> | --all  --card <id>[:holo|:fullart][x2] [--card …]
+             --reason "motif" [--free] [--batch <clé>] [--dry-run] [--confirm "TOUS"]
+                                Donne des cartes de la part de l'équipe (liées par défaut, --free :
+                                libres). Motif obligatoire, inscrit à l'historique des dons et au
+                                journal. --all exige --confirm "TOUS" ; --batch relance un envoi
+                                interrompu sans doubler personne. Toujours essayer --dry-run d'abord.
   reset-tutorial <pseudo>       Remet le tutoriel du duel à zéro (rejouable, pack à la fin)
   duel reset-ratings [--confirm "COMBAT V2"]
                                 Remet l'Elo de duel à zéro (passage au combat v2, inscrit au journal)
@@ -119,6 +125,10 @@ async function main(): Promise<void> {
       economy: { type: 'string' },
       all: { type: 'boolean', default: false },
       concurrency: { type: 'string' },
+      card: { type: 'string', multiple: true },
+      reason: { type: 'string' },
+      free: { type: 'boolean', default: false },
+      batch: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -314,6 +324,53 @@ async function main(): Promise<void> {
       case 'grant': {
         // Packs de combat offerts (tests, compensation) : jamais vendus, comme les autres.
         const [kind, username] = positionals.slice(1);
+        if (kind === 'card') {
+          // Dons de cartes de l'équipe (12/12) : service commun `adminGiftCards` (packages/db).
+          const usage =
+            'Usage : cli grant card <pseudo[,pseudo…]> | --all --card <id>[:holo|:fullart][x2] --reason "motif" [--free] [--dry-run]';
+          if (!values.reason || !values.card?.length || (!username && !values.all)) {
+            throw new Error(usage);
+          }
+          if (username && values.all) throw new Error('Un pseudo ou --all, pas les deux.');
+          const cards = values.card.map((spec) => {
+            const m = /^(\d+)(?::(normal|holo|fullart))?(?:x(\d+))?$/.exec(spec.trim());
+            if (!m)
+              throw new Error(`Carte mal écrite : « ${spec} » (ex. 1234, 1234:holo, 1234x2).`);
+            return {
+              cardId: Number(m[1]),
+              finish: (m[2] ?? 'normal') as AdminGiftFinish,
+              count: m[3] ? Number(m[3]) : 1,
+            };
+          });
+          const dryRun = values['dry-run'];
+          if (values.all && !dryRun && values.confirm !== 'TOUS') {
+            throw new Error(
+              'Don à tous les joueurs : ajouter --confirm "TOUS" (après un --dry-run).',
+            );
+          }
+          const r = await adminGiftCards(db, {
+            adminId: null,
+            to: values.all ? 'all' : username!.split(','),
+            cards,
+            bound: !values.free,
+            reason: values.reason,
+            dryRun,
+            now: new Date(),
+            batch: values.batch,
+          });
+          const list = r.cards
+            .map(
+              (c) =>
+                `${c.count} × ${c.name} (${c.rarity}${c.finish !== 'normal' ? `, ${c.finish}` : ''})`,
+            )
+            .join(', ');
+          if (r.notFound.length) log(`Introuvables ou bannis : ${r.notFound.join(', ')}`);
+          log(
+            `${dryRun ? '[à sec] ' : ''}${list} → ${r.recipients} joueur(s), cartes ${r.bound ? 'liées' : 'libres'}` +
+              `${r.alreadyServed ? `, ${r.alreadyServed} déjà servi(s)` : ''}. Envoi « ${r.batch} ».`,
+          );
+          break;
+        }
         const n = intOption(values.count, 'count') ?? 1;
         if (kind === 'coins') {
           // Coins de test du marché (aucun achat de coins n'existe encore) : 100 000 au plus.

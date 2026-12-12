@@ -778,7 +778,10 @@ export interface NotificationItem {
     | 'beta_reset_soon'
     | 'season_packs';
   payload: {
-    from?: string;
+    /** `null` pour un don de l'équipe (`team`). */
+    from?: string | null;
+    team?: boolean;
+    reason?: string;
     amount?: number;
     source?: string;
     tier?: number;
@@ -967,7 +970,13 @@ export interface GiftsView {
   today: number;
   gifts: {
     id: number;
-    from: string;
+    /** `null` pour un don de l'équipe. */
+    from: string | null;
+    /** Don de l'équipe Pixpedia (12/12), avec son motif. */
+    team: boolean;
+    reason: string | null;
+    /** Cartes reçues liées (non échangeables). */
+    bound: boolean;
     to: string;
     outgoing: boolean;
     createdAt: string;

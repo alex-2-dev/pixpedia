@@ -188,6 +188,56 @@ function target(api = fakeApi()) {
 }
 
 describe('automatismes', () => {
+  it('don reçu (12/12) : MP au receveur, de l’équipe avec le motif ; ignoré sans MP', async () => {
+    const t = target();
+    const feed = new DropFeedLimiter(5);
+    const dm = vi.fn(async () => true);
+    expect(
+      await handleEvent(
+        t,
+        {
+          id: 1,
+          event: 'gift_received',
+          createdAt: '',
+          data: { userId: 1, from: 'alice', team: false, cards: 2 },
+        },
+        feed,
+      ),
+    ).toBe('ignoré');
+    t.dm = dm;
+    expect(
+      await handleEvent(
+        t,
+        {
+          id: 2,
+          event: 'gift_received',
+          createdAt: '',
+          data: { userId: 1, from: 'alice', team: false, cards: 2 },
+        },
+        feed,
+      ),
+    ).toBe('MP envoyé');
+    expect(dm).toHaveBeenLastCalledWith('42', '🎁 alice t’a offert 2 cartes !', {
+      label: 'Voir mes dons',
+      path: '/echanges',
+    });
+    await handleEvent(
+      t,
+      {
+        id: 3,
+        event: 'gift_received',
+        createdAt: '',
+        data: { userId: 1, from: null, team: true, reason: 'Panne du 12/12', cards: 1 },
+      },
+      feed,
+    );
+    expect(dm).toHaveBeenLastCalledWith(
+      '42',
+      '🎁 L’équipe Pixpedia t’offre une carte : Panne du 12/12.',
+      expect.anything(),
+    );
+  });
+
   it('Hall of Fame : #drops et #hall-of-fame, avec l’image ; fil limité par minute', async () => {
     const t = target();
     const feed = new DropFeedLimiter(1);

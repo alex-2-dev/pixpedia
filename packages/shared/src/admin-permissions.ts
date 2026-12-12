@@ -84,6 +84,8 @@ const SECTIONS: Record<string, [Permission, Permission]> = {
   log: ['log.read', 'log.read'],
   players: ['players.read', 'players.write'],
   referrals: ['players.read', 'players.write'],
+  // Dons de cartes (12/12) : historique pour l'équipe de modération, don réservé aux admins.
+  gifts: ['players.read', 'players.balance'],
   links: ['discord.read', 'discord.moderate'],
   bot: ['discord.read', 'discord.write'],
   discord: ['discord.read', 'discord.write'],
@@ -143,6 +145,8 @@ const SENSITIVE: RegExp[] = [
   /^POST \/admin\/seasons\/[^/]+\/beta-reset$/,
   /^GET \/admin\/[^?]*export[^?]*$/,
   /^GET \/admin\/log\.csv$/,
+  // Don de cartes de l'équipe (12/12), aperçu compris.
+  /^POST \/admin\/gifts$/,
   // Argent réel : remboursement manuel et déblocage des paiements.
   /^POST \/admin\/payments\/[^/]+\/refund$/,
   /^POST \/admin\/payments\/users\/[^/]+\/unblock$/,

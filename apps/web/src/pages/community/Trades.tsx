@@ -294,8 +294,18 @@ export function GiftHistory() {
             <li key={g.id} className="panel trade">
               <header className="trade-head">
                 <span>
-                  {g.outgoing ? 'Offert à ' : 'Reçu de '}
-                  <PlayerLink username={g.outgoing ? g.to : g.from} />
+                  {g.team ? (
+                    <>
+                      Reçu de l’équipe Pixpedia
+                      {g.reason ? <span className="muted"> · {g.reason}</span> : null}
+                      {g.bound ? <span className="muted"> · cartes liées</span> : null}
+                    </>
+                  ) : (
+                    <>
+                      {g.outgoing ? 'Offert à ' : 'Reçu de '}
+                      <PlayerLink username={g.outgoing ? g.to : g.from!} />
+                    </>
+                  )}
                 </span>
                 <span className="px-label muted">
                   {new Date(g.createdAt).toLocaleDateString('fr-FR')}

@@ -100,7 +100,15 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
         {n.kind === 'trade_offer' && <>{who} te propose un échange.</>}
         {n.kind === 'trade_accepted' && <>{who} a accepté ton échange.</>}
         {n.kind === 'trade_declined' && <>{who} a refusé ton échange.</>}
-        {n.kind === 'gift_received' && <>{who} t’a offert des cartes.</>}
+        {n.kind === 'gift_received' &&
+          (n.payload.team ? (
+            <>
+              L’équipe Pixpedia t’offre des cartes
+              {typeof n.payload.reason === 'string' ? <> : {n.payload.reason}</> : null}.
+            </>
+          ) : (
+            <>{who} t’a offert des cartes.</>
+          ))}
         {n.kind === 'avatar_rejected' && (
           <>Ton image de profil n’a pas été acceptée : ton avatar pixel est revenu.</>
         )}

@@ -3,6 +3,8 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  adminGiftCards,
+  AdminGiftError,
   cards,
   createDb,
   createSettings,
@@ -11,9 +13,15 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import { DEFAULT_RARITY_PARAMS, ECONOMY_DEFAULTS, FAMILY_KEYS, RARITY_KEYS } from '@pixpedia/shared';
+import {
+  DEFAULT_RARITY_PARAMS,
+  ECONOMY_DEFAULTS,
+  FAMILY_KEYS,
+  RARITY_KEYS,
+} from '@pixpedia/shared';
 import { buildApp } from './app';
 import { settleAchievements } from './services/achievements';
+import { staffCookie } from './test-staff';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -90,7 +98,7 @@ describe.skipIf(!url)('Dons de cartes (intégration, FEATURE_GIFTS)', () => {
   beforeEach(async () => {
     await settleAchievements();
     await db.execute(
-      sql`truncate users, feature_flags, economy_config, discord_accounts restart identity cascade`,
+      sql`truncate users, feature_flags, economy_config, discord_accounts, bot_webhooks, moderation_log restart identity cascade`,
     );
     await db.execute(
       sql`insert into feature_flags (key, enabled) values ('FEATURE_COMMUNITY', true), ('FEATURE_TRADES', true), ('FEATURE_GIFTS', true)`,
@@ -281,5 +289,174 @@ describe.skipIf(!url)('Dons de cartes (intégration, FEATURE_GIFTS)', () => {
       give: [await copyOf(a.id, starter)],
     });
     expect(res.statusCode).toBe(404);
+  });
+
+  // --- Dons de l'équipe (12/12) ------------------------------------------------------------
+
+  const bound = async (userId: number, cardId: number) => {
+    const { rows } = await db.execute<{ is_bound: boolean; quantity: number; finish: string }>(
+      sql`select is_bound, quantity, finish from user_cards where user_id = ${userId} and card_id = ${cardId}`,
+    );
+    return rows;
+  };
+
+  it('don de l’équipe : cartes liées par défaut, motif, notification, MP, journal ; à sec rien', async () => {
+    const a = await player('alice');
+    const b = await player('bruno');
+    const base = {
+      adminId: null,
+      to: ['alice', 'BRUNO', 'fantome'],
+      cards: [{ cardId: combo }, { cardId: boss, finish: 'holo' as const, count: 2 }],
+      reason: 'Compensation panne du 12/12',
+      now,
+    };
+    const dry = await adminGiftCards(db, { ...base, dryRun: true });
+    expect(dry).toMatchObject({
+      recipients: 2,
+      notFound: ['fantome'],
+      bound: true,
+      applied: false,
+    });
+    expect(await qty(a.id, combo)).toBe(0);
+
+    const r = await adminGiftCards(db, { ...base, dryRun: false });
+    expect(r.applied).toBe(true);
+    expect(await bound(b.id, boss)).toEqual([{ is_bound: true, quantity: 2, finish: 'holo' }]);
+    expect(await bound(a.id, combo)).toEqual([{ is_bound: true, quantity: 1, finish: 'normal' }]);
+    const { rows: gifts } = await db.execute<{
+      from_user: number | null;
+      reason: string;
+      bound: boolean;
+    }>(sql`select from_user, reason, bound from gifts order by id`);
+    expect(gifts).toEqual([
+      { from_user: null, reason: 'Compensation panne du 12/12', bound: true },
+      { from_user: null, reason: 'Compensation panne du 12/12', bound: true },
+    ]);
+    const { rows: notes } = await db.execute<{ payload: { team: boolean } }>(
+      sql`select payload from notifications where user_id = ${a.id} and kind = 'gift_received'`,
+    );
+    expect(notes[0]!.payload.team).toBe(true);
+    const { rows: hooks } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from bot_webhooks where event = 'gift_received'`,
+    );
+    expect(hooks[0]!.n).toBe(2);
+    const { rows: logs } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from moderation_log where action = 'gift_cards'`,
+    );
+    expect(logs[0]!.n).toBe(1);
+
+    // Relance du même envoi : personne n'est servi deux fois.
+    const again = await adminGiftCards(db, { ...base, dryRun: false, batch: r.batch });
+    expect(again).toMatchObject({ recipients: 0, alreadyServed: 2 });
+    expect(await qty(b.id, boss)).toBe(2);
+  });
+
+  it('don de l’équipe : libres sur option, tous les joueurs sauf les bannis, motif obligatoire', async () => {
+    const a = await player('alice');
+    const b = await player('bruno');
+    await db.execute(sql`update users set banned_at = now() where id = ${b.id}`);
+    const r = await adminGiftCards(db, {
+      adminId: null,
+      to: 'all',
+      cards: [{ cardId: starter }],
+      bound: false,
+      reason: 'Événement de clôture S0',
+      dryRun: false,
+      now,
+    });
+    expect(r.recipients).toBe(1);
+    expect(await bound(a.id, starter)).toEqual([
+      { is_bound: false, quantity: 1, finish: 'normal' },
+    ]);
+    expect(await qty(b.id, starter)).toBe(0);
+    await expect(
+      adminGiftCards(db, {
+        adminId: null,
+        to: 'all',
+        cards: [{ cardId: starter }],
+        reason: ' ',
+        dryRun: false,
+        now,
+      }),
+    ).rejects.toBeInstanceOf(AdminGiftError);
+    await expect(
+      adminGiftCards(db, {
+        adminId: null,
+        to: 'all',
+        cards: [{ cardId: 999999 }],
+        reason: 'motif',
+        dryRun: false,
+        now,
+      }),
+    ).rejects.toThrow(/introuvable/);
+    // Contrainte en base : un don sans joueur donneur exige un motif.
+    await expect(
+      db.execute(sql`insert into gifts (from_user, to_user) values (null, ${a.id})`),
+    ).rejects.toThrow();
+  });
+
+  it('les dons de l’équipe ne comptent pas dans la limite du jour ; historique joueur', async () => {
+    const a = await player('alice', [[starter, 9]]);
+    const b = await player('bruno');
+    for (let i = 0; i < 6; i++) {
+      await adminGiftCards(db, {
+        adminId: null,
+        to: ['bruno'],
+        cards: [{ cardId: combo }],
+        reason: `lot ${i}`,
+        dryRun: false,
+        now,
+      });
+    }
+    const res = await call(a.cookie, 'POST', '/gifts', {
+      to: 'bruno',
+      give: [await copyOf(a.id, starter)],
+    });
+    expect(res.statusCode).toBe(201);
+    // Le don entre joueurs prévient aussi le bot (MP Discord).
+    const { rows } = await db.execute<{ payload: { from: string; team: boolean } }>(
+      sql`select payload from bot_webhooks where event = 'gift_received' order by id desc limit 1`,
+    );
+    expect(rows[0]!.payload).toMatchObject({ from: 'alice', team: false });
+    const view = (await call(b.cookie, 'GET', '/gifts')).json();
+    const team = view.gifts.find((g: { team: boolean }) => g.team);
+    expect(team).toMatchObject({ from: null, reason: 'lot 5', bound: true, outgoing: false });
+  });
+
+  it('dashboard : historique filtrable, don réservé aux admins', async () => {
+    const a = await player('alice', [[starter, 3]]);
+    await player('bruno');
+    const m = await player('modo');
+    await db.execute(sql`update users set role = 'moderator' where id = ${m.id}`);
+    await db.execute(sql`update users set role = 'admin' where id = ${a.id}`);
+    const admin = `${a.cookie}; ${await staffCookie(db, a.id, now)}`;
+    const modo = `${m.cookie}; ${await staffCookie(db, m.id, now)}`;
+    await call(a.cookie, 'POST', '/gifts', { to: 'bruno', give: [await copyOf(a.id, starter)] });
+
+    const body = { to: ['bruno'], cards: [{ cardId: combo }], reason: 'Récompense du tournoi' };
+    // Le joueur seul (sans session du dashboard) et le modérateur ne donnent pas.
+    expect((await call(a.cookie, 'POST', '/admin/gifts', body)).statusCode).toBe(401);
+    expect((await call(modo, 'POST', '/admin/gifts', body)).statusCode).toBe(403);
+    // Aperçu par défaut, puis don réel.
+    const dry = (await call(admin, 'POST', '/admin/gifts', body)).json();
+    expect(dry).toMatchObject({ applied: false, recipients: 1 });
+    const done = await call(admin, 'POST', '/admin/gifts', { ...body, dryRun: false });
+    expect(done.json()).toMatchObject({ applied: true, recipients: 1, bound: true });
+
+    const all = (await call(modo, 'GET', '/admin/gifts')).json();
+    expect(all.total).toBe(2);
+    const team = (await call(modo, 'GET', '/admin/gifts?source=team')).json();
+    expect(team.gifts).toHaveLength(1);
+    expect(team.gifts[0]).toMatchObject({
+      source: 'team',
+      admin: 'alice',
+      to: 'bruno',
+      reason: 'Récompense du tournoi',
+    });
+    const byCard = (await call(modo, 'GET', `/admin/gifts?cardId=${starter}`)).json();
+    expect(byCard.gifts).toHaveLength(1);
+    expect(byCard.gifts[0]).toMatchObject({ source: 'player', from: 'alice' });
+    const search = (await call(admin, 'GET', '/admin/gifts/cards?q=combo')).json();
+    expect(search.cards.length).toBeGreaterThan(0);
   });
 });

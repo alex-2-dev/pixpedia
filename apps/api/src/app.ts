@@ -35,6 +35,7 @@ import { adminDiscordRoutes } from './routes/admin-discord';
 import { adminEconomyRoutes } from './routes/admin-economy';
 import { adminHomeRoutes } from './routes/admin-home';
 import { adminPlayerRoutes } from './routes/admin-players';
+import { adminGiftRoutes } from './routes/admin-gifts';
 import { adminSiteRoutes } from './routes/admin-site';
 import { preregistrationRoutes } from './routes/preregistration';
 import { adminLinksRoutes } from './routes/admin-links';
@@ -259,6 +260,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
   });
   await app.register(adminHomeRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
+  await app.register(adminGiftRoutes, { db: deps.db, now: deps.now ?? (() => new Date()) });
   await app.register(adminPlayerRoutes, {
     db: deps.db,
     settings,

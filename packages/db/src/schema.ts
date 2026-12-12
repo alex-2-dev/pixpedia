@@ -2537,17 +2537,34 @@ export const gifts = pgTable(
   'gifts',
   {
     id: serial('id').primaryKey(),
-    fromUser: integer('from_user')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Joueur qui offre ; `null` pour un don de l'équipe (`admin_id`). */
+    fromUser: integer('from_user').references(() => users.id, { onDelete: 'cascade' }),
     toUser: integer('to_user')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** Don de l'équipe (12/12) : admin qui donne, `null` pour une commande lancée sur le serveur. */
+    adminId: integer('admin_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Motif obligatoire d'un don de l'équipe (compensation, récompense d'événement…). */
+    reason: text('reason'),
+    /** Cartes données liées (non échangeables) : vrai par défaut pour un don de l'équipe. */
+    bound: boolean('bound').notNull().default(false),
+    /** Envoi groupé (« tous les joueurs », liste) : même clé pour tous les dons du lot. */
+    batch: text('batch'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
     index('gifts_from_idx').on(t.fromUser, t.createdAt.desc()),
     index('gifts_to_idx').on(t.toUser, t.createdAt.desc()),
+    index('gifts_created_idx').on(t.createdAt.desc()),
+    // Un joueur offre, ou l'équipe donne avec un motif : jamais ni l'un ni l'autre.
+    check(
+      'gifts_source_check',
+      sql`${t.fromUser} is not null or (${t.reason} is not null and length(trim(${t.reason})) >= 3)`,
+    ),
+    // Un même joueur ne reçoit qu'une fois un envoi groupé (relance sans doublon).
+    uniqueIndex('gifts_batch_user_idx')
+      .on(t.batch, t.toUser)
+      .where(sql`${t.batch} is not null`),
   ],
 );
 

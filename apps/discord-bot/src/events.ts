@@ -23,6 +23,8 @@ export interface EventTarget {
   ): Promise<void>;
   /** Fil des drops : types annoncés (`DROP_FEED`, défaut : tous). */
   dropKinds?: ReadonlySet<DropKind>;
+  /** Message privé (dons reçus, 12/12). Faux si le joueur a fermé ses MP. */
+  dm?(discordId: string, content: string, link?: { label: string; path: string }): Promise<boolean>;
 }
 
 export const DROP_KINDS = ['hof', 'final', 'fullart', 'set'] as const;
@@ -227,6 +229,20 @@ export async function handleEvent(
         `🚫 sanction ${d.lifted ? 'levée' : 'appliquée'} : comptes ${JSON.stringify(d.userIds)}${d.discordId ? ` (Discord ${String(d.discordId)})` : ''}`,
       );
       return 'rôles';
+    case 'gift_received': {
+      // Don reçu (12/12) : MP au receveur s'il a lié son compte Discord. Jamais de pseudo d'un
+      // donneur au profil privé : le pseudo vient de l'API, qui ne l'envoie que pour un joueur.
+      if (!t.dm) return 'ignoré';
+      const link = await t.api.discordOfUser(Number(d.userId)).catch(() => null);
+      if (!link?.discordId) return 'sans Discord';
+      const n = Number(d.cards ?? 1);
+      const cartes = n > 1 ? `${n} cartes` : 'une carte';
+      const text = d.team
+        ? `🎁 L’équipe Pixpedia t’offre ${cartes}${typeof d.reason === 'string' ? ` : ${d.reason}` : ''}.`
+        : `🎁 ${String(d.from)} t’a offert ${cartes} !`;
+      const ok = await t.dm(link.discordId, text, { label: 'Voir mes dons', path: '/echanges' });
+      return ok ? 'MP envoyé' : 'MP refusé';
+    }
     case 'feedback_status':
       if (!t.feedbackStatus || typeof d.threadId !== 'string') return 'ignoré';
       await t.feedbackStatus(
