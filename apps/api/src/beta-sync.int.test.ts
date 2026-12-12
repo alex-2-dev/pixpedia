@@ -143,6 +143,12 @@ describe.skipIf(!url)('Bêta séparée : synchro de nuit (intégration)', () => 
     const { rows: tokens } = await nextPool.query(`select token_hash from sessions`);
     expect(tokens).toEqual([{ token_hash: 'beta-token' }]);
 
+    // Tous les comptes copiés du jeu sont testeurs sur la bêta.
+    const { rows: testers } = await nextPool.query(
+      `select count(*)::int as n from users where not beta_tester`,
+    );
+    expect(testers[0].n).toBe(0);
+
     // Compteurs au-dessus de la plage bêta : une nouvelle ligne ne croise jamais le jeu.
     const fresh = await one<{ id: number }>(nextPool, user, ['Nouveau', 'nouveau@test.fr']);
     expect(fresh.id).toBeGreaterThan(BETA_ID_BASE);

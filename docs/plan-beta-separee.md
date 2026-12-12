@@ -52,6 +52,7 @@ connecter sur la bêta **déconnecterait le joueur du jeu**. La bêta aura donc 
 
 - Nouvelle colonne `users.beta_tester` (dans la base du **jeu**, copiée chaque nuit).
 - Case « Bêta-testeur » sur la fiche joueur du dashboard.
+- **Décision du 13/12** : tout compte copié du jeu est testeur sur la bêta (la synchro coche la case pour tous).
 - Sur la bêta : connexion refusée aux non-testeurs (sauf admins), avec un message qui renvoie vers `play.pixpedia.fr`.
   Inscription fermée sur la bêta.
 

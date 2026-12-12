@@ -185,6 +185,9 @@ export async function keepBetaData(
       }
     }
 
+    // Décision du 13/12 : tout compte copié du jeu est testeur sur la bêta (accès et badge).
+    await target.query(`update users set beta_tester = true where not beta_tester`);
+
     // Compteurs : au-dessus de la plage de la bêta (ou après la plus grande ligne gardée).
     for (const s of seqs) {
       await target.query(
