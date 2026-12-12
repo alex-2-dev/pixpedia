@@ -1,0 +1,28 @@
+import { isLaunched } from './launch-gate';
+
+/**
+ * Page d'accueil de pixpedia.fr (12/12) : où mènent les boutons. Avant le lancement de la S1,
+ * « Se pré-inscrire » ouvre play. (compte à rebours et formulaire) et « Se connecter » la bêta ;
+ * après, tout mène à play.
+ */
+export function landingLinks(
+  openedAt: string | null,
+  now: Date,
+  hosts = { play: 'play.pixpedia.fr', beta: 'beta.pixpedia.fr' },
+) {
+  const play = `https://${hosts.play}/`;
+  const beta = `https://${hosts.beta}/`;
+  if (isLaunched(openedAt, now)) {
+    return { launched: true, primary: play, login: `${play}connexion`, beta: null };
+  }
+  return { launched: false, primary: play, login: `${beta}connexion`, beta };
+}
+
+/** « à l'instant », « il y a 12 min », « il y a 3 h », « il y a 2 j ». */
+export function agoLabel(iso: string, now: Date): string {
+  const min = Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 60_000));
+  if (min < 1) return 'à l’instant';
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 24 ? `il y a ${h} h` : `il y a ${Math.floor(h / 24)} j`;
+}

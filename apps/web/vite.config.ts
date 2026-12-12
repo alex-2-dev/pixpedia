@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -38,6 +39,15 @@ export default defineConfig({
       },
     }),
   ],
+  // Deux pages : le jeu (index.html) et la page d'accueil de pixpedia.fr (landing.html, 12/12).
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('index.html', import.meta.url)),
+        landing: fileURLToPath(new URL('landing.html', import.meta.url)),
+      },
+    },
+  },
   server: {
     strictPort: true,
     // Service de rendu des images du bot (docker compose --profile render) : il appelle `web`.

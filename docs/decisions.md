@@ -836,3 +836,6 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
   sur un sous-domaine de pixpedia.fr. Le cookie du dashboard reste limité à son hôte.
 - Ancienne adresse alex2-server.fr/pixpedia/ : 301 vers `beta.`, API relayée pendant la transition, service worker de
   transition (`deploy/legacy/sw.js`) pour les applis installées.
+- Page d'accueil de pixpedia.fr (12/12) : 2ᵉ entrée Vite (`landing.html`), servie à la racine de pixpedia.fr par le
+  conteneur web (`map $host`), toute autre adresse du domaine → play. Elle ne lit que l'API publique (catalogue,
+  derniers Hall of Fame sans pseudo, pré-inscrits) et n'écrit rien : les boutons mènent à play. ou à la bêta.

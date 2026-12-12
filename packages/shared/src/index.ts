@@ -50,6 +50,7 @@ export * from './faction-switch';
 export * from './feedback';
 export * from './preregistration';
 export * from './launch-gate';
+export * from './landing';
 export * from './achievement-catalog';
 export * from './quests';
 export * from './pix';

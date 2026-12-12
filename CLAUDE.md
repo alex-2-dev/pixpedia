@@ -9,7 +9,8 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Monorepo pnpm : `apps/{web,api,worker}`, `packages/{shared,db}`. TypeScript strict, ESLint, Prettier, Vitest.
 - Les paquets internes exportent leur `src/*.ts` directement (pas de build), exécutés via `tsx`.
 - Dev : `docker compose up` (pnpm install sur l'hôte avant). Ports hôte : Postgres 5436, API 3014, web 5186.
-- **Prod en ligne** : https://beta.pixpedia.fr (bêta, S0), https://play.pixpedia.fr (S1 : compte à rebours et
+- **Prod en ligne** : https://pixpedia.fr (page d'accueil `apps/web/landing.html` + `src/landing/`, vraies cartes du
+  catalogue public, liens shared `landing.ts`), https://beta.pixpedia.fr (bêta, S0), https://play.pixpedia.fr (S1 : compte à rebours et
   pré-inscription jusqu'au lancement, `LaunchGate` + shared `launch-gate.ts`, date = `preregistration.openedAt`), dashboard
   https://admin.pixpedia.fr/admin/ **par Tailscale seulement** ; ancienne adresse alex2-server.fr/pixpedia/ redirigée
   (config NGINX de l'hôte dans `deploy/nginx/`). Jamais de contenu tiers sur un sous-domaine de pixpedia.fr

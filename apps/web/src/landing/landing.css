@@ -1,0 +1,487 @@
+/*
+ * Page d'accueil de pixpedia.fr (12/12). Direction artistique du jeu : encre, pierre, parchemin,
+ * rune ; ombres dures en pixel, jamais de halo flou. Une seule mise en scène : l'éventail de
+ * vraies cartes qui s'ouvre, puis la carte du milieu qui se retourne. Le bandeau de la saison 1
+ * reprend le thème CONSOLE WARS (or, nuit, liseré des camps).
+ */
+:root {
+  --ink: #120e1a;
+  --stone: #1e1828;
+  --shadow: #2e2639;
+  --parch: #eadfc8;
+  --ash: #a79db3;
+  --rune: #4fe3d1;
+  --hard: #000;
+  --cw-night: #0d0f1a;
+  --cw-gold: #ffcc33;
+  --hof: linear-gradient(90deg, #2ee6ff, #a05cff, #ff4fb0, #ffd23f);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--parch);
+  font-family: 'Alegreya Sans', system-ui, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--rune);
+}
+a:focus-visible,
+.btn:focus-visible {
+  outline: 2px solid var(--rune);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 0;
+}
+h2 {
+  font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+}
+h3 {
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+
+.wrap {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.section__lead {
+  max-width: 62ch;
+  color: var(--ash);
+  margin: 12px 0 0;
+}
+
+/* Boutons : aplat et ombre dure, comme dans le jeu. */
+.btn {
+  display: inline-block;
+  padding: 12px 20px;
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  border: 2px solid transparent;
+  box-shadow: 4px 4px 0 var(--hard);
+  transition:
+    transform 80ms ease-out,
+    box-shadow 80ms ease-out;
+}
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--hard);
+}
+.btn--primary {
+  background: var(--rune);
+  color: var(--ink);
+}
+.btn--ghost {
+  border-color: var(--parch);
+  color: var(--parch);
+}
+@media (hover: hover) {
+  .btn--primary:hover {
+    background: #7cf0e3;
+  }
+  .btn--ghost:hover {
+    background: var(--stone);
+  }
+}
+
+/* --- En-tête --- */
+.top {
+  border-bottom: 2px solid var(--shadow);
+}
+.top__inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 72px;
+}
+.top__logo {
+  display: inline-flex;
+  margin-right: auto;
+}
+.top__nav {
+  display: flex;
+  gap: 20px;
+}
+.top__nav a {
+  color: var(--ash);
+  text-decoration: none;
+}
+.top__nav a:hover {
+  color: var(--parch);
+}
+.top .btn {
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
+@media (max-width: 720px) {
+  .top__nav {
+    display: none;
+  }
+}
+
+/* --- Ouverture : texte à gauche, éventail de cartes à droite --- */
+.hero {
+  /* Grille de pixels discrète, rappel de l'écran. */
+  background-image: radial-gradient(rgba(234, 223, 200, 0.07) 1px, transparent 1.5px);
+  background-size: 16px 16px;
+  border-bottom: 2px solid var(--shadow);
+  overflow: hidden;
+}
+.hero__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 32px;
+  padding-top: 72px;
+  padding-bottom: 88px;
+}
+.hero h1 {
+  font-size: clamp(2.3rem, 5.4vw, 4.1rem);
+  letter-spacing: 0.01em;
+  text-shadow: 4px 4px 0 var(--hard);
+  max-width: 13ch;
+}
+.hero__lead {
+  margin: 20px 0 0;
+  max-width: 46ch;
+  font-size: 1.2rem;
+  color: var(--parch);
+}
+.hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 28px;
+}
+.hero__note {
+  margin: 18px 0 0;
+  color: var(--ash);
+  font-size: 1rem;
+}
+@media (max-width: 860px) {
+  .hero__inner {
+    grid-template-columns: 1fr;
+    padding-top: 40px;
+    padding-bottom: 56px;
+  }
+  .hero .fan {
+    order: -1;
+  }
+}
+
+/* Éventail : les cartes partent empilées puis s'écartent (une seule fois, au chargement). */
+.fan {
+  --fan-w: 188px;
+  --spread: 0.46;
+  position: relative;
+  height: calc(var(--fan-w) * 1.4 + 70px);
+  min-height: 220px;
+}
+@media (max-width: 560px) {
+  .fan {
+    --spread: 0.36;
+  }
+}
+.fan--loading {
+  min-height: 360px;
+}
+.fan__slot {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  margin-left: calc(var(--fan-w) / -2);
+  z-index: calc(10 - var(--a));
+  transform-origin: 50% 120%;
+  animation: fan-open 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms both;
+}
+@keyframes fan-open {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(calc(var(--i) * var(--fan-w) * var(--spread)))
+      translateY(calc(var(--a) * 14px)) rotate(calc(var(--i) * 7deg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fan__slot {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+}
+
+/* --- Échelle des raretés : des marches de plus en plus hautes --- */
+.ladder,
+.how,
+.faq {
+  padding: 72px 0;
+}
+.ladder__steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ladder__step {
+  --r: var(--ash);
+  display: flex;
+  align-items: flex-end;
+  padding: 10px;
+  min-height: calc(48px + var(--step, 0) * 22px);
+  background: var(--stone);
+  border-top: 6px solid var(--r);
+  box-shadow: 4px 4px 0 var(--hard);
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.15;
+}
+.ladder__step--starter {
+  --step: 0;
+}
+.ladder__step--bonus {
+  --step: 1;
+}
+.ladder__step--combo {
+  --step: 2;
+}
+.ladder__step--boss {
+  --step: 3;
+}
+.ladder__step--final {
+  --step: 4;
+}
+.ladder__step--hof {
+  --step: 5;
+  border-top: 0;
+  background:
+    linear-gradient(var(--stone), var(--stone)) padding-box,
+    var(--hof) border-box;
+  border: 0 solid transparent;
+  border-top-width: 6px;
+}
+@media (max-width: 640px) {
+  .ladder__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ladder__step {
+    min-height: calc(48px + var(--step, 0) * 8px);
+  }
+}
+
+/* --- Comment on joue : trois colonnes sans boîtes --- */
+.how {
+  border-top: 2px solid var(--shadow);
+}
+.how__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 32px;
+}
+.how article {
+  border-top: 2px solid var(--parch);
+  padding-top: 16px;
+}
+.how p {
+  margin: 10px 0 0;
+  color: var(--ash);
+}
+@media (max-width: 760px) {
+  .how__grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+
+/* --- Saison 1 : bandeau CONSOLE WARS --- */
+.season {
+  position: relative;
+  background:
+    linear-gradient(115deg, transparent 0 62%, rgba(255, 204, 51, 0.06) 62% 64%, transparent 64%),
+    radial-gradient(ellipse 80% 70% at 70% 0%, #1c2142, var(--cw-night) 65%);
+  padding: 80px 0 72px;
+}
+.season__stripe {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  height: 6px;
+}
+.season__stripe span {
+  flex: 1;
+}
+.season h2 {
+  color: var(--cw-gold);
+  text-shadow: 3px 3px 0 var(--hard);
+}
+.season__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+}
+.season__date {
+  margin: 16px 0 24px;
+  color: var(--parch);
+}
+.season__inner .btn--primary {
+  background: var(--cw-gold);
+}
+.season__count,
+.season__open {
+  margin: 18px 0 0;
+  font-family: Silkscreen, monospace;
+  color: var(--cw-gold);
+}
+.countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.countdown li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 16px 4px 12px;
+  background: #05060c;
+  border: 2px solid #2a2f4a;
+  box-shadow: 4px 4px 0 var(--hard);
+}
+.countdown strong {
+  font-family: Silkscreen, monospace;
+  font-weight: 400;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  line-height: 1;
+  color: var(--cw-gold);
+  font-variant-numeric: tabular-nums;
+}
+.countdown span {
+  font-size: 0.9rem;
+  color: #a9b0cc;
+}
+@media (max-width: 860px) {
+  .season__inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Derniers Hall of Fame tirés --- */
+.live {
+  padding: 64px 0;
+  border-bottom: 2px solid var(--shadow);
+}
+.live__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.live__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--shadow);
+}
+.live__name {
+  font-weight: 700;
+  /* Liseré Hall of Fame : la seule touche du dégradé hors de l'échelle. */
+  border-left: 4px solid transparent;
+  border-image: var(--hof) 1;
+  padding-left: 12px;
+}
+.live time {
+  color: var(--ash);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .live__list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Questions --- */
+.faq__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 48px;
+  margin: 32px 0 0;
+}
+.faq__list dt {
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+}
+.faq__list dd {
+  margin: 8px 0 0;
+  color: var(--ash);
+  max-width: 52ch;
+}
+@media (max-width: 640px) {
+  .faq__list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Pied de page --- */
+.foot {
+  border-top: 2px solid var(--shadow);
+  padding: 32px 0 40px;
+  font-size: 0.95rem;
+  color: var(--ash);
+}
+.foot__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+}
+.foot p {
+  margin: 0;
+}
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-left: auto;
+}
+.foot a {
+  color: var(--ash);
+}
