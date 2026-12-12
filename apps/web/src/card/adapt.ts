@@ -12,6 +12,8 @@ export interface CopyInfo {
   discovered?: boolean;
   /** Édition Combat (pack de combat). */
   combat?: boolean;
+  /** Variante VIP (pack abonné Pixpedia+) : cadre or. */
+  vip?: boolean;
 }
 
 /** Convertit la vue carte de l'API vers les données du composant (PV = hp, VIT = spd). */
@@ -34,7 +36,7 @@ export function toCardData(v: CardView & CopyInfo): CardData {
     finish: normalizeFinish(v.finish),
     eventName: v.eventName,
     obtainedAt: v.obtainedAt,
-    variant: 'normal',
+    variant: v.vip ? 'vip' : 'normal',
     discovered: v.discovered ?? false,
     addon: v.addon ?? null,
     edition: v.edition

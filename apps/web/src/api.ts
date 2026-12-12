@@ -442,6 +442,7 @@ export interface OwnedEdition {
   rarity: Rarity;
   season: SeasonSeal | null;
   combat?: boolean;
+  vip?: boolean;
 }
 
 export interface CollectionPage {
@@ -477,6 +478,8 @@ export type CardDetail = CardView & {
     eventName: string | null;
     /** Édition Combat (pack de combat). */
     combat: boolean;
+    /** Variante VIP (pack abonné). */
+    vip?: boolean;
     /** Exemplaires d'une édition (remake, remaster, portage) ; le reste est l'original. */
     editions: (EditionView & { quantity: number })[];
   }[];
@@ -559,6 +562,7 @@ export interface DuplicateItem {
   finish: Finish;
   isBound: boolean;
   combat: boolean;
+  vip?: boolean;
   /** Doublons transformables (un exemplaire toujours gardé, réservés exclus). */
   quantity: number;
   rarity: Rarity;
@@ -690,6 +694,7 @@ export type ProfileCard = CardView & {
   copyId: number;
   finish: Finish;
   combat: boolean;
+  vip?: boolean;
 };
 export interface ProfileOption {
   ref: string;

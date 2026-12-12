@@ -243,6 +243,8 @@ export async function openSubscriberPack(
         rarity: d.rarity,
         finish: 'normal' as const,
         isBound: true,
+        // Variante VIP (12/12, maquette d'origine) : cadre or, toujours liée.
+        vip: true,
         isNew: !owned.has(d.cardId),
       }))
       .sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));

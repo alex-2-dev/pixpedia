@@ -53,7 +53,7 @@ export async function giveCopy(
   const { rows } = await tx.execute<{ id: number }>(sql`
     insert into user_cards (user_id, card_id, finish, is_bound, combat, first_obtained_at)
     values (${toUser}, ${copy.cardId}, ${copy.finish}, ${copy.bound ?? false}, ${copy.combat}, ${now})
-    on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
+    on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat, vip)
     do update set quantity = user_cards.quantity + 1
     returning id
   `);

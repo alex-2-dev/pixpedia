@@ -232,7 +232,7 @@ async function unbindWelcome(db: Db, cfg: ReferralConfig, now: Date, dry: boolea
         const { rows: bound } = await tx.execute<{ id: number; quantity: number }>(sql`
           select id, quantity from user_cards
           where user_id = ${o.user_id} and card_id = ${c.cardId} and finish = ${c.finish} and is_bound
-            and combat = ${c.combat ?? false} and event_id is null and season_id is null and not forged
+            and combat = ${c.combat ?? false} and not vip and event_id is null and season_id is null and not forged
           for update
         `);
         const b = bound[0];
@@ -243,7 +243,7 @@ async function unbindWelcome(db: Db, cfg: ReferralConfig, now: Date, dry: boolea
         await tx.execute(sql`
           insert into user_cards (user_id, card_id, finish, is_bound, combat, first_obtained_at)
           values (${o.user_id}, ${c.cardId}, ${c.finish}, false, ${c.combat ?? false}, ${now})
-          on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
+          on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat, vip)
           do update set quantity = user_cards.quantity + 1
         `);
       }

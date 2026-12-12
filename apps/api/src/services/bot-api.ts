@@ -334,11 +334,12 @@ export async function renderCardData(db: Db, copyId: number) {
     finish: string;
     is_bound: boolean;
     combat: boolean;
+    vip: boolean;
     season_id: number | null;
     event_name: string | null;
     username: string;
   }>(sql`
-    select uc.user_id, uc.card_id, uc.finish, uc.is_bound, uc.combat, uc.season_id,
+    select uc.user_id, uc.card_id, uc.finish, uc.is_bound, uc.combat, uc.vip, uc.season_id,
            e.name as event_name, u.username
     from user_cards uc join users u on u.id = uc.user_id left join events e on e.id = uc.event_id
     where uc.id = ${copyId} and u.banned_at is null
@@ -360,6 +361,7 @@ export async function renderCardData(db: Db, copyId: number) {
       finish: c.finish,
       isBound: c.is_bound,
       combat: c.combat,
+      vip: c.vip,
       eventName: c.event_name,
       discovered: true,
     },

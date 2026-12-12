@@ -47,12 +47,14 @@ export function TearAnimation({
   label,
   season,
   combat,
+  vip,
   driver = { kind: 'auto' },
 }: {
   count: number;
   label: string;
   season?: SeasonSeal | null;
   combat?: boolean;
+  vip?: boolean;
   driver?: TearDriver;
 }) {
   // V2 : un pilote « gesture » réglera ces animations sur la progression du doigt.
@@ -90,7 +92,7 @@ export function TearAnimation({
                   }}
                 />
                 <div style={{ position: 'absolute', inset: 0, clipPath: BODY_CLIP }}>
-                  <PackArt label={label} season={season} combat={combat} />
+                  <PackArt label={label} season={season} combat={combat} vip={vip} />
                 </div>
                 <div
                   className="op-flap"
@@ -101,7 +103,7 @@ export function TearAnimation({
                     animationDelay: s(t.flap),
                   }}
                 >
-                  <PackArt label={label} season={season} combat={combat} />
+                  <PackArt label={label} season={season} combat={combat} vip={vip} />
                 </div>
                 <div
                   className="op-tear"

@@ -23,6 +23,8 @@ export interface RecycleItem {
   finish: string;
   isBound: boolean;
   combat: boolean;
+  /** Variante VIP (pack abonné) : ligne à part, comme l'Édition Combat. */
+  vip?: boolean;
   quantity: number;
 }
 
@@ -39,8 +41,8 @@ export interface RecycleResult {
   weekly: { earned: number; cap: number | null };
 }
 
-const copyKey = (item: Pick<RecycleItem, 'cardId' | 'finish' | 'isBound' | 'combat'>) =>
-  `${item.cardId}:${item.finish}:${item.isBound}:${item.combat}`;
+const copyKey = (item: Pick<RecycleItem, 'cardId' | 'finish' | 'isBound' | 'combat' | 'vip'>) =>
+  `${item.cardId}:${item.finish}:${item.isBound}:${item.combat}:${item.vip ?? false}`;
 
 /**
  * Transforme des doublons en éclats (spec §5.6), dans une transaction tracée dans
@@ -96,6 +98,7 @@ export async function recycle(
             finish: userCards.finish,
             isBound: userCards.isBound,
             combat: userCards.combat,
+            vip: userCards.vip,
             quantity: userCards.quantity,
             forTrade: userCards.forTrade,
             locked: userCards.lockedQuantity,
@@ -204,13 +207,14 @@ export async function copyTarget(
   userId: number,
   cardId: number,
   copyId: number,
-): Promise<Pick<RecycleItem, 'cardId' | 'finish' | 'isBound' | 'combat'>> {
+): Promise<Pick<RecycleItem, 'cardId' | 'finish' | 'isBound' | 'combat' | 'vip'>> {
   const [copy] = await db
     .select({
       cardId: userCards.cardId,
       finish: userCards.finish,
       isBound: userCards.isBound,
       combat: userCards.combat,
+      vip: userCards.vip,
       eventId: userCards.eventId,
       forged: userCards.forged,
       seasonId: userCards.seasonId,
@@ -225,7 +229,13 @@ export async function copyTarget(
     copy.seasonId !== null
   )
     throw new ApiError(409, 'not_enough_duplicates');
-  return { cardId: copy.cardId, finish: copy.finish, isBound: copy.isBound, combat: copy.combat };
+  return {
+    cardId: copy.cardId,
+    finish: copy.finish,
+    isBound: copy.isBound,
+    combat: copy.combat,
+    vip: copy.vip,
+  };
 }
 
 export interface DuplicateItem extends RecycleItem {
@@ -251,6 +261,7 @@ export async function listDuplicates(
       finish: userCards.finish,
       isBound: userCards.isBound,
       combat: userCards.combat,
+      vip: userCards.vip,
       quantity: userCards.quantity,
       forTrade: userCards.forTrade,
       locked: userCards.lockedQuantity,
@@ -279,6 +290,7 @@ export async function listDuplicates(
         finish: r.finish,
         isBound: r.isBound,
         combat: r.combat,
+        vip: r.vip,
         quantity,
         rarity: r.rarity as Rarity,
         value: recycleUnit(opts.rules, r.rarity as Rarity) * quantity,

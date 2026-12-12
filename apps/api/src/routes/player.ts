@@ -148,6 +148,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         isBound: c.isBound ?? false,
         isNew: c.isNew,
         combat: c.combat ?? false,
+        vip: c.vip ?? false,
       };
     });
   };
@@ -353,11 +354,12 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         // Plafond hebdomadaire : les doublons qui rapportent le plus passent d'abord.
         [...items]
           .sort((a, b) => b.value / b.quantity - a.value / a.quantity)
-          .map(({ cardId, finish, isBound, combat, quantity }) => ({
+          .map(({ cardId, finish, isBound, combat, vip, quantity }) => ({
             cardId,
             finish,
             isBound,
             combat,
+            vip,
             quantity,
           })),
         parsed.data.idempotencyKey,
@@ -662,9 +664,11 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       const parts = f.finish.map((e) =>
         e === 'combat'
           ? sql`${userCards.combat}`
-          : e === 'normal' || e === 'holo' || e === 'fullart' || e === 'arena'
-            ? sql`(${userCards.finish} = ${e} and not ${userCards.combat})`
-            : sql`false`,
+          : e === 'vip'
+            ? sql`(${userCards.vip} and not ${userCards.combat})`
+            : e === 'normal' || e === 'holo' || e === 'fullart' || e === 'arena'
+              ? sql`(${userCards.finish} = ${e} and not ${userCards.combat} and not ${userCards.vip})`
+              : sql`false`,
       );
       filters.push(sql`(${sql.join(parts, sql` or `)})`);
     }
@@ -699,6 +703,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
         quantity: userCards.quantity,
         seasonId: userCards.seasonId,
         combat: userCards.combat,
+        vip: userCards.vip,
         isFavorite: userCards.isFavorite,
         firstObtainedAt: userCards.firstObtainedAt,
       })
@@ -781,6 +786,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
           finish: copy.finish,
           isBound: copy.isBound,
           combat: copy.combat,
+          vip: copy.vip,
           eventName: copy.eventName,
           isFavorite: list.some((r) => r.isFavorite),
           firstObtainedAt: copy.firstObtainedAt,
@@ -799,6 +805,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
               finish: c.finish,
               isBound: c.isBound,
               combat: c.combat,
+              vip: c.vip,
               eventName: c.eventName,
               rarity: sv ? sv.rarity : base.rarity,
               season: sv
@@ -932,6 +939,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
             eventName: events.name,
             seasonId: userCards.seasonId,
             combat: userCards.combat,
+            vip: userCards.vip,
           })
           .from(userCards)
           .leftJoin(events, eq(events.id, userCards.eventId))

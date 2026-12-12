@@ -70,9 +70,10 @@ function BackButton() {
 }
 
 /** Nom d'un exemplaire : son édition (Combat) ou sa finition (Normale, Holo, Full art…). */
-const copyLabel = (o: { finish: string; combat?: boolean }) => {
+const copyLabel = (o: { finish: string; combat?: boolean; vip?: boolean }) => {
   const finish = FINISH_LABEL[normalizeFinish(o.finish)] ?? o.finish;
-  return o.combat ? (finish === 'Normale' ? 'Combat' : `Combat · ${finish}`) : finish;
+  if (o.combat) return finish === 'Normale' ? 'Combat' : `Combat · ${finish}`;
+  return o.vip ? (finish === 'Normale' ? 'VIP' : `VIP · ${finish}`) : finish;
 };
 
 export function CardDetail() {
@@ -159,7 +160,8 @@ export function CardDetail() {
   const preferred =
     card.owned.find((o) => normalizeFinish(o.finish) === 'fullart') ??
     card.owned.find((o) => o.finish === 'holo') ??
-    card.owned.find((o) => o.combat);
+    card.owned.find((o) => o.combat) ??
+    card.owned.find((o) => o.vip);
   const selected =
     card.owned.find((o) => o.copyId === selectedCopyId) ?? preferred ?? card.owned[0];
   const selectedFinish = selected ? normalizeFinish(selected.finish) : 'normal';
@@ -168,6 +170,7 @@ export function CardDetail() {
     finish: selectedFinish,
     eventName: selected?.eventName,
     combat: selected?.combat ?? false,
+    vip: selected?.vip ?? false,
     obtainedAt: selected?.firstObtainedAt,
   });
   const animation = getRevealAnimation(card.rarity, selectedFinish);

@@ -554,6 +554,13 @@
       "when": 1797088268154,
       "tag": "0078_shop_cosmetics",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797091358246,
+      "tag": "0079_reflective_reaper",
+      "breakpoints": true
     }
   ]
 }

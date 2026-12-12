@@ -139,7 +139,10 @@ export function ProfileBackdrop({ refId }: { refId: string | null | undefined })
       aria-hidden="true"
       style={{ background: bg.base }}
     >
-      <div className="shop-backdrop-pattern" style={patternCss(bg.pattern, bg.accent, bg.pattern === 'aurora' ? 0.45 : 0.3)} />
+      <div
+        className="shop-backdrop-pattern"
+        style={patternCss(bg.pattern, bg.accent, bg.pattern === 'aurora' ? 0.45 : 0.3)}
+      />
     </div>
   );
 }

@@ -134,6 +134,8 @@ export const recycleSchema = z.object({
   isBound: z.boolean().default(false),
   /** Édition Combat : même carte et finition, mais exemplaires distincts. */
   combat: z.boolean().default(false),
+  /** Variante VIP (pack abonné) : exemplaires distincts aussi. */
+  vip: z.boolean().default(false),
   /**
    * Exemplaire précis (fiche carte) : le serveur en tire finition, liaison et Combat, pour ne
    * jamais viser une autre ligne de la même carte (Combat, événement, forge).

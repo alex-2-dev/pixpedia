@@ -16,6 +16,7 @@ import {
   packOddsSchema,
   type Rarity,
   type SlotOdds,
+  SUBSCRIBER_PACK_CODE,
 } from '@pixpedia/shared';
 import { sendInvalid } from '../errors';
 import { economyRules } from '../services/economy';
@@ -142,6 +143,7 @@ export const shopRoutes: FastifyPluginAsync<{
             eq(packTypes.code, SEASON_PACK_CODE),
             eq(packTypes.code, COLLECTION_PACK_CODE),
             eq(packTypes.code, COMBAT_PACK_CODE),
+            eq(packTypes.code, SUBSCRIBER_PACK_CODE),
           ),
         ),
       );
@@ -180,6 +182,19 @@ export const shopRoutes: FastifyPluginAsync<{
               eco.collectionPack.guaranteedRarity,
             );
       return { ...base, odds };
+    }
+    // Pack abonné Pixpedia+ (hors boutique) : taux du pack de base sur `dailyPackCards` cartes,
+    // tirés par drawStandardCards (garantie Starter, donc sans effet).
+    if (settings && type.code === SUBSCRIBER_PACK_CODE) {
+      const eco = await settings.economy(null);
+      return {
+        ...base,
+        odds: guaranteedSlotOdds(
+          eco['classicPack.odds'] as SlotOdds,
+          eco.subscription.dailyPackCards,
+          'starter',
+        ),
+      };
     }
     // Pack de saison : hors boutique, taux de la saison en cours (`seasonPack.odds`).
     if (type.code === SEASON_PACK_CODE) {

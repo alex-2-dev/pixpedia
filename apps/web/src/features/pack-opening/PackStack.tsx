@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { CombatPackArt } from '../../card/combat';
+import { VipPackArt } from '../../card/vip';
 import { BookMark } from '../../card/pixel';
 import { SeasonPackArt } from '../../card/season';
 import type { SeasonSeal } from '../../card/types';
@@ -12,11 +13,21 @@ export function PackArt({
   label,
   season,
   combat,
+  vip,
 }: {
   label: string;
   season?: SeasonSeal | null;
   combat?: boolean;
+  /** Pack abonné Pixpedia+ : pack VIP doré (maquette). */
+  vip?: boolean;
 }) {
+  if (vip) {
+    return (
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center' }}>
+        <VipPackArt width={178} />
+      </div>
+    );
+  }
   if (season) {
     return (
       <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center' }}>
@@ -60,11 +71,13 @@ export function PackStack({
   label,
   season,
   combat,
+  vip,
 }: {
   count: number;
   label: string;
   season?: SeasonSeal | null;
   combat?: boolean;
+  vip?: boolean;
 }) {
   return (
     <>
@@ -79,7 +92,7 @@ export function PackStack({
               boxShadow: '0 18px 30px rgba(0,0,0,0.55)',
             }}
           >
-            <PackArt label={label} season={season} combat={combat} />
+            <PackArt label={label} season={season} combat={combat} vip={vip} />
           </div>
         </div>
       ))}

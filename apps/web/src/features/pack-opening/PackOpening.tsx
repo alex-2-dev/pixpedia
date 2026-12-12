@@ -20,6 +20,8 @@ export interface PackOpeningProps {
   season?: SeasonSeal | null;
   /** Pack de combat : visuel rouge sang (§23.0 ter). */
   combat?: boolean;
+  /** Pack abonné Pixpedia+ : pack VIP doré. */
+  vip?: boolean;
   /**
    * Cartes tirées par le serveur, cachées : chacune n'est demandée qu'au toucher qui la retourne.
    * `null` tant que l'ouverture n'a pas répondu (la déchirure peut commencer).
@@ -213,6 +215,7 @@ export function PackOpening(props: PackOpeningProps) {
               label={label}
               season={props.season}
               combat={props.combat}
+              vip={props.vip}
             />
             <div className="op-bottom op-under-pack">
               {props.error ? (
@@ -247,6 +250,7 @@ export function PackOpening(props: PackOpeningProps) {
               label={label}
               season={props.season}
               combat={props.combat}
+              vip={props.vip}
             />
             {tearDone && !total && (
               <div className="op-bottom">

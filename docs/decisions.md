@@ -875,3 +875,16 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
 - Les cadres de saison existants restent des badges ; seuls les cadres `shop:frame:…` se portent autour de l'avatar.
   Animations des cadres, fonds et avatars coupées en mode réduit.
 
+## 12/12 — Variante VIP pour le pack abonné
+
+- Demande d'Alexis : les cartes du pack abonné et le pack lui-même en doré, comme la maquette d'origine (« Variante
+  VIP : cadre or animé, abonnés. Liée, mêmes stats »). Le rendu existait déjà (`variant: 'vip'`, dos VIP, règle « la
+  rareté passe devant » pour Boss et plus) ; il manquait l'exemplaire : colonne `user_cards.vip` (migration 0079,
+  index d'unicité reconstruit, contrainte `vip ⇒ is_bound`).
+- Une VIP est un exemplaire à part (comme Combat) : doublons, recyclage (éclats liés), filtre « VIP » du classeur.
+  Elle n'est jamais échangée, donnée ni vendue (liée). Marquée à la révélation seulement (anti-fuite inchangée).
+- Pack « Pack VIP Pixpedia+ » doré (or #E8C060, couronne de la maquette). La fiche publique du pack abonné publie
+  désormais ses taux (oubli du lot 1 : elle répondait 404).
+- Sécurité (revue automatique) : seules les factures `subscription_create` et `subscription_cycle` au prix enregistré
+  créditent ; à chaque renouvellement, blocage et plafonds du groupe revérifiés, sinon remboursé et arrêté.
+

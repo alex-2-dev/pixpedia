@@ -822,11 +822,13 @@ export const userCards = pgTable(
     forged: boolean('forged').notNull().default(false),
     /** Édition Combat : sortie d'un pack de combat (mêmes stats, autre cadre). */
     combat: boolean('combat').notNull().default(false),
+    /** Variante VIP (12/12) : pack abonné Pixpedia+, cadre or ; toujours liée, mêmes stats. */
+    vip: boolean('vip').notNull().default(false),
     /** Date d'obtention du premier exemplaire (« Tirée le … », date de l'Édition Arène). */
     firstObtainedAt: timestamptz('first_obtained_at').notNull().defaultNow(),
   },
   (t) => [
-    // Les doublons se comptent par carte, finition, liaison, événement, forge, saison et combat.
+    // Les doublons se comptent par carte, finition, liaison, événement, forge, saison, combat et VIP.
     uniqueIndex('user_cards_copy_unique').on(
       t.userId,
       t.cardId,
@@ -836,7 +838,10 @@ export const userCards = pgTable(
       t.forged,
       sql`coalesce(${t.seasonId}, 0)`,
       t.combat,
+      t.vip,
     ),
+    // Variante VIP payée (abonnement) : toujours liée (règle JONUM).
+    check('user_cards_vip_check', sql`not ${t.vip} or ${t.isBound}`),
     // Une Édition Saison est toujours liée au compte (classement, spec §26.11 n° 1).
     check('user_cards_season_check', sql`${t.seasonId} is null or ${t.isBound}`),
     check('user_cards_quantity_check', sql`${t.quantity} > 0`),

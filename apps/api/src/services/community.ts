@@ -207,9 +207,10 @@ async function showcase(db: Db, userId: number, size: number = SHOWCASE_MAX) {
     card_id: number;
     finish: string;
     combat: boolean;
+    vip: boolean;
     season_id: number | null;
   }>(sql`
-    select ps.slot, uc.id as copy_id, uc.card_id, uc.finish, uc.combat, uc.season_id
+    select ps.slot, uc.id as copy_id, uc.card_id, uc.finish, uc.combat, uc.vip, uc.season_id
     from profile_showcase ps join user_cards uc on uc.id = ps.copy_id
     where ps.user_id = ${userId} and uc.quantity > 0 and ps.slot <= ${size}
     order by ps.slot
@@ -230,6 +231,7 @@ async function showcase(db: Db, userId: number, size: number = SHOWCASE_MAX) {
         copyId: Number(r.copy_id),
         finish: r.finish,
         combat: r.combat,
+        vip: r.vip,
         discovered: true,
       },
     ];

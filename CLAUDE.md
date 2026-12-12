@@ -295,7 +295,9 @@ http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec
   (`mode: 'subscription'`, réglages `subscription.*`), chaque `invoice.paid` = une ligne `payments` qui crédite les
   Octets du mois (`creditInvoice`, motif `subscription`) ; état dans `subscriptions` (`paid_until` fait foi),
   `services/subscription.ts` (`isSubscriber`, `showcaseSizeOf`, `openSubscriberPack` : 8 cartes **liées**, un par jour,
-  journal `abonné`), règles pures shared `subscription.ts`, page `/abonnement`. Webhook : ajouter `invoice.paid`,
+  journal `abonné`), règles pures shared `subscription.ts`, page `/abonnement`. Cartes du pack abonné = **Variante VIP**
+  (`user_cards.vip`, toujours liée, dans l'unicité des doublons : toute requête `on conflict` sur `user_cards` inclut
+  `vip`, toute clé d'exemplaire aussi), cadre or de la maquette ; pack doré `VipPackArt` (`card/vip.tsx`). Webhook : ajouter `invoice.paid`,
   `invoice.payment_failed`, `customer.subscription.*`. Toute vérification « abonné » passe par `isSubscriber`.
 - **Objets de profil en Octets** (12/12) : catalogue des visuels dans shared `shop-cosmetics.ts` (avatars animés,
   cadres, fonds, dos de carte ; références `shop:<type>:<code>`), offres `shop_offers` (6 types, dates de vente),

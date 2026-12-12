@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, type OpenResult, type PacksResponse } from '../api';
 import { CombatPackArt } from '../card/combat';
+import { VipPackArt } from '../card/vip';
 import { BookMark } from '../card/pixel';
 import { SeasonPackArt } from '../card/season';
 import { openPackState, resumeState } from '../pages/openPackState';
@@ -246,9 +247,9 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
               {stock?.subscriber && (
                 <StockRow
                   testId="stock-subscriber"
-                  art={<BookMark size={28} />}
-                  name="Pack abonné Pixpedia+"
-                  detail="Un par jour, 8 cartes liées"
+                  art={<VipPackArt width={30} />}
+                  name="Pack VIP Pixpedia+"
+                  detail="Un par jour, 8 cartes Variante VIP (liées)"
                   count={stock.subscriber.count}
                   action="Ouvrir"
                   onAction={() => (

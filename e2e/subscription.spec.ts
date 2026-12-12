@@ -37,7 +37,10 @@ test.afterAll(async () => {
   }
   await pool.query(`delete from feature_flags where key = any($1)`, [FLAGS]);
   for (const f of before) {
-    await pool.query(`insert into feature_flags (key, enabled) values ($1, $2)`, [f.key, f.enabled]);
+    await pool.query(`insert into feature_flags (key, enabled) values ($1, $2)`, [
+      f.key,
+      f.enabled,
+    ]);
   }
   await pool.end();
 });
@@ -96,5 +99,45 @@ for (const vp of [
     await page.goto(`/joueur/${username}`);
     await expect(page.getByTestId('subscriber-badge')).toBeVisible();
     await page.screenshot({ path: `captures/plus-badge-${vp.name}.png` });
+  });
+}
+
+for (const vp of [
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'desktop', width: 1440, height: 900 },
+] as const) {
+  test(`pack VIP doré et carte Variante VIP (${vp.name})`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    const { userId } = await register(page);
+    await pool.query(
+      `insert into subscriptions (user_id, stripe_subscription_id, stripe_customer_id, status,
+         paid_until, price_cents)
+       values ($1, $2, $3, 'active', now() + interval '30 days', 499)`,
+      [userId, `sub_e2e_${userId}`, `cus_e2e_${userId}`],
+    );
+    // Pack VIP dans le stock de l'accueil.
+    await page.goto('/');
+    await page.getByTestId('quick-packs').click();
+    const row = page.getByTestId('stock-subscriber');
+    await expect(row.getByTestId('vip-pack')).toBeVisible();
+    await page.screenshot({ path: `captures/vip-stock-${vp.name}.png` });
+
+    // Écran d'ouverture : pack doré, avant la déchirure (rien n'est tiré à ce stade).
+    await row.getByRole('button', { name: 'Ouvrir' }).click();
+    await expect(page.getByTestId('vip-pack').first()).toBeVisible();
+    await page.screenshot({ path: `captures/vip-ouverture-${vp.name}.png` });
+
+    // Carte Variante VIP (comme après la révélation) : cadre or sur la fiche.
+    const { rows } = await pool.query<{ id: number }>(
+      `select c.id from cards c join games g on g.id = c.game_id
+       where c.rarity = 'combo' and g.status = 'eligible' order by c.id limit 1`,
+    );
+    await pool.query(
+      `insert into user_cards (user_id, card_id, quantity, is_bound, vip) values ($1, $2, 1, true, true)`,
+      [userId, rows[0]!.id],
+    );
+    await page.goto(`/carte/${rows[0]!.id}`);
+    await expect(page.getByText('VIP').first()).toBeVisible();
+    await page.screenshot({ path: `captures/vip-carte-${vp.name}.png` });
   });
 }

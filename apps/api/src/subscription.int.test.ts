@@ -506,6 +506,10 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
 
     const stock = (await call(p.cookie, 'GET', '/me/pack-stock')).json();
     expect(stock.subscriber).toEqual({ packTypeId: subscriberTypeId, count: 1 });
+    // Fiche publique du pack (taux réellement tirés, audit A3) : 8 emplacements.
+    const fiche = (await call(p.cookie, 'GET', `/packs/${subscriberTypeId}`)).json();
+    expect(fiche.code).toBe('subscriber');
+    expect(fiche.odds).toHaveLength(8);
     const open = await call(p.cookie, 'POST', '/packs/open', {
       packTypeId: subscriberTypeId,
       idempotencyKey: randomUUID(),
@@ -515,11 +519,19 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
     // Anti-fuite : rien de révélé à l'ouverture.
     expect(open.json().revealed).toEqual([]);
     await call(p.cookie, 'POST', `/packs/openings/${open.json().openingId}/reveal-all`);
-    const owned = await db.execute<{ is_bound: boolean }>(
-      sql`select is_bound from user_cards where user_id = ${p.id}`,
+    const owned = await db.execute<{ is_bound: boolean; vip: boolean }>(
+      sql`select is_bound, vip from user_cards where user_id = ${p.id}`,
     );
     expect(owned.rows.length).toBeGreaterThan(0);
-    expect(owned.rows.every((r) => r.is_bound)).toBe(true);
+    // Variante VIP (cadre or de la maquette), toujours liée.
+    expect(owned.rows.every((r) => r.is_bound && r.vip)).toBe(true);
+    const codex = (await call(p.cookie, 'GET', '/collection?pageSize=50')).json();
+    expect(codex.cards.length).toBeGreaterThan(0);
+    expect(
+      codex.cards.every(
+        (c: { vip: boolean; copyEdition: string }) => c.vip && c.copyEdition === 'vip',
+      ),
+    ).toBe(true);
 
     const second = await call(p.cookie, 'POST', '/packs/open', {
       packTypeId: subscriberTypeId,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  SUBSCRIBER_PACK_CODE,
   CLASSIC_PACK_ODDS,
   formatChance,
   perCardChance,
@@ -72,6 +73,7 @@ export function OpenPack() {
     odds: SlotOdds[];
     season?: SeasonSeal;
     combat?: boolean;
+    vip?: boolean;
   }>({
     name: 'Pack',
     odds: CLASSIC_PACK_ODDS,
@@ -80,7 +82,14 @@ export function OpenPack() {
   useEffect(() => {
     if (!packTypeId) return;
     api<PackType>(`/packs/${packTypeId}`).then(
-      (p) => setPack({ name: p.name, odds: p.odds, season: p.season, combat: p.code === 'combat' }),
+      (p) =>
+        setPack({
+          name: p.name,
+          odds: p.odds,
+          season: p.season,
+          combat: p.code === 'combat',
+          vip: p.code === SUBSCRIBER_PACK_CODE,
+        }),
       () => {},
     );
   }, [packTypeId]);
@@ -191,6 +200,7 @@ export function OpenPack() {
       packName={pack.name}
       season={pack.season}
       combat={pack.combat}
+      vip={pack.vip}
       source={source}
       error={error}
       reduced={reduced}

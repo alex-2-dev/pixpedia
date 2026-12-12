@@ -166,7 +166,7 @@ export async function forgeCard(
     await tx.execute(sql`
       insert into user_cards (user_id, card_id, finish, is_bound, forged, first_obtained_at)
       values (${userId}, ${cardId}, 'normal', true, true, ${now})
-      on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
+      on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat, vip)
       do update set quantity = user_cards.quantity + 1
     `);
     await trackMissions(tx, userId, [{ type: 'forged', rarity: s.rarity }], rules, now);
@@ -292,7 +292,7 @@ export async function forgeRandomHof(
     await tx.execute(sql`
       insert into user_cards (user_id, card_id, finish, is_bound, forged, first_obtained_at)
       values (${userId}, ${cardId}, 'normal', true, true, ${now})
-      on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat)
+      on conflict (user_id, card_id, finish, is_bound, (coalesce(event_id, 0)), forged, (coalesce(season_id, 0)), combat, vip)
       do update set quantity = user_cards.quantity + 1
     `);
     await trackMissions(tx, userId, [{ type: 'forged', rarity: 'hof' }], rules, now);
