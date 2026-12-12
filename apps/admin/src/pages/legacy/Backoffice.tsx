@@ -296,6 +296,27 @@ export function Review({ summary, refresh }: { summary: Summary | null; refresh:
       setError(errorMessage(err));
     }
   };
+  // « Tout OK » : valide les cartes affichées (celles que l'admin a sous les yeux), une par une,
+  // puis charge la page suivante. Un « Problème » se clique avant, carte par carte.
+  const [bulk, setBulk] = useState(false);
+  const allOk = async () => {
+    if (!cards || cards.length === 0) return;
+    if (!window.confirm(`Marquer OK les ${cards.length} cartes affichées ?`)) return;
+    setBulk(true);
+    setError(null);
+    try {
+      for (const c of cards) {
+        await api('/admin/review', { method: 'POST', body: { cardId: c.cardId, verdict: 'ok' } });
+      }
+      refresh();
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+      void load();
+    } finally {
+      setBulk(false);
+    }
+  };
   return (
     <>
       {summary && (
@@ -308,6 +329,17 @@ export function Review({ summary, refresh }: { summary: Summary | null; refresh:
         quarantaine.
       </p>
       {error && <p className="error">{error}</p>}
+      {cards && cards.length > 0 && (
+        <button
+          type="button"
+          className="btn"
+          disabled={bulk}
+          onClick={() => void allOk()}
+          data-testid="review-all-ok"
+        >
+          {bulk ? 'Validation…' : `Tout OK sur cette page (${cards.length})`}
+        </button>
+      )}
       {cards && cards.length === 0 && <p className="muted">Tout est revu, bravo.</p>}
       <ul className="card-grid admin-review" style={{ ['--card-w' as string]: '160px' }}>
         {cards?.map((c) => (
