@@ -15,6 +15,7 @@ import { DuelPage, EconomyPage } from './pages/Economy';
 import { PaymentsPage } from './pages/Payments';
 import { Home } from './pages/Home';
 import { PlayerSheet, PlayersPage } from './pages/Players';
+import { GiftsPage } from './pages/Gifts';
 import {
   BetaPage,
   ConfigPage,
@@ -50,6 +51,7 @@ function App() {
   const pages: Record<string, ReactNode> = {
     '/': <Home />,
     '/joueurs': <PlayersPage />,
+    '/dons': <GiftsPage />,
     '/moderation': <ModerationPage />,
     '/catalogue': <CataloguePage />,
     '/saisons': <SeasonsPage />,

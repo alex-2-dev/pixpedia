@@ -9,6 +9,7 @@ import { Logo } from '@web/brand/Logo';
 export const NAV: { to: string; label: string; permission: Permission }[] = [
   { to: '/', label: 'Accueil', permission: 'stats.read' },
   { to: '/joueurs', label: 'Joueurs', permission: 'players.read' },
+  { to: '/dons', label: 'Dons de cartes', permission: 'players.read' },
   { to: '/moderation', label: 'Modération', permission: 'moderation.read' },
   { to: '/catalogue', label: 'Catalogue', permission: 'catalogue.read' },
   { to: '/saisons', label: 'Saisons', permission: 'seasons.read' },

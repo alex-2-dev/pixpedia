@@ -325,16 +325,30 @@ html[data-admin] body {
   }
 }
 
-/* Économie → Taux de drop : filtres (pas des actions : visibles aussi sur mobile). */
+/* Économie → Taux de drop, Dons : filtres (pas des actions : visibles aussi sur mobile). */
 .drop-rates-filters,
+.gifts-filters,
 .drop-rates-periods {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.drop-rates-filters {
+.drop-rates-filters,
+.gifts-filters {
   margin-bottom: 12px;
+}
+.gifts-filters .input {
+  max-width: 220px;
+}
+/* Don de l'équipe : action, donc réservée au grand écran comme les autres. */
+.gifts-desktop-only {
+  display: none;
+}
+@media (max-width: 700px) {
+  .gifts-desktop-only {
+    display: block;
+  }
 }
 .drop-rates-filters label {
   display: inline-flex;
