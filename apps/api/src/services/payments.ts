@@ -720,9 +720,48 @@ async function creditInvoice(deps: PaymentsDeps, invoiceId: string): Promise<str
       cardCountry: inv.cardCountry,
       paidAt: now,
     };
+    const opening =
+      !!first && (first.status === 'pending' || first.status === 'expired') && !first.invoiceId;
+    // Renouvellement : compte bloqué et plafonds du mois revérifiés pour tout le groupe de
+    // comptes liés, comme à la souscription (avant d'insérer la ligne, qui compterait sinon).
+    let capRefused = false;
+    if (!opening) {
+      const ids = await groupIds(tx, userId);
+      await tx.execute(
+        sql`select id from users where id = any(${sql.param(ids)}::int[]) order by id for update`,
+      );
+      const [u] = await tx
+        .select({
+          countryCode: users.countryCode,
+          birthMonth: sql<string | null>`to_char(${users.birthMonth}, 'YYYY-MM')`,
+          parentalConsentAt: users.parentalConsentAt,
+          blockedAt: users.paymentsBlockedAt,
+          octets: users.octets,
+        })
+        .from(users)
+        .where(eq(users.id, userId));
+      const verdict = checkPurchase({
+        bundle: {
+          code: SUBSCRIPTION_BUNDLE_CODE,
+          octets: eco.subscription.monthlyOctets,
+          cents: sub.priceCents,
+        },
+        countryCode: u!.countryCode,
+        birth: birthOf(u!.birthMonth),
+        // Accord parental et renonciation donnés à la souscription, valables pour chaque mois.
+        parentalConsent: !!u!.parentalConsentAt || !!first?.parentalConsentAt,
+        withdrawalWaiver: true,
+        blocked: !!u!.blockedAt || u!.octets < 0,
+        groupSpentCents: await groupMonthSpending(tx, ids, now),
+        groupHasMinor: await groupHasMinor(tx, ids, now),
+        caps: eco['payments.caps'],
+        now,
+      });
+      capRefused = !verdict.ok;
+    }
     let row: typeof payments.$inferSelect;
-    if (first && (first.status === 'pending' || first.status === 'expired') && !first.invoiceId) {
-      row = first;
+    if (opening) {
+      row = first!;
       await tx.update(payments).set(details).where(eq(payments.id, row.id));
     } else {
       const [made] = await tx
@@ -748,9 +787,18 @@ async function creditInvoice(deps: PaymentsDeps, invoiceId: string): Promise<str
       await tx.update(payments).set({ status: 'refused_country' }).where(eq(payments.id, row.id));
       return { status: 'refused_country' as const, payment: row };
     }
-    if (inv.amountPaid !== row.cents) {
+    // Seules la souscription et le renouvellement mensuel, au prix de l'abonnement, créditent :
+    // une autre facture (prorata, facture manuelle, montant différent) est notée sans crédit.
+    const regular =
+      inv.billingReason === 'subscription_create' || inv.billingReason === 'subscription_cycle';
+    const expected = opening ? row.cents : sub.priceCents;
+    if (!regular || inv.amountPaid !== expected) {
       await tx.update(payments).set({ status: 'failed' }).where(eq(payments.id, row.id));
       return { status: 'amount_mismatch' as const };
+    }
+    if (capRefused) {
+      await tx.update(payments).set({ status: 'failed' }).where(eq(payments.id, row.id));
+      return { status: 'cap_refused' as const, payment: row };
     }
     await tx.update(payments).set({ status: 'paid' }).where(eq(payments.id, row.id));
     await tx
@@ -773,6 +821,16 @@ async function creditInvoice(deps: PaymentsDeps, invoiceId: string): Promise<str
       .where(eq(users.id, userId));
     return { status: 'credited' as const, payment: row, user: u! };
   });
+  if (outcome.status === 'cap_refused') {
+    // Plafond dépassé ou compte bloqué au renouvellement : mois remboursé, abonnement arrêté.
+    if (inv.paymentIntentId) {
+      await deps.gateway!.refund(inv.paymentIntentId, {
+        reason: 'Plafond de dépense du mois atteint ou paiements bloqués',
+        idempotencyKey: `refund-cap-${outcome.payment.id}`,
+      });
+    }
+    await stopSubscriptionNow(deps, sub.id, now);
+  }
   if (outcome.status === 'refused_country') {
     if (inv.paymentIntentId) {
       await deps.gateway!.refund(inv.paymentIntentId, {

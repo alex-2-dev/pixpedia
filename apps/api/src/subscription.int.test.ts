@@ -292,7 +292,13 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
   function invoice(
     subId: string,
     n: number,
-    opts: { reason?: string; country?: string; periodEnd?: Date; paymentId?: number } = {},
+    opts: {
+      reason?: string;
+      country?: string;
+      periodEnd?: Date;
+      paymentId?: number;
+      amount?: number;
+    } = {},
   ) {
     const id = `in_${subId}_${n}`;
     invoices.set(id, {
@@ -302,7 +308,7 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
       customerId: subs.get(subId)!.customerId,
       metadata: subs.get(subId)!.metadata,
       billingReason: opts.reason ?? (n === 1 ? 'subscription_create' : 'subscription_cycle'),
-      amountPaid: 499,
+      amountPaid: opts.amount ?? 499,
       periodEnd: opts.periodEnd ?? new Date(now.getTime() + 30 * DAY),
       paymentIntentId: `pi_${subId}_${n}`,
       chargeId: `ch_${subId}_${n}`,
@@ -423,6 +429,51 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
     ]);
     expect(canceledNow).toEqual([subId]);
     expect((await call(p.cookie, 'GET', '/subscription')).json().active).toBe(false);
+  });
+
+  it('seuls la souscription et le renouvellement au prix de l’abonnement créditent', async () => {
+    const p = await adult('Prorata');
+    const { subId } = await subscribe(p);
+    await invoice(subId, 1);
+    expect(await octetsOf(p.id)).toBe(150);
+    // Facture de prorata (changement d'abonnement) : notée, aucun Octet.
+    expect(
+      (await invoice(subId, 2, { reason: 'subscription_update', amount: 1 })).json().result,
+    ).toBe('amount_mismatch');
+    // Renouvellement d'un autre montant que le prix enregistré : aucun Octet.
+    expect((await invoice(subId, 3, { amount: 100 })).json().result).toBe('amount_mismatch');
+    expect(await octetsOf(p.id)).toBe(150);
+    expect((await invoice(subId, 4)).json().result).toBe('subscription_credited');
+    expect(await octetsOf(p.id)).toBe(300);
+  });
+
+  it('renouvellement : compte bloqué ou plafond du mois atteint → remboursé et arrêté', async () => {
+    const p = await adult('Plafond');
+    const { subId } = await subscribe(p);
+    await invoice(subId, 1);
+    await db.execute(
+      sql`update users set payments_blocked_at = now(), payments_blocked_reason = 'dispute' where id = ${p.id}`,
+    );
+    expect((await invoice(subId, 2)).json().result).toBe('cap_refused');
+    expect(await octetsOf(p.id)).toBe(150);
+    expect(refunds).toEqual([
+      { pi: `pi_${subId}_2`, idempotencyKey: expect.stringMatching(/^refund-cap-/) },
+    ]);
+    expect(canceledNow).toEqual([subId]);
+    expect((await call(p.cookie, 'GET', '/subscription')).json().active).toBe(false);
+
+    // Plafond mineur (30 €) : un mineur qui a déjà dépensé 29 € ce mois-ci.
+    const m = await adult('Mineur');
+    await db.execute(
+      sql`update users set birth_month = '2010-01-01', parental_consent_at = now() where id = ${m.id}`,
+    );
+    const { subId: subM } = await subscribe(m);
+    await invoice(subM, 1);
+    await db.execute(sql`
+      insert into payments (user_id, bundle_code, cents, octets, status, withdrawal_waiver_at, paid_at, created_at)
+      values (${m.id}, 'octets-2200', 2500, 2200, 'paid', now(), ${now.toISOString()}::timestamptz, now())
+    `);
+    expect((await invoice(subM, 2)).json().result).toBe('cap_refused');
   });
 
   it('mois remboursé en entier : Octets retirés, avantages arrêtés', async () => {
