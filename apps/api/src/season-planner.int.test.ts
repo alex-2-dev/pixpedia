@@ -14,9 +14,10 @@ import {
   type Db,
   type Settings,
 } from '@pixpedia/db';
-import { DEFAULT_RARITY_PARAMS, RARITY_KEYS } from '@pixpedia/shared';
+import { DEFAULT_RARITY_PARAMS, RARITY_KEYS, parseSeasonCardsCsv } from '@pixpedia/shared';
 import { buildApp } from './app';
 import { staffCookieByName } from './test-staff';
+import { importSetCards } from './services/season-planner';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -397,5 +398,86 @@ describe.skipIf(!url)('Planificateur de saisons (intégration)', () => {
     // Un brouillon sans joueur se supprime ; une saison lancée jamais.
     expect((await call(a, 'DELETE', '/admin/seasons/S2')).statusCode).toBe(204);
     expect((await call(a, 'DELETE', '/admin/seasons/S0')).statusCode).toBe(409);
+  });
+
+  it('import en masse des cartes du set (CSV, 12/12) : ajout, erreurs bloquantes, remplacement', async () => {
+    const a = await admin('Alexis');
+    await newS1(a);
+    await call(a, 'PUT', '/admin/seasons/S1/factions', [
+      { slug: 'nintendo', name: 'Nintendo', color: '#e60012', emblem: 'champignon' },
+    ]);
+    const { rows } = await db.execute<{ id: number }>(
+      sql`select id from users where username = 'Alexis'`,
+    );
+    const adminId = rows[0]!.id;
+    const parse = (csv: string) => {
+      const r = parseSeasonCardsCsv(csv);
+      expect(r.errors).toEqual([]);
+      return r.rows;
+    };
+    const add = parse(
+      'igdb_id;rarete;faction;nom\n1001;boss;nintendo;Jeu 1\n1002;Hall of Fame;;Autre nom\n1003;starter;;',
+    );
+    // À sec : rapport sans écriture.
+    const dry = await importSetCards(db, 'S1', add, { mode: 'add', dryRun: true, adminId });
+    expect(dry).toMatchObject({ before: 0, after: 3, added: 3, missing: [], badFaction: [] });
+    expect(dry.renamed).toEqual([{ gameId: 1002, file: 'Autre nom', catalogue: 'Jeu 2' }]);
+    expect((await call(a, 'GET', '/admin/seasons/S1')).json().set.entries).toHaveLength(0);
+
+    await importSetCards(db, 'S1', add, { mode: 'add', dryRun: false, adminId });
+    let entries = (await call(a, 'GET', '/admin/seasons/S1')).json().set.entries;
+    expect(
+      entries
+        .map((e: { cardId: number; rarity: string; faction: string | null }) => [
+          e.cardId,
+          e.rarity,
+          e.faction,
+        ])
+        .sort(),
+    ).toEqual([
+      [1, 'boss', 'nintendo'],
+      [2, 'hof', null],
+      [3, 'starter', null],
+    ]);
+
+    // Jeu absent ou faction inconnue : rien n'est écrit.
+    const bad = await importSetCards(
+      db,
+      'S1',
+      parse('igdb_id;rarete;faction\n1004;combo;sega\n99999;boss;'),
+      {
+        mode: 'add',
+        dryRun: false,
+        adminId,
+      },
+    );
+    expect(bad).toMatchObject({
+      missing: [99999],
+      badFaction: [{ gameId: 1004, faction: 'sega' }],
+    });
+    expect((await call(a, 'GET', '/admin/seasons/S1')).json().set.entries).toHaveLength(3);
+
+    // Ajout qui met à jour une carte déjà là, puis remplacement complet.
+    const up = await importSetCards(db, 'S1', parse('igdb_id;rarete\n1003;combo\n1005;bonus'), {
+      mode: 'add',
+      dryRun: false,
+      adminId,
+    });
+    expect(up).toMatchObject({ before: 3, after: 4, added: 1, updated: 1 });
+    await importSetCards(db, 'S1', parse('igdb_id;rarete\n1010;boss'), {
+      mode: 'replace',
+      dryRun: false,
+      adminId,
+    });
+    entries = (await call(a, 'GET', '/admin/seasons/S1')).json().set.entries;
+    expect(entries.map((e: { cardId: number }) => e.cardId)).toEqual([10]);
+    const { rows: logs } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from moderation_log where details->>'what' = 'set_import'`,
+    );
+    expect(logs[0]!.n).toBe(3);
+    // Une saison lancée refuse l'import.
+    await expect(
+      importSetCards(db, 'S0', add, { mode: 'add', dryRun: true, adminId }),
+    ).rejects.toThrow();
   });
 });

@@ -42,6 +42,7 @@ import {
   type CheckResult,
   type EconomyConfig,
   type Rarity,
+  type SeasonCardLine,
   type SeasonExport,
   type SeasonStatus,
   type SimulationResult,
@@ -476,6 +477,102 @@ export async function editSetCard(
     await writeSet(tx, s.id, entries);
     await markChanged(tx, s, { economy: true });
     await logSeason(tx, adminId, code, change ? 'set_card' : 'set_remove', { cardId, ...change });
+  });
+}
+
+/**
+ * Import en masse des cartes d'un set (12/12, `content-cli season-cards`) : lignes déjà lues
+ * par `parseSeasonCardsCsv` (shared). `add` complète le set (une carte déjà présente prend la
+ * rareté et la faction du fichier), `replace` le remplace. Jeux sans carte dans la série en
+ * cours et factions inconnues sont signalés, jamais devinés. Une seule transaction ; une saison
+ * prête redevient un brouillon (validations à refaire).
+ */
+export async function importSetCards(
+  db: Db,
+  code: string,
+  lines: SeasonCardLine[],
+  o: { mode: 'add' | 'replace'; dryRun: boolean; adminId: number },
+): Promise<{
+  before: number;
+  after: number;
+  added: number;
+  updated: number;
+  missing: number[];
+  badFaction: { gameId: number; faction: string }[];
+  renamed: { gameId: number; file: string; catalogue: string }[];
+}> {
+  const s = await findSeason(db, code);
+  assertEditable(s);
+  return db.transaction(async (tx) => {
+    const factions = new Set(
+      (await tx.select().from(seasonFactions).where(eq(seasonFactions.seasonId, s.id))).map(
+        (f) => f.slug,
+      ),
+    );
+    const cardIds = await cardsForGames(
+      tx,
+      lines.map((l) => l.gameId),
+    );
+    const { rows: names } = lines.length
+      ? await tx.execute<{ id: number; name: string }>(
+          sql`select id, name from games where id = any(${sql.param(lines.map((l) => l.gameId))}::int[])`,
+        )
+      : { rows: [] };
+    const nameOf = new Map(names.map((n) => [Number(n.id), n.name]));
+    const missing = lines.filter((l) => !cardIds.has(l.gameId)).map((l) => l.gameId);
+    const badFaction = lines
+      .filter((l) => l.faction && !factions.has(l.faction))
+      .map((l) => ({ gameId: l.gameId, faction: l.faction! }));
+    const renamed = lines
+      .filter(
+        (l) =>
+          l.name &&
+          nameOf.has(l.gameId) &&
+          nameOf.get(l.gameId)!.toLowerCase() !== l.name.toLowerCase(),
+      )
+      .map((l) => ({ gameId: l.gameId, file: l.name!, catalogue: nameOf.get(l.gameId)! }));
+    const current = await tx
+      .select()
+      .from(seasonCards)
+      .where(eq(seasonCards.seasonId, s.id))
+      .orderBy(asc(seasonCards.number));
+    const entries = new Map<number, { cardId: number; rarity: Rarity; faction: string | null }>(
+      o.mode === 'replace'
+        ? []
+        : current.map((r) => [
+            r.cardId,
+            { cardId: r.cardId, rarity: r.rarity as Rarity, faction: r.faction },
+          ]),
+    );
+    let added = 0;
+    let updated = 0;
+    const had = new Set(current.map((r) => r.cardId));
+    for (const l of lines) {
+      const cardId = cardIds.get(l.gameId);
+      if (!cardId || (l.faction && !factions.has(l.faction))) continue;
+      if (had.has(cardId)) updated++;
+      else added++;
+      entries.set(cardId, { cardId, rarity: l.rarity, faction: l.faction });
+    }
+    const report = {
+      before: current.length,
+      after: entries.size,
+      added,
+      updated,
+      missing,
+      badFaction,
+      renamed,
+    };
+    if (o.dryRun || missing.length || badFaction.length) return report;
+    await writeSet(tx, s.id, [...entries.values()]);
+    await markChanged(tx, s, { economy: true });
+    await logSeason(tx, o.adminId, code, 'set_import', {
+      mode: o.mode,
+      added,
+      updated,
+      after: entries.size,
+    });
+    return report;
   });
 }
 

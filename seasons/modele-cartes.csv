@@ -1,0 +1,7 @@
+# Modèle d'import des cartes d'un set de saison (content-cli season-cards).
+# Une ligne par jeu. igdb_id et rarete obligatoires ; faction vide = multiplateforme ;
+# nom facultatif (sert seulement à vérifier). Raretés : starter, bonus, combo, boss,
+# Boss final, Hall of Fame. Factions de la S1 : nintendo, playstation, xbox, sega, pc.
+igdb_id;rarete;faction;nom
+1020;boss;playstation;Grand Theft Auto V
+7346;Hall of Fame;nintendo;The Legend of Zelda: Breath of the Wild

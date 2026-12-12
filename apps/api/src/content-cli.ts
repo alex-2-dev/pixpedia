@@ -8,6 +8,7 @@ import {
   announcementSchema,
   eventExportSchema,
   inviteCreateSchema,
+  parseSeasonCardsCsv,
   seasonExportSchema,
 } from '@pixpedia/shared';
 import { generatorBody } from './routes/admin-seasons';
@@ -16,6 +17,7 @@ import { deleteEvent, importEvent } from './services/event-planner';
 import {
   generateSeasonSet,
   importSeason,
+  importSetCards,
   setSeasonEconomy,
   type SetGenerator,
 } from './services/season-planner';
@@ -26,6 +28,7 @@ import {
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> event events/BETA-CHASSE.json …
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> event-list | event-delete CODE …
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-import seasons/S1-console-wars.json
+ *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-cards S1 seasons/S1-ajouts.csv [--replace] [--dry-run]
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-quests S1 seasons/S1-console-wars.json
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> announce-draft annonces/brouillons.json
  * Un événement importé est toujours un brouillon (liste de contrôle et 2 validations ensuite).
@@ -37,6 +40,8 @@ const { values, positionals } = parseArgs({
     'dry-run': { type: 'boolean' },
     uses: { type: 'string' },
     days: { type: 'string' },
+    /** season-cards : remplace tout le set au lieu de le compléter. */
+    replace: { type: 'boolean' },
     /** announce-publish : programmer (date ISO), 60 jours au plus comme le dashboard. */
     at: { type: 'string' },
   },
@@ -98,6 +103,33 @@ try {
         `Saison ${season.code} importée (brouillon)${missing.length ? `, jeux absents : ${missing.join(', ')}` : ''}.`,
       );
     }
+  } else if (action === 'season-cards') {
+    // Import en masse des cartes d'un set (12/12) : CSV igdb_id;rarete;faction;nom.
+    const [code, file] = rest;
+    if (!code || !file)
+      throw new Error('season-cards <code> <fichier.csv> [--replace] [--dry-run]');
+    const text = readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file), 'utf8');
+    const parsed = parseSeasonCardsCsv(text);
+    for (const e of parsed.errors) console.log(`Ligne ${e.line} : ${e.message}`);
+    if (parsed.errors.length) throw new Error(`${parsed.errors.length} ligne(s) à corriger.`);
+    const r = await importSetCards(db, code, parsed.rows, {
+      mode: values.replace ? 'replace' : 'add',
+      dryRun: !!values['dry-run'],
+      adminId,
+    });
+    if (r.missing.length) console.log(`Jeux sans carte dans la série : ${r.missing.join(', ')}`);
+    for (const b of r.badFaction)
+      console.log(`Jeu ${b.gameId} : faction inconnue « ${b.faction} »`);
+    for (const n of r.renamed)
+      console.log(
+        `Jeu ${n.gameId} : « ${n.file} » dans le fichier, « ${n.catalogue} » au catalogue`,
+      );
+    const blocked = r.missing.length > 0 || r.badFaction.length > 0;
+    console.log(
+      `${values['dry-run'] || blocked ? '[rien d’écrit] ' : ''}Saison ${code} : ${r.before} → ${r.after} cartes (${r.added} ajoutées, ${r.updated} modifiées).` +
+        (blocked ? ' Corriger les erreurs ci-dessus.' : ''),
+    );
+    if (blocked) process.exitCode = 1;
   } else if (action === 'season-quests') {
     const [code, file] = rest;
     if (!code || !file) throw new Error('season-quests <code> <fichier.json>');

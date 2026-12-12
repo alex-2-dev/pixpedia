@@ -34,6 +34,7 @@ export * from './card-version';
 export * from './editions-view';
 export * from './season-rewards';
 export * from './season-planner';
+export * from './season-cards-import';
 export * from './duel';
 export * from './community';
 export * from './clans';
