@@ -153,7 +153,10 @@ export async function startCheckout(
   deps: PaymentsDeps,
   userId: number,
   input: { bundleCode: string; withdrawalWaiver: boolean; parentalConsent: boolean },
-): Promise<{ url: string; paymentId: number }> {
+): Promise<
+  | { paymentId: number; clientSecret: string; publishableKey: string }
+  | { paymentId: number; url: string }
+> {
   const now = deps.now();
   const { db } = deps;
   const refuse = async (reason: PurchaseRefusal | 'payments_unavailable'): Promise<never> => {
@@ -233,6 +236,8 @@ export async function startCheckout(
       bundleCode: bundle!.code,
       octets: bundle!.octets,
       cents: bundle!.cents,
+      // {CHECKOUT_SESSION_ID} : remplacé par Stripe au retour du formulaire intégré.
+      returnUrl: `${base}/achats?paiement=${created.paymentId}&session_id={CHECKOUT_SESSION_ID}`,
       successUrl: `${base}/achats?paiement=${created.paymentId}`,
       cancelUrl: `${base}/octets?annule=1`,
       invoiceFooter:
@@ -247,7 +252,14 @@ export async function startCheckout(
       .update(payments)
       .set({ stripeSessionId: session.id })
       .where(eq(payments.id, created.paymentId));
-    return { url: session.url, paymentId: created.paymentId };
+    if (session.clientSecret && deps.gateway.publishableKey)
+      return {
+        paymentId: created.paymentId,
+        clientSecret: session.clientSecret,
+        publishableKey: deps.gateway.publishableKey,
+      };
+    if (!session.url) throw new Error('stripe_session_incomplete');
+    return { paymentId: created.paymentId, url: session.url };
   } catch (err) {
     await db.update(payments).set({ status: 'failed' }).where(eq(payments.id, created.paymentId));
     if (err instanceof ApiError) throw err;

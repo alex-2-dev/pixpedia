@@ -9,7 +9,12 @@ import { buildApp } from './app';
 import { seedShopOffers } from './services/octets-shop';
 import { seedPixItems } from './services/pix';
 import { staffCookie } from './test-staff';
-import { verifyStripeEvent, type PaidSession, type StripeGateway } from './services/stripe';
+import {
+  verifyStripeEvent,
+  type CheckoutInput,
+  type PaidSession,
+  type StripeGateway,
+} from './services/stripe';
 
 const url = process.env.TEST_DATABASE_URL;
 const SECRET = 'whsec_test_pixpedia';
@@ -32,8 +37,12 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
   let sessionSeq = 0;
   let eventSeq = 0;
 
+  let lastCheckout: CheckoutInput | null = null;
   const gateway: StripeGateway = {
+    // Nul = page hébergée (repli) ; une clé `pk_` = formulaire intégré au site.
+    publishableKey: null,
     async createCheckout(i) {
+      lastCheckout = i;
       const id = `cs_test_${++sessionSeq}`;
       sessions.set(id, {
         id,
@@ -50,7 +59,9 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
         invoiceUrl: `https://invoice.stripe.com/i/${sessionSeq}`,
         invoicePdf: `https://invoice.stripe.com/i/${sessionSeq}/pdf`,
       });
-      return { id, url: `https://checkout.stripe.com/c/pay/${id}` };
+      return gateway.publishableKey
+        ? { id, clientSecret: `${id}_secret_test` }
+        : { id, url: `https://checkout.stripe.com/c/pay/${id}` };
     },
     async retrieveSession(id) {
       const s = sessions.get(id);
@@ -727,5 +738,25 @@ describe.skipIf(!url)('Octets : paiements Stripe (intégration)', () => {
         active: true,
       });
     });
+  });
+
+  it('formulaire intégré : secret client et clé publique, retour vers Mes achats', async () => {
+    gateway.publishableKey = 'pk_test_pixpedia';
+    try {
+      const p = await adult('Iris');
+      const res = await checkout(p.cookie);
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.url).toBeUndefined();
+      expect(body.clientSecret).toMatch(/^cs_test_\d+_secret_test$/);
+      expect(body.publishableKey).toBe('pk_test_pixpedia');
+      expect(lastCheckout!.returnUrl).toMatch(
+        new RegExp(`/achats\\?paiement=${body.paymentId}&session_id=\\{CHECKOUT_SESSION_ID\\}$`),
+      );
+      // Le crédit vient toujours du webhook seul.
+      expect(await octetsOf(p.id)).toBe(0);
+    } finally {
+      gateway.publishableKey = null;
+    }
   });
 });

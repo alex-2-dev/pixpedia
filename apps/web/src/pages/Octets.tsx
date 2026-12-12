@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatEuros } from '@pixpedia/shared';
 import { api, errorMessage, type OctetsOffer, type PaymentsView } from '../api';
+import { CheckoutDialog } from '../components/CheckoutDialog';
 import { Pix } from '../pix/Pix';
 import { PixLoading } from '../pix/PixMoments';
 
 /**
- * Boutique d'Octets (chantier B) : lots d'Octets payés par carte (Stripe Checkout, page de
- * Stripe), puis objets FIXES achetés en Octets (tenues de Pix hors saison, titres). Jamais de
+ * Boutique d'Octets (chantier B) : lots d'Octets payés par carte (Stripe Checkout, formulaire
+ * intégré au site, ou page de Stripe sans clé publique), puis objets FIXES achetés en Octets (tenues de Pix hors saison, titres). Jamais de
  * pack, jamais de hasard, rien de revendable, aucune conversion.
  */
 export function Octets() {
@@ -22,6 +23,11 @@ export function Octets() {
   const [birth, setBirth] = useState('');
   const [waiver, setWaiver] = useState(false);
   const [parental, setParental] = useState(false);
+  const [paying, setPaying] = useState<{
+    title: string;
+    clientSecret: string;
+    publishableKey: string;
+  } | null>(null);
 
   const load = useCallback(
     () =>
@@ -60,12 +66,24 @@ export function Octets() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ url: string }>('/payments/checkout', {
+      const r = await api<
+        { url: string } | { url?: undefined; clientSecret: string; publishableKey: string }
+      >('/payments/checkout', {
         method: 'POST',
         body: { bundle, withdrawalWaiver: waiver, parentalConsent: parental },
       });
-      // Page de paiement hébergée par Stripe : aucune donnée bancaire ne passe par le jeu.
-      window.location.assign(r.url);
+      // Aucune donnée bancaire ne passe par le jeu : formulaire Stripe dans le site, ou page
+      // hébergée par Stripe (repli sans clé publique).
+      if (r.url !== undefined) return window.location.assign(r.url);
+      const b = view?.bundles.find((x) => x.code === bundle);
+      setPaying({
+        title: b
+          ? `${b.octets.toLocaleString('fr-FR')} Octets · ${formatEuros(b.cents)}`
+          : 'Paiement',
+        clientSecret: r.clientSecret,
+        publishableKey: r.publishableKey,
+      });
+      setBusy(false);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -87,6 +105,15 @@ export function Octets() {
 
   return (
     <section className="octets" data-testid="octets-page">
+      {paying && (
+        <CheckoutDialog
+          {...paying}
+          onClose={() => {
+            setPaying(null);
+            setNotice('Paiement abandonné : rien n’a été débité.');
+          }}
+        />
+      )}
       <header className="collection-head">
         <h1>Octets</h1>
         <p className="px-label">
@@ -202,7 +229,7 @@ export function Octets() {
               </label>
             )}
             <p className="muted small">
-              Paiement sur la page sécurisée de Stripe. Prix toutes taxes comprises
+              Paiement sécurisé par Stripe. Prix toutes taxes comprises
               {view.vat.mode === 'franchise' ? ` (${view.vat.mention})` : ''}. Reçu et facture dans{' '}
               <Link to="/achats">Mes achats</Link>. <Link to="/cgv">Conditions de vente</Link>.
             </p>

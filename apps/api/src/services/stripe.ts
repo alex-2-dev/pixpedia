@@ -12,6 +12,9 @@ export interface CheckoutInput {
   bundleCode: string;
   octets: number;
   cents: number;
+  /** Formulaire intégré au site (Embedded Checkout) : retour unique, sans page d'annulation. */
+  returnUrl: string;
+  /** Page hébergée par Stripe (repli sans clé publique) : succès et annulation. */
   successUrl: string;
   cancelUrl: string;
   /** Mention de TVA du pied de facture (franchise en base, ou taux). */
@@ -42,8 +45,18 @@ export interface PaidSession {
   invoicePdf: string | null;
 }
 
+/** Session créée : `clientSecret` en mode intégré, `url` en mode page hébergée. */
+export type CheckoutSession =
+  | { id: string; clientSecret: string; url?: undefined }
+  | { id: string; url: string; clientSecret?: undefined };
+
 export interface StripeGateway {
-  createCheckout(input: CheckoutInput): Promise<{ id: string; url: string }>;
+  /**
+   * Clé publique (`STRIPE_PUBLISHABLE_KEY`) : présente = formulaire de paiement intégré au site
+   * (`clientSecret`), absente = page hébergée par Stripe (`url`).
+   */
+  publishableKey: string | null;
+  createCheckout(input: CheckoutInput): Promise<CheckoutSession>;
   retrieveSession(id: string): Promise<PaidSession>;
   /**
    * Remboursement (total si `cents` absent) d'un PaymentIntent. `idempotencyKey` : rejouer la
@@ -70,10 +83,20 @@ export function createStripeGateway(
   if (!key || !webhookSecret) return null;
   // Version de l'API : celle du SDK installé (épinglée par stripe@23).
   const stripe = new Stripe(key, { appInfo: { name: 'Pixpedia' } });
+  const publishableKey = env.STRIPE_PUBLISHABLE_KEY?.startsWith('pk_')
+    ? env.STRIPE_PUBLISHABLE_KEY
+    : null;
   return {
+    publishableKey,
     async createCheckout(i) {
+      const embedded = !!publishableKey;
       const session = await stripe.checkout.sessions.create({
         mode: 'payment',
+        // Carte seulement (Apple Pay et Google Pay compris) : son pays doit être la France (webhook).
+        allowed_payment_method_types: ['card'],
+        ...(embedded
+          ? { ui_mode: 'embedded_page' as const, return_url: i.returnUrl }
+          : { success_url: i.successUrl, cancel_url: i.cancelUrl }),
         expires_at: Math.floor(i.expiresAt.getTime() / 1000),
         client_reference_id: String(i.paymentId),
         customer_email: i.email,
@@ -117,9 +140,11 @@ export function createStripeGateway(
           userId: String(i.userId),
           bundle: i.bundleCode,
         },
-        success_url: i.successUrl,
-        cancel_url: i.cancelUrl,
       });
+      if (embedded) {
+        if (!session.client_secret) throw new Error('stripe_session_without_client_secret');
+        return { id: session.id, clientSecret: session.client_secret };
+      }
       if (!session.url) throw new Error('stripe_session_without_url');
       return { id: session.id, url: session.url };
     },

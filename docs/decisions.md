@@ -839,3 +839,9 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
 - Page d'accueil de pixpedia.fr (12/12) : 2ᵉ entrée Vite (`landing.html`), servie à la racine de pixpedia.fr par le
   conteneur web (`map $host`), toute autre adresse du domaine → play. Elle ne lit que l'API publique (catalogue,
   derniers Hall of Fame sans pseudo, pré-inscrits) et n'écrit rien : les boutons mènent à play. ou à la bêta.
+- Paiement des Octets dans le site (12/12) : Stripe Embedded Checkout (`ui_mode: 'embedded_page'`) dans une fenêtre
+  du jeu (`CheckoutDialog`, Stripe.js chargé à l'ouverture seulement), au lieu de la redirection vers
+  checkout.stripe.com. Le formulaire reste un cadre servi par Stripe : aucune donnée bancaire ne passe par le jeu, et le
+  crédit vient toujours du seul webhook. Clé publique `STRIPE_PUBLISHABLE_KEY` lue par l'API (pas besoin de
+  reconstruire le front) ; sans elle, repli automatique sur la page hébergée. Carte seulement (Apple Pay et Google Pay
+  compris), cohérent avec la vérification du pays de la carte.

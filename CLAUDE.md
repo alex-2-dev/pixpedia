@@ -283,7 +283,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   (dépense) écrivent des Octets (test `octets-guard.test.ts` ; contrainte de `currency_ledger` sur les motifs).
   Règles pures shared `payments.ts` (âge, plafonds du groupe de comptes liés, prorata) ; réglages `payments.*`.
   Passerelle `services/stripe.ts` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` dans `.env` seulement ; absentes =
-  paiements coupés). Remise à zéro de la bêta : jamais les Octets, les paiements ni les objets achetés. Pages
+  paiements coupés); `STRIPE_PUBLISHABLE_KEY` présente = formulaire de paiement **intégré au site** (Embedded Checkout,
+  `ui_mode: 'embedded_page'`, fenêtre `CheckoutDialog`, retour sur `/achats?paiement=…&session_id=…`), absente = page
+  hébergée par Stripe ; carte seulement, `allowed_payment_method_types`). Remise à zéro de la bêta : jamais les Octets, les paiements ni les objets achetés. Pages
   `/octets`, `/achats`, `/cgv` ; dashboard → Paiements (admins, `payments.*`). Événements Stripe dans le désordre
   (contestation avant `checkout.session.completed`) : `paymentForIntent` retrouve le paiement par les métadonnées et
   traite d'abord sa session ; introuvable = erreur (Stripe renvoie). Test réel : relais `docker run -d --name
