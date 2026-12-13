@@ -185,6 +185,11 @@ export function Privacy() {
         techniques : 30 jours au plus. Paiements et factures : 10 ans (obligation comptable), même
         après la suppression du compte, sans lien avec lui.
       </p>
+      <p>
+        Version de test (beta.pixpedia.fr) : une copie de ton compte y sert aux essais des
+        nouveautés, sur le même serveur, refaite chaque nuit depuis le jeu. Un compte supprimé en
+        disparaît à la copie suivante, deux jours au plus après la suppression.
+      </p>
       <h2>Destinataires et sous-traitants</h2>
       <p>
         Les éditeurs seuls. Hébergement : serveur d’Alexandre Bouvy, en France. Envoi des emails :

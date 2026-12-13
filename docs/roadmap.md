@@ -35,12 +35,13 @@ Chaque lot suit le même cycle : plan, validation, code, tests, récap. Un lot �
 
 ## Avant la monétisation (18/11)
 
-| Ordre | Chantier                 | Contenu                                                                                       | État                                                                |
-| ----- | ------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| A     | Taux de drop fiables     | Audit `audit:drops`, corrections, `pack_draw_log`, simulation 1 M, dashboard Taux de drop     | Fait et déployé (18/11)                                             |
-| B     | Monnaie payante (Stripe) | Octets : paiement, webhook, plafonds, objets fixes, Paiements ; validation légale à faire     | Fait en mode test (27/11)                                           |
-| C     | Publicités et abonnement | C1 pubs Google (TCF, mineurs, récompensée) ; C2 abonnement Pixpedia+ (4,99 €/mois)            | C1 fait (blocs de test) ; C2 fait en mode test (12/12), lots fermés |
-| D     | Objets en Octets         | Avatars animés, cadres, fonds de profil, dos de carte, 6 tenues de Pix, création au dashboard | Fait (12/12), à déployer                                            |
+| Ordre | Chantier                 | Contenu                                                                                        | État                                                                |
+| ----- | ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A     | Taux de drop fiables     | Audit `audit:drops`, corrections, `pack_draw_log`, simulation 1 M, dashboard Taux de drop      | Fait et déployé (18/11)                                             |
+| B     | Monnaie payante (Stripe) | Octets : paiement, webhook, plafonds, objets fixes, Paiements ; validation légale à faire      | Fait en mode test (27/11)                                           |
+| C     | Publicités et abonnement | C1 pubs Google (TCF, mineurs, récompensée) ; C2 abonnement Pixpedia+ (4,99 €/mois)             | C1 fait (blocs de test) ; C2 fait en mode test (12/12), lots fermés |
+| D     | Objets en Octets         | Avatars animés, cadres, fonds de profil, dos de carte, 6 tenues de Pix, création au dashboard  | Fait et déployé (12/12)                                             |
+| E     | Bêta séparée             | Pile et base à part, synchro de nuit jeu → bêta, saisons en bêta, prod après la bêta seulement | Fait (13/12) ; NGINX après la S1 (20/12)                            |
 
 ## Hors de ce plan (volontairement)
 

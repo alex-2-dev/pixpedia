@@ -10,11 +10,11 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - Les paquets internes exportent leur `src/*.ts` directement (pas de build), exécutés via `tsx`.
 - Dev : `docker compose up` (pnpm install sur l'hôte avant). Ports hôte : Postgres 5436, API 3014, web 5186.
 - **Prod en ligne** : https://pixpedia.fr (page d'accueil `apps/web/landing.html` + `src/landing/`, vraies cartes du
-  catalogue public, liens shared `landing.ts`), https://beta.pixpedia.fr (bêta, S0), https://play.pixpedia.fr (S1 : compte à rebours et
+  catalogue public, liens shared `landing.ts`), https://beta.pixpedia.fr (S0 jusqu'au 20/12, puis bêta séparée), https://play.pixpedia.fr (S1 : compte à rebours et
   pré-inscription jusqu'au lancement, `LaunchGate` + shared `launch-gate.ts`, date = `preregistration.openedAt`), dashboard
   https://admin.pixpedia.fr **par Tailscale seulement** ; ancienne adresse alex2-server.fr/pixpedia/ redirigée
   (config NGINX de l'hôte dans `deploy/nginx/`). Jamais de contenu tiers sur un sous-domaine de pixpedia.fr
-  (cookie de session sur `COOKIE_DOMAIN=pixpedia.fr`). Via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : **`pnpm deploy:prod`** (`deploy/deploy.sh` : variables de `deploy/required-env.txt`, sauvegarde,
+  (cookie de session sur `COOKIE_DOMAIN=pixpedia.fr`). Via `docker-compose.prod.yml` (secrets `.env.prod`). Mise à jour : **`pnpm deploy:beta` puis `pnpm deploy:prod`** (`deploy/deploy.sh` : seulement une version passée par la bêta, construite en git worktree ; variables de `deploy/required-env.txt`, sauvegarde,
   images construites une à une, santé API/worker/bot, vérification publique) ; toute nouvelle variable obligatoire va dans
   `deploy/required-env.txt`. Un job en échec alerte les admins (une fois par série). Ne jamais tester avec des comptes dans la base de prod sans les supprimer ensuite.
 - `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm worker:{probe,import,sync,series,shop,admin,jobs,job}`, `pnpm db:{generate,migrate}`.
@@ -258,6 +258,23 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   ajoutés dans `cards` (les succès sont notés par numéro de palier).
 - **Mobile** : barre d'onglets en bas (`TABS` dans `components/Layout.tsx`, « Plus » ouvre le tiroir) ; tout élément fixé
   en bas utilise `var(--tabbar-h)` pour passer au-dessus.
+
+## Bêta séparée (13/12, `docs/plan-beta-separee.md`)
+
+- Pile à part `docker-compose.beta.yml` (projet `pixpedia-beta`, secrets `.env.beta`, conteneur `pixpedia-beta-web`),
+  `PIXPEDIA_ENV=beta` (shared `deploy-env.ts`) : refus de démarrer avec email, Discord, Twitch, OAuth, traductions,
+  cookie partagé ou vraie clé Stripe (`BETA_FORBIDDEN_VARS`, même liste dans `deploy/deploy-beta.sh`), jobs
+  `BETA_DISABLED_JOBS` coupés, cookie `pixpedia_beta_session`, pas d'inscription, accès `canEnterEnv` (testeur ou
+  admin). Bandeau `BetaBanner` (build `VITE_PIXPEDIA_ENV=beta`).
+- **Synchro de nuit jeu → bêta, jamais l'inverse** : `deploy/beta-sync.sh [--source prod|dev]`, minuterie
+  `pixpedia-beta-sync.timer` (5 h 30 Europe/Paris). `keepBetaData` (packages/db `beta-sync.ts`) recopie `BETA_KEEP`
+  dans la copie neuve ; **toute nouvelle table ou colonne de saison propre à la bêta va dans `BETA_KEEP`**, sinon dans
+  `BETA_GAME_ONLY_SEASON_TABLES` (test `beta-sync.int.test.ts`). Ids de la bêta au-dessus de `BETA_ID_BASE`. Tout
+  compte copié est testeur.
+- Saisons : « Ouvrir en bêta » (`seasons.beta_opened_at`, dashboard) ⇒ copie `S…-beta` (`beta_of_id`,
+  `createBetaSeasonCopies`, contenu et progression `BETA_COPY_TABLES`). Choix par testeur `beta_season_choices`,
+  lu par `currentSeason` (`services/beta-season.ts`, contexte de requête, bêta seulement) ; toute requête qui
+  cherche « la » saison en cours sans `currentSeason` exclut `beta_of_id` (ex. `season-lifecycle`).
 
 ## Bêta fermée (phase 7)
 

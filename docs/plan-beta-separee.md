@@ -1,5 +1,8 @@
 # Plan — Bêta séparée du jeu (13/12/2026)
 
+> **État (13/12)** : étapes 1 à 5 et 7 faites ; étape 6 (NGINX) prête dans `deploy/nginx/*.apres-s1.*`, à appliquer
+> après le lancement de la S1 (20/12 19 h), avec l'accord d'Alexis.
+
 > À valider par Alexis avant tout code. Rien n'est construit tant que ce plan n'est pas accepté.
 
 ## 1. Ce qu'on veut
