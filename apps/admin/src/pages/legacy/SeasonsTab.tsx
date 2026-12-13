@@ -85,6 +85,7 @@ interface Detail {
     cardDesign: CardDesign | null;
     simulation: SimulationResult | null;
     previewValidatedAt: string | null;
+    betaOpenedAt: string | null;
     requiresBetaReset: boolean;
     betaResetAt: string | null;
     extendedDays: number;
@@ -1396,6 +1397,29 @@ function ThemeTab({ detail, run }: { detail: Detail; run: Run }) {
           {s.previewValidatedAt
             ? `Aperçu validé le ${day(s.previewValidatedAt)} · revalider`
             : 'Valider la carte et le thème en aperçu'}
+        </button>
+      </section>
+      <section className="panel">
+        <h3>Bêta</h3>
+        <p className="muted">
+          {s.betaOpenedAt
+            ? `Ouverte en bêta depuis le ${day(s.betaOpenedAt)}. Les testeurs la jouent sur beta.pixpedia.fr, avec une progression à part.`
+            : 'Jouable tout de suite sur beta.pixpedia.fr (après la synchro de la nuit), sans changer sa date sur le jeu.'}
+        </p>
+        <button
+          type="button"
+          className="btn"
+          data-testid="season-beta"
+          onClick={() =>
+            void run(
+              '/beta',
+              'PUT',
+              { open: !s.betaOpenedAt },
+              s.betaOpenedAt ? 'Saison retirée de la bêta.' : 'Saison ouverte en bêta.',
+            )
+          }
+        >
+          {s.betaOpenedAt ? 'Retirer de la bêta' : 'Ouvrir en bêta'}
         </button>
       </section>
     </>

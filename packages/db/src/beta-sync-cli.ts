@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { keepBetaData } from './beta-sync';
+import { createBetaSeasonCopies, keepBetaData } from './beta-sync';
 
 /**
  * Étape « garder les données de la bêta » de `deploy/beta-sync.sh` (lancée dans le conteneur de la
@@ -17,6 +17,8 @@ try {
   const report = await keepBetaData(oldPool, nextPool);
   if (Object.keys(report.dropped).length)
     console.log(`[beta-sync] abandonné (joueur effacé du jeu) : ${JSON.stringify(report.dropped)}`);
+  // Saisons ouvertes en bêta sur le jeu depuis la dernière synchro : copie de test.
+  await createBetaSeasonCopies(nextPool);
 } finally {
   await oldPool.end();
   await nextPool.end();

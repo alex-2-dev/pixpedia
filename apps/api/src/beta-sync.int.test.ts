@@ -5,6 +5,7 @@ import {
   BETA_GAME_ONLY_SEASON_TABLES,
   BETA_ID_BASE,
   BETA_KEEP,
+  createBetaSeasonCopies,
   createDb,
   keepBetaData,
 } from '@pixpedia/db';
@@ -152,6 +153,45 @@ describe.skipIf(!url)('Bêta séparée : synchro de nuit (intégration)', () => 
     // Compteurs au-dessus de la plage bêta : une nouvelle ligne ne croise jamais le jeu.
     const fresh = await one<{ id: number }>(nextPool, user, ['Nouveau', 'nouveau@test.fr']);
     expect(fresh.id).toBeGreaterThan(BETA_ID_BASE);
+  });
+
+  it('crée la copie de test d’une saison ouverte en bêta, avec la progression déjà faite', async () => {
+    // Suite du test précédent : la S1 du jeu (Léa à 42 XP) est ouverte en bêta sur le jeu.
+    await nextPool.query(`update seasons set beta_opened_at = now() where code = 'S1'`);
+    await nextPool.query(
+      `insert into economy_config (season_id, key, value)
+       select id, 'pack.daily', '3'::jsonb from seasons where code = 'S1'`,
+    );
+    expect(await createBetaSeasonCopies(nextPool, () => undefined)).toEqual(['S1-beta']);
+
+    const copy = await one<{
+      id: number;
+      status: string;
+      ends_at: Date | null;
+      orig: string;
+    }>(
+      nextPool,
+      `select c.id, c.status, c.ends_at, o.code as orig
+       from seasons c join seasons o on o.id = c.beta_of_id where c.code = 'S1-beta'`,
+    );
+    expect(copy).toMatchObject({ status: 'active', ends_at: null, orig: 'S1' });
+    expect(copy.id).toBeGreaterThan(BETA_ID_BASE);
+    // Progression et réglages repris : le testeur peut finir la saison sur la bêta.
+    const xp = await one<{ xp: number }>(
+      nextPool,
+      `select xp from user_seasons where season_id = $1`,
+      [copy.id],
+    );
+    expect(xp.xp).toBe(42);
+    const eco = await one<{ n: number }>(
+      nextPool,
+      `select count(*)::int as n from economy_config where season_id = $1`,
+      [copy.id],
+    );
+    expect(eco.n).toBe(1);
+
+    // Une seule copie par saison, même après plusieurs synchros.
+    expect(await createBetaSeasonCopies(nextPool, () => undefined)).toEqual([]);
   });
 
   it('refuse toute base cible qui n’est pas une copie « …_next »', async () => {

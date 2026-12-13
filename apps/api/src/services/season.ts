@@ -20,6 +20,7 @@ import {
 import { ApiError } from '../errors';
 import { featureForTx } from './feature-access';
 import { afterSeasonCard, checkParticipation } from './season-rewards';
+import { chosenBetaSeason } from './beta-season';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -38,11 +39,16 @@ export interface SeasonContext {
 }
 
 export async function currentSeason(db: Db | Tx, now: Date): Promise<SeasonRow | null> {
+  // Bêta : la copie de test choisie par le joueur passe devant (jamais sur le jeu).
+  const chosen = await chosenBetaSeason(db);
+  if (chosen) return chosen;
   const [row] = await db
     .select()
     .from(seasons)
     .where(
       and(
+        // Copies de test de la bêta : seulement pour qui les a choisies.
+        isNull(seasons.betaOfId),
         inArray(seasons.status, ['scheduled', 'active', 'transition']),
         lte(seasons.startsAt, now),
         or(isNull(seasons.endsAt), gt(seasons.endsAt, now)),

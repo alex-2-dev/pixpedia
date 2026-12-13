@@ -5374,6 +5374,22 @@ button.duel-tile:disabled {
   font-weight: 700;
 }
 
+.beta-season-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.beta-season-picker select {
+  min-height: 32px;
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  background: var(--parch);
+  color: var(--ink);
+  font: inherit;
+}
+
 /* Message de maintenance (dashboard, page Configuration). */
 .maintenance-banner {
   display: flex;

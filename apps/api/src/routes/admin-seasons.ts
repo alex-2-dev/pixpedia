@@ -221,6 +221,7 @@ export const adminSeasonRoutes: FastifyPluginAsync<{
           cardDesign: s.cardDesign,
           simulation: s.simulation,
           previewValidatedAt: s.previewValidatedAt,
+          betaOpenedAt: s.betaOpenedAt,
           requiresBetaReset: s.requiresBetaReset,
           betaResetAt: s.betaResetAt,
           extendedDays: s.extendedDays,
@@ -456,6 +457,30 @@ export const adminSeasonRoutes: FastifyPluginAsync<{
         .set({ previewValidatedAt: now(), previewValidatedBy: req.user!.id })
         .where(eq(seasons.id, s.id));
       await logSeason(db, req.user!.id, s.code, 'preview_validated');
+      return { ok: true };
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
+  /**
+   * Bêta séparée (13/12) : saison jouable tout de suite sur beta.pixpedia.fr, sous une copie de
+   * test créée à la synchro de nuit (progression à part, rien ne revient sur le jeu).
+   */
+  app.put('/admin/seasons/:code/beta', { preHandler: guard }, async (req, reply) => {
+    const body = z
+      .object({ open: z.boolean(), reason: z.string().max(500).optional() })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) return sendInvalid(reply, body.error);
+    try {
+      const s = await findSeason(db, codeOf(req));
+      if (s.betaOfId !== null) throw new ApiError(409, 'season_is_beta_copy');
+      await db
+        .update(seasons)
+        .set({ betaOpenedAt: body.data.open ? (s.betaOpenedAt ?? now()) : null })
+        .where(eq(seasons.id, s.id));
+      await logSeason(db, req.user!.id, s.code, body.data.open ? 'beta_opened' : 'beta_closed');
       return { ok: true };
     } catch (err) {
       return fail(reply, err);

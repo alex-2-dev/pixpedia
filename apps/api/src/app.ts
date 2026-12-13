@@ -14,6 +14,8 @@ import { gamesRoutes } from './routes/games';
 import { playerRoutes } from './routes/player';
 import { catalogueRoutes } from './routes/catalogue';
 import { betaRoutes } from './routes/beta';
+import { betaSeasonRoutes } from './routes/beta-season';
+import { betaSeasonPlugin } from './services/beta-season';
 import { moderationRoutes } from './routes/moderation';
 import { shopRoutes } from './routes/shop';
 import { setsRoutes } from './routes/sets';
@@ -147,6 +149,8 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     await app.register(rateLimit, { global: false, enableDraftSpec: true, keyGenerator: clientIp });
   }
   await app.register(authPlugin, { db: deps.db });
+  // Bêta séparée : saison choisie par le testeur, lue par `currentSeason` (rien sur le jeu).
+  await app.register(betaSeasonPlugin);
   // Dashboard admin : session à part, double authentification, droits par rôle, journal.
   await app.register(adminGuardPlugin, { db: deps.db, now: deps.now ?? (() => new Date()) });
 
@@ -195,6 +199,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   await app.register(setsRoutes, { db: deps.db, settings, now: deps.now });
   await app.register(catalogueRoutes, { db: deps.db });
   await app.register(moderationRoutes, { db: deps.db });
+  await app.register(betaSeasonRoutes, { db: deps.db });
   await app.register(betaRoutes, {
     db: deps.db,
     cookiePath: deps.cookiePath ?? '/',

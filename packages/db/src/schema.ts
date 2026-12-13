@@ -1641,6 +1641,20 @@ export const seasonCards = pgTable(
  * Progression d'un joueur dans une saison : passe (XP, palier), jetons, Pixels, garantie Hall of
  * Fame, packs de saison bonus (qui ne disparaissent pas à minuit) et fin du set.
  */
+/**
+ * Bêta séparée (13/12) : saison choisie par un testeur sur la bêta (une copie de test). Pas de
+ * ligne = la saison en cours du jeu. Table propre à la bêta (gardée à chaque synchro).
+ */
+export const betaSeasonChoices = pgTable('beta_season_choices', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  seasonId: integer('season_id')
+    .notNull()
+    .references(() => seasons.id, { onDelete: 'cascade' }),
+  chosenAt: timestamptz('chosen_at').notNull().defaultNow(),
+});
+
 export const userSeasons = pgTable(
   'user_seasons',
   {

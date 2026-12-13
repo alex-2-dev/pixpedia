@@ -25,6 +25,8 @@ export const BETA_KEEP: readonly { table: string; where: string }[] = [
   // Connexions faites sur la bêta (celles du jeu sont effacées : autre cookie).
   { table: 'sessions', where: 'true' },
   { table: 'seasons', where: 'beta_of_id is not null' },
+  // Saison choisie par chaque testeur (copie de test) : propre à la bêta.
+  { table: 'beta_season_choices', where: 'true' },
   { table: 'economy_config', where: `season_id in ${BETA_SEASONS}` },
   { table: 'economy_config_history', where: `season_id in ${BETA_SEASONS}` },
   { table: 'season_cards', where: `season_id in ${BETA_SEASONS}` },
@@ -82,6 +84,105 @@ export const BETA_GAME_ONLY_SEASON_TABLES: readonly string[] = ['discord_account
 
 /** Tables effacées dans la nouvelle base avant recopie (copiées du jeu, inutiles sur la bêta). */
 export const BETA_CLEARED = ['sessions', 'admin_sessions'] as const;
+
+/**
+ * Recopiées d'une saison du jeu dans sa copie de test, à la création de la copie : le contenu
+ * (set, factions, fronts, réglages) et la progression déjà faite (pour finir une saison passée).
+ */
+export const BETA_COPY_TABLES = [
+  'season_cards',
+  'season_factions',
+  'season_fronts',
+  'economy_config',
+  'user_seasons',
+  'user_cards',
+  'user_factions',
+  'faction_points',
+  'season_tier_claims',
+  'user_quests',
+] as const;
+
+/** Colonnes de la copie de test qui ne reprennent pas la saison d'origine. */
+const COPY_OVERRIDES: Record<string, string> = {
+  code: `o.code || '-beta'`,
+  name: `o.name || ' (bêta)'`,
+  status: `'active'`,
+  starts_at: 'now()',
+  play_ends_at: 'null',
+  ends_at: 'null',
+  created_at: 'now()',
+  beta_opened_at: 'null',
+  beta_of_id: 'o.id',
+  requires_beta_reset: 'false',
+  beta_reset_at: 'null',
+  extended_days: '0',
+};
+
+/**
+ * Crée la copie de test (« S2-beta ») de chaque saison ouverte en bêta sur le jeu qui n'en a pas
+ * encore. À lancer sur la nouvelle base, après `keepBetaData` (les copies déjà faites sont gardées
+ * avec leur progression). La copie joue tout de suite, sans date de fin. Renvoie les codes créés.
+ */
+export async function createBetaSeasonCopies(
+  nextPool: Pool,
+  log: (msg: string) => void = console.log,
+): Promise<string[]> {
+  const db = await nextPool.connect();
+  try {
+    const { rows: guard } = await db.query<{ db: string }>(`select current_database() as db`);
+    if (!guard[0]!.db.endsWith('_next'))
+      throw new Error(`base cible refusée : ${guard[0]!.db} (attendu : …_next)`);
+    await db.query('begin');
+    const { rows: todo } = await db.query<{ id: number; code: string }>(
+      `select o.id, o.code from seasons o
+       where o.beta_opened_at is not null and o.beta_of_id is null
+         and not exists (select 1 from seasons c where c.beta_of_id = o.id)
+       order by o.id`,
+    );
+    const seasonCols = (await serialFree(db, 'seasons')).filter((c) => c !== 'id');
+    const created: string[] = [];
+    for (const orig of todo) {
+      const select = seasonCols.map((c) => COPY_OVERRIDES[c] ?? `o.${ident(c)}`).join(', ');
+      const { rows } = await db.query<{ id: number; code: string }>(
+        `insert into seasons (${seasonCols.map(ident).join(', ')})
+         select ${select} from seasons o where o.id = $1 returning id, code`,
+        [orig.id],
+      );
+      const copy = rows[0]!;
+      for (const table of BETA_COPY_TABLES) {
+        const cols = await serialFree(db, table);
+        const pick = cols.map((c) => (c === 'season_id' ? '$2::int' : ident(c))).join(', ');
+        await db.query(
+          `insert into ${ident(table)} (${cols.map(ident).join(', ')})
+           select ${pick} from ${ident(table)} where season_id = $1`,
+          [orig.id, copy.id],
+        );
+      }
+      created.push(copy.code);
+    }
+    await db.query('commit');
+    if (created.length) log(`[beta-sync] copies de test créées : ${created.join(', ')}`);
+    return created;
+  } catch (err) {
+    await db.query('rollback').catch(() => undefined);
+    throw err;
+  } finally {
+    db.release();
+  }
+}
+
+/** Colonnes d'une table, sans celles numérotées par un compteur (`serial`). */
+async function serialFree(client: PoolClient, table: string): Promise<string[]> {
+  const { rows } = await client.query<{ column_name: string }>(
+    `select column_name from information_schema.columns
+     where table_schema = 'public' and table_name = $1 and is_generated = 'NEVER'
+       and coalesce(column_default, '') not like 'nextval(%'
+     order by ordinal_position`,
+    [table],
+  );
+  if (!rows.length) throw new Error(`table absente : ${table}`);
+  return rows.map((r) => r.column_name);
+}
 
 const ident = (name: string) => {
   if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`nom de table refusé : ${name}`);

@@ -272,6 +272,21 @@ describe.skipIf(!url)('Planificateur de saisons (intégration)', () => {
     expect(failing).toEqual(['set', 'simulation', 'approvals']);
   });
 
+  it('ouvrir en bêta (13/12) : noté sur la saison, sans changer sa date ni son statut', async () => {
+    const a = await admin('Alexis');
+    expect((await newS1(a)).statusCode).toBe(201);
+    expect((await call(a, 'PUT', '/admin/seasons/S1/beta', { open: true })).statusCode).toBe(200);
+    let s = (await call(a, 'GET', '/admin/seasons/S1')).json().season;
+    expect(s.betaOpenedAt).toBeTruthy();
+    expect(s.status).toBe('draft');
+    expect((await call(a, 'PUT', '/admin/seasons/S1/beta', { open: false })).statusCode).toBe(200);
+    s = (await call(a, 'GET', '/admin/seasons/S1')).json().season;
+    expect(s.betaOpenedAt).toBeNull();
+    // Une copie de test de la bêta ne s'ouvre pas en bêta.
+    await db.execute(sql`update seasons set beta_of_id = 1 where code = 'S1'`);
+    expect((await call(a, 'PUT', '/admin/seasons/S1/beta', { open: true })).statusCode).toBe(409);
+  });
+
   it('aperçu jour J : un admin voit S1 en lecture seule, un joueur est refusé', async () => {
     const a = await admin('Alexis');
     expect((await newS1(a)).statusCode).toBe(201);

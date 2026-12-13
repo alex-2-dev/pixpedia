@@ -100,7 +100,12 @@ export async function runSeasonLifecycle(
 ): Promise<Record<string, unknown>> {
   const notify = opts.notify ?? adminNotify(db, process.env, opts.log);
   const report: Record<string, unknown> = {};
-  const all = await db.select().from(seasons).orderBy(seasons.startsAt);
+  // Copies de test de la bêta (`beta_of_id`) : hors du calendrier, jamais avancées ni closes.
+  const all = await db
+    .select()
+    .from(seasons)
+    .where(isNull(seasons.betaOfId))
+    .orderBy(seasons.startsAt);
   const nextOf = (s: (typeof all)[number]) =>
     all.find((o) => o.startsAt > s.startsAt && o.status !== 'ended') ?? null;
   for (const s of all) {
@@ -302,7 +307,7 @@ export async function enqueueSeasonCountdown(db: Db, now: Date, dryRun = false) 
   const [s] = await db
     .select()
     .from(seasons)
-    .where(eq(seasons.status, 'active'))
+    .where(and(eq(seasons.status, 'active'), isNull(seasons.betaOfId)))
     .orderBy(seasons.startsAt)
     .limit(1);
   if (!s?.playEndsAt || s.playEndsAt <= now) return false;

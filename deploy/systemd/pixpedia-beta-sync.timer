@@ -3,7 +3,8 @@
 Description=Pixpedia : synchro de nuit de la bêta à 5 h 30
 
 [Timer]
-OnCalendar=*-*-* 05:30:00
+# Le serveur est en UTC : heure de Paris explicite (changements d heure compris).
+OnCalendar=*-*-* 05:30:00 Europe/Paris
 Persistent=false
 
 [Install]
