@@ -64,6 +64,8 @@ if [[ -n "$dirty" ]]; then
   echo "   attention : modifications non commitées, version non notée pour deploy:prod"
 else
   echo "$commit" > deploy/.beta-commit
+  # Versions passées par la bêta : seules celles-ci peuvent partir en prod (deploy.sh).
+  echo "$commit $(date -Iseconds)" >> deploy/.beta-history
   echo "   $commit"
 fi
 echo "Bêta en ligne (interne ; beta.pixpedia.fr une fois NGINX branché)."
