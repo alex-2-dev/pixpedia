@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RARITIES, RARITY_KEYS, type CardView, type Rarity } from '@pixpedia/shared';
-import { Card } from '../card/Card';
-import { toCardData } from '../card/adapt';
+import { CarteLazy } from './CarteLazy';
 import { randomCards, useNear, useWidth } from './data';
 
 /**
@@ -56,12 +55,7 @@ function Rangement({ rarity, card }: { rarity: Rarity; card?: CardView }) {
         )}
         <div className="rangement__carte" ref={mesure}>
           {card && largeur > 0 && (
-            <Card
-              data={toCardData({ ...card, discovered: true })}
-              width={largeur}
-              tilt={false}
-              specialBack
-            />
+            <CarteLazy card={card} width={largeur} tilt={false} specialBack />
           )}
         </div>
       </div>

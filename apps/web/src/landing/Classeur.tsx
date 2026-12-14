@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CardView } from '@pixpedia/shared';
-import { Card } from '../card/Card';
-import { toCardData } from '../card/adapt';
+import { CarteLazy } from './CarteLazy';
 import { randomCards, useWidth } from './data';
 
 const POCHETTES = 8; // + la pochette vide « ta place » = une page de 9
@@ -67,8 +66,8 @@ export function Classeur({ totalLabel, primary, primaryLabel, beta }: Props) {
               >
                 <div className="pochette__carte" ref={i === 0 ? mesure : undefined}>
                   {c && largeur > 0 && (
-                    <Card
-                      data={toCardData({ ...c, discovered: true })}
+                    <CarteLazy
+                      card={c}
                       width={largeur}
                       tilt={sortie === i}
                       onActivate={() => setSortie((s) => (s === i ? null : i))}
