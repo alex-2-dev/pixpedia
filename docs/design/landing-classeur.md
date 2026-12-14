@@ -12,14 +12,20 @@ gratuit.
 
 ## Système
 
-| Jeton        | Valeur  | Rôle                                                        |
-| ------------ | ------- | ----------------------------------------------------------- |
-| `--cuir`     | #26352B | couverture du classeur (fond de page)                       |
-| `--carton`   | #C9CDD2 | pages du classeur                                           |
-| `--graphite` | #23272E | texte imprimé sur carton (9,4:1)                            |
-| `--bic`      | #1C3F94 | écriture à la main (6:1 sur carton, 9,4:1 sur Seyès)        |
-| `--dymo`     | #C41E2A | ruban Dymo des titres et des actions (blanc dessus : 5,9:1) |
-| `--pastille` | #FFD84D | gommette (focus, « ta place »)                              |
+Palette « noir mat » (14/12, choix de l'utilisateur après la première mise en ligne en vert cuir) : couverture
+noire, pages anthracite, feuilles de papier blanches, couleurs des camps de la S1 en accents.
+
+| Jeton           | Valeur  | Rôle                                                           |
+| --------------- | ------- | -------------------------------------------------------------- |
+| `--cuir`        | #17181B | couverture du classeur (fond de page)                          |
+| `--carton`      | #26292F | pages du classeur                                              |
+| `--encre`       | #EEF0F3 | texte imprimé sur les pages (12,8:1)                           |
+| `--main-claire` | #A9C1FF | écriture à la main sur les pages (8,2:1)                       |
+| `--graphite`    | #23272E | texte imprimé sur papier blanc                                 |
+| `--bic`         | #1C3F94 | écriture à la main sur papier (Seyès, fiches, inventaire)      |
+| `--dymo`        | #C41E2A | ruban Dymo des titres et des actions (blanc dessus : 5,9:1)    |
+| `--camp-*`      | 5 tons  | camps de la S1 : rubans du titre, onglets, intercalaires       |
+| `--pastille`    | #FFD84D | gommette (focus, « ta place »)                                 |
 
 - Polices (OFL, woff2 latin, `src/landing/fonts/`) : **Archivo** variable (largeur 62–100, graisse 400–800 :
   rubans Dymo condensés et texte courant), **Shantell Sans** (écriture à la main : notes, inventaire, « ta place »).

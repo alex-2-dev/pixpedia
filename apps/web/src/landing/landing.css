@@ -164,14 +164,24 @@ a.dymo:active {
 .onglets a {
   padding: 0.45em 1em 0.35em;
   background: var(--carton);
-  color: var(--graphite);
+  color: var(--encre);
   font-weight: 600;
+  border-top: 4px solid var(--onglet, var(--dymo));
   font-size: var(--t-1);
   text-decoration: none;
   border-radius: 10px 10px 0 0;
 }
 .onglets a:hover {
-  background: var(--papier);
+  background: var(--carton-bord);
+}
+.onglets a:nth-child(1) {
+  --onglet: var(--camp-nintendo);
+}
+.onglets a:nth-child(2) {
+  --onglet: var(--camp-playstation);
+}
+.onglets a:nth-child(3) {
+  --onglet: var(--camp-xbox);
 }
 
 @media (min-width: 768px) {
@@ -190,13 +200,13 @@ a.dymo:active {
   grid-template-columns: minmax(0, 1fr);
   width: min(100% - 2 * var(--s2), 76rem);
   margin: 0 auto var(--s6);
-  filter: drop-shadow(6px 8px 0 rgb(0 0 0 / 0.3));
+  filter: drop-shadow(6px 8px 0 rgb(0 0 0 / 0.55));
 }
 
 .classeur__garde,
 .classeur__page {
   background: var(--carton);
-  color: var(--graphite);
+  color: var(--encre);
 }
 
 .classeur__garde {
@@ -232,9 +242,11 @@ a.dymo:active {
   transform: rotate(-1.6deg);
 }
 .titre .dymo:nth-child(2) {
+  background: var(--camp-playstation);
   transform: rotate(0.9deg) translateX(0.5em);
 }
 .titre .dymo:nth-child(3) {
+  background: var(--camp-xbox);
   transform: rotate(-0.5deg);
 }
 
@@ -249,7 +261,7 @@ a.dymo:active {
 }
 .garde__note a,
 .classeur a:not(.dymo, .pochette__place) {
-  color: var(--bic);
+  color: var(--main-claire);
   text-underline-offset: 3px;
 }
 
@@ -258,7 +270,7 @@ a.dymo:active {
   display: flex;
   justify-content: space-evenly;
   padding: 0 var(--s4);
-  background: #1d2a22;
+  background: var(--dos);
 }
 .classeur__anneaux span {
   width: 1.15rem;
@@ -308,7 +320,7 @@ a.dymo:active {
 .pochette {
   position: relative;
   padding: 6% 5% 5%;
-  background: rgb(0 0 0 / 0.07);
+  background: rgb(0 0 0 / 0.28);
   border-radius: 3px;
 }
 
@@ -385,11 +397,11 @@ a.dymo:active {
   padding: 4%;
   text-align: center;
   text-decoration: none;
-  border: 2px dashed var(--bic);
+  border: 2px dashed var(--main-claire);
   border-radius: 3px;
 }
 .pochette__place .main {
-  color: var(--bic);
+  color: var(--main-claire);
   font-size: clamp(1rem, 3.2vw, 1.6rem);
   font-weight: 700;
   transform: rotate(-5deg);
@@ -617,13 +629,13 @@ a.dymo:active {
 .saison__classeur {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  filter: drop-shadow(6px 8px 0 rgb(0 0 0 / 0.3));
+  filter: drop-shadow(6px 8px 0 rgb(0 0 0 / 0.55));
 }
 
 .saison__page {
   padding: var(--s4) var(--s3);
   background: var(--carton);
-  color: var(--graphite);
+  color: var(--encre);
   border-radius: 4px 0 0 4px;
 }
 @media (min-width: 768px) {
@@ -658,7 +670,7 @@ a.dymo:active {
 
 .saison__compte {
   margin: var(--s2) 0 0;
-  color: var(--bic);
+  color: var(--main-claire);
 }
 
 .compteur {
@@ -682,7 +694,7 @@ a.dymo:active {
   line-height: 1.35;
 }
 .compteur span {
-  color: var(--bic);
+  color: var(--main-claire);
   font-size: var(--t-1);
 }
 
@@ -783,7 +795,7 @@ a.dymo:active {
   gap: var(--s2);
   max-width: 46rem;
   padding: var(--s3) var(--s2);
-  background: #1d2a22;
+  background: var(--dos);
   border: 2px dashed var(--cuir-couture);
   border-radius: 4px 4px 16px 16px;
 }

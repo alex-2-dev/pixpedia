@@ -5,21 +5,24 @@
  */
 :root {
   /* Matières */
-  --cuir: #26352b; /* couverture du classeur */
-  --cuir-couture: #4b5e4f; /* piqûre de la couverture */
-  --carton: #c9cdd2; /* pages du classeur */
-  --carton-bord: #a9afb6;
+  --cuir: #17181b; /* couverture du classeur, noir mat */
+  --cuir-couture: #3b3f47; /* piqûre de la couverture */
+  --carton: #26292f; /* pages du classeur, anthracite */
+  --carton-bord: #3b3f47;
+  --dos: #0f1012; /* dos du classeur, poche */
   --papier: #fbfcff; /* feuilles, fiches */
   --pochette: rgb(255 255 255 / 0.12); /* plastique des pochettes */
   --pochette-bord: rgb(255 255 255 / 0.7);
-  --anneau: #9aa1a8;
-  --anneau-ombre: #5d646b;
+  --anneau: #b9bec6;
+  --anneau-ombre: #6b7079;
 
   /* Encres */
-  --graphite: #23272e; /* texte imprimé sur carton : 9,4:1 */
-  --bic: #1c3f94; /* écriture à la main : 6:1 sur carton */
-  --sur-cuir: #e9ede6; /* texte sur la couverture : 10,9:1 */
-  --sur-cuir-doux: #b8c4b5; /* 7,1:1 */
+  --graphite: #23272e; /* texte imprimé sur papier : 15:1 */
+  --encre: #eef0f3; /* texte imprimé sur les pages : 12,8:1 */
+  --main-claire: #a9c1ff; /* écriture à la main sur les pages : 8,2:1 */
+  --bic: #1c3f94; /* écriture à la main sur papier : 9,6:1 */
+  --sur-cuir: #eef0f3; /* texte sur la couverture : 15,5:1 */
+  --sur-cuir-doux: #b3b8c1; /* 8,9:1 */
   --dymo: #c41e2a; /* ruban rouge, texte blanc : 5,9:1 */
   --dymo-texte: #ffffff;
   --pastille: #ffd84d; /* gommette : focus, « ta place » */
@@ -49,8 +52,15 @@
   --mesure: 34rem; /* longueur de ligne du texte courant (~65 caractères) */
 
   /* Ombres dures, comme des objets posés : jamais de halo flou. */
-  --ombre-objet: 3px 4px 0 rgb(0 0 0 / 0.28);
-  --ombre-page: 6px 8px 0 rgb(0 0 0 / 0.3);
+  --ombre-objet: 3px 4px 0 rgb(0 0 0 / 0.5);
+  --ombre-page: 6px 8px 0 rgb(0 0 0 / 0.55);
+
+  /* Couleurs des camps (Saison 1), accents de la page */
+  --camp-nintendo: #e60012;
+  --camp-playstation: #0070d1;
+  --camp-xbox: #107c10;
+  --camp-sega: #1b3f8b;
+  --camp-pc: #9b5de5;
 
   /* Mouvement */
   --glisse: cubic-bezier(0.2, 0.8, 0.2, 1);
