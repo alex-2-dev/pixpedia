@@ -30,9 +30,11 @@ body {
   }
 }
 
-:where(a, summary, [role='button']):focus-visible {
+/* Focus en deux anneaux (graphite puis gommette) : visible sur le carton comme sur le cuir. */
+:where(a, summary):focus-visible {
   outline: 3px solid var(--pastille);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--graphite);
 }
 
 .main {

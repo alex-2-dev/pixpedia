@@ -8,9 +8,6 @@ export const get = <T>(path: string) =>
     return r.json() as Promise<T>;
   });
 
-export const reducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** Au-delà, la page tirée au hasard coûterait un grand OFFSET à l'API pour rien. */
 const MAX_PAGES = 500;
 
