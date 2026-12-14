@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { CardView, Rarity } from '@pixpedia/shared';
+import { pickCataloguePage, type CardView, type Rarity } from '@pixpedia/shared';
 
 /** Lecture seule sur l'API publique (aucun cookie envoyé). */
 export const get = <T>(path: string) =>
@@ -19,8 +19,7 @@ const MAX_PAGES = 500;
 export async function randomCards(rarity: Rarity, count: number): Promise<CardView[]> {
   const size = Math.min(40, count * 5);
   const { total } = await get<{ total: number }>(`/catalogue?rarity=${rarity}&pageSize=1`);
-  const pages = Math.min(MAX_PAGES, Math.max(1, Math.ceil(total / size)));
-  const page = 1 + Math.floor(Math.random() * pages);
+  const page = pickCataloguePage(total, size, MAX_PAGES, Math.random());
   const { cards } = await get<{ cards: CardView[] }>(
     `/catalogue?rarity=${rarity}&pageSize=${size}&page=${page}`,
   );

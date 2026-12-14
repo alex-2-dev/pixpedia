@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { agoLabel, landingLinks, PREREG_DISPLAY_MIN, showPreregCount } from './landing';
+import {
+  agoLabel,
+  landingLinks,
+  pickCataloguePage,
+  PREREG_DISPLAY_MIN,
+  showPreregCount,
+} from './landing';
 
 describe('page d’accueil pixpedia.fr', () => {
   const openedAt = '2026-12-20T18:00:00.000Z';
@@ -43,5 +49,19 @@ describe('compteur de pré-inscrits', () => {
   it('seuil réglable', () => {
     expect(showPreregCount(3, 1)).toBe(true);
     expect(showPreregCount(3, 10)).toBe(false);
+  });
+});
+
+describe('page du catalogue tirée au hasard', () => {
+  it('toujours une page complète (206 Hall of Fame par 40 : pages 1 à 5, jamais la 6e de 6 cartes)', () => {
+    expect(pickCataloguePage(206, 40, 500, 0)).toBe(1);
+    expect(pickCataloguePage(206, 40, 500, 0.999)).toBe(5);
+  });
+  it('moins de cartes que la page : page 1', () => {
+    expect(pickCataloguePage(12, 40, 500, 0.9)).toBe(1);
+    expect(pickCataloguePage(0, 40, 500, 0.5)).toBe(1);
+  });
+  it('plafond de pages (grand OFFSET évité)', () => {
+    expect(pickCataloguePage(139_073, 1, 500, 0.999)).toBe(500);
   });
 });

@@ -36,3 +36,18 @@ export const PREREG_DISPLAY_MIN = 50;
 export function showPreregCount(count: number, min = PREREG_DISPLAY_MIN): boolean {
   return count >= min;
 }
+
+/**
+ * Page du catalogue tirée au hasard pour la vitrine de la page d'accueil : seulement parmi les pages
+ * complètes (la dernière, incomplète, donnerait moins de cartes que prévu), au plus `maxPages`
+ * (pas de grand OFFSET pour rien). `r` dans [0, 1[.
+ */
+export function pickCataloguePage(
+  total: number,
+  size: number,
+  maxPages: number,
+  r: number,
+): number {
+  const pages = Math.min(maxPages, Math.max(1, Math.floor(total / size)));
+  return 1 + Math.floor(r * pages);
+}
