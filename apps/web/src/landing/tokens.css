@@ -1,0 +1,57 @@
+/*
+ * Jetons de la page d'accueil, direction « Le Classeur » (docs/design/landing-classeur.md).
+ * Seul endroit où vivent les couleurs, la typographie et les espacements de la landing.
+ * Contrastes vérifiés (WCAG AA) : voir la spec.
+ */
+:root {
+  /* Matières */
+  --cuir: #26352b; /* couverture du classeur */
+  --cuir-couture: #4b5e4f; /* piqûre de la couverture */
+  --carton: #c9cdd2; /* pages du classeur */
+  --carton-bord: #a9afb6;
+  --papier: #fbfcff; /* feuilles, fiches */
+  --pochette: rgb(255 255 255 / 0.12); /* plastique des pochettes */
+  --pochette-bord: rgb(255 255 255 / 0.7);
+  --anneau: #9aa1a8;
+  --anneau-ombre: #5d646b;
+
+  /* Encres */
+  --graphite: #23272e; /* texte imprimé sur carton : 9,4:1 */
+  --bic: #1c3f94; /* écriture à la main : 6:1 sur carton */
+  --sur-cuir: #e9ede6; /* texte sur la couverture : 10,9:1 */
+  --sur-cuir-doux: #b8c4b5; /* 7,1:1 */
+  --dymo: #c41e2a; /* ruban rouge, texte blanc : 5,9:1 */
+  --dymo-texte: #ffffff;
+  --pastille: #ffd84d; /* gommette : focus, « ta place » */
+  --seyes-ligne: #b7c3ea;
+  --seyes-marge: #e0485a;
+
+  /* Typographie : Archivo pour l'imprimé et les rubans, Shantell Sans pour la main. */
+  --f-imprime: Archivo, 'Arial Narrow', Arial, sans-serif;
+  --f-main: 'Shantell Sans', 'Comic Sans MS', 'Segoe Print', cursive;
+  /* Échelle (rapport ~1,25), corps 18 px */
+  --t-1: 0.875rem;
+  --t0: 1.125rem;
+  --t1: 1.375rem;
+  --t2: 1.75rem;
+  --t3: clamp(2rem, 5vw, 2.75rem);
+  --t4: clamp(1.75rem, 3.6vw + 0.7rem, 3.4rem); /* rubans du titre principal */
+
+  /* Espacements (base 8 px) */
+  --s1: 0.5rem;
+  --s2: 1rem;
+  --s3: 1.5rem;
+  --s4: 2rem;
+  --s5: 3rem;
+  --s6: 4.5rem;
+  --s7: 7rem;
+  --largeur: 72rem;
+  --mesure: 34rem; /* longueur de ligne du texte courant (~65 caractères) */
+
+  /* Ombres dures, comme des objets posés : jamais de halo flou. */
+  --ombre-objet: 3px 4px 0 rgb(0 0 0 / 0.28);
+  --ombre-page: 6px 8px 0 rgb(0 0 0 / 0.3);
+
+  /* Mouvement */
+  --glisse: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
