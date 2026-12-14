@@ -26,3 +26,13 @@ export function agoLabel(iso: string, now: Date): string {
   const h = Math.floor(min / 60);
   return h < 24 ? `il y a ${h} h` : `il y a ${Math.floor(h / 24)} j`;
 }
+
+/**
+ * Seuil d'affichage du nombre de pré-inscrits sur la page d'accueil : en dessous, le chiffre dessert
+ * la page plus qu'il ne rassure, il reste masqué.
+ */
+export const PREREG_DISPLAY_MIN = 50;
+
+export function showPreregCount(count: number, min = PREREG_DISPLAY_MIN): boolean {
+  return count >= min;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoLabel, landingLinks } from './landing';
+import { agoLabel, landingLinks, PREREG_DISPLAY_MIN, showPreregCount } from './landing';
 
 describe('page d’accueil pixpedia.fr', () => {
   const openedAt = '2026-12-20T18:00:00.000Z';
@@ -28,5 +28,20 @@ describe('page d’accueil pixpedia.fr', () => {
     expect(agoLabel('2026-12-10T09:00:00Z', now)).toBe('il y a 2 j');
     // Horloge en avance : jamais « il y a -1 min ».
     expect(agoLabel('2026-12-12T12:05:00Z', now)).toBe('à l’instant');
+  });
+});
+
+describe('compteur de pré-inscrits', () => {
+  it('masqué sous le seuil, affiché à partir du seuil', () => {
+    expect(PREREG_DISPLAY_MIN).toBe(50);
+    expect(showPreregCount(0)).toBe(false);
+    expect(showPreregCount(3)).toBe(false);
+    expect(showPreregCount(49)).toBe(false);
+    expect(showPreregCount(50)).toBe(true);
+    expect(showPreregCount(1200)).toBe(true);
+  });
+  it('seuil réglable', () => {
+    expect(showPreregCount(3, 1)).toBe(true);
+    expect(showPreregCount(3, 10)).toBe(false);
   });
 });
