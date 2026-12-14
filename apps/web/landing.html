@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#120E1A" />
+    <meta name="theme-color" content="#26352B" />
     <title>Pixpedia : le jeu de cartes où chaque carte est un vrai jeu vidéo</title>
     <meta
       name="description"
@@ -27,11 +27,13 @@
     <meta property="og:locale" content="fr_FR" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://pixpedia.fr/og-image.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Polices auto-hébergées (src/landing/fonts.css) ; celle des titres est préchargée. -->
     <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@500;700&family=Silkscreen&display=swap"
+      rel="preload"
+      href="/src/landing/fonts/archivo-400-800.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
   </head>
   <body>
