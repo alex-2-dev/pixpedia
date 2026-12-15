@@ -2,7 +2,14 @@ import { sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '@pixpedia/db';
-import { decodeList, sortDir } from '@pixpedia/shared';
+import { randomInt as cryptoRandomInt } from 'node:crypto';
+import {
+  decodeList,
+  parseSampleRarities,
+  sampleSlots,
+  sortDir,
+  type Rarity,
+} from '@pixpedia/shared';
 import { loadCardViews, loadSeasonVersions } from '../cards';
 import { sendInvalid } from '../errors';
 import { nameMatches } from '../games';
@@ -17,7 +24,55 @@ const pageSchema = z.object({
  * filtre de rareté, tri. `discovered` dit si le joueur connecté possède ou a possédé la carte :
  * sans découverte, le front n'affiche que le dos standard (spec §24.4).
  */
-export const catalogueRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
+export const catalogueRoutes: FastifyPluginAsync<{
+  db: Db;
+  randomInt?: (max: number) => number;
+}> = async (app, { db, randomInt = cryptoRandomInt }) => {
+  /**
+   * Échantillon public pour la page d'accueil (15/12) : `?rarities=starter,bonus,…` (6 au plus),
+   * une carte au hasard par rareté demandée, prise dans le pool du pack standard (`draw_pool`) :
+   * des cartes que ce pack peut vraiment tirer, lues par clé primaire. Rien n'est enregistré.
+   */
+  app.get(
+    '/catalogue/sample',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const wanted = parseSampleRarities((req.query as { rarities?: unknown }).rarities);
+      if (!wanted) return reply.code(400).send({ error: 'invalid_rarities' });
+      const { rows: counts } = await db.execute<{ rarity: Rarity; n: number }>(sql`
+        select dpc.rarity, dpc.n from draw_pool_counts dpc
+        join pack_types pt on pt.id = dpc.pack_type_id
+        where pt.code = 'standard'
+      `);
+      const slots = sampleSlots(
+        wanted,
+        Object.fromEntries(counts.map((c) => [c.rarity, c.n])),
+        randomInt,
+      );
+      if (!slots.length) return { cards: [] };
+      const pairs = sql.join(
+        slots.map((x) => sql`(${x.rarity}, ${x.idx}::int)`),
+        sql`, `,
+      );
+      const { rows } = await db.execute<{ rarity: Rarity; idx: number; card_id: number }>(sql`
+        select dp.rarity, dp.idx, dp.card_id from draw_pool dp
+        join pack_types pt on pt.id = dp.pack_type_id
+        where pt.code = 'standard' and (dp.rarity, dp.idx) in (${pairs})
+      `);
+      const byKey = new Map(rows.map((r) => [`${r.rarity}:${r.idx}`, r.card_id]));
+      const ids = slots
+        .map((x) => byKey.get(`${x.rarity}:${x.idx}`))
+        .filter((id): id is number => id !== undefined);
+      const views = await loadCardViews(db, ids);
+      return {
+        cards: ids
+          .map((id) => views.get(id))
+          .filter((v) => v !== undefined)
+          .map((v) => ({ ...v, discovered: false })),
+      };
+    },
+  );
+
   app.get('/catalogue', async (req, reply) => {
     const parsed = pageSchema.safeParse(req.query);
     if (!parsed.success) return sendInvalid(reply, parsed.error);

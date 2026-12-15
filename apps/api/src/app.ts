@@ -197,7 +197,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     now: deps.now ?? (() => new Date()),
   });
   await app.register(setsRoutes, { db: deps.db, settings, now: deps.now });
-  await app.register(catalogueRoutes, { db: deps.db });
+  await app.register(catalogueRoutes, { db: deps.db, randomInt: deps.randomInt });
   await app.register(moderationRoutes, { db: deps.db });
   await app.register(betaSeasonRoutes, { db: deps.db });
   await app.register(betaRoutes, {
