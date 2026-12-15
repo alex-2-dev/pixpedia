@@ -119,7 +119,8 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   les pages, fenêtres et l'ouverture des packs, jamais par les cartes (`.pxcard-box`) ; fichiers `apps/web/src/themes/*.css`,
   `useUiTheme` ; écrans plein écran en jetons (`var(--ink)`…), jamais en couleurs en dur. Test `e2e/theme.spec.ts`.
   Thèmes CSS : `press-start` (S0), `console-wars` (S1, depuis le 06/12). **Pas de remise à zéro avant la S1** (décision du 12/12) :
-  `requiresBetaReset` à `false` pour la S1. Cartes d'un set en masse : `content-cli season-cards` (CSV, shared
+  `requiresBetaReset` à `false` pour la S1. **Fin de saison** : jetons restants → éclats libres (`convertSeasonTokens`,
+  réglage `seasonTokens.endConversion`, 10 = 10 sans limite depuis le 15/12), Pixels perdus. Cartes d'un set en masse : `content-cli season-cards` (CSV, shared
   `season-cards-import.ts`, `importSetCards`). Aperçu d'un thème partout pour les admins :
   `?apercu-theme=S1` (bouton du dashboard), `themePreview`/`setThemePreview` (`uiTheme.ts`), `ThemePreviewBanner`.
   Visuels de saison selon le thème (`SeasonSeal.theme` = `seasons.theme_slug`) : `card/season.tsx` (PRESS START) et
@@ -286,6 +287,7 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 
 - Prod en `REGISTRATION_MODE=invite` : codes d'invitation, plafond de comptes et liste d'attente dans le dashboard (page Bêta). Bandeau de maintenance : page Configuration (`/site/notice`).
 - Pages légales `/mentions-legales`, `/confidentialite`, `/cgu`, `/cgv` (Octets) : toute nouvelle donnée collectée doit y être ajoutée.
+- Page `/partenaires` : liste dans `apps/web/src/pages/partners-data.ts` (IGDB et Twitch en principaux).
 - La politique de confidentialité promet : sauvegardes 14 jours (`/usr/local/bin/dump-all-db.sh`), journaux 30 jours au plus.
 
 ## Argent — non négociable
@@ -312,7 +314,8 @@ http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec
   (`mode: 'subscription'`, réglages `subscription.*`), chaque `invoice.paid` = une ligne `payments` qui crédite les
   Octets du mois (`creditInvoice`, motif `subscription`) ; état dans `subscriptions` (`paid_until` fait foi),
   `services/subscription.ts` (`isSubscriber`, `showcaseSizeOf`, `openSubscriberPack` : 8 cartes **liées**, un par jour,
-  journal `abonné`), règles pures shared `subscription.ts`, page `/abonnement`. Cartes du pack abonné = **Variante VIP**
+  journal `abonné`, 4 par jour avec 3 h d'écart : `subscriberPackSlot`, réglages `subscription.dailyPacks` /
+  `packIntervalHours`), règles pures shared `subscription.ts`, page `/abonnement`. Cartes du pack abonné = **Variante VIP**
   (`user_cards.vip`, toujours liée, dans l'unicité des doublons : toute requête `on conflict` sur `user_cards` inclut
   `vip`, toute clé d'exemplaire aussi), cadre or de la maquette ; pack doré `VipPackArt` (`card/vip.tsx`). Webhook : ajouter `invoice.paid`,
   `invoice.payment_failed`, `customer.subscription.*`. Toute vérification « abonné » passe par `isSubscriber`.

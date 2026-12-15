@@ -1434,6 +1434,57 @@ h2 {
 .legal ul {
   padding-left: 20px;
 }
+/* Page Partenaires (15/12) : principaux en grand, ombres dures. */
+.partners {
+  max-width: 860px;
+  margin: 0 auto;
+}
+.partners ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.partners__label {
+  margin-top: 24px;
+  color: var(--rune);
+  font-size: 12px;
+}
+.partners__main {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+@media (min-width: 640px) {
+  .partners__main {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.partners__hero {
+  padding: 20px;
+  border: 2px solid var(--rune);
+  background: var(--shadow);
+  box-shadow: 4px 4px 0 var(--hard);
+}
+.partners__name {
+  display: block;
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  color: var(--parch);
+  line-height: 1.1;
+}
+.partners__section h2 {
+  margin-top: 28px;
+  font-size: 1.15rem;
+}
+.partners__list {
+  display: grid;
+  gap: 12px;
+}
+.partners__list li {
+  padding: 12px 14px;
+  border: 1px solid var(--shadow);
+  background: var(--stone);
+}
 .sb-feedback {
   align-self: stretch;
   min-height: 36px;

@@ -239,6 +239,7 @@ export const NOTIFICATION_KINDS = [
   'reaction',
   'beta_reset_soon',
   'season_packs',
+  'season_tokens',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

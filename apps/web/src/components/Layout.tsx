@@ -470,7 +470,7 @@ export function Layout() {
             <br />
             <Link to="/mentions-legales">Mentions légales</Link> ·{' '}
             <Link to="/confidentialite">Confidentialité</Link> · <Link to="/cgu">CGU</Link> ·{' '}
-            <Link to="/cgv">CGV</Link>
+            <Link to="/cgv">CGV</Link> · <Link to="/partenaires">Partenaires</Link>
             <ManageCookiesLink />
           </footer>
         )}

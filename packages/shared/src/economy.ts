@@ -94,7 +94,13 @@ export const ECONOMY_SCHEMAS = {
     .max(5),
   'seasonTokens.perDuplicate': perRarity(count),
   'seasonTokens.craftCost': perRarity(count),
-  'seasonTokens.endConversionMax': count,
+  /**
+   * Fin de saison : les jetons restants deviennent des éclats libres, `shards` éclats par
+   * tranche de `tokens` jetons (reste perdu), `max` = plafond d'éclats (`null` = sans limite).
+   */
+  'seasonTokens.endConversion': z
+    .object({ tokens: count.min(1), shards: count, max: count.nullable() })
+    .strict(),
   /** §26.3 : répartition du set de saison par rareté. */
   'seasonSet.distribution': perRarity(count),
   /** §26.8 : passe de saison. */
@@ -423,6 +429,9 @@ export const ECONOMY_SCHEMAS = {
       monthlyOctets: z.number().int().min(0).max(10_000),
       showcaseSize: z.number().int().min(6).max(12),
       dailyPackCards: z.number().int().min(1).max(10),
+      /** Packs abonnés par jour (heure de Paris) et écart minimal entre deux (15/12 : 4, 3 h). */
+      dailyPacks: z.number().int().min(1).max(8).default(4),
+      packIntervalHours: z.number().int().min(0).max(24).default(3),
     })
     .strict(),
   /** Chantier C1 : pub récompensée (packs par jour et par groupe de comptes liés, délai minimal). */
@@ -670,7 +679,8 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   ],
   'seasonTokens.perDuplicate': rarities([1, 1, 3, 8, 20, 50]),
   'seasonTokens.craftCost': rarities([20, 40, 80, 200, 500, 1200]),
-  'seasonTokens.endConversionMax': 500,
+  // Décision du 15/12 : 10 jetons = 10 éclats, sans limite (la spec prévoyait un plafond de 500).
+  'seasonTokens.endConversion': { tokens: 10, shards: 10, max: null },
   'seasonSet.distribution': rarities([100, 90, 70, 40, 20, 8]),
   'pass.tiers': 40,
   // 140 et non 100 (spec) : validé le 15/10 après simulation (passe fini en semaine 10 par un régulier).
@@ -880,7 +890,14 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
     { code: 'octets-2200', octets: 2200, cents: 1999 },
   ],
   'payments.caps': { monthlyCents: 20000, minorMonthlyCents: 3000, reminderCents: 5000 },
-  subscription: { priceCents: 499, monthlyOctets: 150, showcaseSize: 12, dailyPackCards: 8 },
+  subscription: {
+    priceCents: 499,
+    monthlyOctets: 150,
+    showcaseSize: 12,
+    dailyPackCards: 8,
+    dailyPacks: 4,
+    packIntervalHours: 3,
+  },
   'payments.vat': {
     mode: 'franchise',
     ratePercent: 20,
@@ -1078,4 +1095,14 @@ export function shopPackPrice(cards: number, prices: EconomyConfig['shop.prices'
   if (cards > prices.largeAbove) return prices.large;
   if (cards < prices.smallBelow) return prices.small;
   return prices.medium;
+}
+
+/** Éclats reçus en fin de saison pour un solde de jetons (`seasonTokens.endConversion`). */
+export function seasonTokensToShards(
+  tokens: number,
+  rule: EconomyConfig['seasonTokens.endConversion'],
+): number {
+  if (tokens <= 0) return 0;
+  const shards = Math.floor(tokens / rule.tokens) * rule.shards;
+  return rule.max === null ? shards : Math.min(shards, rule.max);
 }

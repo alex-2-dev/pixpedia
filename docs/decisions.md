@@ -925,3 +925,22 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
   un correctif, `--verifier` pour contrôler sans rien changer.
 - beta.pixpedia.fr reste le vrai jeu (S0) jusqu'au lancement de la S1 (20/12 19 h) ; NGINX basculé ensuite vers la
   pile bêta (configuration prête dans `deploy/nginx/`), avec l'accord d'Alexis.
+
+## 15/12 — Fin de saison, Pixpedia+ et page Partenaires (décisions d'Alexis)
+
+- **Jetons de saison → éclats** à la fin de chaque saison, **10 jetons = 10 éclats, sans limite** (la spec §26
+  prévoyait 1 pour 1 plafonné à 500). Réglage `seasonTokens.endConversion` `{ tokens, shards, max }` (`max: null` =
+  sans limite), qui remplace `seasonTokens.endConversionMax` (une ancienne ligne en base est ignorée). Calcul pur
+  `seasonTokensToShards` (le reste sous une tranche est perdu). Versé par `convertSeasonTokens` dans le job
+  `season-lifecycle` à la fin de la saison : éclats **libres**, journal `currency_ledger` motif `season_tokens`,
+  notification `season_tokens`, solde de jetons remis à 0 dans la même transaction (deux passes ne versent rien en
+  double), ligne `moderation_log`. Rappel sur la page Saison.
+- **Pixels perdus** en fin de saison (spec §26.8 inchangée) : ils restent dans `user_seasons` de la saison close et
+  ne servent plus ; rappel affiché en permanence sous la boutique Pixels.
+- **Pack abonné Pixpedia+ : 4 par jour, au moins 3 h entre deux** (au lieu d'un par jour). Réglages
+  `subscription.dailyPacks` (4) et `subscription.packIntervalHours` (3), avec valeurs par défaut pour qu'un réglage
+  déjà enregistré reste valide. Règle pure `subscriberPackSlot` (jour de Paris, l'écart compte par-dessus minuit,
+  pas d'accumulation). Refus `subscriber_pack_wait` (trop tôt) et `subscriber_pack_used` (4 ouverts). CGV mises à jour.
+- **Page Partenaires** `/partenaires` (ouverte avant le lancement, liens dans les pieds de page du jeu et de
+  pixpedia.fr) : IGDB et Twitch en grand en haut, puis Boutiques TCG, Boutiques de jeux vidéo, Autres. Ajout d'un
+  partenaire = une entrée dans `apps/web/src/pages/partners-data.ts`. Pas de logo de marque sans accord écrit.

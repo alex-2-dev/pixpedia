@@ -390,6 +390,9 @@ export function Season() {
                 BOUTIQUE PIXELS · {view.pixels.packCost} ({pixelsLeft}/{view.pixels.weeklyLimit})
               </button>
             </div>
+            <p className="px-label muted" data-testid="season-pixels-end">
+              Les Pixels non dépensés sont perdus à la fin de la saison.
+            </p>
           </div>
         </Crt>
       </div>
@@ -412,7 +415,10 @@ export function Season() {
       <p className="season-tokens" data-testid="season-tokens">
         <span className="season-chip season-chip--amber">JETONS {view.tokens}</span>
         <span className="px-label muted">
-          Un doublon de saison donne des jetons : fabrique avec eux les cartes qui te manquent.
+          Un doublon de saison donne des jetons : fabrique avec eux les cartes qui te manquent. À la
+          fin de la saison, ceux qui restent deviennent des éclats ({view.endConversion.tokens}{' '}
+          jetons = {view.endConversion.shards} éclats
+          {view.endConversion.max === null ? '' : `, ${view.endConversion.max} au plus`}).
         </span>
       </p>
       <ul className="card-grid season-cards" style={{ ['--card-w' as string]: `${width}px` }}>

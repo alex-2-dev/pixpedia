@@ -1,5 +1,5 @@
 import { RARITY_KEYS, rarityRank, type Rarity } from './constants';
-import type { EconomyConfig } from './economy';
+import { seasonTokensToShards, type EconomyConfig } from './economy';
 
 /**
  * Simulation de l'économie (spec §26.13, `pnpm sim:economy`) : des joueurs fictifs jouent
@@ -379,7 +379,7 @@ export function simulatePlayer(
     seasonOut.completion = season.totalDistinct / season.total;
     seasonOut.passTier = passTier;
     out.seasons.push(seasonOut);
-    shards += Math.min(tokens, eco['seasonTokens.endConversionMax']);
+    shards += seasonTokensToShards(tokens, eco['seasonTokens.endConversion']);
     season = null;
     seasonOut = null;
   };

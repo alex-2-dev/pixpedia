@@ -5,6 +5,7 @@ import {
   ECONOMY_SCHEMAS,
   parseEconomyValue,
   resolveEconomy,
+  seasonTokensToShards,
   shopPackPrice,
 } from './economy';
 import { thematicPackCost } from './shop';
@@ -98,5 +99,33 @@ describe('shopPackPrice', () => {
     for (const n of [50, 199, 200, 1000, 1001, 5000]) {
       expect(shopPackPrice(n, ECONOMY_DEFAULTS['shop.prices'])).toBe(thematicPackCost(n));
     }
+  });
+});
+
+describe('seasonTokensToShards', () => {
+  const rule = ECONOMY_DEFAULTS['seasonTokens.endConversion'];
+
+  it('par défaut, 10 jetons = 10 éclats, sans limite', () => {
+    expect(rule).toEqual({ tokens: 10, shards: 10, max: null });
+    expect(seasonTokensToShards(10, rule)).toBe(10);
+    expect(seasonTokensToShards(25_000, rule)).toBe(25_000);
+  });
+
+  it('perd le reste qui ne fait pas une tranche, rien sous zéro', () => {
+    expect(seasonTokensToShards(19, rule)).toBe(10);
+    expect(seasonTokensToShards(9, rule)).toBe(0);
+    expect(seasonTokensToShards(0, rule)).toBe(0);
+    expect(seasonTokensToShards(-5, rule)).toBe(0);
+  });
+
+  it('applique un autre barème et un plafond', () => {
+    expect(seasonTokensToShards(100, { tokens: 10, shards: 1, max: null })).toBe(10);
+    expect(seasonTokensToShards(1_000, { tokens: 1, shards: 1, max: 500 })).toBe(500);
+  });
+
+  it('refuse une tranche de 0 jeton', () => {
+    expect(
+      parseEconomyValue('seasonTokens.endConversion', { tokens: 0, shards: 10, max: null }).ok,
+    ).toBe(false);
   });
 });

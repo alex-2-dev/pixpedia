@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import {
   packOpenings,
   packTypes,
@@ -15,6 +15,7 @@ import {
   rarityRank,
   showcaseSizeFor,
   startOfParisDay,
+  subscriberPackSlot,
   subscriptionActive,
   subscriptionBlocksNew,
   type SlotOdds,
@@ -72,21 +73,31 @@ export async function showcaseSizeOf(db: Exec, settings: Settings, userId: numbe
   return showcaseSizeFor(await isSubscriber(db, userId, now), await settings.economy(null));
 }
 
-/** Pack abonné du jour encore à ouvrir ? (lot ouvert ou admin, abonné, pas encore ouvert). */
-export async function subscriberPackAvailable(
+/** Ouvertures récentes du pack abonné (depuis la veille : assez pour le jour et l'écart). */
+async function recentSubscriberOpenings(db: Exec, userId: number, now: Date): Promise<Date[]> {
+  const since = new Date(startOfParisDay(now).getTime() - 86_400_000);
+  const { rows } = await db.execute<{ opened_at: Date | string }>(sql`
+    select o.opened_at from pack_openings o
+    join pack_types t on t.id = o.pack_type_id and t.code = ${SUBSCRIBER_PACK_CODE}
+    where o.user_id = ${userId} and o.opened_at >= ${since.toISOString()}::timestamptz
+  `);
+  return rows.map((r) => new Date(r.opened_at));
+}
+
+/**
+ * Pack abonné à ouvrir maintenant ? (lot ouvert ou admin, abonné, règle `subscriberPackSlot` :
+ * `subscription.dailyPacks` par jour, `packIntervalHours` entre deux). `null` = pas proposé.
+ */
+export async function subscriberPackStatus(
   db: Exec,
   settings: Settings,
   userId: number,
   now: Date,
-): Promise<boolean> {
-  if (!(await featureFor(db, settings, userId, 'FEATURE_SUBSCRIBER_PACK'))) return false;
-  if (!(await isSubscriber(db, userId, now))) return false;
-  const { rows } = await db.execute<{ n: number }>(sql`
-    select count(*)::int as n from pack_openings o
-    join pack_types t on t.id = o.pack_type_id and t.code = ${SUBSCRIBER_PACK_CODE}
-    where o.user_id = ${userId} and o.opened_at >= ${startOfParisDay(now).toISOString()}::timestamptz
-  `);
-  return rows[0]!.n === 0;
+): Promise<ReturnType<typeof subscriberPackSlot> | null> {
+  if (!(await featureFor(db, settings, userId, 'FEATURE_SUBSCRIBER_PACK'))) return null;
+  if (!(await isSubscriber(db, userId, now))) return null;
+  const rule = (await settings.economy(null)).subscription;
+  return subscriberPackSlot(await recentSubscriberOpenings(db, userId, now), now, rule);
 }
 
 /** État affiché sur la page Pixpedia+. */
@@ -105,6 +116,8 @@ export async function subscriptionView(
     monthlyOctets: eco.subscription.monthlyOctets,
     showcaseSize: eco.subscription.showcaseSize,
     dailyPackCards: eco.subscription.dailyPackCards,
+    dailyPacks: eco.subscription.dailyPacks,
+    packIntervalHours: eco.subscription.packIntervalHours,
     /** Le pack abonné est-il proposé (lot ouvert, ou aperçu admin) ? */
     dailyPack: await featureFor(deps.db, deps.settings, userId, 'FEATURE_SUBSCRIBER_PACK'),
     active,
@@ -166,7 +179,8 @@ export async function subscriptionPortal(
 }
 
 /**
- * Pack abonné quotidien (`FEATURE_SUBSCRIBER_PACK`) : un par jour (heure de Paris) tant que
+ * Pack abonné (`FEATURE_SUBSCRIBER_PACK`) : `subscription.dailyPacks` par jour (heure de Paris),
+ * `packIntervalHours` entre deux (règle `subscriberPackSlot`), tant que
  * l'abonnement court, `subscription.dailyPackCards` cartes aux taux du pack classique, **toutes
  * liées** (règle JONUM : payé + hasard ⇒ jamais revendable). Tirage privé jusqu'à la révélation.
  */
@@ -208,19 +222,15 @@ export async function openSubscriberPack(
       };
     }
     if (!(await isSubscriber(tx, userId, now))) throw new ApiError(409, 'not_subscriber');
-    const [today] = await tx
-      .select({ id: packOpenings.id })
-      .from(packOpenings)
-      .where(
-        and(
-          eq(packOpenings.userId, userId),
-          eq(packOpenings.packTypeId, type.id),
-          gte(packOpenings.openedAt, startOfParisDay(now)),
-        ),
-      )
-      .limit(1);
-    if (today) throw new ApiError(409, 'subscriber_pack_used');
     const eco = await deps.settings.economy(null);
+    const slot = subscriberPackSlot(
+      await recentSubscriberOpenings(tx, userId, now),
+      now,
+      eco.subscription,
+    );
+    if (!slot.available) {
+      throw new ApiError(409, slot.left === 0 ? 'subscriber_pack_used' : 'subscriber_pack_wait');
+    }
     const size = eco.subscription.dailyPackCards;
     const odds = eco['classicPack.odds'] as SlotOdds;
     const drawn = await drawStandardCards(tx, {

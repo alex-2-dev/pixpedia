@@ -6,6 +6,7 @@ import { createDb, createSettings, seasons, users, type Db } from '@pixpedia/db'
 import {
   adminNotify,
   computeSeasonAwards,
+  convertSeasonTokens,
   enqueueSeasonCountdown,
   warnBetaReset,
   freezeCurrentSeries,
@@ -300,6 +301,83 @@ describe.skipIf(!url)('Vie d’une saison (intégration)', () => {
     } finally {
       server.close();
     }
+  });
+
+  it('fin de saison : jetons restants convertis en éclats (10 = 10), une seule fois ; Pixels perdus', async () => {
+    await db.execute(sql`truncate seasons restart identity cascade`);
+    const settings = createSettings(db, 0);
+    const [s] = await db
+      .insert(seasons)
+      .values({
+        code: 'S4',
+        number: 4,
+        name: 'Continue',
+        themeSlug: 'press-start',
+        startsAt: new Date('2027-10-15T00:00:00Z'),
+        playEndsAt: new Date('2028-01-07T00:00:00Z'),
+        endsAt: new Date('2028-01-14T00:00:00Z'),
+        status: 'transition',
+      })
+      .returning();
+    const made = await db
+      .insert(users)
+      .values(
+        [1, 2, 3].map((i) => ({
+          username: `jetons${i}`,
+          email: `jetons${i}@test.fr`,
+          passwordHash: 'x',
+          countryCode: 'FR',
+          ageConfirmedAt: new Date('2026-09-01'),
+          createdAt: new Date('2026-09-01'),
+          emailVerifiedAt: new Date('2026-09-01'),
+          shards: 100,
+        })) as never,
+      )
+      .returning({ id: users.id });
+    const [rich, few, none] = made.map((u) => u.id);
+    await db.execute(sql`
+      insert into user_seasons (user_id, season_id, tokens, pixels) values
+        (${rich}, ${s!.id}, 2345, 400), (${few}, ${s!.id}, 7, 0), (${none}, ${s!.id}, 0, 90)
+    `);
+    await runSeasonLifecycle(db, settings, new Date('2028-01-15T00:00:00Z'), {
+      dryRun: false,
+      log,
+      notify,
+    });
+    const { rows } = await db.execute<{
+      id: number;
+      shards: number;
+      tokens: number;
+      pixels: number;
+    }>(sql`
+      select u.id, u.shards, us.tokens, us.pixels from users u
+      join user_seasons us on us.user_id = u.id and us.season_id = ${s!.id}
+      where u.id in (${rich}, ${few}, ${none}) order by u.id
+    `);
+    // 2 345 jetons → 2 340 éclats (tranches de 10) ; 7 jetons → rien ; jetons remis à 0.
+    expect(rows.map((r) => [r.shards, r.tokens, r.pixels])).toEqual([
+      [100 + 2340, 0, 400],
+      [100, 0, 0],
+      [100, 0, 90],
+    ]);
+    const { rows: ledger } = await db.execute<{
+      user_id: number;
+      delta: number;
+      reason: string;
+    }>(sql`
+      select user_id, delta, reason from currency_ledger where ref_id = ${s!.id} and reason = 'season_tokens'
+    `);
+    expect(ledger).toEqual([{ user_id: rich, delta: 2340, reason: 'season_tokens' }]);
+    const { rows: notes } = await db.execute<{ user_id: number; payload: unknown }>(sql`
+      select user_id, payload from notifications where kind = 'season_tokens'
+    `);
+    expect(notes).toEqual([{ user_id: rich, payload: { shards: 2340, tokens: 2345, code: 'S4' } }]);
+    expect(sent.some((m) => m.includes('2340 éclats versés à 1 joueurs'))).toBe(true);
+    // Une 2e passe ne verse rien.
+    expect(await convertSeasonTokens(db, settings, s!, new Date('2028-01-15T00:00:00Z'))).toEqual({
+      players: 0,
+      shards: 0,
+    });
   });
 
   it('fin d’une saison de combat : cosmétiques du meilleur rang atteint, une seule fois', async () => {

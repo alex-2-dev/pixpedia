@@ -118,7 +118,7 @@ export function Subscription() {
     `Une vitrine de ${view.showcaseSize} cartes sur ton profil, au lieu de 6`,
     ...(view.dailyPack
       ? [
-          `Un pack abonné par jour : ${view.dailyPackCards} cartes aux taux du pack classique, toujours liées à ton compte`,
+          `${view.dailyPacks} packs abonnés par jour, un toutes les ${view.packIntervalHours} h : ${view.dailyPackCards} cartes aux taux du pack classique, toujours liées à ton compte`,
         ]
       : []),
   ];

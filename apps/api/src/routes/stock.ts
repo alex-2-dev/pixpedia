@@ -16,7 +16,7 @@ import { COLLECTION_PACK_CODE } from '../services/collection-pack';
 import { COMBAT_PACK_CODE } from '../services/combat-pack';
 import { seasonContext } from '../services/season';
 import { SEASON_PACK_CODE } from '../services/season-pack';
-import { subscriberPackAvailable } from '../services/subscription';
+import { subscriberPackStatus } from '../services/subscription';
 
 /**
  * « Tous les packs » de l'accueil : les stocks autres que le pack standard (déjà dans `/me`),
@@ -88,8 +88,10 @@ export const stockRoutes: FastifyPluginAsync<{
       })
       .from(users)
       .where(eq(users.id, userId));
-    // Pack abonné Pixpedia+ (12/12) : un par jour pour les abonnés, lot fermé = admins seulement.
-    const subscriber = (await subscriberPackAvailable(db, settings, userId, t))
+    // Pack abonné Pixpedia+ : 4 par jour, 3 h entre deux (15/12) ; lot fermé = admins seulement.
+    // Un seul à la fois (l'écart de 3 h empêche d'en ouvrir deux d'affilée).
+    const subscriberSlot = await subscriberPackStatus(db, settings, userId, t);
+    const subscriber = subscriberSlot?.available
       ? { packTypeId: typeId(SUBSCRIBER_PACK_CODE), count: 1 }
       : null;
     return {

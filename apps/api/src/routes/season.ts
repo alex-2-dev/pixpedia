@@ -175,6 +175,8 @@ export const seasonRoutes: FastifyPluginAsync<{
       },
       tokens: progress.tokens,
       craftCost: eco['seasonTokens.craftCost'],
+      /** Fin de saison : jetons restants → éclats (15/12) ; les Pixels sont perdus. */
+      endConversion: eco['seasonTokens.endConversion'],
       pixels: {
         balance: progress.pixels,
         packCost: eco['pixels.classicPackCost'],

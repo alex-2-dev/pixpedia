@@ -42,8 +42,8 @@ const MESSAGES: Record<string, string> = {
   already_subscribed: 'Tu es déjà abonné à Pixpedia+.',
   no_subscription: 'Aucun abonnement Pixpedia+ en cours.',
   not_subscriber: 'Le pack abonné est réservé aux abonnés Pixpedia+.',
-  subscriber_pack_used:
-    'Tu as déjà ouvert ton pack abonné aujourd’hui. Le prochain arrive à minuit.',
+  subscriber_pack_used: 'Tu as ouvert tes packs abonnés du jour. Les prochains arrivent à minuit.',
+  subscriber_pack_wait: 'Ton prochain pack abonné arrive 3 h après le précédent.',
   showcase_too_big: 'Ta vitrine a trop de cartes : 6 au plus, 12 avec Pixpedia+.',
   country: 'Les achats sont ouverts en France seulement.',
   birth_month_required: 'Indique d’abord ton mois de naissance.',
@@ -626,6 +626,7 @@ export interface SeasonView {
   };
   tokens: number;
   craftCost: Record<Rarity, number>;
+  endConversion: { tokens: number; shards: number; max: number | null };
   pixels: { balance: number; packCost: number; weeklyLimit: number; boughtThisWeek: number };
   packsOpened: number;
   hofGuarantee: { every: number; sinceLast: number };
@@ -806,7 +807,8 @@ export interface NotificationItem {
     | 'referral'
     | 'reaction'
     | 'beta_reset_soon'
-    | 'season_packs';
+    | 'season_packs'
+    | 'season_tokens';
   payload: {
     /** `null` pour un don de l'équipe (`team`). */
     from?: string | null;
@@ -821,6 +823,7 @@ export interface NotificationItem {
     card?: string | null;
     label?: string;
     shards?: number;
+    tokens?: number;
     coins?: number;
     event?: string;
     date?: string;
@@ -1226,6 +1229,8 @@ export interface SubscriptionView {
   monthlyOctets: number;
   showcaseSize: number;
   dailyPackCards: number;
+  dailyPacks: number;
+  packIntervalHours: number;
   dailyPack: boolean;
   active: boolean;
   subscription: {

@@ -5,6 +5,7 @@
  */
 import type { EconomyConfig } from './economy';
 import { SHOWCASE_SIZE } from './community';
+import { nextParisMidnight, startOfParisDay } from './gameclock';
 
 export const SUBSCRIPTION_NAME = 'Pixpedia+';
 /** Code des paiements d'abonnement dans `payments.bundle_code` (un par facture). */
@@ -57,3 +58,24 @@ export function subscriptionBlocksNew(status: string | null | undefined): boolea
 /** Case à cocher avant l'abonnement : exécution immédiate et renonciation à la rétractation. */
 export const SUBSCRIPTION_WAIVER_TEXT =
   'Je demande l’accès immédiat à Pixpedia+ et à mes Octets du mois, et je renonce expressément à mon droit de rétractation de 14 jours (article L221-28 du Code de la consommation). Je peux résilier à tout moment : l’abonnement s’arrête à la fin du mois payé.';
+
+/**
+ * Pack abonné (15/12) : `dailyPacks` par jour (heure de Paris), au moins `packIntervalHours`
+ * entre deux ouvertures (l'écart compte aussi par-dessus minuit). Les packs d'un jour non ouverts
+ * ne s'accumulent pas. `openings` = heures d'ouverture des packs abonnés, dans n'importe quel ordre.
+ */
+export function subscriberPackSlot(
+  openings: readonly Date[],
+  now: Date,
+  rule: Pick<EconomyConfig['subscription'], 'dailyPacks' | 'packIntervalHours'>,
+): { available: boolean; usedToday: number; left: number; nextAt: Date | null } {
+  const dayStart = startOfParisDay(now).getTime();
+  const usedToday = openings.filter((d) => d.getTime() >= dayStart && d <= now).length;
+  const left = Math.max(0, rule.dailyPacks - usedToday);
+  if (left === 0) return { available: false, usedToday, left, nextAt: nextParisMidnight(now) };
+  const last = Math.max(...openings.filter((d) => d <= now).map((d) => d.getTime()), -Infinity);
+  const gapEnd = last + rule.packIntervalHours * 3_600_000;
+  if (gapEnd > now.getTime())
+    return { available: false, usedToday, left, nextAt: new Date(gapEnd) };
+  return { available: true, usedToday, left, nextAt: null };
+}

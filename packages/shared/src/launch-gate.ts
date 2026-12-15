@@ -32,6 +32,7 @@ export const LAUNCH_GATE_OPEN_PATHS = [
   '/confidentialite',
   '/cgu',
   '/cgv',
+  '/partenaires',
   '/rendu',
 ] as const;
 

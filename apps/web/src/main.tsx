@@ -61,6 +61,7 @@ const LegalNotice = page(() => import('./pages/Legal'), 'LegalNotice');
 const Privacy = page(() => import('./pages/Legal'), 'Privacy');
 const Terms = page(() => import('./pages/Legal'), 'Terms');
 const Sales = page(() => import('./pages/Legal'), 'Sales');
+const Partners = page(() => import('./pages/Partners'), 'Partners');
 const CardDetail = page(() => import('./pages/CardDetail'), 'CardDetail');
 const Catalogue = page(() => import('./pages/Catalogue'), 'Catalogue');
 const Collection = page(() => import('./pages/Collection'), 'Collection');
@@ -457,6 +458,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                       <Route path="confidentialite" element={<Privacy />} />
                       <Route path="cgu" element={<Terms />} />
                       <Route path="cgv" element={<Sales />} />
+                      <Route path="partenaires" element={<Partners />} />
                       <Route path="sets/:type/:key" element={<SetDetail />} />
                       {import.meta.env.DEV && <Route path="galerie" element={<Gallery />} />}
                       {import.meta.env.DEV && (

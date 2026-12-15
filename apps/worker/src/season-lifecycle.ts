@@ -2,8 +2,10 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   botConfigured,
   createMailer,
+  currencyLedger,
   enqueueBotEvent,
   moderationLog,
+  notifications,
   users,
   seasonAwards,
   seasons,
@@ -25,6 +27,7 @@ import {
   rankFinishers,
   rankReward,
   seasonTitle,
+  seasonTokensToShards,
   type SeasonStatus,
 } from '@pixpedia/shared';
 
@@ -208,6 +211,11 @@ export async function runSeasonLifecycle(
       opts.log(`[saisons] ${s.code} : terminée, thèmes gardés par les participants.`);
       if (!opts.dryRun) {
         await unlockSeasonThemes(db, s.id, now);
+        const converted = await convertSeasonTokens(db, settings, s, now);
+        if (converted.players)
+          await notify(
+            `${s.code} : jetons restants convertis, ${converted.shards} éclats versés à ${converted.players} joueurs.`,
+          );
         const duelists = await grantDuelSeasonRewards(db, settings, s, now);
         if (duelists)
           await notify(`${s.code} : récompenses de duel versées à ${duelists} joueurs classés.`);
@@ -488,6 +496,66 @@ export async function grantFactionWinner(
     return users.length;
   });
   return { slug: winner.slug, name, members };
+}
+
+/**
+ * Fin de saison (décision du 15/12) : les jetons restants deviennent des éclats libres selon
+ * `seasonTokens.endConversion` (par défaut 10 jetons = 10 éclats, sans limite), journalisés
+ * `season_tokens` et notifiés. Le solde de jetons est remis à 0 dans la même transaction : la
+ * fonction peut tourner deux fois sans rien verser en double. Les Pixels ne sont pas convertis :
+ * ils restent dans la saison close et ne servent plus (§26.8, perdus).
+ */
+export async function convertSeasonTokens(
+  db: Db,
+  settings: Settings,
+  season: typeof seasons.$inferSelect,
+  now: Date,
+): Promise<{ players: number; shards: number }> {
+  const rule = (await settings.economy(season.id))['seasonTokens.endConversion'];
+  return db.transaction(async (tx) => {
+    // Verrou des lignes : un achat ou une fabrication en cours ne peut pas croiser la remise à 0.
+    const { rows } = await tx.execute<{ user_id: number; tokens: number }>(sql`
+      select user_id, tokens from user_seasons
+      where season_id = ${season.id} and tokens > 0
+      order by user_id
+      for update
+    `);
+    let players = 0;
+    let total = 0;
+    for (const r of rows) {
+      const shards = seasonTokensToShards(r.tokens, rule);
+      await tx.execute(sql`
+        update user_seasons set tokens = 0
+        where user_id = ${r.user_id} and season_id = ${season.id}
+      `);
+      if (!shards) continue;
+      await tx
+        .update(users)
+        .set({ shards: sql`${users.shards} + ${shards}` })
+        .where(eq(users.id, r.user_id));
+      await tx.insert(currencyLedger).values({
+        userId: r.user_id,
+        currency: 'shards',
+        delta: shards,
+        reason: 'season_tokens',
+        refId: season.id,
+      });
+      await tx.insert(notifications).values({
+        userId: r.user_id,
+        kind: 'season_tokens',
+        payload: { shards, tokens: r.tokens, code: season.code },
+        createdAt: now,
+      });
+      players++;
+      total += shards;
+    }
+    await tx.insert(moderationLog).values({
+      adminId: null,
+      action: 'season',
+      details: { code: season.code, what: 'tokens_converted', players, shards: total, rule },
+    });
+    return { players, shards: total };
+  });
 }
 
 /**

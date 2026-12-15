@@ -492,7 +492,7 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
     expect((await call(p.cookie, 'GET', '/subscription')).json().active).toBe(false);
   });
 
-  it('avantages : sans pub, badge, vitrine de 12, pack abonné de 8 cartes liées une fois par jour', async () => {
+  it('avantages : sans pub, badge, vitrine de 12, pack abonné de 8 cartes liées, 4 par jour toutes les 3 h', async () => {
     const p = await adult('Avantages');
     const before = (await call(p.cookie, 'GET', '/ads/config')).json();
     expect(before.adsFree).toBe(false);
@@ -533,16 +533,32 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
       ),
     ).toBe(true);
 
-    const second = await call(p.cookie, 'POST', '/packs/open', {
-      packTypeId: subscriberTypeId,
-      idempotencyKey: randomUUID(),
-    });
-    expect(second.statusCode).toBe(409);
-    expect(second.json().error).toBe('subscriber_pack_used');
+    const openSub = () =>
+      call(p.cookie, 'POST', '/packs/open', {
+        packTypeId: subscriberTypeId,
+        idempotencyKey: randomUUID(),
+      });
+    // 1er pack à 20 h (12/12) : le suivant 3 h plus tard.
+    const tooSoon = await openSub();
+    expect(tooSoon.statusCode).toBe(409);
+    expect(tooSoon.json().error).toBe('subscriber_pack_wait');
+    expect((await call(p.cookie, 'GET', '/me/pack-stock')).json().subscriber).toBeNull();
+    now = fromParis(2026, 12, 12, 23);
+    expect((await openSub()).statusCode).toBe(200);
+    // Le 13/12 : 4 packs (2 h, 5 h, 8 h, 11 h), pas un 5e le même jour.
+    for (const h of [2, 5, 8, 11]) {
+      now = fromParis(2026, 12, 13, h);
+      const r = await openSub();
+      expect(r.statusCode, `${h} h : ${r.body}`).toBe(200);
+    }
+    now = fromParis(2026, 12, 13, 18);
+    const fifth = await openSub();
+    expect(fifth.statusCode).toBe(409);
+    expect(fifth.json().error).toBe('subscriber_pack_used');
     expect((await call(p.cookie, 'GET', '/me/pack-stock')).json().subscriber).toBeNull();
 
-    // Lendemain (heure de Paris) : un nouveau pack.
-    now = fromParis(2026, 12, 13, 9);
+    // Lendemain (heure de Paris) : de nouveaux packs.
+    now = fromParis(2026, 12, 14, 0, 1);
     expect((await call(p.cookie, 'GET', '/me/pack-stock')).json().subscriber).not.toBeNull();
   });
 

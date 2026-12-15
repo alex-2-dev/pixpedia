@@ -165,6 +165,7 @@ function Landing() {
             <a href={`${PLAY}mentions-legales`}>Mentions légales</a>
             <a href={`${PLAY}cgu`}>CGU</a>
             <a href={`${PLAY}confidentialite`}>Confidentialité</a>
+            <a href={`${PLAY}partenaires`}>Partenaires</a>
           </nav>
         </div>
       </footer>

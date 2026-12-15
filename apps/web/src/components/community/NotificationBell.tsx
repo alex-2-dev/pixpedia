@@ -81,6 +81,12 @@ function Line({ n, refresh }: { n: NotificationItem; refresh: () => void }) {
             : <Link to="/saison">ouvre-{(n.payload.amount ?? 1) > 1 ? 'les' : 'le'}</Link>.
           </>
         )}
+        {n.kind === 'season_tokens' && (
+          <>
+            Fin de {n.payload.code} : tes {n.payload.tokens} jetons restants sont devenus{' '}
+            {n.payload.shards} éclats.
+          </>
+        )}
         {n.kind === 'beta_reset_soon' && (
           <>
             Fin de la bêta le{' '}

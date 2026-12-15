@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
  * Éditeurs repris du site alex2.fr ; le GIE « Alex 2 Dev » est en cours de constitution.
  * Texte de travail, à faire relire avant toute fonction payante.
  */
-const UPDATED = '28 novembre 2026';
+const UPDATED = '15 décembre 2026';
 const CONTACT = 'contact@alex2.fr';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -317,9 +317,9 @@ export function Sales() {
       <p>
         L’abonnement <strong>Pixpedia+</strong> (4,99 € par mois au lancement, prix affiché avant de
         s’abonner) : des Octets chaque mois payé, aucune publicité, un badge sur le profil, une
-        vitrine agrandie et, s’il est ouvert, un pack abonné par jour dont les cartes sont{' '}
-        <strong>toujours liées</strong> au compte (jamais vendues ni échangées). Il se renouvelle
-        chaque mois à la même date jusqu’à sa résiliation.
+        vitrine agrandie et, s’il est ouvert, jusqu’à 4 packs abonnés par jour (un toutes les 3
+        heures au plus) dont les cartes sont <strong>toujours liées</strong> au compte (jamais
+        vendues ni échangées). Il se renouvelle chaque mois à la même date jusqu’à sa résiliation.
       </p>
       <h2>3. Prix et paiement</h2>
       <p>
