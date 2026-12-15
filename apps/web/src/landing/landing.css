@@ -1,890 +1,637 @@
 /*
- * Page d'accueil pixpedia.fr, direction « Le Classeur » (docs/design/landing-classeur.md).
- * Jetons dans tokens.css, polices dans fonts.css. Les cartes gardent leur propre CSS (card.css, partagé
- * avec le jeu) : rien ici ne cible .pxcard.
- * Mobile d'abord ; paliers à 768 px et 1100 px.
+ * Page d'accueil, direction « La table d'ouverture » (docs/design/landing-table.md). Mobile d'abord.
+ * Fond uni, une seule couleur d'accent (--rune) pour les actions, bords francs, aucune ombre floue.
  */
-
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
-
 html {
-  background: var(--cuir);
+  color-scheme: dark;
   -webkit-text-size-adjust: 100%;
 }
-
 body {
   margin: 0;
-  font-family: var(--f-imprime);
-  font-size: var(--t0);
+  background: var(--ink);
+  color: var(--parch);
+  font-family: var(--police);
+  font-size: var(--texte-taille);
   line-height: 1.55;
-  color: var(--sur-cuir);
+  -webkit-font-smoothing: antialiased;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
+a {
+  color: inherit;
 }
-
-/* Focus en deux anneaux (graphite puis gommette) : visible sur le carton comme sur le cuir. */
-:where(a, summary):focus-visible {
-  outline: 3px solid var(--pastille);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--graphite);
+:focus-visible {
+  outline: 3px solid var(--parch);
+  outline-offset: 3px;
 }
-
-.main {
-  font-family: var(--f-main);
-}
-
-/* ---------- Couverture : le fond, piqué sur le bord ---------- */
-
-.couverture {
-  margin: var(--s1);
-  border: 2px dashed var(--cuir-couture);
-  border-radius: 14px;
-  overflow-x: clip;
-}
-
-.cadre {
-  width: min(100% - 2 * var(--s2), var(--largeur));
-  margin-inline: auto;
-}
-
-/* ---------- Ruban Dymo : titres et actions ---------- */
-
-.dymo {
-  display: inline;
-  padding: 0.1em 0.5em 0.14em;
-  background: var(--dymo);
-  color: var(--dymo-texte);
-  font-family: var(--f-imprime);
-  font-stretch: 72%;
+/* Lien d'évitement : visible seulement au clavier. */
+.evitement {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  background: var(--parch);
+  color: var(--ink);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  text-decoration: none;
-  /* lettres en relief */
-  text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
-  border-radius: 2px;
-  box-shadow: var(--ombre-objet);
-  /* un morceau de ruban par ligne quand le texte passe à la ligne */
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  transform: translateY(-200%);
+}
+.evitement:focus-visible {
+  transform: none;
+}
+.visuellement-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.dymo--noir {
-  background: #1e1f22;
-}
-
-.dymo--starter,
-.dymo--bonus,
-.dymo--combo,
-.dymo--boss,
-.dymo--final,
-.dymo--hof {
-  color: #141414;
-  text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);
-}
-.dymo--starter {
-  background: #8a93a6;
-}
-.dymo--bonus {
-  background: #3fb27f;
-}
-.dymo--combo {
-  background: #3d8bff;
-}
-.dymo--boss {
-  background: #a05cff;
-}
-.dymo--final {
-  background: #ff8a3d;
-}
-/* Hall of Fame : la seule rareté holographique, le ruban aussi. */
-.dymo--hof {
-  background: linear-gradient(100deg, #f3d47a, #a8e6d6 45%, #cdb2ff 75%, #f3d47a);
-}
-
-a.dymo {
-  display: inline-block;
-  transition:
-    transform 0.15s var(--glisse),
-    box-shadow 0.15s var(--glisse);
-}
-a.dymo:hover {
-  transform: translate(-1px, -2px);
-  box-shadow: 5px 7px 0 rgb(0 0 0 / 0.3);
-}
-a.dymo:active {
-  transform: translate(1px, 1px);
-  box-shadow: 1px 2px 0 rgb(0 0 0 / 0.3);
-}
-
-.titre-section {
-  margin: 0 0 var(--s3);
-  font-size: var(--t2);
-  line-height: 1.6;
-  font-weight: 700;
-}
-
-/* ---------- Haut : logo, onglets d'intercalaire, connexion ---------- */
-
-.haut {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  width: min(100% - 2 * var(--s2), 76rem);
-  margin: var(--s2) auto 0;
-}
-
-.haut__logo {
+/* Logo (mêmes règles que le jeu, styles.css) : taille posée par le composant, échelle entière. */
+.brand-logo {
   display: inline-flex;
-  border-radius: 4px;
-}
-
-.haut__connexion {
-  font-size: var(--t-1);
-}
-
-.onglets {
-  order: 3;
-  display: flex;
-  gap: 6px;
-  width: 100%;
-  margin-bottom: -1px;
-}
-
-.onglets a {
-  padding: 0.45em 1em 0.35em;
-  background: var(--carton);
-  color: var(--encre);
-  font-weight: 600;
-  border-top: 4px solid var(--onglet, var(--dymo));
-  font-size: var(--t-1);
-  text-decoration: none;
-  border-radius: 10px 10px 0 0;
-}
-.onglets a:hover {
-  background: var(--carton-bord);
-}
-.onglets a:nth-child(1) {
-  --onglet: var(--camp-nintendo);
-}
-.onglets a:nth-child(2) {
-  --onglet: var(--camp-playstation);
-}
-.onglets a:nth-child(3) {
-  --onglet: var(--camp-xbox);
-}
-
-@media (min-width: 768px) {
-  .onglets {
-    order: 0;
-    width: auto;
-    margin: 0 auto 0 var(--s4);
-    align-self: flex-end;
-  }
-}
-
-/* ---------- Hero : le classeur ouvert ---------- */
-
-.classeur {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: min(100% - 2 * var(--s2), 76rem);
-  margin: 0 auto var(--s6);
-  filter: drop-shadow(6px 8px 0 rgb(0 0 0 / 0.55));
-}
-
-.classeur__garde,
-.classeur__page {
-  background: var(--carton);
-  color: var(--encre);
-}
-
-.classeur__garde {
-  display: flex;
-  flex-direction: column;
-  padding: var(--s4) var(--s3) var(--s5);
-  border-radius: 4px 4px 0 0;
-}
-
-.classeur__page {
-  padding: var(--s3) var(--s2);
-  border-radius: 0 0 4px 4px;
-}
-
-.titre {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.45em;
-  margin: 0 0 var(--s4);
-  font-size: var(--t4);
-  line-height: 1.25;
-}
-.titre .dymo {
-  display: block;
-  position: relative;
-  z-index: 2; /* collés par-dessus le dos du classeur quand ils dépassent */
-  white-space: nowrap;
-  font-weight: 800;
-  font-stretch: 66%;
-}
-.titre .dymo:nth-child(1) {
-  transform: rotate(-1.6deg);
-}
-.titre .dymo:nth-child(2) {
-  background: var(--camp-playstation);
-  transform: rotate(0.9deg) translateX(0.5em);
-}
-.titre .dymo:nth-child(3) {
-  background: var(--camp-xbox);
-  transform: rotate(-0.5deg);
-}
-
-.garde__texte {
-  max-width: var(--mesure);
-  margin: 0 0 var(--s3);
-}
-
-.garde__note {
-  margin: auto 0 0;
-  font-size: var(--t-1);
-}
-.garde__note a,
-.classeur a:not(.dymo, .pochette__place) {
-  color: var(--main-claire);
-  text-underline-offset: 3px;
-}
-
-/* Anneaux : entre les deux pages (couchés en mobile, debout en desktop). */
-.classeur__anneaux {
-  display: flex;
-  justify-content: space-evenly;
-  padding: 0 var(--s4);
-  background: var(--dos);
-}
-.classeur__anneaux span {
-  width: 1.15rem;
-  height: 3rem;
-  margin: -0.9rem 0;
-  border: 4px solid var(--anneau);
-  border-radius: 999px;
-  box-shadow: inset -2px 0 0 var(--anneau-ombre);
-  position: relative;
-  z-index: 1;
-}
-
-@media (min-width: 1100px) {
-  .classeur {
-    grid-template-columns: minmax(0, 0.9fr) 3rem minmax(0, 1.15fr);
-  }
-  .classeur__garde {
-    padding: var(--s6) var(--s4);
-    border-radius: 4px 0 0 4px;
-  }
-  .classeur__page {
-    padding: var(--s4);
-    border-radius: 0 4px 4px 0;
-  }
-  .classeur__anneaux {
-    flex-direction: column;
-    padding: var(--s5) 0;
-  }
-  .classeur__anneaux span {
-    width: 4.2rem;
-    height: 1.15rem;
-    margin: 0 -0.6rem;
-    box-shadow: inset 0 -2px 0 var(--anneau-ombre);
-  }
-}
-
-/* Page à 9 pochettes */
-.pochettes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(0.35rem, 1.4vw, 0.9rem);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pochette {
-  position: relative;
-  padding: 6% 5% 5%;
-  background: rgb(0 0 0 / 0.28);
-  border-radius: 3px;
-}
-
-/* Le plastique de la pochette, par-dessus la carte ; son bord haut est l'ouverture. */
-.pochette::after {
-  content: '';
-  position: absolute;
-  inset: 3% 0 0;
-  z-index: 2;
-  border: 1px solid var(--pochette-bord);
-  border-top: 2px solid rgb(255 255 255 / 0.85);
-  border-radius: 2px;
-  background: linear-gradient(
-    115deg,
-    var(--pochette) 0 38%,
-    rgb(255 255 255 / 0.34) 46%,
-    var(--pochette) 56% 100%
-  );
-  pointer-events: none;
-}
-
-.pochette__carte {
-  position: relative;
-  z-index: 1;
-  aspect-ratio: 240 / 336;
-  transition: transform 0.35s var(--glisse);
-}
-
-/* Signature : la carte sort de sa pochette (le plastique, lui, reste en place). */
-.pochette--sortie {
-  z-index: 3;
-}
-.pochette--sortie .pochette__carte {
-  transform: translateY(-24%);
-}
-@media (hover: hover) {
-  .pochette:hover,
-  .pochette:focus-within {
-    z-index: 3;
-  }
-  .pochette:hover .pochette__carte,
-  .pochette:focus-within .pochette__carte {
-    transform: translateY(-24%);
-  }
-}
-
-/* Seul moment animé au chargement : les cartes glissent dans leurs pochettes. */
-@media (prefers-reduced-motion: no-preference) {
-  .pochettes--pleines .pochette__carte {
-    animation: cl-range 0.55s var(--glisse) both;
-    animation-delay: calc(var(--i) * 70ms);
-  }
-}
-@keyframes cl-range {
-  from {
-    transform: translateY(-34%);
-    opacity: 0;
-  }
-}
-
-/* La pochette vide : la place du joueur. */
-.pochette--vide::after {
-  background: var(--pochette);
-}
-.pochette__place {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  aspect-ratio: 240 / 336;
-  padding: 4%;
-  text-align: center;
-  text-decoration: none;
-  border: 2px dashed var(--main-claire);
-  border-radius: 3px;
-}
-.pochette__place .main {
-  color: var(--main-claire);
-  font-size: clamp(1rem, 3.2vw, 1.6rem);
-  font-weight: 700;
-  transform: rotate(-5deg);
-}
-.pochette__place .dymo {
-  font-size: clamp(0.62rem, 1.6vw, 0.95rem);
-  line-height: 1.9;
-  transition: transform 0.15s var(--glisse);
-}
-.pochette__place:hover .dymo {
-  transform: translateY(-2px);
-}
-
-/* ---------- Raretés : du vrac à la coque gradée ---------- */
-
-.raretes {
-  padding-block: var(--s5) var(--s6);
-}
-
-.raretes__texte {
-  max-width: var(--mesure);
-  margin: 0 0 var(--s5);
-}
-
-.raretes__liste {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s5) var(--s3);
-  align-items: end;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@media (min-width: 768px) {
-  .raretes__liste {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1100px) {
-  .raretes__liste {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: var(--s4);
-  }
-}
-
-.rangement {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s3);
-}
-
-.rangement__etui {
-  position: relative;
-  width: 100%;
-}
-
-.rangement__carte {
-  aspect-ratio: 240 / 336;
-}
-
-.rangement__nom {
-  margin: 0;
-  font-size: var(--t-1);
-}
-
-/* Starter : en vrac, posée de travers. */
-.rangement--starter .rangement__etui {
-  padding: 4%;
-  transform: rotate(-5deg);
-}
-
-/* Bonus : simple pochette souple, ouverte en haut. */
-.rangement--bonus .rangement__etui {
-  padding: 12% 4% 4%;
-  background: var(--pochette);
-  border: 1px solid var(--pochette-bord);
-  border-radius: 3px;
-}
-
-/* Combo : pochette de couleur, comme celles des joueurs. */
-.rangement--combo .rangement__etui {
-  padding: 5% 4% 4%;
-  background: #2b3f73;
-  border: 1px solid #4a63a8;
-  border-radius: 3px;
-}
-
-/* Boss : toploader rigide, avec son encoche. */
-.rangement--boss .rangement__etui,
-.rangement--final .rangement__etui {
-  padding: 10% 6% 6%;
-  background: rgb(255 255 255 / 0.16);
-  border: 3px solid rgb(255 255 255 / 0.6);
-  border-radius: 6px;
-}
-.rangement--boss .rangement__etui::before,
-.rangement--final .rangement__etui::before {
-  content: '';
-  position: absolute;
-  top: -3px;
-  left: 50%;
-  width: 26%;
-  height: 7%;
-  translate: -50% 0;
-  background: var(--cuir);
-  border: 3px solid rgb(255 255 255 / 0.6);
-  border-top: 0;
-  border-radius: 0 0 999px 999px;
-}
-
-/* Boss final : toploader et pochette dedans. */
-.rangement--final .rangement__carte {
-  outline: 1px solid var(--pochette-bord);
-  outline-offset: 4px;
-}
-
-/* Hall of Fame : coque gradée scellée, avec son étiquette. */
-.rangement--hof .rangement__etui {
-  padding: 0 7% 7%;
-  background: rgb(255 255 255 / 0.2);
-  border: 4px solid rgb(255 255 255 / 0.7);
-  border-radius: 8px;
-}
-.rangement__etiquette {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5em;
-  margin: 0 -7% 8%;
-  padding: 0.45em 0.7em;
-  background: var(--papier);
-  color: var(--graphite);
-  font-size: 0.75rem;
-  font-weight: 700;
-  font-stretch: 80%;
-  line-height: 1.3;
-  border-bottom: 3px solid #c9a227;
-  border-radius: 4px 4px 0 0;
-}
-.rangement__etiquette span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ---------- Comment on joue : feuille Seyès écrite au Bic ---------- */
-
-.regles {
-  padding-block: var(--s5);
-}
-
-.seyes {
-  --carreau: 2rem;
-  --marge: 2.25rem;
-  max-width: 46rem;
-  padding: var(--carreau) var(--s3) var(--carreau) calc(var(--marge) + var(--s2));
-  background-color: var(--papier);
-  background-image:
-    linear-gradient(
-      90deg,
-      transparent var(--marge),
-      var(--seyes-marge) var(--marge) calc(var(--marge) + 2px),
-      transparent calc(var(--marge) + 2px)
-    ),
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0 calc(var(--carreau) - 1px),
-      var(--seyes-ligne) calc(var(--carreau) - 1px) var(--carreau)
-    ),
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0 calc(var(--carreau) / 4 - 1px),
-      rgb(183 195 234 / 0.4) calc(var(--carreau) / 4 - 1px) calc(var(--carreau) / 4)
-    );
-  /* lignes décalées pour que l'écriture se pose dessus */
-  background-position:
-    0 0,
-    0 0.4rem,
-    0 0.4rem;
-  color: var(--bic);
-  box-shadow: var(--ombre-page);
-  transform: rotate(-0.6deg);
-}
-@media (min-width: 768px) {
-  .seyes {
-    --marge: 4rem;
-    padding-right: var(--s5);
-  }
-}
-
-.seyes .titre-section {
-  margin: 0 0 var(--carreau) calc(-1 * var(--s4));
-  line-height: var(--carreau);
-}
-
-.note h3 {
-  margin: 0;
-  font-family: var(--f-main);
-  font-size: var(--t1);
-  font-weight: 700;
-  line-height: var(--carreau);
-  text-decoration: underline;
-  text-decoration-color: var(--seyes-marge);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
-
-.note p {
-  max-width: 36rem;
-  margin: 0 0 var(--carreau);
-  font-family: var(--f-main);
-  font-size: var(--t0);
-  line-height: var(--carreau);
-}
-.note:last-child p {
-  margin-bottom: 0;
-}
-
-/* ---------- Saison 1 : la page et ses cinq intercalaires ---------- */
-
-.saison {
-  padding-block: var(--s6);
-}
-
-.saison__classeur {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  filter: drop-shadow(6px 8px 0 rgb(0 0 0 / 0.55));
-}
-
-.saison__page {
-  padding: var(--s4) var(--s3);
-  background: var(--carton);
-  color: var(--encre);
-  border-radius: 4px 0 0 4px;
-}
-@media (min-width: 768px) {
-  .saison__page {
-    padding: var(--s5);
-  }
-}
-
-.saison__texte {
-  max-width: var(--mesure);
-  margin: 0 0 var(--s2);
-}
-
-.saison__date {
-  margin: 0 0 var(--s4);
-  font-weight: 700;
-}
-
-.saison__ouverte {
-  margin: 0 0 var(--s4);
-  font-size: var(--t1);
-  font-weight: 700;
-}
-
-.saison__action {
-  margin: 0;
-}
-.saison__action .dymo {
-  font-size: var(--t1);
-  line-height: 1.6;
-}
-
-.saison__compte {
-  margin: var(--s2) 0 0;
-  color: var(--main-claire);
-}
-
-.compteur {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  margin: 0 0 var(--s5);
-  padding: 0;
-  list-style: none;
-}
-.compteur li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-}
-.compteur strong {
-  font-size: var(--t3);
-  font-stretch: 62%;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.35;
-}
-.compteur span {
-  color: var(--main-claire);
-  font-size: var(--t-1);
-}
-
-/* Les onglets dépassent du bord droit, un par camp, du haut en bas de la page. */
-.intercalaires {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: var(--s2) 0;
-  padding: 0;
-  list-style: none;
-}
-.intercalaire {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  padding: 0.75rem 0;
-  background: var(--camp);
-  color: #fff;
-  border-radius: 0 10px 10px 0;
-}
-.intercalaire span {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 1.2rem; /* gras ≥ 19 px : grand texte au sens WCAG (PC : 4,1:1) */
-  font-weight: 800;
-  font-stretch: 80%;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-@media (min-width: 768px) {
-  .intercalaire {
-    width: 3.5rem;
-  }
-  .intercalaire:nth-child(even) {
-    margin-left: -0.5rem;
-  }
-}
-
-/* ---------- Derniers Hall of Fame : feuille d'inventaire ---------- */
-
-.inventaire {
-  padding-block: var(--s4) var(--s6);
-}
-
-.inventaire__feuille {
-  --ligne: 2.75rem;
-  max-width: 38rem;
-  margin-left: auto;
-  padding: var(--s4) var(--s3) var(--s3);
-  background-color: var(--papier);
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0 calc(var(--ligne) - 1px),
-    var(--seyes-ligne) calc(var(--ligne) - 1px) var(--ligne)
-  );
-  background-position: 0 calc(var(--s4) + 1.6rem);
-  color: var(--graphite);
-  box-shadow: var(--ombre-page);
-  transform: rotate(0.5deg);
-}
-
-.inventaire__liste {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.inventaire__liste li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s2);
-  line-height: var(--ligne);
-}
-.inventaire__jeu {
-  overflow: hidden;
-  color: var(--bic);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.inventaire__liste time {
   flex: none;
-  font-size: var(--t-1);
+  line-height: 0;
+}
+.brand-logo > svg {
+  width: 100%;
+  height: 100%;
 }
 
-/* ---------- Questions : fiches glissées dans la pochette du dos ---------- */
-
-.questions {
-  padding-block: var(--s5) var(--s6);
+/* Grille commune : 12 colonnes, même largeur et mêmes marges pour toutes les sections. */
+.grille {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gouttiere);
+  max-width: var(--largeur);
+  margin-inline: auto;
+  padding-inline: var(--marge);
+}
+.grille > * {
+  grid-column: 1 / -1;
 }
 
-.poche {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  max-width: 46rem;
-  padding: var(--s3) var(--s2);
-  background: var(--dos);
-  border: 2px dashed var(--cuir-couture);
-  border-radius: 4px 4px 16px 16px;
-}
-@media (min-width: 768px) {
-  .poche {
-    padding: var(--s4);
-  }
-}
-
-.fiche {
-  background: var(--papier);
-  color: var(--graphite);
-  border-radius: 2px;
-  box-shadow: var(--ombre-objet);
-}
-.fiche:nth-child(odd) {
-  transform: rotate(-0.4deg);
-}
-.fiche:nth-child(even) {
-  transform: rotate(0.5deg);
-}
-
-.fiche summary {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s2);
-  padding: var(--s2) var(--s3);
+/* Boutons : l'accent n'existe que sur les actions. Tranche franche en bas, pas d'ombre. */
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.75rem 1.5rem 0.625rem;
+  border-bottom: 4px solid var(--rune-bas);
+  background: var(--rune);
+  color: var(--ink);
+  font-size: 1.125rem;
   font-weight: 700;
-  cursor: pointer;
-  list-style: none;
+  font-stretch: 87.5%;
+  line-height: 1.5rem;
+  text-decoration: none;
 }
-.fiche summary::-webkit-details-marker {
+.bouton:hover {
+  background: #7ff0e2;
+}
+.bouton:active {
+  border-bottom-width: 2px;
+  transform: translateY(2px);
+}
+.bouton--petit {
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem 0.375rem;
+  border-bottom-width: 3px;
+  font-size: 1rem;
+}
+.lien-action {
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--parch);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.lien-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* En-tête */
+.entete {
+  border-bottom: var(--px) solid var(--shadow);
+}
+.entete__barre {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  min-height: 4rem;
+}
+.entete__logo {
+  display: inline-flex;
+  padding-block: 0.5rem;
+}
+.entete__liens {
+  display: none;
+  gap: 1.5rem;
+}
+.entete__liens a,
+.entete__connexion {
+  padding-block: 0.75rem;
+  font-size: var(--petit);
+  font-weight: 600;
+  text-decoration: none;
+}
+.entete__liens a:hover,
+.entete__connexion:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.entete__connexion {
+  margin-left: auto;
+}
+.entete__jouer {
   display: none;
 }
-.fiche summary::after {
-  content: '+';
-  color: var(--bic);
-  font-family: var(--f-main);
-  font-size: var(--t1);
-  line-height: 1;
-}
-.fiche[open] summary::after {
-  content: '–';
-}
 
-.fiche p {
-  max-width: var(--mesure);
-  margin: 0;
-  padding: 0 var(--s3) var(--s3);
-}
-
-/* ---------- Bas ---------- */
-
-.bas {
-  display: flex;
-  flex-wrap: wrap;
+/* Hero */
+.hero {
+  row-gap: 2rem;
   align-items: center;
-  gap: var(--s2) var(--s4);
-  padding: var(--s4) var(--s3);
-  border-top: 2px dashed var(--cuir-couture);
-  color: var(--sur-cuir-doux);
-  font-size: var(--t-1);
+  padding-block: 2rem 3rem;
 }
-.bas p {
+.hero__titre {
+  max-width: 11ch;
   margin: 0;
+  font-size: var(--titre-taille);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
-.bas nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s1) var(--s3);
+.hero__precision {
+  max-width: 34ch;
+  margin: 1.25rem 0 0;
+  color: var(--ash);
 }
-.bas a {
-  color: var(--sur-cuir);
-  text-underline-offset: 3px;
+.hero__action {
+  margin: 1.75rem 0 0;
+}
+.hero__date {
+  margin: 1rem 0 0;
+  color: var(--ash);
+  font-size: var(--petit);
 }
 
-/* ---------- Mouvement réduit ---------- */
+/* La table : pack ouvert et cartes distribuées. Place réservée avant les cartes (pas de CLS) :
+   aspect = (LEAD + 1 + 4 × pas) / (1,4 × AIR), mêmes valeurs que Table.tsx. */
+.table__tapis {
+  position: relative;
+  aspect-ratio: 2.93 / 1.652;
+}
+.table__cartes {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.table__carte {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.paquet {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  border: var(--px) solid #4a3f5c;
+  background: var(--shadow);
+  transform: rotate(-6deg);
+}
+.paquet::before,
+.paquet::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6%;
+  background: repeating-linear-gradient(90deg, var(--ash) 0 6px, var(--shadow) 6px 12px);
+}
+.paquet::before {
+  top: 0;
+}
+.paquet::after {
+  bottom: 0;
+}
+.paquet svg {
+  image-rendering: pixelated;
+}
+.paquet__nom {
+  color: var(--ash);
+  font-family: var(--police-pixel);
+  font-size: 0.625rem;
+}
+/* Pack ouvert : le haut est déchiré en dents franches. */
+.paquet--ouvert {
+  clip-path: polygon(
+    0 9%,
+    10% 6%,
+    20% 9%,
+    30% 6%,
+    40% 9%,
+    50% 6%,
+    60% 9%,
+    70% 6%,
+    80% 9%,
+    90% 6%,
+    100% 9%,
+    100% 100%,
+    0 100%
+  );
+}
+.table__legende {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.5rem;
+  color: var(--ash);
+  font-size: var(--petit);
+}
+.table__legende p {
+  max-width: 46ch;
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .entete__liens {
+    display: flex;
+    margin-left: 1rem;
+  }
+  .entete__jouer {
+    display: inline-flex;
+  }
+  .entete__connexion {
+    margin-left: auto;
+  }
+  .table__tapis {
+    aspect-ratio: 3.73 / 1.652;
+  }
+}
+
+/* Deux colonnes seulement quand la table garde des cartes lisibles (≥ 180 px). */
+@media (min-width: 64rem) {
+  .hero {
+    padding-block: 4rem 5rem;
+  }
+  .hero__texte {
+    grid-column: 1 / span 5;
+  }
+  .hero__table {
+    grid-column: 6 / -1;
+  }
+}
+
+/* Sections : même grille, compositions différentes, l'espace fait la séparation. */
+.titre-section {
+  max-width: 20ch;
+  margin: 0 0 1rem;
+  font-size: clamp(1.75rem, 1.25rem + 2vw, 2.75rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.chiffre {
+  font-family: var(--police-pixel);
+  font-variant-numeric: tabular-nums;
+}
+.pastille {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.625rem;
+  vertical-align: -0.0625rem;
+}
+.pastille--starter {
+  background: #8a93a6;
+}
+.pastille--bonus {
+  background: #3fb27f;
+}
+.pastille--combo {
+  background: #3d8bff;
+}
+.pastille--boss {
+  background: #a05cff;
+}
+.pastille--final {
+  background: #ff8a3d;
+}
+/* Hall of Fame : holo, en bandes franches (pas de dégradé). */
+.pastille--hof {
+  background: conic-gradient(#ff4fb0 0 25%, #f2c14e 0 50%, #4fe3d1 0 75%, #a05cff 0);
+}
+
+/* Taux : tableau et Pix d'un côté, texte de l'autre (miroir du hero). */
+.taux {
+  row-gap: 2rem;
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+.taux__texte p {
+  max-width: 40ch;
+  margin: 0 0 0.75rem;
+  color: var(--ash);
+}
+.taux__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--petit);
+}
+.taux__table caption {
+  margin-bottom: 0.5rem;
+  color: var(--ash);
+  text-align: left;
+}
+.taux__table th,
+.taux__table td {
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  border-bottom: var(--px) solid var(--shadow);
+  text-align: left;
+}
+.taux__table thead th {
+  color: var(--ash);
+  font-weight: 600;
+}
+.taux__table tbody th {
+  font-weight: 600;
+}
+/* Chiffres en Archivo : la police pixel, petite, se lit mal dans un tableau. */
+.taux__pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Pix : sprite net à l'échelle entière, bulle à bords francs. */
+.pix {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin: 2rem 0 0;
+}
+.pix__corps {
+  flex: none;
+  image-rendering: pixelated;
+}
+.pix__bulle {
+  position: relative;
+  max-width: 30ch;
+  margin-bottom: 2rem;
+  padding: 0.75rem 1rem;
+  border: var(--px) solid var(--shadow);
+  background: var(--stone);
+  font-size: var(--petit);
+}
+.pix__bulle::before {
+  content: '';
+  position: absolute;
+  bottom: 0.75rem;
+  left: -0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--shadow);
+}
+
+/* Raretés : escalier de cartes, de plus en plus grandes. Défile sur mobile, dans la section. */
+.raretes {
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+.raretes__texte p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ash);
+}
+.escalier {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin: 2rem 0 0;
+  padding: 0.5rem 0 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+}
+.marche {
+  flex: none;
+  width: var(--w);
+  scroll-snap-align: start;
+}
+.marche--starter {
+  --w: 8.5rem;
+  --g: 1;
+}
+.marche--bonus {
+  --w: 9.25rem;
+  --g: 1.08;
+}
+.marche--combo {
+  --w: 10rem;
+  --g: 1.16;
+}
+.marche--boss {
+  --w: 10.75rem;
+  --g: 1.24;
+}
+.marche--final {
+  --w: 11.5rem;
+  --g: 1.32;
+}
+.marche--hof {
+  --w: 12.25rem;
+  --g: 1.4;
+}
+.marche__carte {
+  aspect-ratio: 240 / 336;
+}
+/* Place d'une carte pas encore arrivée : silhouette sobre, sans animation. */
+.marche__carte:empty {
+  border: var(--px) solid var(--shadow);
+  background: var(--stone);
+}
+.raretes__erreur {
+  margin: 0.5rem 0 0;
+  color: var(--ash);
+  font-size: var(--petit);
+}
+.marche__nom {
+  margin: 0.75rem 0 0;
+  font-size: var(--petit);
+  font-weight: 600;
+}
+
+/* Et après : une liste en lignes, pas de cartes d'icônes. */
+.usages {
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+.usages__liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.usage {
+  padding-block: 1.25rem;
+  border-top: var(--px) solid var(--shadow);
+}
+.usage h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 87.5%;
+}
+.usage p {
+  max-width: 52ch;
+  margin: 0.375rem 0 0;
+  color: var(--ash);
+}
+
+/* Saison : bandeau plein, seule surface colorée de la page (en --stone, pas en accent). */
+.saison {
+  padding-block: clamp(3rem, 6vw, 5rem);
+  border-block: var(--px) solid var(--shadow);
+  background: var(--stone);
+}
+.saison__grille {
+  row-gap: 1.5rem;
+  align-items: end;
+}
+.saison__texte p {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--ash);
+}
+.saison__debut,
+.saison__ouverte {
+  margin: 0;
+  color: var(--ash);
+  font-size: var(--petit);
+}
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 0;
+  color: var(--ash);
+}
+.compte .chiffre {
+  color: var(--parch);
+  font-size: 2rem;
+  font-weight: 400;
+}
+
+/* Dernier appel : court, Pix à côté. */
+.final {
+  row-gap: 1rem;
+  align-items: end;
+  padding-block: clamp(4rem, 9vw, 8rem);
+}
+.final__action {
+  margin: 1.5rem 0 0;
+}
+
+/* Pied de page */
+.pied {
+  padding-block: 2.5rem;
+  border-top: var(--px) solid var(--shadow);
+  color: var(--ash);
+  font-size: var(--petit);
+}
+.pied__grille {
+  row-gap: 1.5rem;
+}
+.pied__marque p {
+  max-width: 56ch;
+  margin: 0.75rem 0 0;
+}
+.pied__liens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.pied__liens a {
+  padding-block: 0.5rem;
+  color: var(--parch);
+}
+
+@media (min-width: 64rem) {
+  .taux__donnees {
+    grid-row: 1;
+    grid-column: 1 / span 6;
+  }
+  .taux__texte {
+    grid-row: 1;
+    grid-column: 8 / -1;
+  }
+  .escalier {
+    gap: var(--gouttiere);
+    overflow: visible;
+  }
+  .marche {
+    flex: var(--g) 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .usages__titre {
+    grid-column: 1 / span 4;
+  }
+  .usages__liste {
+    grid-column: 5 / -1;
+  }
+  .usage {
+    display: grid;
+    grid-template-columns: 13rem 1fr;
+    gap: var(--gouttiere);
+  }
+  .usage p {
+    margin: 0;
+  }
+  .saison__texte {
+    grid-column: 1 / span 7;
+  }
+  .saison__date {
+    grid-column: 9 / -1;
+  }
+  .final__texte {
+    grid-column: 1 / span 7;
+  }
+  .final .pix {
+    grid-column: 8 / -1;
+  }
+  .pied__marque {
+    grid-column: 1 / span 7;
+  }
+  .pied__liens {
+    grid-column: 9 / -1;
+    align-self: start;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .pochette__carte,
-  a.dymo,
-  .pochette__place .dymo {
+  .table__carte {
     transition: none;
   }
-  .pochette:hover .pochette__carte,
-  .pochette:focus-within .pochette__carte {
+  .bouton:active {
     transform: none;
-  }
-  .pochette--sortie .pochette__carte {
-    transform: translateY(-24%);
   }
 }

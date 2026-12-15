@@ -594,6 +594,45 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
     });
   });
 
+  describe('échantillon de la page d’accueil', () => {
+    it('une carte du pool du pack standard par rareté demandée, sans doublon', async () => {
+      const res = await app.inject({ url: '/catalogue/sample?rarities=starter,starter,combo' });
+      expect(res.statusCode).toBe(200);
+      const { cards: got } = res.json<{ cards: { cardId: number; rarity: Rarity }[] }>();
+      expect(got.map((c) => c.rarity)).toEqual(['starter', 'starter', 'combo']);
+      expect(new Set(got.map((c) => c.cardId)).size).toBe(3);
+      const { rows } = await db.execute<{ card_id: number }>(
+        sql`select card_id from draw_pool where pack_type_id = ${packTypeId}`,
+      );
+      const pool = new Set(rows.map((r) => r.card_id));
+      for (const c of got) expect(pool.has(c.cardId)).toBe(true);
+    });
+
+    it('ne montre jamais un jeu en quarantaine, même resté dans le pool', async () => {
+      await db.execute(sql`update games g set status = 'quarantine' from cards c
+        where c.game_id = g.id and c.rarity = 'combo'`);
+      try {
+        const res = await app.inject({ url: '/catalogue/sample?rarities=combo,combo,bonus' });
+        const { cards: got } = res.json<{ cards: { rarity: Rarity }[] }>();
+        expect(got.map((c) => c.rarity)).toEqual(['bonus']);
+      } finally {
+        await db.execute(sql`update games g set status = 'eligible' from cards c
+          where c.game_id = g.id and c.rarity = 'combo'`);
+      }
+    });
+
+    it('refuse une liste vide, inconnue ou trop longue', async () => {
+      for (const q of [
+        '',
+        '?rarities=',
+        '?rarities=mythique',
+        `?rarities=${'bonus,'.repeat(6)}bonus`,
+      ]) {
+        expect((await app.inject({ url: `/catalogue/sample${q}` })).statusCode).toBe(400);
+      }
+    });
+  });
+
   describe('éclats', () => {
     it('recycle les doublons en éclats, en gardant un exemplaire', async () => {
       const cookie = await register();

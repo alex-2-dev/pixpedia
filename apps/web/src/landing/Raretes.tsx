@@ -1,66 +1,65 @@
 import { useEffect, useState } from 'react';
 import { RARITIES, RARITY_KEYS, type CardView, type Rarity } from '@pixpedia/shared';
 import { CarteLazy } from './CarteLazy';
-import { randomCards, useNear, useWidth } from './data';
+import { sampleCards, useNear, useWidth } from './data';
+import { Pastille } from './Taux';
 
 /**
- * Les six raretés, chacune avec une vraie carte, rangée comme un collectionneur la range :
- * en vrac pour une Starter, sous pochette, en toploader, jusqu'à la coque gradée du Hall of Fame.
- * Chargées seulement quand la section approche de l'écran.
+ * Les six raretés en escalier : une vraie carte du pack standard par marche, de plus en plus
+ * grande. Une seule requête (`/catalogue/sample`), lancée quand la section approche de l'écran.
  */
 export function Raretes() {
   const [zone, proche] = useNear<HTMLElement>();
-  const [cards, setCards] = useState<Partial<Record<Rarity, CardView>>>({});
+  const [cards, setCards] = useState<Partial<Record<Rarity, CardView>> | null>(null);
 
   useEffect(() => {
     if (!proche) return;
-    for (const r of RARITY_KEYS) {
-      randomCards(r, 1).then(
-        ([c]) => c && setCards((prev) => ({ ...prev, [r]: c })),
-        () => undefined,
-      );
-    }
+    sampleCards(RARITY_KEYS).then(
+      (list) => setCards(Object.fromEntries(list.map((c) => [c.rarity, c]))),
+      () => setCards({}),
+    );
   }, [proche]);
 
   return (
-    <section className="raretes" id="raretes" aria-labelledby="raretes-titre" ref={zone}>
-      <div className="cadre">
+    <section className="raretes grille" id="raretes" aria-labelledby="raretes-titre" ref={zone}>
+      <div className="raretes__texte">
         <h2 id="raretes-titre" className="titre-section">
-          <span className="dymo">Six raretés, de Starter à Hall of Fame</span>
+          Six raretés, de Starter à Hall of Fame
         </h2>
-        <p className="raretes__texte">
-          La rareté d’une carte dépend de la note du jeu et de sa notoriété, comparées aux autres
-          jeux de la même année. Les grands classiques finissent tout en haut.
+        <p>
+          La rareté d’une carte vient de la note du jeu et de sa notoriété, comparées aux jeux
+          sortis la même année. Le Hall of Fame, c’est le 1 % du haut de chaque année.
         </p>
-        <ol className="raretes__liste">
-          {RARITY_KEYS.map((r) => (
-            <Rangement key={r} rarity={r} card={cards[r]} />
-          ))}
-        </ol>
       </div>
+      <ol
+        className="escalier"
+        tabIndex={0}
+        aria-label="Une carte par rareté"
+        aria-busy={proche && cards === null}
+      >
+        {RARITY_KEYS.map((r) => (
+          <Marche key={r} rarity={r} card={cards?.[r]} />
+        ))}
+      </ol>
+      {cards && Object.keys(cards).length === 0 && (
+        <p className="raretes__erreur">
+          Les cartes n’ont pas pu être chargées. Recharge la page pour réessayer.
+        </p>
+      )}
     </section>
   );
 }
 
-function Rangement({ rarity, card }: { rarity: Rarity; card?: CardView }) {
+function Marche({ rarity, card }: { rarity: Rarity; card?: CardView }) {
   const [mesure, largeur] = useWidth<HTMLDivElement>();
   return (
-    <li className={`rangement rangement--${rarity}`}>
-      <div className="rangement__etui">
-        {rarity === 'hof' && card && (
-          <p className="rangement__etiquette" aria-hidden="true">
-            <span>{card.name}</span>
-            <span>{card.year ?? ''}</span>
-          </p>
-        )}
-        <div className="rangement__carte" ref={mesure}>
-          {card && largeur > 0 && (
-            <CarteLazy card={card} width={largeur} tilt={false} specialBack />
-          )}
-        </div>
+    <li className={`marche marche--${rarity}`}>
+      <div className="marche__carte" ref={mesure}>
+        {card && largeur > 0 && <CarteLazy card={card} width={largeur} tilt={false} />}
       </div>
-      <p className="rangement__nom">
-        <span className={`dymo dymo--${rarity}`}>{RARITIES[rarity].label}</span>
+      <p className="marche__nom">
+        <Pastille rarity={rarity} />
+        {RARITIES[rarity].label}
       </p>
     </li>
   );

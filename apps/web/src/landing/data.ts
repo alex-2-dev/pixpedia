@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { pickCataloguePage, type CardView, type Rarity } from '@pixpedia/shared';
+import {
+  CLASSIC_PACK_ODDS,
+  rarityRank,
+  rollRarity,
+  type CardView,
+  type Rarity,
+  type SlotOdds,
+} from '@pixpedia/shared';
 
 /** Lecture seule sur l'API publique (aucun cookie envoyé). */
 export const get = <T>(path: string) =>
@@ -8,34 +15,47 @@ export const get = <T>(path: string) =>
     return r.json() as Promise<T>;
   });
 
-/** Au-delà, la page tirée au hasard coûterait un grand OFFSET à l'API pour rien. */
-const MAX_PAGES = 500;
+/**
+ * Une carte au hasard par rareté demandée (dans l'ordre), prise dans le pool du pack standard :
+ * des jeux que ce pack peut vraiment tirer (`GET /catalogue/sample`, une seule requête).
+ */
+export async function sampleCards(rarities: readonly Rarity[]): Promise<CardView[]> {
+  const { cards } = await get<{ cards: CardView[] }>(
+    `/catalogue/sample?rarities=${rarities.join(',')}`,
+  );
+  return cards;
+}
+
+export interface StandardPack {
+  odds: SlotOdds[];
+  /** Chance d'une finition par carte (holo, full art), indépendante de la rareté. */
+  finishOdds: { holo: number; fullart: number } | null;
+}
+
+/** Pack standard tel qu'en base (`GET /packs`, public) ; taux du code en secours. */
+export async function standardPack(): Promise<StandardPack> {
+  try {
+    const { packs } = await get<{ packs: (StandardPack & { code: string })[] }>('/packs');
+    const std = packs.find((p) => p.code === 'standard');
+    if (std?.odds.length) return { odds: std.odds, finishOdds: std.finishOdds ?? null };
+  } catch {
+    // Secours ci-dessous.
+  }
+  return { odds: CLASSIC_PACK_ODDS, finishOdds: null };
+}
 
 /**
- * `count` cartes d'une rareté, prises au hasard dans une page tirée au hasard du catalogue public.
- * La page est plus grande que `count` : le catalogue est trié par nom, et des cartes voisines
- * seraient souvent de la même série (cinq Grand Theft Auto à la suite).
+ * Un pack de démonstration : la rareté de chaque emplacement est tirée avec les vrais taux, puis
+ * une carte de cette rareté est prise dans le pool du pack standard. Rien n'est enregistré.
+ * Les cartes sont rangées de la moins rare à la plus rare, comme une révélation.
  */
-export async function randomCards(rarity: Rarity, count: number): Promise<CardView[]> {
-  const size = Math.min(40, count * 5);
-  const { total } = await get<{ total: number }>(`/catalogue?rarity=${rarity}&pageSize=1`);
-  const page = pickCataloguePage(total, size, MAX_PAGES, Math.random());
-  const { cards } = await get<{ cards: CardView[] }>(
-    `/catalogue?rarity=${rarity}&pageSize=${size}&page=${page}`,
-  );
-  return shuffle(cards).slice(0, count);
+export async function drawDemoPack(odds: SlotOdds[]): Promise<CardView[]> {
+  const randomInt = (max: number) => Math.floor(Math.random() * max);
+  const cards = await sampleCards(odds.map((slot) => rollRarity(slot, randomInt)));
+  return cards.sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));
 }
 
-function shuffle<T>(list: T[]): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j] as T, a[i] as T];
-  }
-  return a;
-}
-
-/** Largeur réelle d'un élément (pochette), pour donner sa taille en px au composant Card. */
+/** Largeur réelle d'un élément, pour donner sa taille en px au composant Card. */
 export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);

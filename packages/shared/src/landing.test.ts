@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   agoLabel,
   landingLinks,
+  parseSampleRarities,
   pickCataloguePage,
   PREREG_DISPLAY_MIN,
+  sampleSlots,
+  SAMPLE_MAX,
   showPreregCount,
 } from './landing';
 
@@ -63,5 +66,46 @@ describe('page du catalogue tirée au hasard', () => {
   });
   it('plafond de pages (grand OFFSET évité)', () => {
     expect(pickCataloguePage(139_073, 1, 500, 0.999)).toBe(500);
+  });
+});
+
+describe('échantillon de cartes (GET /catalogue/sample)', () => {
+  it('lit une liste de raretés valide', () => {
+    expect(parseSampleRarities('starter,starter,hof')).toEqual(['starter', 'starter', 'hof']);
+  });
+  it('refuse vide, inconnu ou trop long', () => {
+    expect(parseSampleRarities(undefined)).toBeNull();
+    expect(parseSampleRarities('')).toBeNull();
+    expect(parseSampleRarities('starter,legendaire')).toBeNull();
+    expect(
+      parseSampleRarities(
+        Array(SAMPLE_MAX + 1)
+          .fill('bonus')
+          .join(','),
+      ),
+    ).toBeNull();
+  });
+  it('un emplacement par rareté demandée, dans l’ordre, entre 1 et n', () => {
+    const slots = sampleSlots(['bonus', 'starter', 'bonus'], { starter: 3, bonus: 5 }, () => 0);
+    expect(slots).toEqual([
+      { rarity: 'bonus', idx: 1 },
+      { rarity: 'starter', idx: 1 },
+      { rarity: 'bonus', idx: 2 },
+    ]);
+  });
+  it('jamais deux fois le même emplacement, même au hasard', () => {
+    for (let t = 0; t < 200; t++) {
+      const slots = sampleSlots(['combo', 'combo', 'combo'], { combo: 3 }, (max) =>
+        Math.floor(Math.random() * max),
+      );
+      expect(new Set(slots.map((s) => s.idx)).size).toBe(3);
+      for (const s of slots) expect(s.idx).toBeGreaterThanOrEqual(1);
+      for (const s of slots) expect(s.idx).toBeLessThanOrEqual(3);
+    }
+  });
+  it('saute une rareté vide ou épuisée', () => {
+    expect(sampleSlots(['hof', 'final', 'final'], { final: 1 }, () => 0)).toEqual([
+      { rarity: 'final', idx: 1 },
+    ]);
   });
 });

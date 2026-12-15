@@ -1,3 +1,4 @@
+import { RARITY_KEYS, type Rarity } from './constants';
 import { isLaunched } from './launch-gate';
 
 /**
@@ -50,4 +51,47 @@ export function pickCataloguePage(
 ): number {
   const pages = Math.min(maxPages, Math.max(1, Math.floor(total / size)));
   return 1 + Math.floor(r * pages);
+}
+
+/** Cartes au plus par appel à `GET /catalogue/sample` (un pack de démonstration en a 5). */
+export const SAMPLE_MAX = 6;
+
+/** `rarities=starter,starter,boss` → liste de raretés ; `null` si vide, trop longue ou inconnue. */
+export function parseSampleRarities(raw: unknown): Rarity[] | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  const list = raw.split(',');
+  if (list.length > SAMPLE_MAX) return null;
+  return list.every((r): r is Rarity => (RARITY_KEYS as readonly string[]).includes(r))
+    ? list
+    : null;
+}
+
+/**
+ * Emplacements du pool du pack standard (`draw_pool`, `idx` de 1 à n par rareté) à lire pour un
+ * échantillon : un par rareté demandée, jamais deux fois le même, dans l'ordre de la demande.
+ * Une rareté vide ou épuisée est sautée. `randomInt(max)` rend un entier dans [0, max[.
+ */
+export function sampleSlots(
+  wanted: readonly Rarity[],
+  counts: Partial<Record<Rarity, number>>,
+  randomInt: (max: number) => number,
+): { rarity: Rarity; idx: number }[] {
+  const taken = new Map<Rarity, Set<number>>();
+  const out: { rarity: Rarity; idx: number }[] = [];
+  for (const rarity of wanted) {
+    const n = counts[rarity] ?? 0;
+    const used = taken.get(rarity) ?? new Set<number>();
+    if (used.size >= n) continue;
+    // Tirage parmi les emplacements encore libres (pas de nouvel essai au hasard).
+    let k = randomInt(n - used.size);
+    let idx = 1;
+    for (; idx <= n; idx++) {
+      if (used.has(idx)) continue;
+      if (k-- === 0) break;
+    }
+    used.add(idx);
+    taken.set(rarity, used);
+    out.push({ rarity, idx });
+  }
+  return out;
 }
