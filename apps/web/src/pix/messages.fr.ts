@@ -87,6 +87,10 @@ export const PIX_MESSAGES_FR = {
   'pix.tip.4': 'la forge fabrique n’importe quelle carte, au double si tu ne l’as jamais tirée.',
   'pix.tip.5': 'les packs de saison tombent 4 fois par jour.',
   'pix.tip.6': 'les quêtes de saison se débloquent chaque semaine.',
+  // Page d'accueil pixpedia.fr (15/12) : deux apparitions, chacune avec un rôle.
+  'pix.landing.odds':
+    'Un Hall of Fame, c’est {chance}. Les taux sont les mêmes pour tout le monde.',
+  'pix.landing.cta': 'Ton premier pack est gratuit. Je t’attends de l’autre côté.',
 } as const;
 
 export type PixKey = keyof typeof PIX_MESSAGES_FR;

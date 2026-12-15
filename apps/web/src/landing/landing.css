@@ -36,6 +36,17 @@ a {
   white-space: nowrap;
 }
 
+/* Logo (mêmes règles que le jeu, styles.css) : taille posée par le composant, échelle entière. */
+.brand-logo {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+}
+.brand-logo > svg {
+  width: 100%;
+  height: 100%;
+}
+
 /* Grille commune : 12 colonnes, même largeur et mêmes marges pour toutes les sections. */
 .grille {
   display: grid;
@@ -273,6 +284,319 @@ a {
   }
   .hero__table {
     grid-column: 6 / -1;
+  }
+}
+
+/* Sections : même grille, compositions différentes, l'espace fait la séparation. */
+.titre-section {
+  max-width: 20ch;
+  margin: 0 0 1rem;
+  font-size: clamp(1.75rem, 1.25rem + 2vw, 2.75rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.chiffre {
+  font-family: var(--police-pixel);
+  font-variant-numeric: tabular-nums;
+}
+.pastille {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.625rem;
+  vertical-align: -0.0625rem;
+}
+.pastille--starter {
+  background: #8a93a6;
+}
+.pastille--bonus {
+  background: #3fb27f;
+}
+.pastille--combo {
+  background: #3d8bff;
+}
+.pastille--boss {
+  background: #a05cff;
+}
+.pastille--final {
+  background: #ff8a3d;
+}
+/* Hall of Fame : holo, en bandes franches (pas de dégradé). */
+.pastille--hof {
+  background: conic-gradient(#ff4fb0 0 25%, #f2c14e 0 50%, #4fe3d1 0 75%, #a05cff 0);
+}
+
+/* Taux : tableau et Pix d'un côté, texte de l'autre (miroir du hero). */
+.taux {
+  row-gap: 2rem;
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+.taux__texte p {
+  max-width: 40ch;
+  margin: 0 0 0.75rem;
+  color: var(--ash);
+}
+.taux__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--petit);
+}
+.taux__table caption {
+  margin-bottom: 0.5rem;
+  color: var(--ash);
+  text-align: left;
+}
+.taux__table th,
+.taux__table td {
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  border-bottom: var(--px) solid var(--shadow);
+  text-align: left;
+}
+.taux__table thead th {
+  color: var(--ash);
+  font-weight: 600;
+}
+.taux__table tbody th {
+  font-weight: 600;
+}
+.taux__table .chiffre {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* Pix : sprite net à l'échelle entière, bulle à bords francs. */
+.pix {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin: 2rem 0 0;
+}
+.pix__corps {
+  flex: none;
+  image-rendering: pixelated;
+}
+.pix__bulle {
+  position: relative;
+  max-width: 30ch;
+  margin-bottom: 2rem;
+  padding: 0.75rem 1rem;
+  border: var(--px) solid var(--shadow);
+  background: var(--stone);
+  font-size: var(--petit);
+}
+.pix__bulle::before {
+  content: '';
+  position: absolute;
+  bottom: 0.75rem;
+  left: -0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--shadow);
+}
+
+/* Raretés : escalier de cartes, de plus en plus grandes. Défile sur mobile, dans la section. */
+.raretes {
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+.raretes__texte p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ash);
+}
+.escalier {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin: 2rem 0 0;
+  padding: 0.5rem 0 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+}
+.marche {
+  flex: none;
+  width: var(--w);
+  scroll-snap-align: start;
+}
+.marche--starter {
+  --w: 8.5rem;
+  --g: 1;
+}
+.marche--bonus {
+  --w: 9.25rem;
+  --g: 1.08;
+}
+.marche--combo {
+  --w: 10rem;
+  --g: 1.16;
+}
+.marche--boss {
+  --w: 10.75rem;
+  --g: 1.24;
+}
+.marche--final {
+  --w: 11.5rem;
+  --g: 1.32;
+}
+.marche--hof {
+  --w: 12.25rem;
+  --g: 1.4;
+}
+.marche__carte {
+  aspect-ratio: 240 / 336;
+}
+.marche__nom {
+  margin: 0.75rem 0 0;
+  font-size: var(--petit);
+  font-weight: 600;
+}
+
+/* Et après : une liste en lignes, pas de cartes d'icônes. */
+.usages {
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+.usages__liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.usage {
+  padding-block: 1.25rem;
+  border-top: var(--px) solid var(--shadow);
+}
+.usage h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 87.5%;
+}
+.usage p {
+  max-width: 52ch;
+  margin: 0.375rem 0 0;
+  color: var(--ash);
+}
+
+/* Saison : bandeau plein, seule surface colorée de la page (en --stone, pas en accent). */
+.saison {
+  padding-block: clamp(3rem, 6vw, 5rem);
+  border-block: var(--px) solid var(--shadow);
+  background: var(--stone);
+}
+.saison__grille {
+  row-gap: 1.5rem;
+  align-items: end;
+}
+.saison__texte p {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--ash);
+}
+.saison__debut,
+.saison__ouverte {
+  margin: 0;
+  color: var(--ash);
+  font-size: var(--petit);
+}
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 0;
+  color: var(--ash);
+}
+.compte .chiffre {
+  color: var(--parch);
+  font-size: 2rem;
+  font-weight: 400;
+}
+
+/* Dernier appel : court, Pix à côté. */
+.final {
+  row-gap: 1rem;
+  align-items: end;
+  padding-block: clamp(4rem, 9vw, 8rem);
+}
+.final__action {
+  margin: 1.5rem 0 0;
+}
+
+/* Pied de page */
+.pied {
+  padding-block: 2.5rem;
+  border-top: var(--px) solid var(--shadow);
+  color: var(--ash);
+  font-size: var(--petit);
+}
+.pied__grille {
+  row-gap: 1.5rem;
+}
+.pied__marque p {
+  max-width: 56ch;
+  margin: 0.75rem 0 0;
+}
+.pied__liens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.pied__liens a {
+  padding-block: 0.5rem;
+  color: var(--parch);
+}
+
+@media (min-width: 64rem) {
+  .taux__donnees {
+    grid-row: 1;
+    grid-column: 1 / span 6;
+  }
+  .taux__texte {
+    grid-row: 1;
+    grid-column: 8 / -1;
+  }
+  .escalier {
+    gap: var(--gouttiere);
+    overflow: visible;
+  }
+  .marche {
+    flex: var(--g) 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .usages__titre {
+    grid-column: 1 / span 4;
+  }
+  .usages__liste {
+    grid-column: 5 / -1;
+  }
+  .usage {
+    display: grid;
+    grid-template-columns: 13rem 1fr;
+    gap: var(--gouttiere);
+  }
+  .usage p {
+    margin: 0;
+  }
+  .saison__texte {
+    grid-column: 1 / span 7;
+  }
+  .saison__date {
+    grid-column: 9 / -1;
+  }
+  .final__texte {
+    grid-column: 1 / span 7;
+  }
+  .final .pix {
+    grid-column: 8 / -1;
+  }
+  .pied__marque {
+    grid-column: 1 / span 7;
+  }
+  .pied__liens {
+    grid-column: 9 / -1;
+    align-self: start;
   }
 }
 

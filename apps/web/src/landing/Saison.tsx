@@ -1,99 +1,78 @@
 import { useEffect, useState } from 'react';
-import { countdownParts, showPreregCount } from '@pixpedia/shared';
+import { countdownParts } from '@pixpedia/shared';
 
-/** Les cinq camps de la saison 1, avec leur couleur d'intercalaire. */
-export const FACTIONS = [
-  { name: 'Nintendo', color: '#e60012' },
-  { name: 'PlayStation', color: '#0070d1' },
-  { name: 'Xbox', color: '#107c10' },
-  { name: 'Sega', color: '#1b3f8b' },
-  { name: 'PC', color: '#9b5de5' },
-];
+/** Les cinq camps de la saison 1 (`seasons/S1-console-wars.json`). */
+const CAMPS = ['Nintendo', 'PlayStation', 'Xbox', 'Sega', 'PC'];
 
-interface Props {
-  openedAt: string | null;
-  count: number | null;
-  primary: string;
-  primaryLabel: string;
+/** « dimanche 20 décembre à 19 h », heure de Paris. */
+export function launchLabel(iso: string) {
+  const d = new Date(iso);
+  const jour = d.toLocaleDateString('fr-FR', {
+    timeZone: 'Europe/Paris',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  const heure = d.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric' });
+  return `${jour} à ${heure}`;
 }
 
 /**
- * Saison 1 : une page de classeur et ses cinq intercalaires, un par camp. Le compte à rebours est
- * tapé sur des rubans Dymo. Le nombre de pré-inscrits n'apparaît qu'à partir du seuil (shared).
+ * Saison 1, en bandeau pleine largeur. Affichée seulement si une date de lancement est connue
+ * (`preregistration.openedAt`) : compte à rebours avant, date de début après.
+ * [À COMPLÉTER] aucune route publique ne donne la fin de saison : après le lancement, la section
+ * reste affichée tant que `openedAt` est posé.
  */
-export function Saison({ openedAt, count, primary, primaryLabel }: Props) {
-  const launchDay = openedAt
-    ? new Date(openedAt).toLocaleString('fr-FR', {
-        timeZone: 'Europe/Paris',
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        hour: 'numeric',
-      })
-    : null;
-
+export function Saison({ openedAt, launched }: { openedAt: string; launched: boolean }) {
   return (
     <section className="saison" id="saison" aria-labelledby="saison-titre">
-      <div className="cadre saison__classeur">
-        <div className="saison__page">
+      <div className="grille saison__grille">
+        <div className="saison__texte">
           <h2 id="saison-titre" className="titre-section">
-            <span className="dymo">Saison 1 : Console Wars</span>
+            Saison 1 : Console Wars
           </h2>
-          <p className="saison__texte">
-            Choisis ton camp parmi cinq : {FACTIONS.map((f) => f.name).join(', ')}. Chaque carte que
-            tu révèles rapporte des points à ton camp, et un album de 500 cartes t’attend pour les
-            trois mois de la saison.
+          <p>
+            Choisis ton camp parmi cinq : {CAMPS.slice(0, -1).join(', ')} et {CAMPS.at(-1)}. Chaque
+            carte que tu révèles rapporte des points à ton camp. Un album de 500 cartes t’attend,
+            pendant 91 jours.
           </p>
-          {launchDay && <p className="saison__date">Début {launchDay}, heure de Paris.</p>}
-          {openedAt && <Countdown openedAt={openedAt} />}
-          <p className="saison__action">
-            <a className="dymo dymo--action" href={primary}>
-              {primaryLabel}
-            </a>
-          </p>
-          {count !== null && showPreregCount(count) && (
-            <p className="saison__compte main">
-              {count.toLocaleString('fr-FR')} pré-inscrit{count > 1 ? 's' : ''}
-            </p>
+        </div>
+        <div className="saison__date">
+          {launched ? (
+            <p className="saison__ouverte">Commencée le {launchLabel(openedAt)}.</p>
+          ) : (
+            <>
+              <p className="saison__debut">Début le {launchLabel(openedAt)}, heure de Paris.</p>
+              <Compte openedAt={openedAt} />
+            </>
           )}
         </div>
-        <ul className="intercalaires" aria-label="Les cinq camps">
-          {FACTIONS.map((f) => (
-            <li key={f.name} className="intercalaire" style={{ ['--camp' as string]: f.color }}>
-              <span>{f.name}</span>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );
 }
 
-/** Compte à rebours de la S1 (heure de l'appareil, suffisante pour une vitrine). */
-function Countdown({ openedAt }: { openedAt: string }) {
+/** Compte à rebours à la minute (pas de secondes qui défilent : la page reste calme). */
+function Compte({ openedAt }: { openedAt: string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(id);
   }, []);
   const p = countdownParts(openedAt, now);
-  if (p.done) return <p className="saison__ouverte">La saison 1 a commencé.</p>;
-  const units: [string, number][] = [
-    ['jours', p.days],
-    ['heures', p.hours],
-    ['minutes', p.minutes],
-    ['secondes', p.seconds],
+  if (p.done) return null;
+  const unites: [number, string, string][] = [
+    [p.days, 'jour', 'jours'],
+    [p.hours, 'heure', 'heures'],
+    [p.minutes, 'minute', 'minutes'],
   ];
   return (
-    <div role="timer" aria-label="Temps avant la saison 1">
-      <ol className="compteur">
-        {units.map(([label, v]) => (
-          <li key={label}>
-            <strong className="dymo dymo--noir">{String(v).padStart(2, '0')}</strong>
-            <span className="main">{label}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <p className="compte" role="timer" aria-live="off">
+      {unites.map(([v, un, plusieurs]) => (
+        <span key={plusieurs} className="compte__unite">
+          <strong className="chiffre">{v}</strong> {v > 1 ? plusieurs : un}
+        </span>
+      ))}
+    </p>
   );
 }

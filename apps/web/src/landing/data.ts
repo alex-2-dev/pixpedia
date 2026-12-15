@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   CLASSIC_PACK_ODDS,
-  pickCataloguePage,
   rarityRank,
   rollRarity,
   type CardView,
@@ -16,84 +15,47 @@ export const get = <T>(path: string) =>
     return r.json() as Promise<T>;
   });
 
-/** Au-delà, la page tirée au hasard coûterait un grand OFFSET à l'API pour rien. */
-const MAX_PAGES = 500;
-
-/** Nombre de cartes par rareté, demandé une seule fois par visite. */
-const totals = new Map<Rarity, Promise<number>>();
-const totalOf = (rarity: Rarity) => {
-  let t = totals.get(rarity);
-  if (!t) {
-    t = get<{ total: number }>(`/catalogue?rarity=${rarity}&pageSize=1`).then((r) => r.total);
-    totals.set(rarity, t);
-  }
-  return t;
-};
-
 /**
- * Sens de lecture du catalogue (par nom) : la page tirée est plafonnée, on change donc de bout.
- * Pas de tri par année : sans index, c'est la requête la plus lourde pour la base.
+ * Une carte au hasard par rareté demandée (dans l'ordre), prise dans le pool du pack standard :
+ * des jeux que ce pack peut vraiment tirer (`GET /catalogue/sample`, une seule requête).
  */
-const ORDERS = ['sort=name&dir=asc', 'sort=name&dir=desc'];
-
-/**
- * `count` cartes d'une rareté, prises au hasard dans une page tirée au hasard du catalogue public,
- * lu dans un sens tiré au hasard (sinon, avec le plafond de pages, toujours le début de l'alphabet).
- * Page de 40 : des cartes voisines seraient souvent de la même série (cinq Grand Theft Auto).
- */
-export async function randomCards(rarity: Rarity, count: number): Promise<CardView[]> {
-  const size = 40;
-  const total = await totalOf(rarity);
-  const page = pickCataloguePage(total, size, MAX_PAGES, Math.random());
-  const order = ORDERS[Math.floor(Math.random() * ORDERS.length)] ?? ORDERS[0];
+export async function sampleCards(rarities: readonly Rarity[]): Promise<CardView[]> {
   const { cards } = await get<{ cards: CardView[] }>(
-    `/catalogue?rarity=${rarity}&${order}&pageSize=${size}&page=${page}`,
+    `/catalogue/sample?rarities=${rarities.join(',')}`,
   );
-  return shuffle(cards).slice(0, count);
+  return cards;
 }
 
-interface PublicPack {
-  code: string;
+export interface StandardPack {
   odds: SlotOdds[];
+  /** Chance d'une finition par carte (holo, full art), indépendante de la rareté. */
+  finishOdds: { holo: number; fullart: number } | null;
 }
 
-/** Taux du pack standard tels qu'en base (`GET /packs`, public) ; ceux du code en secours. */
-export async function standardOdds(): Promise<SlotOdds[]> {
+/** Pack standard tel qu'en base (`GET /packs`, public) ; taux du code en secours. */
+export async function standardPack(): Promise<StandardPack> {
   try {
-    const { packs } = await get<{ packs: PublicPack[] }>('/packs');
+    const { packs } = await get<{ packs: (StandardPack & { code: string })[] }>('/packs');
     const std = packs.find((p) => p.code === 'standard');
-    return std?.odds.length ? std.odds : CLASSIC_PACK_ODDS;
+    if (std?.odds.length) return { odds: std.odds, finishOdds: std.finishOdds ?? null };
   } catch {
-    return CLASSIC_PACK_ODDS;
+    // Secours ci-dessous.
   }
+  return { odds: CLASSIC_PACK_ODDS, finishOdds: null };
 }
 
 /**
  * Un pack de démonstration : la rareté de chaque emplacement est tirée avec les vrais taux, puis
- * une carte de cette rareté est prise au hasard dans le catalogue public. Rien n'est enregistré.
+ * une carte de cette rareté est prise dans le pool du pack standard. Rien n'est enregistré.
  * Les cartes sont rangées de la moins rare à la plus rare, comme une révélation.
  */
 export async function drawDemoPack(odds: SlotOdds[]): Promise<CardView[]> {
   const randomInt = (max: number) => Math.floor(Math.random() * max);
-  const rarities = odds.map((slot) => rollRarity(slot, randomInt));
-  // Une requête par rareté : chaque lecture du catalogue compte toutes les cartes de la rareté
-  // (environ 150 000 Starter), on n'en fait donc pas une par carte.
-  const wanted = new Map<Rarity, number>();
-  for (const r of rarities) wanted.set(r, (wanted.get(r) ?? 0) + 1);
-  const groups = await Promise.all([...wanted].map(([r, n]) => randomCards(r, n)));
-  return groups.flat().sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));
+  const cards = await sampleCards(odds.map((slot) => rollRarity(slot, randomInt)));
+  return cards.sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));
 }
 
-function shuffle<T>(list: T[]): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j] as T, a[i] as T];
-  }
-  return a;
-}
-
-/** Largeur réelle d'un élément (pochette), pour donner sa taille en px au composant Card. */
+/** Largeur réelle d'un élément, pour donner sa taille en px au composant Card. */
 export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);

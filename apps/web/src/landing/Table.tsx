@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { RARITIES, rarityRank, type CardView, type SlotOdds } from '@pixpedia/shared';
 import { BookMark } from '../card/pixel';
 import { CarteLazy, chargerCarte } from './CarteLazy';
-import { drawDemoPack, standardOdds, useWidth } from './data';
+import { drawDemoPack, useWidth } from './data';
 
 /** Rapport hauteur / largeur d'une carte (240 × 336). */
 const RATIO = 1.4;
@@ -17,6 +17,13 @@ const REVEAL_EVERY = 420;
 type Phase = 'pret' | 'pile' | 'donne' | 'fini';
 
 const reduit = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Tire un pack et attend le composant carte ; `null` si le tirage échoue. */
+const tirer = (o: SlotOdds[]) =>
+  Promise.all([drawDemoPack(o), chargerCarte()]).then(
+    ([drawn]) => drawn,
+    () => null,
+  );
+
 /** Part visible de chaque carte sous la suivante : plus serrée sur mobile. Même seuil que landing.css. */
 const pas = () => (window.matchMedia('(min-width: 48rem)').matches ? 0.62 : 0.42);
 
@@ -26,8 +33,7 @@ const pas = () => (window.matchMedia('(min-width: 48rem)').matches ? 0.62 : 0.42
  * en dernier. C'est le seul moment animé de la page ; « Ouvrir un autre pack » le rejoue.
  * Face cachée : dos standard seulement, rien de la rareté dans le DOM (règle anti-fuite).
  */
-export function Table() {
-  const [odds, setOdds] = useState<SlotOdds[] | null>(null);
+export function Table({ odds }: { odds: SlotOdds[] | null }) {
   const [cards, setCards] = useState<CardView[] | null>(null);
   const [tirage, setTirage] = useState(0);
   const [phase, setPhase] = useState<Phase>('pret');
@@ -36,36 +42,40 @@ export function Table() {
   const [mesure, W] = useWidth<HTMLDivElement>();
   const timers = useRef<number[]>([]);
 
-  const ouvrir = useCallback(async (o: SlotOdds[]) => {
+  /** Pose un pack tiré sur la table (ou l'échec du tirage). */
+  const poser = useCallback((drawn: CardView[] | null) => {
+    if (!drawn) {
+      setCards([]);
+      return;
+    }
+    // Mode réduit : tout est déjà révélé, rien ne bouge. Sinon, les cartes partent du pack.
+    const calme = reduit();
+    setRevealed(calme ? drawn.length : 0);
+    setPhase(calme ? 'fini' : 'pile');
+    setLevee(calme ? drawn.length - 1 : null);
+    setTirage((t) => t + 1);
+    setCards(drawn);
+  }, []);
+
+  /** « Ouvrir un autre pack » : on range la table, puis on tire. */
+  const rouvrir = (o: SlotOdds[]) => {
     setCards(null);
     setPhase('pret');
     setRevealed(0);
     setLevee(null);
-    try {
-      const [drawn] = await Promise.all([drawDemoPack(o), chargerCarte()]);
-      // Mode réduit : tout est déjà révélé, rien ne bouge. Sinon, les cartes partent du pack.
-      const calme = reduit();
-      setRevealed(calme ? drawn.length : 0);
-      setPhase(calme ? 'fini' : 'pile');
-      setLevee(calme ? drawn.length - 1 : null);
-      setTirage((t) => t + 1);
-      setCards(drawn);
-    } catch {
-      setCards([]);
-    }
-  }, []);
+    void tirer(o).then(poser);
+  };
 
   useEffect(() => {
+    if (!odds) return;
     let vivant = true;
-    void standardOdds().then((o) => {
-      if (!vivant) return;
-      setOdds(o);
-      void ouvrir(o);
+    void tirer(odds).then((drawn) => {
+      if (vivant) poser(drawn);
     });
     return () => {
       vivant = false;
     };
-  }, [ouvrir]);
+  }, [odds, poser]);
 
   // Enchaînement : pile sur le pack, distribution, puis révélations (la plus rare en dernier).
   useEffect(() => {
@@ -150,14 +160,14 @@ export function Table() {
         <p>
           {cards && cards.length === 0
             ? 'Les cartes n’ont pas pu être chargées.'
-            : 'Cinq cartes du catalogue, avec des raretés tirées à l’instant aux taux du pack standard. Touche une carte pour la mettre devant.'}
+            : 'Un pack standard tiré à l’instant, avec les vrais taux. Touche une carte pour la mettre devant.'}
         </p>
         {odds && (
           <button
             type="button"
             className="lien-action"
             disabled={!fini && cards?.length !== 0}
-            onClick={() => void ouvrir(odds)}
+            onClick={() => rouvrir(odds)}
           >
             Ouvrir un autre pack
           </button>
