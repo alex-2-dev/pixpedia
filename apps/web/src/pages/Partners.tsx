@@ -18,7 +18,7 @@ export function Partners() {
       <h1>Partenaires</h1>
       <p className="muted">Ceux qui rendent Pixpedia possible.</p>
 
-      <h2 className="partners__label px-label">Partenaires principaux</h2>
+      <h2 className="partners__label px-label">Partenaires officiels</h2>
       <ul className="partners__main">
         {main.map((p) => (
           <li key={p.name} className="partners__hero">

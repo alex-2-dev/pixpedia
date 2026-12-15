@@ -944,3 +944,4 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
 - **Page Partenaires** `/partenaires` (ouverte avant le lancement, liens dans les pieds de page du jeu et de
   pixpedia.fr) : IGDB et Twitch en grand en haut, puis Boutiques TCG, Boutiques de jeux vidéo, Autres. Ajout d'un
   partenaire = une entrée dans `apps/web/src/pages/partners-data.ts`. Pas de logo de marque sans accord écrit.
+  IGDB et Twitch sont des **partenaires officiels** (confirmé par Alexis le 15/12) : section « Partenaires officiels ».
