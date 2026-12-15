@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Plan du site de pixpedia.fr : la page d'accueil est la seule page publique de ce domaine
+     (le jeu est sur play.pixpedia.fr, derrière un compte). Servi par NGINX (deploy/nginx/). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://pixpedia.fr/</loc>
+    <lastmod>2026-12-15</lastmod>
+  </url>
+</urlset>

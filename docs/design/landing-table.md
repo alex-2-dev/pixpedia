@@ -1,6 +1,6 @@
 # Landing pixpedia.fr : direction « La table d'ouverture » (15/12)
 
-Remplace « Le Classeur » (`landing-classeur.md`, abandonné le 15/12). Fichiers : `apps/web/landing.html`,
+Remplace « Le Classeur » (abandonné le 15/12). Fichiers : `apps/web/landing.html`,
 `apps/web/src/landing/`.
 
 ## Idée

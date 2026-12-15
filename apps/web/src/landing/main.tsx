@@ -57,7 +57,6 @@ function Landing() {
   }, []);
   const openedAt = stats?.openedAt ?? null;
   const links = landingLinks(openedAt, new Date());
-  // [À COMPLÉTER] après le lancement : inscription ouverte à tous ou sur invitation ? (libellé du bouton)
   const primaryLabel = links.launched ? 'Jouer' : 'Me pré-inscrire';
   const totalLabel = total ? total.toLocaleString('fr-FR') : 'près de 200 000';
 
