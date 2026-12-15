@@ -58,14 +58,16 @@ export function LegalNotice() {
         88 27 66). Le trafic transite par le réseau de Cloudflare, Inc., 101 Townsend St, San
         Francisco, CA 94107, États-Unis.
       </p>
-      <h2>Projet non officiel</h2>
+      <h2>Marques et données des jeux</h2>
       <p>
-        Pixpedia n’a aucun lien avec les éditeurs, studios et constructeurs cités. Les noms de jeux,
-        marques et jaquettes appartiennent à leurs titulaires. Données des jeux fournies par{' '}
+        Pixpedia est un jeu indépendant : il n’est ni affilié ni approuvé par les éditeurs, studios
+        et constructeurs des jeux cités. Les noms de jeux, marques et jaquettes appartiennent à
+        leurs titulaires. Données des jeux fournies par{' '}
         <a href="https://www.igdb.com" target="_blank" rel="noreferrer">
-          IGDB.com
+          IGDB
         </a>
-        . Tout ayant droit peut demander le retrait d’un contenu à <Mail /> ; la demande est traitée
+        , partenaire officiel de Pixpedia (voir <Link to="/partenaires">nos partenaires</Link>).
+        Tout ayant droit peut demander le retrait d’un contenu à <Mail /> ; la demande est traitée
         rapidement.
       </p>
     </LegalPage>
@@ -270,8 +272,8 @@ export function Terms() {
       <p>
         Les jeux proviennent d’IGDB et sont filtrés (contenu sexuel exclu ou mis en quarantaine). Si
         une carte te semble inappropriée, utilise « Signaler ce jeu » : elle est revue par un
-        modérateur. Noms, marques et jaquettes appartiennent à leurs titulaires ; Pixpedia est un
-        projet non officiel.
+        modérateur. Noms, marques et jaquettes appartiennent à leurs titulaires, qui ne sont pas
+        liés à Pixpedia.
       </p>
       <h2>6. Suppression</h2>
       <p>

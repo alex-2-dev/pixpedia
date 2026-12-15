@@ -463,10 +463,11 @@ export function Layout() {
         {/* Duel : plein écran sans défilement (retours B2), pas de pied de page. */}
         {!location.pathname.startsWith('/combat/duel/') && (
           <footer className="footer">
-            Projet non officiel, sans lien avec les éditeurs. Données :{' '}
+            Jeu indépendant du studio Alex². Données des jeux :{' '}
             <a href="https://www.igdb.com" target="_blank" rel="noreferrer">
-              IGDB.com
+              IGDB
             </a>
+            , partenaire officiel. Noms et jaquettes des jeux : © leurs éditeurs.
             <br />
             <Link to="/mentions-legales">Mentions légales</Link> ·{' '}
             <Link to="/confidentialite">Confidentialité</Link> · <Link to="/cgu">CGU</Link> ·{' '}

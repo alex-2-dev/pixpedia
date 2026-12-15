@@ -170,12 +170,11 @@ function Landing() {
           <div className="pied__marque">
             <Logo size={2} label="Pixpedia" />
             <p>
-              Un jeu du studio Alex². Projet non officiel, sans lien avec les éditeurs. Données des
-              jeux fournies par{' '}
+              Un jeu indépendant du studio Alex². Données des jeux fournies par{' '}
               <a href="https://www.igdb.com" rel="noopener">
-                IGDB.com
+                IGDB
               </a>
-              .
+              , partenaire officiel. Les noms et jaquettes des jeux appartiennent à leurs éditeurs.
             </p>
           </div>
           <nav className="pied__liens" aria-label="Informations">
