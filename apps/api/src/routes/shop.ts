@@ -18,7 +18,9 @@ import {
   type SlotOdds,
   SUBSCRIBER_PACK_CODE,
 } from '@pixpedia/shared';
+import { requireUser } from '../auth/plugin';
 import { sendInvalid } from '../errors';
+import { buyBoundShopOffer, listBoundShop } from '../services/bound-shop';
 import { economyRules } from '../services/economy';
 import { featureFor } from '../services/feature-access';
 import { trackMissionsNow } from '../services/missions';
@@ -40,6 +42,24 @@ export const shopRoutes: FastifyPluginAsync<{
   now?: () => Date;
   settings?: Settings;
 }> = async (app, { db, now = () => new Date(), settings }) => {
+  /** Boutique d'éclats liés (15/12, `FEATURE_BOUND_SHOP`) : objets de profil fixes. */
+  if (settings) {
+    app.get('/shop/bound', { preHandler: requireUser }, async (req) =>
+      listBoundShop(db, settings, req.user!.id),
+    );
+    app.post(
+      '/shop/bound/:code',
+      { preHandler: requireUser, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+      async (req, reply) => {
+        const params = z
+          .object({ code: z.string().regex(/^[a-z0-9-]{2,40}$/) })
+          .safeParse(req.params);
+        if (!params.success) return sendInvalid(reply, params.error);
+        return buyBoundShopOffer(db, settings, req.user!.id, params.data.code, now());
+      },
+    );
+  }
+
   app.get('/shop', async (req) => {
     const userId = req.user?.id ?? 0;
     // Mission « découverte » : faire un tour dans la boutique.

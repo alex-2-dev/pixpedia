@@ -945,3 +945,10 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
   pixpedia.fr) : IGDB et Twitch en grand en haut, puis Boutiques TCG, Boutiques de jeux vidéo, Autres. Ajout d'un
   partenaire = une entrée dans `apps/web/src/pages/partners-data.ts`. Pas de logo de marque sans accord écrit.
   IGDB et Twitch sont des **partenaires officiels** (confirmé par Alexis le 15/12) : section « Partenaires officiels ».
+- **Boutique d'éclats liés** (`FEATURE_BOUND_SHOP`, rayon « Objets en éclats liés » en bas de la page Boutique) : les
+  éclats liés achètent des objets de profil **fixes** (titres, cadres, fonds, dos de carte), jamais un pack (JONUM).
+  Offres dans le réglage `boundShop.offers` (code, type, visuel du catalogue ou texte du titre, prix), contrôlées par
+  `boundShopOffersSchema` ; visuels propres à cette boutique (cristal, prisme, facettes, poussière, mine), **jamais
+  ceux vendus en Octets** (test). Achat `POST /shop/bound/:code` en une transaction (`services/bound-shop.ts`) :
+  `user_cosmetics` (même référence `shop:<type>:<code>` que les Octets), débit `bound_shards`, journal motif
+  `bound_shop`. Prix de départ 150 à 800 éclats liés.

@@ -14,6 +14,7 @@ export * from './drop-rates';
 export * from './payments';
 export * from './subscription';
 export * from './shop-cosmetics';
+export * from './bound-shop';
 export * from './ads';
 export * from './player';
 export * from './progression';

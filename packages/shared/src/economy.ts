@@ -5,6 +5,7 @@ import { SPECIAL_ACHIEVEMENTS } from './achievement-catalog';
 import { ACCOUNT_QUESTS, PRESS_START_QUESTS, seasonQuestsSchema } from './quests';
 import { DUEL_COST_MAX, DUEL_RULES_DEFAULTS } from './duel/engine';
 import { STREAK_DEFAULTS, streakRulesSchema } from './streak';
+import { DEFAULT_BOUND_SHOP_OFFERS, boundShopOffersSchema } from './bound-shop';
 
 /**
  * Réglages d'équilibrage (spec §26.12) : jamais en dur dans le code. Table `economy_config`,
@@ -98,6 +99,8 @@ export const ECONOMY_SCHEMAS = {
    * Fin de saison : les jetons restants deviennent des éclats libres, `shards` éclats par
    * tranche de `tokens` jetons (reste perdu), `max` = plafond d'éclats (`null` = sans limite).
    */
+  /** Boutique d'éclats liés (15/12, `FEATURE_BOUND_SHOP`) : objets de profil fixes. */
+  'boundShop.offers': boundShopOffersSchema,
   'seasonTokens.endConversion': z
     .object({ tokens: count.min(1), shards: count, max: count.nullable() })
     .strict(),
@@ -681,6 +684,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   'seasonTokens.craftCost': rarities([20, 40, 80, 200, 500, 1200]),
   // Décision du 15/12 : 10 jetons = 10 éclats, sans limite (la spec prévoyait un plafond de 500).
   'seasonTokens.endConversion': { tokens: 10, shards: 10, max: null },
+  'boundShop.offers': DEFAULT_BOUND_SHOP_OFFERS,
   'seasonSet.distribution': rarities([100, 90, 70, 40, 20, 8]),
   'pass.tiers': 40,
   // 140 et non 100 (spec) : validé le 15/10 après simulation (passe fini en semaine 10 par un régulier).

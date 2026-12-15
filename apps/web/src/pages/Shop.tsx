@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { formatRemaining, SHOP_CATEGORIES, type SetType } from '@pixpedia/shared';
 import { api, errorMessage } from '../api';
 import { ResetButton, SearchField } from '../components/ListControls';
+import { BoundShopAisle } from '../components/cosmetics/BoundShopAisle';
 import { PackArt } from '../features/pack-opening/PackStack';
 import { useSession } from '../session';
 import { useListState } from '../useListState';
@@ -142,6 +143,7 @@ export function Shop() {
   }, []);
   // Achat par 5 ou 10 (`FEATURE_SHOP_MULTI`, retour #13) : un à la fois si le lot est coupé.
   const multi = useFeature('FEATURE_SHOP_MULTI');
+  const boundShop = useFeature('FEATURE_BOUND_SHOP');
 
   useEffect(() => {
     api<ShopResponse>('/shop').then(setData, (err) => setError(errorMessage(err)));
@@ -323,6 +325,7 @@ export function Shop() {
           {filtered ? 'Aucun pack ne correspond.' : 'Aucun pack pour l’instant.'}
         </p>
       )}
+      {me && boundShop && <BoundShopAisle />}
     </section>
   );
 }

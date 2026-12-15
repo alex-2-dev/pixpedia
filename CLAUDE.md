@@ -76,7 +76,9 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   la transaction de chaque action ; jamais de mission qui demande de payer. Forge : `user_cards.forged` (lié, jamais
   recyclé). Toute nouvelle requête `on conflict` sur `user_cards` inclut `forged` dans la cible.
   Simulation avant tout changement de réglage : `pnpm sim:economy [--config fichier.json]`.
-  Une carte liée recyclée donne des **éclats liés** (`users.bound_shards`), qui n'achètent **jamais** un pack (règle JONUM).
+  Une carte liée recyclée donne des **éclats liés** (`users.bound_shards`), qui n'achètent **jamais** un pack (règle JONUM) :
+  seulement les objets de profil de la boutique d'éclats liés (`FEATURE_BOUND_SHOP`, `services/bound-shop.ts`, shared
+  `bound-shop.ts`, réglage `boundShop.offers`, jamais un visuel vendu en Octets).
   L'Arène ne se recycle pas ; le dernier exemplaire, les doublons marqués pour l'échange (`for_trade`) et les exemplaires
   verrouillés (`locked_quantity`) non plus.
 - Exclusion du contenu sexuel (spec §4) : `eligible` / `quarantine` / `excluded`, en cas de doute quarantaine.

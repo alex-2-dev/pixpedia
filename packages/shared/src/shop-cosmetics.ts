@@ -87,6 +87,10 @@ export const PROFILE_FRAMES: readonly ProfileFrame[] = [
     colors: ['#4FE3D1', '#FF4FB0'],
     animated: true,
   },
+  // Boutique d'éclats liés (15/12) : jamais vendus en Octets.
+  { code: 'cristal', name: 'Cadre cristal', style: 'solid', colors: ['#9FD8FF', '#120E1A'] },
+  { code: 'prisme', name: 'Cadre prisme', style: 'double', colors: ['#C7A6FF', '#2E2639'] },
+  { code: 'facettes', name: 'Cadre facettes', style: 'corners', colors: ['#9FD8FF', '#C7A6FF'] },
 ];
 
 export const PROFILE_BACKGROUNDS: readonly ProfileBackground[] = [
@@ -128,6 +132,21 @@ export const PROFILE_BACKGROUNDS: readonly ProfileBackground[] = [
     base: '#120E1A',
     accent: '#4FE3D1',
     animated: true,
+  },
+  // Boutique d'éclats liés (15/12).
+  {
+    code: 'poussiere',
+    name: 'Poussière d’éclats',
+    pattern: 'stars',
+    base: '#141024',
+    accent: '#9FD8FF',
+  },
+  {
+    code: 'mine',
+    name: 'Mine de cristal',
+    pattern: 'diagonal',
+    base: '#1A1420',
+    accent: '#C7A6FF',
   },
 ];
 
@@ -393,6 +412,19 @@ export const DECOR_CARD_BACKS: readonly DecorCardBack[] = [
       pattern: '#A05CFF',
       book: '#EADFC8',
       accent: '#FF4FB0',
+    },
+  },
+  // Boutique d'éclats liés (15/12).
+  {
+    code: 'cristal',
+    name: 'Dos cristal',
+    pattern: 'dots',
+    colors: {
+      ring: '#9FD8FF',
+      base: '#141024',
+      pattern: '#9FD8FF',
+      book: '#EADFC8',
+      accent: '#C7A6FF',
     },
   },
 ];

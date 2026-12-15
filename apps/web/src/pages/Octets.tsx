@@ -3,10 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { SHOP_OFFER_KINDS, SHOP_OFFER_KIND_LABELS, formatEuros } from '@pixpedia/shared';
 import { api, errorMessage, type OctetsOffer, type PaymentsView } from '../api';
 import { CheckoutDialog } from '../components/CheckoutDialog';
-import { Avatar } from '../components/community/Avatar';
-import { DecorBackOf, FramedAvatar, ProfileBackdrop } from '../components/cosmetics/ShopLooks';
+import { OfferPreview } from '../components/cosmetics/OfferPreview';
 import { useFeature } from '../flags';
-import { Pix } from '../pix/Pix';
 import { PixLoading } from '../pix/PixMoments';
 
 /**
@@ -290,36 +288,5 @@ export function Octets() {
         ))}
       </div>
     </section>
-  );
-}
-
-/** Aperçu d'une offre : Pix habillé, titre, ou l'objet de profil lui-même. */
-function OfferPreview({ offer: o }: { offer: OctetsOffer }) {
-  if (o.pix) {
-    return <Pix size={3} still outfit={{ [o.pix.slot ?? 'head']: o.pix.code }} label={o.name} />;
-  }
-  if (o.kind === 'title') return <span className="octets-title">« {o.title} »</span>;
-  const ref = o.ref ?? '';
-  if (o.kind === 'avatar') return <Avatar avatar={ref} color="#4FE3D1" size={56} label={o.name} />;
-  if (o.kind === 'frame') {
-    return (
-      <FramedAvatar refId={ref}>
-        <Avatar avatar="logo" color="#4FE3D1" size={48} />
-      </FramedAvatar>
-    );
-  }
-  if (o.kind === 'background') {
-    return (
-      <span className="shop-look-bg octets-bg-preview">
-        <ProfileBackdrop refId={ref} />
-      </span>
-    );
-  }
-  return (
-    <span className="shop-look-back">
-      <span className="shop-look-back-inner">
-        <DecorBackOf refId={ref} />
-      </span>
-    </span>
   );
 }

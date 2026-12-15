@@ -33,6 +33,8 @@ export const FEATURE_FLAGS = {
   FEATURE_SHOP_MULTI: 'Boutique : acheter 5 ou 10 packs d’un coup (31/10)',
   FEATURE_SHOP_ROTATION:
     'Boutique : 12 packs de la semaine au prix de base et 3 packs du jour en promo (01/11)',
+  FEATURE_BOUND_SHOP:
+    'Boutique : objets de profil (titres, cadres, fonds, dos) achetés en éclats liés (15/12)',
   FEATURE_FORGE_PAGE: 'Forge : page dédiée, Hall of Fame forgé au hasard (6 000 éclats) (01/11)',
   // Rétention (01/11).
   FEATURE_LOGIN_STREAK: 'Série de connexion : cadeaux aux jours 3, 7, 10, 14, 21 et 30 (01/11)',
