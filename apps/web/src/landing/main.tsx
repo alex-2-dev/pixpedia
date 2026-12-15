@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { landingLinks } from '@pixpedia/shared';
 import { Logo } from '../brand/Logo';
+import { PARTNERS } from '../pages/partners-data';
 import { get, standardPack, type StandardPack } from './data';
 import { PixFixe } from './PixFixe';
 import { Raretes } from './Raretes';
@@ -126,6 +127,25 @@ function Landing() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className="partenaires grille" aria-labelledby="partenaires-titre">
+          <h2 id="partenaires-titre" className="titre-section partenaires__titre">
+            Partenaires officiels
+          </h2>
+          <ul className="partenaires__liste">
+            {PARTNERS.filter((p) => p.category === 'main').map((p) => (
+              <li key={p.name} className="partenaire">
+                <a href={p.url} rel="noopener" className="partenaire__nom">
+                  {p.name}
+                </a>
+                <p>{p.description}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="partenaires__tous">
+            <a href={`${PLAY}partenaires`}>Tous nos partenaires</a>
+          </p>
         </section>
 
         {openedAt && <Saison openedAt={openedAt} launched={links.launched} />}

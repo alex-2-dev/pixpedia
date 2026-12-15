@@ -506,6 +506,52 @@ a {
   color: var(--ash);
 }
 
+/* Partenaires officiels (15/12) : IGDB et Twitch en grand, surfaces --stone, bords francs. */
+.partenaires {
+  row-gap: 1.5rem;
+  padding-block: clamp(3rem, 7vw, 6rem);
+  border-top: var(--px) solid var(--shadow);
+}
+.partenaires__liste {
+  display: grid;
+  gap: var(--gouttiere);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.partenaire {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: var(--px) solid var(--shadow);
+  background: var(--stone);
+  box-shadow: 4px 4px 0 var(--hard);
+}
+.partenaire__nom {
+  display: inline-block;
+  color: var(--parch);
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1;
+  text-decoration: none;
+}
+.partenaire__nom:hover,
+.partenaire__nom:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: var(--px);
+  text-underline-offset: 0.15em;
+}
+.partenaire p {
+  max-width: 48ch;
+  margin: 0.75rem 0 0;
+  color: var(--ash);
+}
+.partenaires__tous {
+  margin: 0;
+}
+.partenaires__tous a {
+  color: var(--parch);
+}
+
 /* Saison : bandeau plein, seule surface colorée de la page (en --stone, pas en accent). */
 .saison {
   padding-block: clamp(3rem, 6vw, 5rem);
@@ -592,8 +638,16 @@ a {
     width: auto;
     min-width: 0;
   }
-  .usages__titre {
+  .usages__titre,
+  .partenaires__titre {
     grid-column: 1 / span 4;
+  }
+  .partenaires__liste {
+    grid-column: 5 / -1;
+    grid-template-columns: 1fr 1fr;
+  }
+  .partenaires__tous {
+    grid-column: 5 / -1;
   }
   .usages__liste {
     grid-column: 5 / -1;
