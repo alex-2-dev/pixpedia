@@ -27,6 +27,21 @@ a {
   outline: 3px solid var(--parch);
   outline-offset: 3px;
 }
+/* Lien d'évitement : visible seulement au clavier. */
+.evitement {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  background: var(--parch);
+  color: var(--ink);
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.evitement:focus-visible {
+  transform: none;
+}
 .visuellement-cache {
   position: absolute;
   width: 1px;
@@ -447,6 +462,16 @@ a {
 }
 .marche__carte {
   aspect-ratio: 240 / 336;
+}
+/* Place d'une carte pas encore arrivée : silhouette sobre, sans animation. */
+.marche__carte:empty {
+  border: var(--px) solid var(--shadow);
+  background: var(--stone);
+}
+.raretes__erreur {
+  margin: 0.5rem 0 0;
+  color: var(--ash);
+  font-size: var(--petit);
 }
 .marche__nom {
   margin: 0.75rem 0 0;

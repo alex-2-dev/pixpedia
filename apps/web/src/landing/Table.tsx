@@ -128,7 +128,7 @@ export function Table({ odds }: { odds: SlotOdds[] | null }) {
 
   return (
     <div className="table">
-      <div className="table__tapis" ref={mesure}>
+      <div className="table__tapis" ref={mesure} aria-busy={cards === null}>
         {w > 0 && (
           <div
             className={`paquet${phase === 'pret' ? '' : ' paquet--ouvert'}`}
@@ -159,7 +159,7 @@ export function Table({ odds }: { odds: SlotOdds[] | null }) {
       <div className="table__legende">
         <p>
           {cards && cards.length === 0
-            ? 'Les cartes n’ont pas pu être chargées.'
+            ? 'Les cartes n’ont pas pu être chargées. Réessaie avec « Ouvrir un autre pack ».'
             : 'Un pack standard tiré à l’instant, avec les vrais taux. Touche une carte pour la mettre devant.'}
         </p>
         {odds && (

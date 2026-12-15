@@ -31,11 +31,21 @@ export function Raretes() {
           sortis la même année. Le Hall of Fame, c’est le 1 % du haut de chaque année.
         </p>
       </div>
-      <ol className="escalier" tabIndex={0} aria-label="Une carte par rareté">
+      <ol
+        className="escalier"
+        tabIndex={0}
+        aria-label="Une carte par rareté"
+        aria-busy={proche && cards === null}
+      >
         {RARITY_KEYS.map((r) => (
           <Marche key={r} rarity={r} card={cards?.[r]} />
         ))}
       </ol>
+      {cards && Object.keys(cards).length === 0 && (
+        <p className="raretes__erreur">
+          Les cartes n’ont pas pu être chargées. Recharge la page pour réessayer.
+        </p>
+      )}
     </section>
   );
 }

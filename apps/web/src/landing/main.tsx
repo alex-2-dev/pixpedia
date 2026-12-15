@@ -63,6 +63,9 @@ function Landing() {
 
   return (
     <div className="page">
+      <a className="evitement" href="#contenu">
+        Aller au contenu
+      </a>
       <header className="entete">
         <div className="grille entete__barre">
           <a href="/" className="entete__logo" aria-label="Pixpedia, accueil">
@@ -84,7 +87,7 @@ function Landing() {
         </div>
       </header>
 
-      <main>
+      <main id="contenu">
         <section className="hero grille" aria-labelledby="titre">
           <div className="hero__texte">
             <h1 id="titre" className="hero__titre">
