@@ -31,7 +31,8 @@ export const catalogueRoutes: FastifyPluginAsync<{
   /**
    * Échantillon public pour la page d'accueil (15/12) : `?rarities=starter,bonus,…` (6 au plus),
    * une carte au hasard par rareté demandée, prise dans le pool du pack standard (`draw_pool`) :
-   * des cartes que ce pack peut vraiment tirer, lues par clé primaire. Rien n'est enregistré.
+   * des cartes que ce pack peut vraiment tirer, lues par clé primaire. Un jeu non éligible est
+   * sauté (une carte de moins). Rien n'est enregistré.
    */
   app.get(
     '/catalogue/sample',
@@ -57,7 +58,10 @@ export const catalogueRoutes: FastifyPluginAsync<{
       const { rows } = await db.execute<{ rarity: Rarity; idx: number; card_id: number }>(sql`
         select dp.rarity, dp.idx, dp.card_id from draw_pool dp
         join pack_types pt on pt.id = dp.pack_type_id
-        where pt.code = 'standard' and (dp.rarity, dp.idx) in (${pairs})
+        join cards c on c.id = dp.card_id
+        join games g on g.id = c.game_id
+        -- Comme le vrai tirage : la modération (quarantaine, exclusion) agit sans attendre le pool.
+        where pt.code = 'standard' and g.status = 'eligible' and (dp.rarity, dp.idx) in (${pairs})
       `);
       const byKey = new Map(rows.map((r) => [`${r.rarity}:${r.idx}`, r.card_id]));
       const ids = slots

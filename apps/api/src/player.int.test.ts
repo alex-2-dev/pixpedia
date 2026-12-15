@@ -608,6 +608,19 @@ describe.skipIf(!url)('API joueur (intégration, TEST_DATABASE_URL)', () => {
       for (const c of got) expect(pool.has(c.cardId)).toBe(true);
     });
 
+    it('ne montre jamais un jeu en quarantaine, même resté dans le pool', async () => {
+      await db.execute(sql`update games g set status = 'quarantine' from cards c
+        where c.game_id = g.id and c.rarity = 'combo'`);
+      try {
+        const res = await app.inject({ url: '/catalogue/sample?rarities=combo,combo,bonus' });
+        const { cards: got } = res.json<{ cards: { rarity: Rarity }[] }>();
+        expect(got.map((c) => c.rarity)).toEqual(['bonus']);
+      } finally {
+        await db.execute(sql`update games g set status = 'eligible' from cards c
+          where c.game_id = g.id and c.rarity = 'combo'`);
+      }
+    });
+
     it('refuse une liste vide, inconnue ou trop longue', async () => {
       for (const q of [
         '',
