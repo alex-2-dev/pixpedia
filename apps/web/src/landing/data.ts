@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { pickCataloguePage, type CardView, type Rarity } from '@pixpedia/shared';
+import {
+  CLASSIC_PACK_ODDS,
+  pickCataloguePage,
+  rarityRank,
+  rollRarity,
+  type CardView,
+  type Rarity,
+  type SlotOdds,
+} from '@pixpedia/shared';
 
 /** Lecture seule sur l'API publique (aucun cookie envoyé). */
 export const get = <T>(path: string) =>
@@ -11,19 +19,69 @@ export const get = <T>(path: string) =>
 /** Au-delà, la page tirée au hasard coûterait un grand OFFSET à l'API pour rien. */
 const MAX_PAGES = 500;
 
+/** Nombre de cartes par rareté, demandé une seule fois par visite. */
+const totals = new Map<Rarity, Promise<number>>();
+const totalOf = (rarity: Rarity) => {
+  let t = totals.get(rarity);
+  if (!t) {
+    t = get<{ total: number }>(`/catalogue?rarity=${rarity}&pageSize=1`).then((r) => r.total);
+    totals.set(rarity, t);
+  }
+  return t;
+};
+
 /**
- * `count` cartes d'une rareté, prises au hasard dans une page tirée au hasard du catalogue public.
- * La page est plus grande que `count` : le catalogue est trié par nom, et des cartes voisines
- * seraient souvent de la même série (cinq Grand Theft Auto à la suite).
+ * Sens de lecture du catalogue (par nom) : la page tirée est plafonnée, on change donc de bout.
+ * Pas de tri par année : sans index, c'est la requête la plus lourde pour la base.
+ */
+const ORDERS = ['sort=name&dir=asc', 'sort=name&dir=desc'];
+
+/**
+ * `count` cartes d'une rareté, prises au hasard dans une page tirée au hasard du catalogue public,
+ * lu dans un sens tiré au hasard (sinon, avec le plafond de pages, toujours le début de l'alphabet).
+ * Page de 40 : des cartes voisines seraient souvent de la même série (cinq Grand Theft Auto).
  */
 export async function randomCards(rarity: Rarity, count: number): Promise<CardView[]> {
-  const size = Math.min(40, count * 5);
-  const { total } = await get<{ total: number }>(`/catalogue?rarity=${rarity}&pageSize=1`);
+  const size = 40;
+  const total = await totalOf(rarity);
   const page = pickCataloguePage(total, size, MAX_PAGES, Math.random());
+  const order = ORDERS[Math.floor(Math.random() * ORDERS.length)] ?? ORDERS[0];
   const { cards } = await get<{ cards: CardView[] }>(
-    `/catalogue?rarity=${rarity}&pageSize=${size}&page=${page}`,
+    `/catalogue?rarity=${rarity}&${order}&pageSize=${size}&page=${page}`,
   );
   return shuffle(cards).slice(0, count);
+}
+
+interface PublicPack {
+  code: string;
+  odds: SlotOdds[];
+}
+
+/** Taux du pack standard tels qu'en base (`GET /packs`, public) ; ceux du code en secours. */
+export async function standardOdds(): Promise<SlotOdds[]> {
+  try {
+    const { packs } = await get<{ packs: PublicPack[] }>('/packs');
+    const std = packs.find((p) => p.code === 'standard');
+    return std?.odds.length ? std.odds : CLASSIC_PACK_ODDS;
+  } catch {
+    return CLASSIC_PACK_ODDS;
+  }
+}
+
+/**
+ * Un pack de démonstration : la rareté de chaque emplacement est tirée avec les vrais taux, puis
+ * une carte de cette rareté est prise au hasard dans le catalogue public. Rien n'est enregistré.
+ * Les cartes sont rangées de la moins rare à la plus rare, comme une révélation.
+ */
+export async function drawDemoPack(odds: SlotOdds[]): Promise<CardView[]> {
+  const randomInt = (max: number) => Math.floor(Math.random() * max);
+  const rarities = odds.map((slot) => rollRarity(slot, randomInt));
+  // Une requête par rareté : chaque lecture du catalogue compte toutes les cartes de la rareté
+  // (environ 150 000 Starter), on n'en fait donc pas une par carte.
+  const wanted = new Map<Rarity, number>();
+  for (const r of rarities) wanted.set(r, (wanted.get(r) ?? 0) + 1);
+  const groups = await Promise.all([...wanted].map(([r, n]) => randomCards(r, n)));
+  return groups.flat().sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));
 }
 
 function shuffle<T>(list: T[]): T[] {

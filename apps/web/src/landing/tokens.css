@@ -1,67 +1,32 @@
 /*
- * Jetons de la page d'accueil, direction « Le Classeur » (docs/design/landing-classeur.md).
- * Seul endroit où vivent les couleurs, la typographie et les espacements de la landing.
- * Contrastes vérifiés (WCAG AA) : voir la spec.
+ * Jetons de la page d'accueil, direction « La table d'ouverture » (docs/design/landing-table.md).
+ * Couleurs reprises des jetons du jeu (src/styles.css) : la landing ne charge pas styles.css.
+ * Règle : une seule couleur d'accent (--rune), réservée aux actions. Les couleurs de rareté
+ * (RARITIES, shared) ne servent qu'à dire une rareté. Contrastes vérifiés WCAG AA.
  */
 :root {
-  /* Matières */
-  --cuir: #17181b; /* couverture du classeur, noir mat */
-  --cuir-couture: #3b3f47; /* piqûre de la couverture */
-  --carton: #26292f; /* pages du classeur, anthracite */
-  --carton-bord: #3b3f47;
-  --dos: #0f1012; /* dos du classeur, poche */
-  --papier: #fbfcff; /* feuilles, fiches */
-  --pochette: rgb(255 255 255 / 0.12); /* plastique des pochettes */
-  --pochette-bord: rgb(255 255 255 / 0.7);
-  --anneau: #b9bec6;
-  --anneau-ombre: #6b7079;
+  /* Couleurs du jeu */
+  --ink: #120e1a; /* fond de page, uni */
+  --stone: #1e1828; /* surfaces : pack, bandeaux */
+  --shadow: #2e2639; /* filets, bords */
+  --parch: #eadfc8; /* texte principal : 14,5:1 sur --ink */
+  --ash: #a79db3; /* texte secondaire : 7,4:1 sur --ink */
+  --rune: #4fe3d1; /* accent, actions uniquement : 11,6:1 avec --ink dessus */
+  --rune-bas: #1f9e90; /* tranche du bouton (bord franc, pas d'ombre floue) */
+  --hard: #0a0710;
 
-  /* Encres */
-  --graphite: #23272e; /* texte imprimé sur papier : 15:1 */
-  --encre: #eef0f3; /* texte imprimé sur les pages : 12,8:1 */
-  --main-claire: #a9c1ff; /* écriture à la main sur les pages : 8,2:1 */
-  --bic: #1c3f94; /* écriture à la main sur papier : 9,6:1 */
-  --sur-cuir: #eef0f3; /* texte sur la couverture : 15,5:1 */
-  --sur-cuir-doux: #b3b8c1; /* 8,9:1 */
-  --dymo: #c41e2a; /* ruban rouge, texte blanc : 5,9:1 */
-  --dymo-texte: #ffffff;
-  --pastille: #ffd84d; /* gommette : focus, « ta place » */
-  --seyes-ligne: #b7c3ea;
-  --seyes-marge: #e0485a;
+  /* Typographie : Archivo seule pour la page, Silkscreen pour le logo et les chiffres pixel. */
+  --police: Archivo, system-ui, sans-serif;
+  --police-pixel: Silkscreen, ui-monospace, monospace;
+  --titre-taille: clamp(2.5rem, 1.6rem + 3.6vw, 4.5rem);
+  --texte-taille: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --petit: 0.9375rem;
 
-  /* Typographie : Archivo pour l'imprimé et les rubans, Shantell Sans pour la main. */
-  --f-imprime: Archivo, 'Arial Narrow', Arial, sans-serif;
-  --f-main: 'Shantell Sans', 'Comic Sans MS', 'Segoe Print', cursive;
-  /* Échelle (rapport ~1,25), corps 18 px */
-  --t-1: 0.875rem;
-  --t0: 1.125rem;
-  --t1: 1.375rem;
-  --t2: 1.75rem;
-  --t3: clamp(2rem, 5vw, 2.75rem);
-  --t4: clamp(1.75rem, 3.6vw + 0.7rem, 3.4rem); /* rubans du titre principal */
+  /* Grille : 12 colonnes, une seule largeur pour toutes les sections. */
+  --largeur: 75rem;
+  --marge: clamp(1.25rem, 4vw, 3rem);
+  --gouttiere: clamp(1rem, 2.5vw, 2rem);
 
-  /* Espacements (base 8 px) */
-  --s1: 0.5rem;
-  --s2: 1rem;
-  --s3: 1.5rem;
-  --s4: 2rem;
-  --s5: 3rem;
-  --s6: 4.5rem;
-  --s7: 7rem;
-  --largeur: 72rem;
-  --mesure: 34rem; /* longueur de ligne du texte courant (~65 caractères) */
-
-  /* Ombres dures, comme des objets posés : jamais de halo flou. */
-  --ombre-objet: 3px 4px 0 rgb(0 0 0 / 0.5);
-  --ombre-page: 6px 8px 0 rgb(0 0 0 / 0.55);
-
-  /* Couleurs des camps (Saison 1), accents de la page */
-  --camp-nintendo: #e60012;
-  --camp-playstation: #0070d1;
-  --camp-xbox: #107c10;
-  --camp-sega: #1b3f8b;
-  --camp-pc: #9b5de5;
-
-  /* Mouvement */
-  --glisse: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Pixel : un « pixel » de l'interface (bords, tranches), toujours entier. */
+  --px: 2px;
 }
