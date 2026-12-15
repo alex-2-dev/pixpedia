@@ -377,8 +377,10 @@ a {
 .taux__table tbody th {
   font-weight: 600;
 }
-.taux__table .chiffre {
-  font-size: 0.875rem;
+/* Chiffres en Archivo : la police pixel, petite, se lit mal dans un tableau. */
+.taux__pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   white-space: nowrap;
 }
 

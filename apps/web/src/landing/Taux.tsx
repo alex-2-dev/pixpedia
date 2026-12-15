@@ -59,7 +59,7 @@ export function Taux({ pack }: { pack: StandardPack | null }) {
                   <Pastille rarity={l.rarity} />
                   {RARITIES[l.rarity].label}
                 </th>
-                <td className="chiffre">{l.pct}</td>
+                <td className="taux__pct">{l.pct}</td>
                 <td>{surN(l.oneIn)}</td>
               </tr>
             ))}

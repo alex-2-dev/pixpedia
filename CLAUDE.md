@@ -348,8 +348,9 @@ http://api:3014/stripe/webhook`, puis `STRIPE_E2E=1` + `e2e/stripe-checkout.spec
 
 ## Direction artistique
 
-- Page d'accueil pixpedia.fr : direction à part « Le Classeur » (`docs/design/landing-classeur.md`, jetons
-  `apps/web/src/landing/tokens.css`, polices auto-hébergées dans `src/landing/fonts/`) ; ce qui suit vaut pour le jeu.
+- Page d'accueil pixpedia.fr : direction « La table d'ouverture » (15/12, `docs/design/landing-table.md`) : jetons du
+  jeu, Archivo seule, accent `--rune` pour les actions seulement, cartes tirées par `GET /catalogue/sample` (pool du
+  pack standard) ; polices auto-hébergées dans `src/landing/fonts/` ; ce qui suit vaut pour le jeu.
 - Sombre, gaming, pixel. Encre #120E1A, Pierre #1E1828, Ombre #2E2639, Parchemin #EADFC8, Cendre #A79DB3, Rune #4FE3D1.
 - Police pixel **Silkscreen** pour labels et chiffres, Cinzel pour les titres, Alegreya Sans pour le texte.
 - Composant carte : `apps/web/src/card/` (porté du design `pixpedia-carte.html`). Galerie de contrôle sur `/galerie` en dev.
