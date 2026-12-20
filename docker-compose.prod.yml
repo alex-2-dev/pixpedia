@@ -47,8 +47,8 @@ services:
     <<: *node
     command: ['node_modules/.bin/tsx', 'apps/api/src/server.ts']
     environment:
-      # Bêta fermée (phase 7) : inscription sur code d'invitation (back-office, onglet Invitations).
-      REGISTRATION_MODE: invite
+      # Inscriptions ouvertes à tous depuis la S1 (20/12) ; `invite` = sur code d'invitation.
+      REGISTRATION_MODE: open
       # Liens des emails et retours OAuth (Discord, Twitch). SMTP_* dans .env.prod. beta. renvoie
       # vers play. après le lancement de la S1 : les liens déjà envoyés restent bons.
       PUBLIC_URL: https://beta.pixpedia.fr
