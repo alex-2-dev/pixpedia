@@ -83,7 +83,12 @@ export const BETA_KEEP: readonly { table: string; where: string }[] = [
 export const BETA_GAME_ONLY_SEASON_TABLES: readonly string[] = ['discord_accounts', 'ui_themes'];
 
 /** Tables effacées dans la nouvelle base avant recopie (copiées du jeu, inutiles sur la bêta). */
-export const BETA_CLEARED = ['sessions', 'admin_sessions'] as const;
+export const BETA_CLEARED = [
+  'sessions',
+  'admin_sessions',
+  // Téléphones des joueurs : la bêta n'envoie jamais de notification.
+  'push_subscriptions',
+] as const;
 
 /**
  * Recopiées d'une saison du jeu dans sa copie de test, à la création de la copie : le contenu

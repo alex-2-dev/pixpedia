@@ -26,12 +26,12 @@ export function listenInstallPrompt() {
   });
 }
 
-const standalone = () =>
+export const standalone = () =>
   window.matchMedia?.('(display-mode: standalone)').matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 /** iPhone, iPad (y compris iPadOS qui se présente comme un Mac tactile). */
-const isIos = () =>
+export const isIos = () =>
   /iphone|ipad|ipod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 

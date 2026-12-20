@@ -101,6 +101,15 @@ export const ECONOMY_SCHEMAS = {
    */
   /** Boutique d'éclats liés (15/12, `FEATURE_BOUND_SHOP`) : objets de profil fixes. */
   'boundShop.offers': boundShopOffersSchema,
+  /** Alertes de packs hors du jeu (téléphone, Discord) : maximum par jour, écart, silence. */
+  packNotices: z
+    .object({
+      perDay: z.number().int().min(0).max(10),
+      minGapHours: z.number().min(0).max(24),
+      quietFrom: z.number().int().min(0).max(23),
+      quietTo: z.number().int().min(0).max(23),
+    })
+    .strict(),
   'seasonTokens.endConversion': z
     .object({ tokens: count.min(1), shards: count, max: count.nullable() })
     .strict(),
@@ -685,6 +694,7 @@ export const ECONOMY_DEFAULTS: EconomyConfig = {
   // Décision du 15/12 : 10 jetons = 10 éclats, sans limite (la spec prévoyait un plafond de 500).
   'seasonTokens.endConversion': { tokens: 10, shards: 10, max: null },
   'boundShop.offers': DEFAULT_BOUND_SHOP_OFFERS,
+  packNotices: { perDay: 3, minGapHours: 3, quietFrom: 22, quietTo: 9 },
   'seasonSet.distribution': rarities([100, 90, 70, 40, 20, 8]),
   'pass.tiers': 40,
   // 140 et non 100 (spec) : validé le 15/10 après simulation (passe fini en semaine 10 par un régulier).

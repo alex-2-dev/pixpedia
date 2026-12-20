@@ -2217,6 +2217,38 @@ export const notifications = pgTable(
 );
 
 /**
+ * Notifications du téléphone et de l'ordinateur (20/12) : une ligne par appareil qui a accepté.
+ * L'adresse appartient au navigateur ; un appareil suit le compte connecté dessus.
+ */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+/** Alertes de packs déjà montrées dans le jeu ou envoyées (téléphone, Discord), par joueur. */
+export const packNoticeState = pgTable('pack_notice_state', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  shownKeys: jsonb('shown_keys').$type<string[]>().notNull().default([]),
+  sentKeys: jsonb('sent_keys').$type<string[]>().notNull().default([]),
+  /** Jour (Paris) du compteur `sent_today`. */
+  day: text('day').notNull().default(''),
+  sentToday: integer('sent_today').notNull().default(0),
+  lastSentAt: timestamptz('last_sent_at'),
+});
+
+/**
  * Clans (lot 5, §25.6) : nom (règle de format des pseudos), tag de 3-4 caractères, emblème et
  * devise choisis dans des listes (aucun texte libre en dehors du nom).
  */

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { clockOffset as measureOffset } from '@pixpedia/shared';
 import { ApiError, api, type Me } from './api';
+import { disablePush } from './push';
 
 interface Session {
   /** `undefined` pendant le chargement, `null` si déconnecté. */
@@ -41,6 +42,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // Appareil partagé : plus de notifications pour un compte déconnecté.
+    await disablePush().catch(() => undefined);
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
     setMe(null);
   }, []);

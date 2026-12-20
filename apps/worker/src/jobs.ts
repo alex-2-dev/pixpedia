@@ -18,6 +18,7 @@ import {
 import { parisDayKey } from '@pixpedia/shared';
 import { runAdminRequests } from './admin-requests';
 import { announceDrops } from './discord-drops';
+import { runPackNotices } from './pack-notices';
 import { runSeasonLifecycle } from './season-lifecycle';
 
 /**
@@ -170,6 +171,16 @@ export function buildJobs(opts: { makeIgdb: () => IgdbClient; seriesCode: string
           dryRun,
         });
         return { matchSoon, delivery };
+      },
+    },
+    {
+      name: 'pack-notices',
+      description:
+        'Alertes de packs (stock plein, saison, VIP, événement) : téléphone et message privé Discord',
+      clock: 'real',
+      schedule: { kind: 'every', minutes: 10 },
+      async run({ dryRun }) {
+        return dryRun ? 'skipped' : runPackNotices(process.env);
       },
     },
     {

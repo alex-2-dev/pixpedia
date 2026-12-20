@@ -26,6 +26,7 @@ export const BETA_DISABLED_JOBS = [
   'translate',
   'preregistration-purge',
   'admin-requests',
+  'pack-notices',
 ] as const;
 
 /** Variables qui ne doivent jamais être présentes sur la bêta (envoi vers l'extérieur). */
@@ -35,6 +36,8 @@ export const BETA_FORBIDDEN_VARS = [
   'DISCORD_BOT_TOKEN',
   'DISCORD_BOT_WEBHOOK_SECRET',
   'TWITCH_CLIENT_SECRET',
+  // Notifications du téléphone : jamais depuis la bêta (copie des joueurs du jeu).
+  'VAPID_PRIVATE_KEY',
   // Annonces Discord directes, webhooks vers le bot, traductions : jamais depuis la bêta.
   'DISCORD_ADMIN_WEBHOOK',
   'DISCORD_ANNOUNCE_WEBHOOK',

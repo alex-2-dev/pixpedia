@@ -106,6 +106,10 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - **Jobs** : un seul planificateur (`apps/worker/src/scheduler.ts`, journal `job_runs`) ; un nouveau job s'ajoute dans
   `jobs.ts` (`clock: 'game'` s'il suit l'heure du jeu, `maxLateMinutes` s'il ne doit pas être rattrapé), jamais une
   deuxième boucle. `pnpm worker:job <nom> --dry-run` pour l'essayer.
+- **Alertes de packs** (20/12, `FEATURE_PACK_ALERTS`) : `waitingPacks` (`services/pack-notices.ts`) = stock plein, saison, VIP,
+  événement ; une clé par pack, jamais signalée deux fois (`pack_notice_state`). Pop-up `PackNotice` ; hors du jeu, job `pack-notices` →
+  `/internal/pack-notices/run` → Web Push (`VAPID_*`, `push_subscriptions`, `public/push-sw.js`) et MP Discord (`pack_notice`,
+  option des rappels). Réglage `packNotices`. Tout nouveau type de pack gratuit s'ajoute dans `waitingPacks`.
 - **Emails** : `createMailer` (SMTP_*), liens construits sur `PUBLIC_URL`. Vérification d'email derrière
   `FEATURE_EMAIL_VERIFICATION` (`users.email_verified_at`).
 - **Saisons** (lot 3a, `FEATURE_SEASONS`) : `seasons`, `season_cards`, `user_seasons` ; contexte via `seasonContext`

@@ -171,7 +171,8 @@ export function LinkedAccounts() {
                       )
                     }
                   />{' '}
-                  Rappel des packs de saison à 23 h en message privé
+                  Rappels de packs en message privé (packs qui t’attendent, et packs de saison à 23
+                  h)
                 </label>
               )}
             </>

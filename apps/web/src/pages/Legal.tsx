@@ -139,6 +139,12 @@ export function Privacy() {
           note aussi la date de ta première commande /profil (jamais tes messages).
         </li>
         <li>
+          Si tu actives les notifications sur un appareil (facultatif) : l’adresse d’envoi et les
+          clés créées par ton navigateur, pour te prévenir quand un pack t’attend. Le message passe
+          par le service de ton navigateur (Google, Apple, Mozilla ou Microsoft), chiffré. Effacées
+          quand tu les coupes (Paramètres), quand tu te déconnectes ou avec ton compte.
+        </li>
+        <li>
           Les questions posées à Pix (« Demande à Pix ») : le texte, la page et ton avis 👍 / 👎,
           pour améliorer les fiches d’aide. Effacées après 30 jours.
         </li>

@@ -31,6 +31,8 @@ export const BOT_EVENTS = [
   'feedback_status',
   /** Cartes reçues en don (joueur ou équipe, 12/12) : message privé au receveur. */
   'gift_received',
+  /** Alerte de packs (20/12) : message privé, pour qui a activé les rappels Discord. */
+  'pack_notice',
 ] as const;
 export type BotEvent = (typeof BOT_EVENTS)[number];
 

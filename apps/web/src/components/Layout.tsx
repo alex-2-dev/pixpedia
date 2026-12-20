@@ -1,5 +1,6 @@
 import { InstallButton } from './AppLinks';
 import { AchievementToast } from './AchievementToast';
+import { PackNotice } from './PackNotice';
 import { PixDirector } from '../pix/PixDirector';
 import { PixHelp } from '../pix/PixHelp';
 import { PixLoading, PixMoments } from '../pix/PixMoments';
@@ -453,6 +454,7 @@ export function Layout() {
       <MaintenanceBanner />
       <ThemePreviewBanner />
       <AchievementToast />
+      <PackNotice />
       <PixDirector />
       <PixHelp />
       <PixMoments />

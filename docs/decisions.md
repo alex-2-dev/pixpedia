@@ -693,6 +693,8 @@ Référence exacte : `docs/design/pixpedia-animations.html` (timelines et keyfra
 - **Souhaits ×1,5** dans le pack classique, à rareté égale (×3 si la carte est aussi de la franchise favorite).
 - **Stock** : finir le set de saison en Or donne 11 packs de stock maximum la saison suivante, 12 en Or rapide.
 - **Rappel « stock plein »** à 18 h en message privé, pour ceux qui ont activé les rappels.
+  Remplacé le 20/12 par les alertes de packs (`FEATURE_PACK_ALERTS`) : pop-up, téléphone et Discord, regroupés, 3 par jour au plus,
+  3 h d'écart, silence de 22 h à 9 h, rien hors du jeu pour un pack déjà signalé dans le jeu (Alexis).
 - **Paliers de collection** : 20 éclats toutes les 100 cartes différentes jusqu'à 1 000 (mesure à part des succès « Collection » ; les titres Collectionneur, Archiviste et Conservateur existaient déjà).
 
 ## Publicités (C1, 27/11)

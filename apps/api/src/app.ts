@@ -61,6 +61,8 @@ import { fakeOAuth, oauthCredentialsFromEnv, type OAuthConfig } from './services
 import { communityRoutes } from './routes/community';
 import { duelRoutes } from './routes/duel';
 import { stockRoutes } from './routes/stock';
+import { packNoticeRoutes } from './routes/pack-notices';
+import { pushFromEnv, type PushGateway } from './services/push';
 import type { PackConfig } from './services/open-pack';
 import { createMailer, type Mailer } from './services/mailer';
 import { createStripeGateway, testCardsAnyCountry, type StripeGateway } from './services/stripe';
@@ -110,6 +112,8 @@ export interface AppDeps {
   stripeTestCardsAnyCountry?: boolean;
   /** Identifiants des publicités (chantier C1). Défaut : l'environnement. */
   ads?: AdsEnv;
+  /** Notifications du téléphone ; `null` = coupées. Défaut : l'environnement (`VAPID_*`). */
+  push?: PushGateway | null;
 }
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -126,6 +130,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     return reply.code(500).send({ error: 'internal_error' });
   });
   const settings = deps.settings ?? createSettings(deps.db);
+  const push = deps.push === undefined ? pushFromEnv(process.env) : deps.push;
   await app.register(cors, { origin: deps.corsOrigins ?? false, credentials: true });
   await app.register(cookie);
   // Un formulaire HTML peut envoyer du text/plain sans contrôle CORS : l'API n'en lit jamais.
@@ -228,6 +233,13 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     now: deps.now ?? (() => new Date()),
   });
+  await app.register(packNoticeRoutes, {
+    db: deps.db,
+    settings,
+    pack: deps.pack ?? { max: PACK_MAX, regenMs: PACK_REGEN_MINUTES * 60_000 },
+    now: deps.now ?? (() => new Date()),
+    push,
+  });
   await app.register(duelRoutes, {
     db: deps.db,
     settings,
@@ -257,6 +269,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     internal: deps.internal ?? internalConfigFromEnv(process.env),
     pack: deps.pack ?? { max: PACK_MAX, regenMs: PACK_REGEN_MINUTES * 60_000 },
     now: deps.now ?? (() => new Date()),
+    push,
   });
   await app.register(adminAuthRoutes, {
     db: deps.db,

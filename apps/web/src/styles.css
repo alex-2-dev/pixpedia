@@ -5857,6 +5857,73 @@ button.duel-tile:disabled {
   }
 }
 
+/* Pop-up « des packs t'attendent » (20/12) : en haut, pour ne pas couvrir les toasts du bas. */
+.pack-notice {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  z-index: 940;
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 14px 16px;
+  background: var(--stone);
+  border: 2px solid var(--rune);
+  box-shadow: 4px 4px 0 0 var(--hard);
+  animation: ach-toast-in 0.25s ease-out both;
+}
+.pack-notice > strong {
+  padding-right: 36px;
+}
+.pack-notice > .btn {
+  justify-self: start;
+}
+.pack-notice ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pack-notice li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pack-notice li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pack-notice-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Mobile : sous la barre du haut, sur toute la largeur. */
+@media (max-width: 639px) {
+  .pack-notice {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pack-notice {
+    animation: none;
+  }
+}
+
 /* Quêtes (retours D3, D4) : niveau de compte, liste à réclamer, chaîne de saison par semaine. */
 .quests-level {
   display: grid;

@@ -314,8 +314,7 @@ export async function botRoles(db: Db, settings: Settings, discordId: string, no
       banned: primary.banned,
       seasons: r.seasons,
       duelRank: rating.games > 0 ? rankOf(rating.rating, ranks).key : null,
-      top100:
-        r.top100_past || !!board?.entries.some((e) => e.userId === userId && e.rank <= 100),
+      top100: r.top100_past || !!board?.entries.some((e) => e.userId === userId && e.rank <= 100),
       hofCards: r.hof,
       clanLeader: r.leader,
       faction: faction[0]?.slug ?? null,
@@ -454,6 +453,8 @@ export async function botStockReminders(
   const out = [];
   for (const r of rows) {
     if (!(await featureForTx(db, r.user_id, 'FEATURE_STOCK_REMINDER'))) continue;
+    // Remplacé par les alertes de packs (20/12) : jamais deux messages pour le même stock.
+    if (await featureForTx(db, r.user_id, 'FEATURE_PACK_ALERTS')) continue;
     const max = await packMaxFor(db, r.user_id, pack.max, rules, now);
     const stock = computePackStock(
       { available: r.packs_available, updatedAt: new Date(r.packs_updated_at) },

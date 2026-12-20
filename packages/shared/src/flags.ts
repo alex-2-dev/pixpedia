@@ -46,6 +46,8 @@ export const FEATURE_FLAGS = {
   FEATURE_COLLECTION_MILESTONES:
     'Paliers de collection : toutes les 100 cartes, éclats et titres (01/11)',
   FEATURE_PACK_NOTICES: 'Notification des packs de saison gagnés (passe et Pixels) (31/10)',
+  FEATURE_PACK_ALERTS:
+    'Alertes de packs : pop-up en jeu, notification du téléphone et message Discord (stock plein, saison, VIP, événement) (20/12)',
   FEATURE_ADS:
     'Publicités Google (Ad Manager, consentement TCF), jamais sur les écrans interdits (chantier C1)',
   FEATURE_REWARDED_ADS:

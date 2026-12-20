@@ -24,6 +24,8 @@ import { recordDiscordFeedback, recordDiscordFeedbackMessage } from '../services
 import { setPrimary } from '../services/linked-accounts';
 import { markProfileUsed } from '../services/quests';
 import { currentRules } from '../services/discord-rules';
+import { sendPackNotices } from '../services/pack-notices';
+import type { PushGateway } from '../services/push';
 import { renderPng, type RenderConfig } from '../services/render';
 
 export interface InternalConfig {
@@ -81,7 +83,8 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
   internal: InternalConfig;
   pack: { max: number; regenMs: number };
   now: () => Date;
-}> = async (app, { db, settings, internal, pack, now }) => {
+  push: PushGateway | null;
+}> = async (app, { db, settings, internal, pack, now, push }) => {
   const allowed = allowList(internal.allowedIps);
   const expected = internal.token ? sha(internal.token) : null;
 
@@ -322,6 +325,10 @@ export const internalDiscordRoutes: FastifyPluginAsync<{
   app.get('/internal/discord/reminders', limit, async () => botReminders(db, settings, now()));
   app.get('/internal/discord/reminders/stock', limit, async () =>
     botStockReminders(db, settings, pack, now()),
+  );
+  // Alertes de packs (20/12) : appelé par le job `pack-notices` du worker.
+  app.post('/internal/pack-notices/run', limit, async () =>
+    sendPackNotices({ db, settings, pack, now }, push),
   );
   // Règles du serveur en vigueur (dashboard, 25/10), lues par /setup-serveur.
   app.get('/internal/discord/rules', limit, async () => currentRules(db));

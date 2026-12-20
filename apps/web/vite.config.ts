@@ -34,7 +34,9 @@ export default defineConfig({
       },
       workbox: {
         // Pages de pixpedia.fr, modifiées après le build : jamais dans le cache du jeu.
-        globIgnores: ['**/node_modules/**/*', 'landing.html', 'site.html'],
+        globIgnores: ['**/node_modules/**/*', 'landing.html', 'site.html', 'push-sw.js'],
+        // Réception des notifications du téléphone (`public/push-sw.js`).
+        importScripts: ['push-sw.js'],
         // Les réponses de l'API ne doivent jamais être servies depuis le cache, et le dashboard
         // admin (`/admin/`) est une autre application : jamais la page du jeu à sa place.
         navigateFallbackDenylist: [/\/api\//, /\/admin(\/|$)/],

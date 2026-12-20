@@ -243,6 +243,16 @@ export async function handleEvent(
       const ok = await t.dm(link.discordId, text, { label: 'Voir mes dons', path: '/echanges' });
       return ok ? 'MP envoyé' : 'MP refusé';
     }
+    case 'pack_notice': {
+      // Alerte de packs (20/12) : rappels activés par le joueur. En retard de 2 h, elle est périmée.
+      if (!t.dm || typeof d.discordId !== 'string') return 'ignoré';
+      if (Date.now() - new Date(e.createdAt).getTime() > 2 * 3_600_000) return 'périmé';
+      const ok = await t.dm(d.discordId, `📦 **${String(d.title)}**\n${String(d.body)}`, {
+        label: 'Ouvrir mes packs',
+        path: String(d.path),
+      });
+      return ok ? 'MP envoyé' : 'MP refusé';
+    }
     case 'feedback_status':
       if (!t.feedbackStatus || typeof d.threadId !== 'string') return 'ignoré';
       await t.feedbackStatus(
