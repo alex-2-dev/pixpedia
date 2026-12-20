@@ -172,15 +172,17 @@ export const deck: SitePage = {
     <>
       <h2>Le budget en pratique</h2>
       <Tableau
-        titre="Coût d’une carte en duel selon sa rareté"
+        titre="Coût habituel d’une carte en duel selon sa rareté"
         colonnes={['Rareté', 'Coût']}
         lignes={RARITY_KEYS.map((r: Rarity) => [RARITIES[r].label, D.costs[r]])}
       />
       <p>
         {D.deckBudget} points pour {D.deckSize} cartes, cela fait{' '}
         {nombre(D.deckBudget / D.deckSize, 1)} points par carte en moyenne, soit un peu moins qu’une
-        Combo. Pour chaque carte à {D.costs.final} points, il faut donc plusieurs cartes à 1 ou 2
-        points. Tu peux mettre {D.maxCopies} exemplaires de la même carte.
+        Combo. Quelques cartes aux statistiques exceptionnelles coûtent un ou plusieurs points de
+        plus, jusqu’à 6, pour garder des duels équilibrés : le coût affiché sur la carte fait foi.
+        Pour chaque carte à {D.costs.final} points, il faut donc plusieurs cartes à 1 ou 2 points.
+        Tu peux mettre {D.maxCopies} exemplaires de la même carte.
       </p>
       <Tableau
         titre="Un exemple de répartition qui tient dans le budget"
@@ -272,10 +274,11 @@ export const saison: SitePage = {
     <>
       <h2>Choisir son camp</h2>
       <p>
-        Nintendo, PlayStation, Xbox, Sega ou PC : chaque joueur rejoint un camp pour toute la
-        saison, et chaque carte de saison révélée lui rapporte des points. Les taux, les packs et
-        les récompenses de passe sont identiques pour tous : il n’y a pas de « bon » camp à choisir
-        pour progresser plus vite. Prends celui de ta première console.
+        Nintendo, PlayStation, Xbox, Sega ou PC : chaque joueur rejoint un camp, et chaque carte
+        révélée lui rapporte des points. On peut en changer une seule fois dans la saison, jamais
+        pendant les sept derniers jours : les points déjà gagnés restent à l’ancien camp. Les taux,
+        les packs et les récompenses de passe sont identiques pour tous : il n’y a pas de « bon »
+        camp à choisir pour progresser plus vite. Prends celui de ta première console.
       </p>
 
       <h2>Un album de 500 cartes</h2>

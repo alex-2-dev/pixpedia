@@ -4,6 +4,7 @@ import { renderLanding, renderPages, renderSitemap } from './entry-server';
 import { FAMILY_KEYS } from '@pixpedia/shared';
 import hof from './data/hall-of-fame.json';
 import { PAGES } from './pages';
+import { NOUVEAUTES } from './pages/nouveautes';
 
 /**
  * Pages publiques de pixpedia.fr : AdSense a refusé le site le 20/12/2026 (« contenu à faible
@@ -54,6 +55,11 @@ describe('pages publiques pré-rendues', () => {
   it('exemple de duel : l’avantage de famille ne joue que dans un sens', () => {
     const page = pages.find((p) => p.path === '/guide/duel')!.body.replace(/<[^>]+>/g, '');
     expect(page).toContain('inflige 57 points. Rocket League répond avec 44');
+  });
+
+  it('les nouveautés vont de la plus récente à la plus ancienne, une par date', () => {
+    const dates = NOUVEAUTES.map((n) => n.date);
+    expect(dates).toEqual([...new Set(dates)].sort().reverse());
   });
 
   it('aucun lien interne mort', () => {

@@ -38,6 +38,10 @@ const QUESTIONS: [string, string][] = [
     'Oui. Les packs classiques se rechargent avec le temps et le passe de saison est gratuit. Les éclats, qui servent à la boutique et à la forge, se gagnent en jouant et ne s’achètent pas.',
   ],
   [
+    'Faut-il un code d’invitation ?',
+    'L’inscription peut demander un code pendant certaines périodes, pour accueillir les nouveaux joueurs progressivement. Le formulaire l’indique dans ce cas. Les codes sont envoyés aux pré-inscrits.',
+  ],
+  [
     'Faut-il installer une application ?',
     'Non. Le jeu fonctionne dans le navigateur, sur ordinateur, tablette et téléphone. Tu peux l’ajouter à ton écran d’accueil pour l’ouvrir comme une application.',
   ],

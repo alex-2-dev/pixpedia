@@ -46,10 +46,10 @@ export const debuter: SitePage = {
     <>
       <h2>1. Choisis ta franchise favorite sans stresser</h2>
       <p>
-        À l’inscription, le jeu te demande une franchise favorite : Zelda, Mario, Pokémon et bien
-        d’autres. Ton premier pack contient un de ses jeux. Ensuite, dans le pack classique, une
-        carte de cette franchise a deux fois plus de chances de sortir qu’une autre carte de la même
-        rareté.
+        À l’inscription, le jeu te demande une franchise favorite parmi huit grandes séries, comme
+        Zelda, Mario, Pokémon ou Final Fantasy. Ton premier pack contient un de ses jeux. Ensuite,
+        dans le pack classique, une carte de cette franchise a deux fois plus de chances de sortir
+        qu’une autre carte de la même rareté.
       </p>
       <p>
         Ce choix ne change pas tes chances d’obtenir une carte rare : il joue seulement sur{' '}
@@ -89,7 +89,8 @@ export const debuter: SitePage = {
       <p>
         L’erreur classique consiste à tout dépenser dès le premier jour. Ajoute d’abord tes cartes
         rêvées à ta liste de souhaits ({ECONOMY_DEFAULTS['forge.wishlistSize']} places) : l’accueil
-        t’indique alors combien d’éclats il te manque.
+        t’indique alors combien d’éclats il te manque, et ces cartes sortent une fois et demie plus
+        souvent dans le pack classique, à rareté égale.
       </p>
 
       <h2>5. Transforme les doublons, mais pas tous</h2>
@@ -198,7 +199,8 @@ export const raretes: SitePage = {
         La popularité d’un jeu à son lancement ne dit pas grand-chose de ce qu’il en restera.
         Pendant ses six premiers mois, et tant qu’il n’a pas dix notes, un jeu récent n’apparaît pas
         dans les packs, et sa rareté provisoire ne dépasse pas Combo. Il ne prend la place de
-        personne.
+        personne. Une exception : un jeu qui a déjà 100 notes et au moins 85 sur 100 de moyenne est
+        considéré comme consacré, et entre tout de suite avec sa vraie rareté.
       </p>
 
       <h2>La rareté peut-elle changer ?</h2>
@@ -359,6 +361,7 @@ export const sets: SitePage = {
         La boutique vend, contre des éclats, des packs limités à un set. Plus le set est grand,
         moins le pack est cher : il y a plus de chances d’y trouver une carte que tu n’as pas. La
         forge, elle, fabrique la carte exacte de ton choix, pour un prix qui dépend de sa rareté.
+        Seuls les Hall of Fame font exception : la forge en donne un au hasard, sans choix possible.
       </p>
       <ul>
         <li>
@@ -376,8 +379,8 @@ export const sets: SitePage = {
       </ul>
       <p>
         Une carte forgée est liée à ton compte : elle ne s’échange pas et ne redevient jamais des
-        éclats. Une carte que tu n’as jamais tirée coûte en général le double. Les Hall of Fame et
-        les Boss finals sont limités à quelques fabrications par saison (
+        éclats. Une carte que tu n’as jamais tirée coûte le double. Les Hall of Fame et les Boss
+        finals sont limités à quelques fabrications par saison (
         {ECONOMY_DEFAULTS['forge.seasonLimits'].hof} et{' '}
         {ECONOMY_DEFAULTS['forge.seasonLimits'].final}
         ).

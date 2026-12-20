@@ -14,8 +14,8 @@ pages:
 - /saison
 - /albums
 ---
-Une saison dure environ 12 semaines avec son propre set de 328 cartes, son thème et son classement.
+Une saison dure environ 3 mois avec son propre set de cartes (500 pour la saison 1), son thème et son classement.
 
-Les packs de saison arrivent à heures fixes (4 par jour) et tiennent jusqu'à minuit. Leurs cartes vont dans l'album de la saison, séparé de ton classeur, et sont liées à ton compte.
+Les packs de saison arrivent à heures fixes (5 par jour en saison 1) et tiennent jusqu'à minuit. Leurs cartes vont dans l'album de la saison, séparé de ton classeur, et sont liées à ton compte.
 
 Compléter l'album rapporte des paliers (Bronze, Argent, Or) et une place au classement.

@@ -1,10 +1,12 @@
 import { ARTICLES, aPropos, contact, faq, guide, introuvable } from './pages/general';
 import { LEGAL_PAGES } from './pages/legal';
+import { nouveautes } from './pages/nouveautes';
 import type { SitePage } from './types';
 
 export const PAGES: SitePage[] = [
   guide,
   ...ARTICLES,
+  nouveautes,
   faq,
   aPropos,
   contact,

@@ -255,8 +255,10 @@ export function Terms() {
       <h2>1. Le service</h2>
       <p>
         Pixpedia est un jeu gratuit de cartes à collectionner : chaque carte représente un jeu
-        vidéo. Le jeu est en <strong>bêta fermée</strong> : il peut changer, être interrompu, et les
-        collections peuvent être réinitialisées avant l’ouverture publique.
+        vidéo. La bêta se termine avec l’ouverture de la saison 1, le 20 décembre 2026.
+        L’inscription peut demander un code d’invitation. Le jeu évolue régulièrement : ses règles,
+        ses réglages et ses saisons peuvent changer, et le service peut être interrompu pour
+        maintenance.
       </p>
       <h2>2. Compte</h2>
       <p>
@@ -277,7 +279,10 @@ export function Terms() {
           Une carte « liée au compte » ne peut être ni échangée ni vendue ; transformée, elle donne
           des éclats liés, qui n’achètent aucun pack.
         </li>
-        <li>Aucun achat en argent réel n’existe pendant la bêta.</li>
+        <li>
+          On peut jouer sans rien acheter. Si des achats en argent réel sont proposés, ils suivent
+          les <Link to="/cgv">conditions générales de vente</Link>.
+        </li>
       </ul>
       <h2>4. Comportement</h2>
       <p>

@@ -34,7 +34,7 @@ export const PIX_MESSAGES_FR = {
   'pix.day.disc_forge':
     'Jour {jour}\u00a0: la forge fabrique la carte de ton choix contre des éclats. Essaie-la\u00a0!',
   'pix.day.disc_boss':
-    'Jour {jour}\u00a0: vise une carte Boss. Le 15ᵉ pack en garantit une, promis.',
+    'Jour {jour}\u00a0: vise une carte Boss. Le 11ᵉ pack en garantit une, promis.',
   'pix.day.disc_open_20':
     'Jour {jour}\u00a0: dernier jour de découverte\u00a0! Ouvre 20 packs pour finir en beauté.',
 
@@ -81,7 +81,7 @@ export const PIX_MESSAGES_FR = {
   'pix.celebrate.pass': 'Passe terminé\u00a0! Tu es allé jusqu’au boss final.',
 
   // Astuces (chargement).
-  'pix.tip.1': 'le 15ᵉ pack garantit une carte Boss.',
+  'pix.tip.1': 'après 10 packs sans Boss, le suivant en garantit une.',
   'pix.tip.2': 'tes doublons se recyclent en éclats.',
   'pix.tip.3': 'une carte plus rapide frappe la première en duel.',
   'pix.tip.4': 'la forge fabrique n’importe quelle carte, au double si tu ne l’as jamais tirée.',

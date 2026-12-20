@@ -18,4 +18,4 @@ Tes packs gratuits se rechargent tout seuls, jusqu'à 10 en stock : le décompte
 
 Tu en gagnes aussi avec les missions, les quêtes, le passe de saison et les duels. La boutique vend des packs de sets contre des éclats (jamais contre de l'argent).
 
-Le 15ᵉ pack te garantit une carte Boss si tu n'en as pas encore eu.
+Après 10 packs classiques sans carte Boss ni mieux, la 5ᵉ carte du pack suivant est au moins Boss.

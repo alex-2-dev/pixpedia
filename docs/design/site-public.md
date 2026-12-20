@@ -27,3 +27,6 @@ contact, partenaires et pages légales. La page d'accueil est pré-rendue, puis 
 - Texte écrit et relu, vrai et vérifiable. **Jamais de pages générées en masse** (une par jeu du
   catalogue) : c'est ce que Google classe en contenu automatique sans valeur ajoutée.
 - Aucune annonce sur une page sans contenu éditorial (connexion, erreur, chargement, contact).
+- **Nouveautés** (`src/site/pages/nouveautes.tsx`) : une entrée datée à chaque mise en ligne visible des
+  joueurs, jamais une fonction dont le drapeau est fermé. C'est la preuve de suivi qu'attend AdSense.
+- Quand une règle du jeu change, relire aussi `docs/aide/*.md` et les répliques de Pix.

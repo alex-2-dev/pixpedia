@@ -9,6 +9,7 @@ export const PLAY = 'https://play.pixpedia.fr/';
 /** Liens communs au pied de toutes les pages publiques, page d'accueil comprise. */
 export const FOOTER_LINKS: [string, string][] = [
   ['/guide', 'Guide du jeu'],
+  ['/nouveautes', 'Nouveautés'],
   ['/faq', 'Questions fréquentes'],
   ['/a-propos', 'À propos'],
   ['/contact', 'Contact'],
@@ -66,6 +67,7 @@ export function Layout({
           </a>
           <nav className="entete__liens" aria-label="Sections">
             <a href="/guide">Guide</a>
+            <a href="/nouveautes">Nouveautés</a>
             <a href="/faq">FAQ</a>
             <a href="/a-propos">À propos</a>
           </nav>
