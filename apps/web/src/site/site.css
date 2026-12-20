@@ -1,0 +1,113 @@
+/*
+ * Pages publiques de pixpedia.fr (guide, FAQ, à propos, pages légales) : HTML statique, sans
+ * JavaScript. Mêmes jetons, en-tête et pied que la page d'accueil (docs/design/site-public.md).
+ */
+@import '../landing/fonts.css';
+@import '../landing/tokens.css';
+@import '../landing/landing.css';
+
+.lecture {
+  row-gap: 1.5rem;
+  padding-block: 2rem 4rem;
+}
+.lecture > * {
+  max-width: 44rem;
+}
+.lecture h1 {
+  max-width: 22ch;
+  margin: 0;
+  font-size: clamp(2rem, 1.5rem + 2.5vw, 3.25rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.fil,
+.signature,
+.muted {
+  color: var(--ash);
+  font-size: var(--petit);
+}
+.fil,
+.signature {
+  margin: 0;
+}
+.chapo {
+  margin: 0;
+  color: var(--ash);
+  font-size: 1.25rem;
+}
+.texte h1 {
+  margin-bottom: 1rem;
+}
+.texte h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: 1.625rem;
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1.15;
+}
+.texte h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.1875rem;
+}
+.texte p,
+.texte ul,
+.texte ol {
+  margin: 0 0 1rem;
+}
+.texte li {
+  margin-bottom: 0.4rem;
+}
+.texte li > a,
+.texte p a {
+  overflow-wrap: anywhere;
+}
+.tableau {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+}
+.tableau table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.tableau caption {
+  padding-bottom: 0.5rem;
+  color: var(--ash);
+  font-size: var(--petit);
+  text-align: left;
+}
+.tableau th,
+.tableau td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--shadow);
+  text-align: left;
+  vertical-align: top;
+}
+.tableau thead th {
+  color: var(--ash);
+  font-size: var(--petit);
+  font-weight: 600;
+}
+.sommaire {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sommaire li {
+  margin: 0;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--shadow);
+}
+.sommaire a {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+.sommaire p {
+  margin: 0.25rem 0 0;
+  color: var(--ash);
+}

@@ -33,18 +33,22 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Pages de pixpedia.fr, modifiées après le build : jamais dans le cache du jeu.
+        globIgnores: ['**/node_modules/**/*', 'landing.html', 'site.html'],
         // Les réponses de l'API ne doivent jamais être servies depuis le cache, et le dashboard
         // admin (`/admin/`) est une autre application : jamais la page du jeu à sa place.
         navigateFallbackDenylist: [/\/api\//, /\/admin(\/|$)/],
       },
     }),
   ],
-  // Deux pages : le jeu (index.html) et la page d'accueil de pixpedia.fr (landing.html, 12/12).
+  // Trois pages : le jeu (index.html) et la page d'accueil de pixpedia.fr (landing.html, 12/12).
   build: {
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('index.html', import.meta.url)),
         landing: fileURLToPath(new URL('landing.html', import.meta.url)),
+        // Gabarit des pages publiques (guide, FAQ…), rempli puis retiré par scripts/prerender.mjs.
+        site: fileURLToPath(new URL('site.html', import.meta.url)),
       },
     },
   },

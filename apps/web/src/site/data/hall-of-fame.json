@@ -1,0 +1,1732 @@
+[
+  {
+    "year": 1978,
+    "name": "Space Invaders",
+    "family": "tir",
+    "atk": 73,
+    "def": 95,
+    "hp": 12,
+    "spd": 97
+  },
+  {
+    "year": 1980,
+    "name": "Pac-Man",
+    "family": "action",
+    "atk": 78,
+    "def": 97,
+    "hp": 12,
+    "spd": 97
+  },
+  {
+    "year": 1981,
+    "name": "Donkey Kong",
+    "family": "action",
+    "atk": 50,
+    "def": 97,
+    "hp": 12,
+    "spd": 97
+  },
+  {
+    "year": 1985,
+    "name": "Super Mario Bros.",
+    "family": "action",
+    "atk": 92,
+    "def": 99,
+    "hp": 65,
+    "spd": 44
+  },
+  {
+    "year": 1985,
+    "name": "Tetris",
+    "family": "reflexion",
+    "atk": 94,
+    "def": 99,
+    "hp": 12,
+    "spd": 97
+  },
+  {
+    "year": 1986,
+    "name": "The Legend of Zelda",
+    "family": "rpg",
+    "atk": 86,
+    "def": 98,
+    "hp": 52,
+    "spd": 57
+  },
+  {
+    "year": 1986,
+    "name": "Castlevania",
+    "family": "action",
+    "atk": 89,
+    "def": 98,
+    "hp": 36,
+    "spd": 73
+  },
+  {
+    "year": 1988,
+    "name": "Super Mario Bros. 3",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 46,
+    "spd": 63
+  },
+  {
+    "year": 1990,
+    "name": "Final Fantasy III",
+    "family": "rpg",
+    "atk": 49,
+    "def": 96,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 1990,
+    "name": "The Secret of Monkey Island",
+    "family": "rpg",
+    "atk": 91,
+    "def": 98,
+    "hp": 52,
+    "spd": 57
+  },
+  {
+    "year": 1990,
+    "name": "Super Mario World",
+    "family": "action",
+    "atk": 99,
+    "def": 99,
+    "hp": 46,
+    "spd": 63
+  },
+  {
+    "year": 1991,
+    "name": "Sonic the Hedgehog",
+    "family": "action",
+    "atk": 90,
+    "def": 98,
+    "hp": 30,
+    "spd": 79
+  },
+  {
+    "year": 1991,
+    "name": "The Legend of Zelda: A Link to the Past",
+    "family": "reflexion",
+    "atk": 99,
+    "def": 99,
+    "hp": 76,
+    "spd": 33
+  },
+  {
+    "year": 1991,
+    "name": "Monkey Island 2: LeChuck's Revenge",
+    "family": "rpg",
+    "atk": 96,
+    "def": 98,
+    "hp": 52,
+    "spd": 57
+  },
+  {
+    "year": 1992,
+    "name": "Indiana Jones and the Fate of Atlantis",
+    "family": "rpg",
+    "atk": 96,
+    "def": 98,
+    "hp": 68,
+    "spd": 41
+  },
+  {
+    "year": 1992,
+    "name": "Super Mario Kart",
+    "family": "course",
+    "atk": 94,
+    "def": 98,
+    "hp": 50,
+    "spd": 50
+  },
+  {
+    "year": 1992,
+    "name": "Sonic the Hedgehog 2",
+    "family": "action",
+    "atk": 95,
+    "def": 98,
+    "hp": 30,
+    "spd": 79
+  },
+  {
+    "year": 1993,
+    "name": "The Legend of Zelda: Link's Awakening",
+    "family": "reflexion",
+    "atk": 92,
+    "def": 98,
+    "hp": 68,
+    "spd": 41
+  },
+  {
+    "year": 1993,
+    "name": "Day of the Tentacle",
+    "family": "rpg",
+    "atk": 95,
+    "def": 98,
+    "hp": 51,
+    "spd": 58
+  },
+  { "year": 1993, "name": "Doom", "family": "tir", "atk": 89, "def": 98, "hp": 52, "spd": 57 },
+  {
+    "year": 1994,
+    "name": "Super Metroid",
+    "family": "tir",
+    "atk": 99,
+    "def": 99,
+    "hp": 65,
+    "spd": 44
+  },
+  {
+    "year": 1994,
+    "name": "Final Fantasy III",
+    "family": "rpg",
+    "atk": 99,
+    "def": 98,
+    "hp": 90,
+    "spd": 19
+  },
+  {
+    "year": 1994,
+    "name": "EarthBound",
+    "family": "rpg",
+    "atk": 98,
+    "def": 98,
+    "hp": 85,
+    "spd": 24
+  },
+  {
+    "year": 1995,
+    "name": "Chrono Trigger",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 86,
+    "spd": 23
+  },
+  {
+    "year": 1995,
+    "name": "Super Mario World 2: Yoshi's Island",
+    "family": "action",
+    "atk": 99,
+    "def": 98,
+    "hp": 63,
+    "spd": 46
+  },
+  {
+    "year": 1995,
+    "name": "Warcraft II: Tides of Darkness",
+    "family": "strategie",
+    "atk": 96,
+    "def": 97,
+    "hp": 84,
+    "spd": 25
+  },
+  {
+    "year": 1996,
+    "name": "Pokémon Red Version",
+    "family": "rpg",
+    "atk": 94,
+    "def": 99,
+    "hp": 89,
+    "spd": 20
+  },
+  {
+    "year": 1996,
+    "name": "Resident Evil",
+    "family": "reflexion",
+    "atk": 88,
+    "def": 99,
+    "hp": 62,
+    "spd": 47
+  },
+  {
+    "year": 1996,
+    "name": "Super Mario 64",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 72,
+    "spd": 37
+  },
+  {
+    "year": 1997,
+    "name": "Castlevania: Symphony of the Night",
+    "family": "rpg",
+    "atk": 98,
+    "def": 98,
+    "hp": 68,
+    "spd": 41
+  },
+  {
+    "year": 1997,
+    "name": "Fallout: A Post Nuclear Role Playing Game",
+    "family": "rpg",
+    "atk": 94,
+    "def": 98,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 1997,
+    "name": "Age of Empires",
+    "family": "strategie",
+    "atk": 90,
+    "def": 98,
+    "hp": 50,
+    "spd": 50
+  },
+  {
+    "year": 1998,
+    "name": "Resident Evil 2",
+    "family": "reflexion",
+    "atk": 92,
+    "def": 99,
+    "hp": 55,
+    "spd": 54
+  },
+  {
+    "year": 1998,
+    "name": "Half-Life",
+    "family": "reflexion",
+    "atk": 92,
+    "def": 99,
+    "hp": 68,
+    "spd": 41
+  },
+  {
+    "year": 1998,
+    "name": "The Legend of Zelda: Ocarina of Time",
+    "family": "reflexion",
+    "atk": 98,
+    "def": 99,
+    "hp": 87,
+    "spd": 22
+  },
+  {
+    "year": 1999,
+    "name": "Heroes of Might and Magic III: The Restoration of Erathia",
+    "family": "strategie",
+    "atk": 96,
+    "def": 98,
+    "hp": 50,
+    "spd": 50
+  },
+  {
+    "year": 1999,
+    "name": "Resident Evil 3: Nemesis",
+    "family": "reflexion",
+    "atk": 79,
+    "def": 99,
+    "hp": 46,
+    "spd": 63
+  },
+  {
+    "year": 1999,
+    "name": "Age of Empires II: The Age of Kings",
+    "family": "strategie",
+    "atk": 87,
+    "def": 99,
+    "hp": 99,
+    "spd": 10
+  },
+  {
+    "year": 1999,
+    "name": "Pokémon Silver Version",
+    "family": "rpg",
+    "atk": 96,
+    "def": 98,
+    "hp": 91,
+    "spd": 18
+  },
+  {
+    "year": 2000,
+    "name": "The Legend of Zelda: Majora's Mask",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 98,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2000,
+    "name": "Diablo II",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 92,
+    "spd": 17
+  },
+  {
+    "year": 2000,
+    "name": "Final Fantasy IX",
+    "family": "rpg",
+    "atk": 94,
+    "def": 98,
+    "hp": 92,
+    "spd": 17
+  },
+  {
+    "year": 2001,
+    "name": "Final Fantasy X",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 93,
+    "spd": 16
+  },
+  {
+    "year": 2001,
+    "name": "Silent Hill 2",
+    "family": "reflexion",
+    "atk": 98,
+    "def": 99,
+    "hp": 70,
+    "spd": 39
+  },
+  {
+    "year": 2001,
+    "name": "Grand Theft Auto III",
+    "family": "course",
+    "atk": 96,
+    "def": 99,
+    "hp": 79,
+    "spd": 30
+  },
+  {
+    "year": 2001,
+    "name": "Super Smash Bros. Melee",
+    "family": "action",
+    "atk": 99,
+    "def": 99,
+    "hp": 50,
+    "spd": 50
+  },
+  {
+    "year": 2002,
+    "name": "Warcraft III: Reign of Chaos",
+    "family": "strategie",
+    "atk": 96,
+    "def": 99,
+    "hp": 85,
+    "spd": 24
+  },
+  {
+    "year": 2002,
+    "name": "Grand Theft Auto: Vice City",
+    "family": "course",
+    "atk": 98,
+    "def": 99,
+    "hp": 97,
+    "spd": 12
+  },
+  {
+    "year": 2002,
+    "name": "Metroid Prime",
+    "family": "tir",
+    "atk": 98,
+    "def": 98,
+    "hp": 72,
+    "spd": 37
+  },
+  {
+    "year": 2002,
+    "name": "The Legend of Zelda: The Wind Waker",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 99,
+    "hp": 88,
+    "spd": 21
+  },
+  {
+    "year": 2003,
+    "name": "Star Wars: Knights of the Old Republic",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 90,
+    "spd": 19
+  },
+  {
+    "year": 2003,
+    "name": "Max Payne 2: The Fall of Max Payne",
+    "family": "tir",
+    "atk": 93,
+    "def": 98,
+    "hp": 55,
+    "spd": 54
+  },
+  {
+    "year": 2003,
+    "name": "Call of Duty",
+    "family": "tir",
+    "atk": 91,
+    "def": 98,
+    "hp": 68,
+    "spd": 41
+  },
+  {
+    "year": 2003,
+    "name": "Prince of Persia: The Sands of Time",
+    "family": "reflexion",
+    "atk": 90,
+    "def": 98,
+    "hp": 65,
+    "spd": 44
+  },
+  {
+    "year": 2004,
+    "name": "Grand Theft Auto: San Andreas",
+    "family": "course",
+    "atk": 98,
+    "def": 99,
+    "hp": 88,
+    "spd": 21
+  },
+  {
+    "year": 2004,
+    "name": "Half-Life 2",
+    "family": "tir",
+    "atk": 93,
+    "def": 99,
+    "hp": 72,
+    "spd": 37
+  },
+  {
+    "year": 2004,
+    "name": "Metal Gear Solid 3: Snake Eater",
+    "family": "tir",
+    "atk": 96,
+    "def": 99,
+    "hp": 72,
+    "spd": 37
+  },
+  {
+    "year": 2004,
+    "name": "World of Warcraft",
+    "family": "rpg",
+    "atk": 93,
+    "def": 98,
+    "hp": 99,
+    "spd": 10
+  },
+  {
+    "year": 2005,
+    "name": "Resident Evil 4",
+    "family": "tir",
+    "atk": 95,
+    "def": 99,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2005,
+    "name": "God of War",
+    "family": "reflexion",
+    "atk": 95,
+    "def": 99,
+    "hp": 62,
+    "spd": 47
+  },
+  {
+    "year": 2005,
+    "name": "Shadow of the Colossus",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 99,
+    "hp": 62,
+    "spd": 47
+  },
+  {
+    "year": 2005,
+    "name": "Need for Speed: Most Wanted",
+    "family": "course",
+    "atk": 92,
+    "def": 99,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2006,
+    "name": "The Elder Scrolls IV: Oblivion",
+    "family": "rpg",
+    "atk": 90,
+    "def": 99,
+    "hp": 92,
+    "spd": 17
+  },
+  { "year": 2006, "name": "Ōkami", "family": "rpg", "atk": 96, "def": 97, "hp": 79, "spd": 30 },
+  {
+    "year": 2006,
+    "name": "Half-Life 2: Episode One",
+    "family": "tir",
+    "atk": 94,
+    "def": 98,
+    "hp": 46,
+    "spd": 63
+  },
+  { "year": 2006, "name": "Persona 3", "family": "rpg", "atk": 97, "def": 97, "hp": 97, "spd": 12 },
+  {
+    "year": 2006,
+    "name": "The Legend of Zelda: Twilight Princess",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 98,
+    "hp": 86,
+    "spd": 23
+  },
+  { "year": 2007, "name": "BioShock", "family": "rpg", "atk": 96, "def": 99, "hp": 76, "spd": 33 },
+  {
+    "year": 2007,
+    "name": "Portal",
+    "family": "reflexion",
+    "atk": 91,
+    "def": 99,
+    "hp": 37,
+    "spd": 72
+  },
+  {
+    "year": 2007,
+    "name": "Super Mario Galaxy",
+    "family": "action",
+    "atk": 99,
+    "def": 99,
+    "hp": 77,
+    "spd": 32
+  },
+  {
+    "year": 2007,
+    "name": "Mass Effect",
+    "family": "tir",
+    "atk": 95,
+    "def": 99,
+    "hp": 87,
+    "spd": 22
+  },
+  {
+    "year": 2008,
+    "name": "Grand Theft Auto IV",
+    "family": "course",
+    "atk": 94,
+    "def": 99,
+    "hp": 93,
+    "spd": 16
+  },
+  {
+    "year": 2008,
+    "name": "Metal Gear Solid 4: Guns of the Patriots",
+    "family": "tir",
+    "atk": 94,
+    "def": 98,
+    "hp": 82,
+    "spd": 27
+  },
+  {
+    "year": 2008,
+    "name": "Dead Space",
+    "family": "reflexion",
+    "atk": 95,
+    "def": 99,
+    "hp": 81,
+    "spd": 28
+  },
+  { "year": 2008, "name": "Fallout 3", "family": "tir", "atk": 94, "def": 99, "hp": 93, "spd": 16 },
+  {
+    "year": 2009,
+    "name": "Batman: Arkham Asylum",
+    "family": "action",
+    "atk": 95,
+    "def": 99,
+    "hp": 73,
+    "spd": 36
+  },
+  {
+    "year": 2009,
+    "name": "Uncharted 2: Among Thieves",
+    "family": "tir",
+    "atk": 98,
+    "def": 99,
+    "hp": 73,
+    "spd": 36
+  },
+  {
+    "year": 2009,
+    "name": "Dragon Age: Origins",
+    "family": "rpg",
+    "atk": 96,
+    "def": 99,
+    "hp": 94,
+    "spd": 15
+  },
+  {
+    "year": 2009,
+    "name": "Assassin's Creed II",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2009,
+    "name": "Left 4 Dead 2",
+    "family": "tir",
+    "atk": 94,
+    "def": 99,
+    "hp": 86,
+    "spd": 23
+  },
+  {
+    "year": 2010,
+    "name": "Mass Effect 2",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 90,
+    "spd": 19
+  },
+  {
+    "year": 2010,
+    "name": "God of War III",
+    "family": "action",
+    "atk": 96,
+    "def": 98,
+    "hp": 79,
+    "spd": 30
+  },
+  {
+    "year": 2010,
+    "name": "Red Dead Redemption",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 84,
+    "spd": 25
+  },
+  {
+    "year": 2010,
+    "name": "Super Mario Galaxy 2",
+    "family": "action",
+    "atk": 98,
+    "def": 98,
+    "hp": 82,
+    "spd": 27
+  },
+  {
+    "year": 2010,
+    "name": "Fallout: New Vegas",
+    "family": "tir",
+    "atk": 92,
+    "def": 99,
+    "hp": 93,
+    "spd": 16
+  },
+  {
+    "year": 2011,
+    "name": "Portal 2",
+    "family": "reflexion",
+    "atk": 98,
+    "def": 99,
+    "hp": 65,
+    "spd": 44
+  },
+  {
+    "year": 2011,
+    "name": "Dark Souls",
+    "family": "rpg",
+    "atk": 96,
+    "def": 99,
+    "hp": 92,
+    "spd": 17
+  },
+  {
+    "year": 2011,
+    "name": "Batman: Arkham City",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2011,
+    "name": "The Elder Scrolls V: Skyrim",
+    "family": "rpg",
+    "atk": 92,
+    "def": 99,
+    "hp": 97,
+    "spd": 12
+  },
+  {
+    "year": 2011,
+    "name": "Minecraft: Java Edition",
+    "family": "strategie",
+    "atk": 92,
+    "def": 99,
+    "hp": 98,
+    "spd": 11
+  },
+  {
+    "year": 2012,
+    "name": "Mass Effect 3",
+    "family": "rpg",
+    "atk": 96,
+    "def": 99,
+    "hp": 89,
+    "spd": 20
+  },
+  {
+    "year": 2012,
+    "name": "Journey",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 31,
+    "spd": 78
+  },
+  {
+    "year": 2012,
+    "name": "The Walking Dead",
+    "family": "rpg",
+    "atk": 93,
+    "def": 99,
+    "hp": 71,
+    "spd": 38
+  },
+  {
+    "year": 2012,
+    "name": "Borderlands 2",
+    "family": "tir",
+    "atk": 89,
+    "def": 99,
+    "hp": 94,
+    "spd": 15
+  },
+  {
+    "year": 2012,
+    "name": "Dishonored",
+    "family": "rpg",
+    "atk": 93,
+    "def": 99,
+    "hp": 76,
+    "spd": 33
+  },
+  { "year": 2012, "name": "Far Cry 3", "family": "tir", "atk": 95, "def": 99, "hp": 82, "spd": 27 },
+  {
+    "year": 2013,
+    "name": "Tomb Raider",
+    "family": "reflexion",
+    "atk": 91,
+    "def": 99,
+    "hp": 73,
+    "spd": 36
+  },
+  {
+    "year": 2013,
+    "name": "BioShock Infinite",
+    "family": "tir",
+    "atk": 96,
+    "def": 99,
+    "hp": 77,
+    "spd": 32
+  },
+  {
+    "year": 2013,
+    "name": "The Last of Us",
+    "family": "tir",
+    "atk": 98,
+    "def": 99,
+    "hp": 79,
+    "spd": 30
+  },
+  {
+    "year": 2013,
+    "name": "Grand Theft Auto V",
+    "family": "course",
+    "atk": 96,
+    "def": 99,
+    "hp": 97,
+    "spd": 12
+  },
+  {
+    "year": 2013,
+    "name": "The Wolf Among Us",
+    "family": "rpg",
+    "atk": 88,
+    "def": 99,
+    "hp": 65,
+    "spd": 44
+  },
+  {
+    "year": 2013,
+    "name": "Assassin's Creed IV Black Flag",
+    "family": "rpg",
+    "atk": 92,
+    "def": 99,
+    "hp": 89,
+    "spd": 20
+  },
+  {
+    "year": 2013,
+    "name": "The Legend of Zelda: A Link Between Worlds",
+    "family": "reflexion",
+    "atk": 97,
+    "def": 98,
+    "hp": 77,
+    "spd": 32
+  },
+  {
+    "year": 2014,
+    "name": "South Park: The Stick of Truth",
+    "family": "rpg",
+    "atk": 89,
+    "def": 99,
+    "hp": 70,
+    "spd": 39
+  },
+  {
+    "year": 2014,
+    "name": "Dark Souls II",
+    "family": "rpg",
+    "atk": 93,
+    "def": 98,
+    "hp": 94,
+    "spd": 15
+  },
+  {
+    "year": 2014,
+    "name": "Wolfenstein: The New Order",
+    "family": "tir",
+    "atk": 80,
+    "def": 99,
+    "hp": 70,
+    "spd": 39
+  },
+  {
+    "year": 2014,
+    "name": "Middle-earth: Shadow of Mordor",
+    "family": "rpg",
+    "atk": 89,
+    "def": 99,
+    "hp": 78,
+    "spd": 31
+  },
+  {
+    "year": 2014,
+    "name": "Alien: Isolation",
+    "family": "rpg",
+    "atk": 94,
+    "def": 98,
+    "hp": 81,
+    "spd": 28
+  },
+  {
+    "year": 2014,
+    "name": "Dragon Age: Inquisition",
+    "family": "strategie",
+    "atk": 93,
+    "def": 99,
+    "hp": 95,
+    "spd": 14
+  },
+  { "year": 2014, "name": "Far Cry 4", "family": "tir", "atk": 87, "def": 99, "hp": 85, "spd": 24 },
+  {
+    "year": 2014,
+    "name": "The Talos Principle",
+    "family": "reflexion",
+    "atk": 95,
+    "def": 98,
+    "hp": 79,
+    "spd": 30
+  },
+  {
+    "year": 2015,
+    "name": "Life Is Strange",
+    "family": "reflexion",
+    "atk": 87,
+    "def": 99,
+    "hp": 76,
+    "spd": 33
+  },
+  {
+    "year": 2015,
+    "name": "Ori and the Blind Forest",
+    "family": "reflexion",
+    "atk": 95,
+    "def": 99,
+    "hp": 60,
+    "spd": 49
+  },
+  {
+    "year": 2015,
+    "name": "Bloodborne",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 89,
+    "spd": 20
+  },
+  {
+    "year": 2015,
+    "name": "The Witcher 3: Wild Hunt",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 95,
+    "spd": 14
+  },
+  {
+    "year": 2015,
+    "name": "Batman: Arkham Knight",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 90,
+    "spd": 19
+  },
+  {
+    "year": 2015,
+    "name": "Rocket League",
+    "family": "course",
+    "atk": 93,
+    "def": 99,
+    "hp": 97,
+    "spd": 12
+  },
+  {
+    "year": 2015,
+    "name": "Metal Gear Solid V: The Phantom Pain",
+    "family": "tir",
+    "atk": 98,
+    "def": 99,
+    "hp": 97,
+    "spd": 12
+  },
+  { "year": 2015, "name": "Undertale", "family": "rpg", "atk": 98, "def": 99, "hp": 59, "spd": 50 },
+  { "year": 2015, "name": "Fallout 4", "family": "tir", "atk": 89, "def": 99, "hp": 95, "spd": 14 },
+  { "year": 2016, "name": "Firewatch", "family": "rpg", "atk": 79, "def": 99, "hp": 42, "spd": 67 },
+  {
+    "year": 2016,
+    "name": "Stardew Valley",
+    "family": "strategie",
+    "atk": 96,
+    "def": 99,
+    "hp": 96,
+    "spd": 13
+  },
+  {
+    "year": 2016,
+    "name": "Dark Souls III",
+    "family": "rpg",
+    "atk": 95,
+    "def": 99,
+    "hp": 93,
+    "spd": 16
+  },
+  {
+    "year": 2016,
+    "name": "Uncharted 4: A Thief's End",
+    "family": "tir",
+    "atk": 98,
+    "def": 99,
+    "hp": 77,
+    "spd": 32
+  },
+  { "year": 2016, "name": "Doom", "family": "tir", "atk": 94, "def": 99, "hp": 78, "spd": 31 },
+  { "year": 2016, "name": "Overwatch", "family": "tir", "atk": 93, "def": 99, "hp": 98, "spd": 11 },
+  {
+    "year": 2016,
+    "name": "Inside",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 99,
+    "hp": 37,
+    "spd": 72
+  },
+  { "year": 2016, "name": "Persona 5", "family": "rpg", "atk": 98, "def": 99, "hp": 97, "spd": 12 },
+  {
+    "year": 2016,
+    "name": "Titanfall 2",
+    "family": "tir",
+    "atk": 94,
+    "def": 98,
+    "hp": 55,
+    "spd": 54
+  },
+  {
+    "year": 2016,
+    "name": "Dishonored 2",
+    "family": "rpg",
+    "atk": 94,
+    "def": 98,
+    "hp": 81,
+    "spd": 28
+  },
+  {
+    "year": 2017,
+    "name": "Resident Evil 7: Biohazard",
+    "family": "reflexion",
+    "atk": 92,
+    "def": 99,
+    "hp": 66,
+    "spd": 43
+  },
+  {
+    "year": 2017,
+    "name": "NieR:Automata",
+    "family": "action",
+    "atk": 95,
+    "def": 99,
+    "hp": 88,
+    "spd": 21
+  },
+  {
+    "year": 2017,
+    "name": "Hollow Knight",
+    "family": "action",
+    "atk": 98,
+    "def": 99,
+    "hp": 89,
+    "spd": 20
+  },
+  {
+    "year": 2017,
+    "name": "Horizon Zero Dawn",
+    "family": "rpg",
+    "atk": 96,
+    "def": 99,
+    "hp": 94,
+    "spd": 15
+  },
+  {
+    "year": 2017,
+    "name": "The Legend of Zelda: Breath of the Wild",
+    "family": "reflexion",
+    "atk": 99,
+    "def": 99,
+    "hp": 96,
+    "spd": 13
+  },
+  {
+    "year": 2017,
+    "name": "Hellblade: Senua's Sacrifice",
+    "family": "action",
+    "atk": 92,
+    "def": 99,
+    "hp": 56,
+    "spd": 53
+  },
+  {
+    "year": 2017,
+    "name": "Cuphead",
+    "family": "action",
+    "atk": 94,
+    "def": 98,
+    "hp": 78,
+    "spd": 31
+  },
+  {
+    "year": 2017,
+    "name": "Assassin's Creed Origins",
+    "family": "rpg",
+    "atk": 92,
+    "def": 99,
+    "hp": 92,
+    "spd": 17
+  },
+  {
+    "year": 2017,
+    "name": "Super Mario Odyssey",
+    "family": "action",
+    "atk": 98,
+    "def": 99,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2018,
+    "name": "Celeste",
+    "family": "action",
+    "atk": 96,
+    "def": 99,
+    "hp": 81,
+    "spd": 28
+  },
+  {
+    "year": 2018,
+    "name": "God of War",
+    "family": "rpg",
+    "atk": 99,
+    "def": 99,
+    "hp": 88,
+    "spd": 21
+  },
+  {
+    "year": 2018,
+    "name": "Detroit: Become Human",
+    "family": "rpg",
+    "atk": 86,
+    "def": 99,
+    "hp": 73,
+    "spd": 36
+  },
+  {
+    "year": 2018,
+    "name": "Marvel's Spider-Man",
+    "family": "action",
+    "atk": 95,
+    "def": 99,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2018,
+    "name": "Assassin's Creed Odyssey",
+    "family": "rpg",
+    "atk": 93,
+    "def": 98,
+    "hp": 95,
+    "spd": 14
+  },
+  {
+    "year": 2018,
+    "name": "Return of the Obra Dinn",
+    "family": "reflexion",
+    "atk": 98,
+    "def": 98,
+    "hp": 65,
+    "spd": 44
+  },
+  {
+    "year": 2018,
+    "name": "Red Dead Redemption 2",
+    "family": "rpg",
+    "atk": 99,
+    "def": 99,
+    "hp": 96,
+    "spd": 13
+  },
+  {
+    "year": 2018,
+    "name": "Super Smash Bros. Ultimate",
+    "family": "action",
+    "atk": 95,
+    "def": 98,
+    "hp": 96,
+    "spd": 13
+  },
+  {
+    "year": 2019,
+    "name": "Slay the Spire",
+    "family": "strategie",
+    "atk": 96,
+    "def": 98,
+    "hp": 92,
+    "spd": 17
+  },
+  {
+    "year": 2019,
+    "name": "Metro Exodus",
+    "family": "tir",
+    "atk": 91,
+    "def": 98,
+    "hp": 78,
+    "spd": 31
+  },
+  {
+    "year": 2019,
+    "name": "Sekiro: Shadows Die Twice",
+    "family": "rpg",
+    "atk": 97,
+    "def": 99,
+    "hp": 91,
+    "spd": 18
+  },
+  {
+    "year": 2019,
+    "name": "Outer Wilds",
+    "family": "reflexion",
+    "atk": 95,
+    "def": 98,
+    "hp": 79,
+    "spd": 30
+  },
+  { "year": 2019, "name": "Control", "family": "tir", "atk": 91, "def": 98, "hp": 82, "spd": 27 },
+  {
+    "year": 2019,
+    "name": "Disco Elysium",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 88,
+    "spd": 21
+  },
+  {
+    "year": 2019,
+    "name": "Persona 5 Royal: Limited Edition",
+    "family": "rpg",
+    "atk": 99,
+    "def": 98,
+    "hp": 97,
+    "spd": 12
+  },
+  {
+    "year": 2019,
+    "name": "Death Stranding",
+    "family": "rpg",
+    "atk": 93,
+    "def": 98,
+    "hp": 94,
+    "spd": 15
+  },
+  {
+    "year": 2019,
+    "name": "Star Wars Jedi: Fallen Order",
+    "family": "rpg",
+    "atk": 89,
+    "def": 98,
+    "hp": 81,
+    "spd": 28
+  },
+  {
+    "year": 2020,
+    "name": "Ori and the Will of the Wisps",
+    "family": "action",
+    "atk": 96,
+    "def": 98,
+    "hp": 78,
+    "spd": 31
+  },
+  {
+    "year": 2020,
+    "name": "Doom Eternal",
+    "family": "tir",
+    "atk": 94,
+    "def": 98,
+    "hp": 79,
+    "spd": 30
+  },
+  {
+    "year": 2020,
+    "name": "Final Fantasy VII Remake",
+    "family": "rpg",
+    "atk": 96,
+    "def": 99,
+    "hp": 89,
+    "spd": 20
+  },
+  {
+    "year": 2020,
+    "name": "The Last of Us Part II",
+    "family": "tir",
+    "atk": 98,
+    "def": 99,
+    "hp": 87,
+    "spd": 22
+  },
+  {
+    "year": 2020,
+    "name": "Ghost of Tsushima",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 92,
+    "spd": 17
+  },
+  { "year": 2020, "name": "Hades", "family": "rpg", "atk": 98, "def": 99, "hp": 95, "spd": 14 },
+  {
+    "year": 2020,
+    "name": "Marvel's Spider-Man: Miles Morales",
+    "family": "action",
+    "atk": 92,
+    "def": 98,
+    "hp": 67,
+    "spd": 42
+  },
+  {
+    "year": 2020,
+    "name": "Cyberpunk 2077",
+    "family": "rpg",
+    "atk": 80,
+    "def": 99,
+    "hp": 95,
+    "spd": 14
+  },
+  {
+    "year": 2021,
+    "name": "It Takes Two",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 99,
+    "hp": 73,
+    "spd": 36
+  },
+  {
+    "year": 2021,
+    "name": "Resident Evil Village",
+    "family": "tir",
+    "atk": 94,
+    "def": 98,
+    "hp": 70,
+    "spd": 39
+  },
+  {
+    "year": 2021,
+    "name": "Disco Elysium: The Final Cut Bundle",
+    "family": "rpg",
+    "atk": 98,
+    "def": 96,
+    "hp": 91,
+    "spd": 18
+  },
+  {
+    "year": 2021,
+    "name": "Ratchet & Clank: Rift Apart",
+    "family": "tir",
+    "atk": 96,
+    "def": 97,
+    "hp": 73,
+    "spd": 36
+  },
+  {
+    "year": 2021,
+    "name": "Inscryption",
+    "family": "reflexion",
+    "atk": 92,
+    "def": 97,
+    "hp": 76,
+    "spd": 33
+  },
+  {
+    "year": 2021,
+    "name": "Marvel's Guardians of the Galaxy",
+    "family": "rpg",
+    "atk": 88,
+    "def": 97,
+    "hp": 79,
+    "spd": 30
+  },
+  {
+    "year": 2021,
+    "name": "Forza Horizon 5",
+    "family": "course",
+    "atk": 96,
+    "def": 97,
+    "hp": 12,
+    "spd": 97
+  },
+  {
+    "year": 2021,
+    "name": "Halo Infinite",
+    "family": "tir",
+    "atk": 92,
+    "def": 97,
+    "hp": 78,
+    "spd": 31
+  },
+  {
+    "year": 2022,
+    "name": "Vampire Survivors",
+    "family": "rpg",
+    "atk": 94,
+    "def": 97,
+    "hp": 91,
+    "spd": 18
+  },
+  {
+    "year": 2022,
+    "name": "Horizon Forbidden West",
+    "family": "rpg",
+    "atk": 96,
+    "def": 97,
+    "hp": 92,
+    "spd": 17
+  },
+  {
+    "year": 2022,
+    "name": "Elden Ring",
+    "family": "rpg",
+    "atk": 99,
+    "def": 99,
+    "hp": 97,
+    "spd": 12
+  },
+  { "year": 2022, "name": "Tunic", "family": "rpg", "atk": 95, "def": 96, "hp": 79, "spd": 30 },
+  { "year": 2022, "name": "Stray", "family": "action", "atk": 91, "def": 98, "hp": 52, "spd": 57 },
+  {
+    "year": 2022,
+    "name": "Cult of the Lamb",
+    "family": "strategie",
+    "atk": 91,
+    "def": 97,
+    "hp": 76,
+    "spd": 33
+  },
+  {
+    "year": 2022,
+    "name": "A Plague Tale: Requiem",
+    "family": "rpg",
+    "atk": 92,
+    "def": 97,
+    "hp": 79,
+    "spd": 30
+  },
+  {
+    "year": 2022,
+    "name": "God of War Ragnarök",
+    "family": "rpg",
+    "atk": 98,
+    "def": 99,
+    "hp": 89,
+    "spd": 20
+  },
+  {
+    "year": 2023,
+    "name": "Hogwarts Legacy",
+    "family": "rpg",
+    "atk": 89,
+    "def": 98,
+    "hp": 93,
+    "spd": 16
+  },
+  {
+    "year": 2023,
+    "name": "The Legend of Zelda: Tears of the Kingdom",
+    "family": "reflexion",
+    "atk": 99,
+    "def": 98,
+    "hp": 97,
+    "spd": 12
+  },
+  {
+    "year": 2023,
+    "name": "Diablo IV",
+    "family": "action",
+    "atk": 91,
+    "def": 97,
+    "hp": 91,
+    "spd": 18
+  },
+  {
+    "year": 2023,
+    "name": "Baldur's Gate III",
+    "family": "strategie",
+    "atk": 99,
+    "def": 99,
+    "hp": 97,
+    "spd": 12
+  },
+  { "year": 2023, "name": "Lies of P", "family": "rpg", "atk": 93, "def": 97, "hp": 89, "spd": 20 },
+  {
+    "year": 2023,
+    "name": "Cyberpunk 2077: Phantom Liberty",
+    "family": "rpg",
+    "atk": 98,
+    "def": 96,
+    "hp": 70,
+    "spd": 39
+  },
+  {
+    "year": 2023,
+    "name": "Marvel's Spider-Man 2",
+    "family": "action",
+    "atk": 91,
+    "def": 97,
+    "hp": 81,
+    "spd": 28
+  },
+  {
+    "year": 2023,
+    "name": "Super Mario Bros. Wonder",
+    "family": "action",
+    "atk": 98,
+    "def": 96,
+    "hp": 62,
+    "spd": 47
+  },
+  {
+    "year": 2023,
+    "name": "Alan Wake II",
+    "family": "tir",
+    "atk": 96,
+    "def": 97,
+    "hp": 83,
+    "spd": 26
+  },
+  {
+    "year": 2024,
+    "name": "Helldivers 2",
+    "family": "tir",
+    "atk": 92,
+    "def": 97,
+    "hp": 50,
+    "spd": 50
+  },
+  {
+    "year": 2024,
+    "name": "Balatro",
+    "family": "strategie",
+    "atk": 96,
+    "def": 97,
+    "hp": 92,
+    "spd": 17
+  },
+  {
+    "year": 2024,
+    "name": "Stellar Blade",
+    "family": "rpg",
+    "atk": 92,
+    "def": 95,
+    "hp": 85,
+    "spd": 24
+  },
+  {
+    "year": 2024,
+    "name": "Black Myth: Wukong",
+    "family": "rpg",
+    "atk": 96,
+    "def": 96,
+    "hp": 91,
+    "spd": 18
+  },
+  {
+    "year": 2024,
+    "name": "Astro Bot",
+    "family": "action",
+    "atk": 98,
+    "def": 95,
+    "hp": 76,
+    "spd": 33
+  },
+  {
+    "year": 2024,
+    "name": "Satisfactory",
+    "family": "strategie",
+    "atk": 92,
+    "def": 96,
+    "hp": 98,
+    "spd": 11
+  },
+  {
+    "year": 2024,
+    "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+    "family": "rpg",
+    "atk": 93,
+    "def": 95,
+    "hp": 95,
+    "spd": 14
+  },
+  {
+    "year": 2024,
+    "name": "Marvel Rivals",
+    "family": "rpg",
+    "atk": 75,
+    "def": 97,
+    "hp": 72,
+    "spd": 37
+  },
+  {
+    "year": 2024,
+    "name": "Indiana Jones and the Great Circle",
+    "family": "rpg",
+    "atk": 96,
+    "def": 96,
+    "hp": 86,
+    "spd": 23
+  },
+  {
+    "year": 2025,
+    "name": "Kingdom Come: Deliverance II",
+    "family": "rpg",
+    "atk": 98,
+    "def": 97,
+    "hp": 96,
+    "spd": 13
+  },
+  {
+    "year": 2025,
+    "name": "Split Fiction",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 96,
+    "hp": 75,
+    "spd": 34
+  },
+  {
+    "year": 2025,
+    "name": "Clair Obscur: Expedition 33",
+    "family": "rpg",
+    "atk": 96,
+    "def": 98,
+    "hp": 91,
+    "spd": 18
+  },
+  {
+    "year": 2025,
+    "name": "Death Stranding 2: On the Beach",
+    "family": "tir",
+    "atk": 98,
+    "def": 94,
+    "hp": 95,
+    "spd": 14
+  },
+  {
+    "year": 2025,
+    "name": "Hollow Knight: Silksong",
+    "family": "action",
+    "atk": 98,
+    "def": 98,
+    "hp": 93,
+    "spd": 16
+  },
+  { "year": 2025, "name": "Hades II", "family": "rpg", "atk": 98, "def": 95, "hp": 90, "spd": 19 },
+  {
+    "year": 2025,
+    "name": "The Witcher 3: Wild Hunt - Complete Edition: 10th Anniversary Edition",
+    "family": "rpg",
+    "atk": 98,
+    "def": 96,
+    "hp": 96,
+    "spd": 13
+  },
+  { "year": 2025, "name": "Dispatch", "family": "rpg", "atk": 94, "def": 97, "hp": 62, "spd": 47 },
+  {
+    "year": 2025,
+    "name": "ARC Raiders",
+    "family": "tir",
+    "atk": 94,
+    "def": 97,
+    "hp": 96,
+    "spd": 13
+  },
+  {
+    "year": 2026,
+    "name": "Resident Evil Requiem",
+    "family": "reflexion",
+    "atk": 96,
+    "def": 97,
+    "hp": 71,
+    "spd": 38
+  },
+  {
+    "year": 2026,
+    "name": "Grand Theft Auto VI",
+    "family": "course",
+    "atk": 99,
+    "def": 98,
+    "hp": 99,
+    "spd": 10
+  },
+  {
+    "year": 2026,
+    "name": "Path of Exile 2",
+    "family": "rpg",
+    "atk": 98,
+    "def": 96,
+    "hp": 92,
+    "spd": 17
+  }
+]

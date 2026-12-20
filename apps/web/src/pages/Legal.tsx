@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
  * Éditeurs repris du site alex2.fr ; le GIE « Alex 2 Dev » est en cours de constitution.
  * Texte de travail, à faire relire avant toute fonction payante.
  */
-const UPDATED = '15 décembre 2026';
+const UPDATED = '20 décembre 2026';
 const CONTACT = 'contact@alex2.fr';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -31,9 +31,8 @@ export function LegalNotice() {
     <LegalPage title="Mentions légales">
       <h2>Éditeurs</h2>
       <p>
-        Pixpedia est un projet non commercial coédité par Alexis Rodrigues Dos Reis et Alexandre
-        Bouvy (Alex²), qui constitueront le GIE <strong>Alex 2 Dev</strong> (en cours de
-        constitution).
+        Pixpedia est un jeu gratuit coédité par Alexis Rodrigues Dos Reis et Alexandre Bouvy
+        (Alex²), qui constitueront le GIE <strong>Alex 2 Dev</strong> (en cours de constitution).
       </p>
       <ul>
         <li>
@@ -178,7 +177,8 @@ export function Privacy() {
         Faire fonctionner ton compte et le jeu (exécution des CGU), protéger le service contre la
         triche et les abus (intérêt légitime), améliorer le jeu grâce à tes retours (intérêt
         légitime). Achats d’Octets : exécution de la vente, protection des mineurs et obligations
-        comptables (obligation légale). Aucune publicité, aucune revente, aucun profilage.
+        comptables (obligation légale). Publicité : ton consentement, demandé avant tout cookie
+        publicitaire. Tes données ne sont jamais vendues.
       </p>
       <h2>Durée de conservation</h2>
       <p>
@@ -215,6 +215,23 @@ export function Privacy() {
         ton choix dans la fenêtre de consentement (certifiée TCF v2.2), où « Tout refuser » est
         aussi simple que « Tout accepter ». Tu peux changer d’avis à tout moment avec le lien «
         Gérer mes cookies » en bas de page. Destinataire : Google Ireland Ltd.
+      </p>
+      <p>
+        Avec ton accord, des fournisseurs tiers, dont Google, utilisent des cookies pour diffuser
+        des annonces selon tes visites sur ce site ou sur d’autres sites. Tu peux désactiver la
+        publicité personnalisée dans les{' '}
+        <a href="https://adssettings.google.com" target="_blank" rel="noreferrer">
+          paramètres des annonces de Google
+        </a>{' '}
+        et lire{' '}
+        <a
+          href="https://policies.google.com/technologies/partner-sites?hl=fr"
+          target="_blank"
+          rel="noreferrer"
+        >
+          comment Google utilise les données des sites partenaires
+        </a>
+        .
       </p>
       <p>
         Si tu as moins de 18 ans, ou si tu n’as pas déclaré ton mois de naissance, les publicités ne
