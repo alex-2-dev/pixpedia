@@ -109,6 +109,9 @@ describe.skipIf(!url)('Bêta séparée : synchro de nuit (intégration)', () => 
     // Nouvelle copie du jeu : Léa existe (même id), « Partie » a été supprimée, la S1 du jeu a sa
     // propre progression, et une session du jeu (à effacer : autre cookie sur la bêta).
     await nextPool.query(user, ['Lea', 'lea@test.fr']);
+    // Léa est cochée « Bêta-testeur » sur le jeu, pas Max (coché seulement dans l'ancienne bêta).
+    await nextPool.query(`update users set beta_tester = true where username = 'Lea'`);
+    await oldPool.query(`update users set beta_tester = true where username = 'Max'`);
     await nextPool.query(
       `insert into users (id, username, email, password_hash, country_code, age_confirmed_at)
        values ($1, 'Max', 'max@test.fr', 'nouveau-hash', 'FR', now())`,
@@ -144,11 +147,11 @@ describe.skipIf(!url)('Bêta séparée : synchro de nuit (intégration)', () => 
     const { rows: tokens } = await nextPool.query(`select token_hash from sessions`);
     expect(tokens).toEqual([{ token_hash: 'beta-token' }]);
 
-    // Tous les comptes copiés du jeu sont testeurs sur la bêta.
+    // Testeurs : seulement les joueurs cochés sur le jeu, jamais ceux de l'ancienne bêta.
     const { rows: testers } = await nextPool.query(
-      `select count(*)::int as n from users where not beta_tester`,
+      `select username from users where beta_tester order by username`,
     );
-    expect(testers[0].n).toBe(0);
+    expect(testers).toEqual([{ username: 'Lea' }]);
 
     // Compteurs au-dessus de la plage bêta : une nouvelle ligne ne croise jamais le jeu.
     const fresh = await one<{ id: number }>(nextPool, user, ['Nouveau', 'nouveau@test.fr']);

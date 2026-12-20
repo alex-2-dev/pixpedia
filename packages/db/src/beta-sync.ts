@@ -286,8 +286,8 @@ export async function keepBetaData(
       }
     }
 
-    // Décision du 13/12 : tout compte copié du jeu est testeur sur la bêta (accès et badge).
-    await target.query(`update users set beta_tester = true where not beta_tester`);
+    // Testeurs (décision du 20/12, remplace celle du 13/12) : `users.beta_tester` vient tel quel du
+    // jeu. Seuls les joueurs cochés au dashboard et les admins entrent sur la bêta (`canEnterEnv`).
 
     // Compteurs : au-dessus de la plage de la bêta (ou après la plus grande ligne gardée).
     for (const s of seqs) {
