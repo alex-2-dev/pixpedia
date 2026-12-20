@@ -180,7 +180,9 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
         url: `/packs/openings/${openingId}/reveal-all`,
         headers: { cookie },
       })
-    ).json<{ cards: { cardId: number; rarity: Rarity }[] }>().cards;
+    ).json<{
+      cards: { cardId: number; rarity: Rarity; season?: { theme?: string } | null }[];
+    }>().cards;
 
   const progress = async (userId: number) => {
     const { rows } = await db.execute<{
@@ -254,6 +256,11 @@ describe.skipIf(!url)('Saisons (intégration, FEATURE_SEASONS)', () => {
     const drawn = await revealAll(cookie, first.json().openingId);
     expect(drawn).toHaveLength(5);
     expect(new Set(drawn.map((c) => c.cardId)).size).toBe(5);
+    // Le thème suit la carte (20/12) : sans lui, une carte de S1 s'affiche en PRESS START.
+    const { rows: themes } = await db.execute<{ theme_slug: string }>(
+      sql`select theme_slug from seasons where id = ${seasonId}`,
+    );
+    for (const c of drawn) expect(c.season?.theme).toBe(themes[0]!.theme_slug);
     const { rows } = await db.execute<{ is_bound: boolean; season_id: number }>(
       sql`select is_bound, season_id from user_cards where user_id = ${id} and season_id is not null`,
     );

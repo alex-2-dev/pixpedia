@@ -129,6 +129,7 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
             id: seasons.id,
             code: seasons.code,
             number: seasons.number,
+            theme: seasons.themeSlug,
             cards: sql<number>`(select count(*)::int from season_cards sc where sc.season_id = ${seasons.id})`,
           })
           .from(seasons)
@@ -143,7 +144,14 @@ export const playerRoutes: FastifyPluginAsync<PlayerRouteOptions> = async (app, 
       return {
         // Édition Saison : rareté du set de saison, sceau de la saison.
         ...(season ? withSeasonRarity(view, c.rarity) : view),
-        season: season ? { code: season.code, number: season.number, cards: season.cards } : null,
+        season: season
+          ? {
+              code: season.code,
+              number: season.number,
+              cards: season.cards,
+              theme: season.theme,
+            }
+          : null,
         finish: c.finish,
         isBound: c.isBound ?? false,
         isNew: c.isNew,
