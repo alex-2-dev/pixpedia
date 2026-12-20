@@ -12,6 +12,7 @@ import {
 } from '@pixpedia/db';
 import {
   defaultEventConfig,
+  EVENT_APPROVALS_REQUIRED,
   eventAlerts,
   eventChecklist,
   eventConfigSchema,
@@ -30,7 +31,7 @@ export type EventRow = typeof events.$inferSelect;
 
 /**
  * Planificateur d'événements (lot 7, §18.10) : frise commune avec les saisons, éditeur, liste
- * de contrôle, validation par 2 admins, programmation, export et import JSON. Outil d'admin :
+ * de contrôle, validation par un admin, programmation, export et import JSON. Outil d'admin :
  * utilisable lot fermé, pour préparer les événements à l'avance.
  */
 
@@ -440,7 +441,7 @@ export async function approveEvent(db: Db, adminId: number, code: string, now: D
       .select({ n: sql<number>`count(*)::int` })
       .from(eventApprovals)
       .where(eq(eventApprovals.eventId, e.id));
-    if ((ap?.n ?? 0) >= 2)
+    if ((ap?.n ?? 0) >= EVENT_APPROVALS_REQUIRED)
       await tx.update(events).set({ status: 'ready' }).where(eq(events.id, e.id));
     await logEvent(tx, adminId, e.code, 'approve');
   });

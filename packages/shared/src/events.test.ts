@@ -58,14 +58,14 @@ describe('événements', () => {
       teamCards: 16,
       teamCardsWithArt: 16,
       announcements: ['teaser', 'launch', 'end'],
-      approvals: 2,
+      approvals: 1,
     };
     expect(eventChecklist(base).every((c) => c.ok)).toBe(true);
     const bad = eventChecklist({
       ...base,
       teamCardsWithArt: 10,
       announcements: ['teaser'],
-      approvals: 1,
+      approvals: 0,
     });
     expect(bad.filter((c) => !c.ok).map((c) => c.key)).toEqual([
       'visuals',

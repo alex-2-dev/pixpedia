@@ -659,7 +659,7 @@ function Editor({
               className="btn btn-small"
               onClick={() => void save('/approve', 'POST', undefined, 'Validé.')}
             >
-              Valider ({d.approvedBy.length}/2)
+              Valider
             </button>
           )}
           {e.status === 'ready' && (

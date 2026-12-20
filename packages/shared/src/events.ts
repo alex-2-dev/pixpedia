@@ -211,6 +211,9 @@ export function eventAlertText(a: EventAlert): string {
 // ---------------------------------------------------------------------------------------------
 // Liste de contrôle « prêt » (§18.10).
 
+/** Validations d'admin nécessaires pour passer un événement en « prêt » (les saisons en gardent 2). */
+export const EVENT_APPROVALS_REQUIRED = 1;
+
 export const EVENT_CHECK_KEYS = [
   'dates',
   'content',
@@ -226,7 +229,7 @@ export const EVENT_CHECK_LABELS: Record<EventCheckKey, string> = {
   visuals: 'Visuels de toutes les cartes d’équipe',
   rewards: 'Récompenses définies',
   announcements: 'Annonces rédigées (teaser, ouverture, fin)',
-  approvals: 'Validé par 2 admins',
+  approvals: 'Validé par un admin',
 };
 
 export interface EventCheckInput {
@@ -306,7 +309,11 @@ export function eventChecklist(
         ? `Manque : ${missingAnn.map((k) => EVENT_ANNOUNCEMENT_LABELS[k]).join(', ')}`
         : undefined,
     },
-    { key: 'approvals', ok: e.approvals >= 2, detail: `${e.approvals}/2` },
+    {
+      key: 'approvals',
+      ok: e.approvals >= EVENT_APPROVALS_REQUIRED,
+      detail: e.approvals >= EVENT_APPROVALS_REQUIRED ? undefined : 'En attente',
+    },
   ];
 }
 

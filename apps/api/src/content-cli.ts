@@ -31,7 +31,7 @@ import {
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-cards S1 seasons/S1-ajouts.csv [--replace] [--dry-run]
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> season-quests S1 seasons/S1-console-wars.json
  *   tsx apps/api/src/content-cli.ts --admin <pseudo> announce-draft annonces/brouillons.json
- * Un événement importé est toujours un brouillon (liste de contrôle et 2 validations ensuite).
+ * Un événement importé est toujours un brouillon (liste de contrôle et validation d'un admin ensuite).
  */
 const { values, positionals } = parseArgs({
   allowPositionals: true,

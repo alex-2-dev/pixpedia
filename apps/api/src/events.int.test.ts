@@ -22,7 +22,7 @@ const url = process.env.TEST_DATABASE_URL;
 
 /**
  * Événements (lot 7, `FEATURE_EVENTS`, §18.10) : planificateur (création, liste de contrôle,
- * validation par 2 admins, programmation, verrou, export / import), cycle de vie, pronostics.
+ * validation par un admin, programmation, verrou, export / import), cycle de vie, pronostics.
  */
 describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
   let db: Db;
@@ -216,9 +216,8 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
     expect((await call(a.cookie, 'GET', '/admin/events')).statusCode).toBe(200);
   });
 
-  it('liste de contrôle, 2 validations, programmation, ouverture puis fermeture automatiques', async () => {
+  it('liste de contrôle, validation d’un seul admin, programmation, ouverture puis fermeture automatiques', async () => {
     const a = await admin('Admin');
-    const b = await admin('Bruno');
     await call(a.cookie, 'POST', '/admin/events', {
       code: 'worlds',
       name: 'Worlds 2026',
@@ -238,16 +237,16 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
         .filter((c: { ok: boolean }) => !c.ok)
         .map((c: { key: string }) => c.key),
     ).toEqual(['approvals']);
+    // Sans validation, pas de programmation ; une seule suffit.
+    res = await call(a.cookie, 'POST', '/admin/events/WORLDS/status', { to: 'scheduled' });
+    expect(res.json().error).toBe('event_not_ready');
     await call(a.cookie, 'POST', '/admin/events/WORLDS/approve');
-    expect((await call(a.cookie, 'GET', '/admin/events/WORLDS')).json().event.status).toBe('draft');
-    await call(b.cookie, 'POST', '/admin/events/WORLDS/approve');
     expect((await call(a.cookie, 'GET', '/admin/events/WORLDS')).json().event.status).toBe('ready');
     // Un changement de contenu la remet en brouillon et efface les validations.
     await call(a.cookie, 'PATCH', '/admin/events/WORLDS', { endsAt: at('2026-11-09T22:00:00Z') });
     let detail = (await call(a.cookie, 'GET', '/admin/events/WORLDS')).json();
     expect([detail.event.status, detail.approvedBy]).toEqual(['draft', []]);
     await call(a.cookie, 'POST', '/admin/events/WORLDS/approve');
-    await call(b.cookie, 'POST', '/admin/events/WORLDS/approve');
     await call(a.cookie, 'POST', '/admin/events/WORLDS/status', { to: 'scheduled' });
 
     // Job : ouverture à la date, puis verrou (dates intouchables, texte modifiable).
@@ -303,13 +302,12 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
     expect(h.event.config.pool).toMatchObject({ genres: [], dailyPacks: 1 });
   });
 
-  /** Événement esport lancé (2 validations, programmé, ouvert par le job) ; renvoie les ids des matchs. */
+  /** Événement esport lancé (validé, programmé, ouvert par le job) ; renvoie les ids des matchs. */
   async function liveEsport() {
     const a = await admin('Admin');
     const b = await admin('Bruno');
     await fullEsport(a);
     await call(a.cookie, 'POST', '/admin/events/WORLDS/approve');
-    await call(b.cookie, 'POST', '/admin/events/WORLDS/approve');
     await call(a.cookie, 'POST', '/admin/events/WORLDS/status', { to: 'scheduled' });
     await runEventLifecycle(db, new Date('2026-10-25T10:05:00Z'));
     const d = (await call(a.cookie, 'GET', '/admin/events/WORLDS')).json();
