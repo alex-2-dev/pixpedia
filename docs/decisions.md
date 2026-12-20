@@ -911,15 +911,15 @@ Audit complet dans `AUDIT_PIXPEDIA.md` (statut de chaque priorité, bugs par gra
   bascule des bases (`pixpedia_prev` gardée une nuit). Jamais rien de la bêta vers le jeu. Numérotation de la bêta
   au-dessus de `BETA_ID_BASE` (1e9) pour ne jamais croiser celle du jeu. Toute nouvelle colonne de saison doit être
   classée (`BETA_KEEP` ou `BETA_GAME_ONLY_SEASON_TABLES`, test).
-- **Tous les comptes copiés du jeu sont testeurs** (décision du 13/12 ; la case « Bêta-testeur » du dashboard reste
-  pour l'accès à la main). Pas d'inscription sur la bêta, cookie à part (`pixpedia_beta_session`).
+- **Testeurs choisis** (décision du 20/12, remplace « tout le monde est testeur » du 13/12) : seuls les joueurs cochés
+  « Bêta-testeur » au dashboard et les admins entrent, dès la copie de la nuit suivante. Pas d'inscription sur la bêta, cookie à part (`pixpedia_beta_session`).
 - La bêta refuse de démarrer avec ce qui parle à l'extérieur (`BETA_FORBIDDEN_VARS` : email, bot et webhooks
   Discord, Twitch, OAuth, traductions, cookie partagé) ou une vraie clé Stripe ; jobs `BETA_DISABLED_JOBS` coupés.
 - **Saisons en bêta** : « Ouvrir en bêta » (planificateur, `seasons.beta_opened_at`) ; à la synchro suivante, copie
   de test `S…-beta` (`beta_of_id`) avec le contenu et la progression déjà faite, jouable tout de suite sans date de
   fin. Chaque testeur choisit sa saison dans le bandeau (`beta_season_choices`, lu par `currentSeason` via un
   contexte de requête, bêta seulement). Le cycle de vie des saisons ignore les copies. Pas de badge
-  « Bêta-testeur » : tout le monde l'est.
+  « Bêta-testeur ».
 - **Bêta d'abord** : `pnpm deploy:beta` note la version (`deploy/.beta-history`) ; `pnpm deploy:prod` n'accepte
   qu'une version passée par la bêta, construite depuis une copie propre (git worktree). `--urgence-sans-beta` pour
   un correctif, `--verifier` pour contrôler sans rien changer.

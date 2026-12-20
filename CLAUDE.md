@@ -272,8 +272,8 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
 - **Synchro de nuit jeu → bêta, jamais l'inverse** : `deploy/beta-sync.sh [--source prod|dev]`, minuterie
   `pixpedia-beta-sync.timer` (5 h 30 Europe/Paris). `keepBetaData` (packages/db `beta-sync.ts`) recopie `BETA_KEEP`
   dans la copie neuve ; **toute nouvelle table ou colonne de saison propre à la bêta va dans `BETA_KEEP`**, sinon dans
-  `BETA_GAME_ONLY_SEASON_TABLES` (test `beta-sync.int.test.ts`). Ids de la bêta au-dessus de `BETA_ID_BASE`. Tout
-  compte copié est testeur.
+  `BETA_GAME_ONLY_SEASON_TABLES` (test `beta-sync.int.test.ts`). Ids de la bêta au-dessus de `BETA_ID_BASE`. Les
+  testeurs (`users.beta_tester`) viennent tels quels du jeu : joueurs cochés au dashboard, jamais tout le monde.
 - Saisons : « Ouvrir en bêta » (`seasons.beta_opened_at`, dashboard) ⇒ copie `S…-beta` (`beta_of_id`,
   `createBetaSeasonCopies`, contenu et progression `BETA_COPY_TABLES`). Choix par testeur `beta_season_choices`,
   lu par `currentSeason` (`services/beta-season.ts`, contexte de requête, bêta seulement) ; toute requête qui
