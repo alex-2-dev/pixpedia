@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'Pixpedia', {
       body: data.body || 'Un pack t’attend.',
       icon: 'icon-192.png',
-      badge: 'favicon-32.png',
+      badge: 'icon-192.png',
       lang: 'fr',
       // Une seule notification à la fois : la nouvelle remplace l'ancienne.
       tag: 'packs',

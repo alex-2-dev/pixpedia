@@ -2,6 +2,7 @@ import { AppLinksPanel } from '../components/AppLinks';
 import { PixDay } from '../pix/PixDirector';
 import { PixLoading } from '../pix/PixMoments';
 import { EventBanner } from '../components/EventBanner';
+import { PushPrompt } from '../components/PushPrompt';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -228,6 +229,7 @@ function PackHome() {
       {economy && <FirstWeek />}
       <PendingOpenings />
       <EventBanner />
+      <PushPrompt />
       {standard && (
         <HomePack
           count={me.packsAvailable}

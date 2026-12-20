@@ -5924,6 +5924,26 @@ button.duel-tile:disabled {
   }
 }
 
+/* Accueil : activer les notifications de l'appareil (20/12). */
+.push-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+.push-prompt > div:first-child {
+  flex: 1 1 240px;
+}
+.push-prompt p {
+  margin: 4px 0 0;
+}
+.push-prompt-actions {
+  display: flex;
+  gap: 10px;
+}
+
 /* Quêtes (retours D3, D4) : niveau de compte, liste à réclamer, chaîne de saison par semaine. */
 .quests-level {
   display: grid;
