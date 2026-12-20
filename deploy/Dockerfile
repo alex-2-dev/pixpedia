@@ -25,10 +25,12 @@ COPY docs/aide docs/aide
 FROM deps AS web-build
 ARG PLAY_HOST=play.pixpedia.fr
 ARG BETA_HOST=beta.pixpedia.fr
+# Bouton « Admin » du jeu : le dashboard a son propre hôte (Tailscale).
+ARG ADMIN_URL=https://admin.pixpedia.fr/
 # Bêta séparée (13/12) : PIXPEDIA_ENV=beta, PLAY_HOST et BETA_HOST vides (ni compte à rebours ni
 # renvoi vers play.), bandeau « Bêta » (docker-compose.beta.yml).
 ARG PIXPEDIA_ENV=prod
-RUN VITE_BASE=/ VITE_PLAY_HOST=$PLAY_HOST VITE_BETA_HOST=$BETA_HOST VITE_PIXPEDIA_ENV=$PIXPEDIA_ENV pnpm --filter @pixpedia/web build
+RUN VITE_BASE=/ VITE_PLAY_HOST=$PLAY_HOST VITE_BETA_HOST=$BETA_HOST VITE_PIXPEDIA_ENV=$PIXPEDIA_ENV VITE_ADMIN_URL=$ADMIN_URL pnpm --filter @pixpedia/web build
 # Dashboard admin à la racine de admin.pixpedia.fr (Tailscale), même conteneur, dossier à part.
 RUN VITE_BASE=/ VITE_GAME_URL=https://$PLAY_HOST/ pnpm --filter @pixpedia/admin build
 

@@ -26,6 +26,10 @@ import { useScrollRestoration } from '../useScrollRestoration';
 import { useUiTheme } from '../uiTheme';
 import { ManageCookiesLink } from '../ads/ManageCookiesLink';
 
+/** Dashboard : sur un autre hôte que le jeu en prod (`VITE_ADMIN_URL`, fixé au build). */
+const ADMIN_URL =
+  (import.meta.env.VITE_ADMIN_URL as string | undefined) || `${import.meta.env.BASE_URL}admin/`;
+
 const LINKS: { to: string; label: string; icon: PxName; end?: boolean }[] = [
   { to: '/', label: 'Accueil', icon: 'navHome', end: true },
   { to: '/codex', label: 'Classeur', icon: 'navCodex' },
@@ -218,7 +222,7 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
     ...(me ? [SETTINGS_LINK] : []),
   ];
   const links = base;
-  // Dashboard admin : application à part (`/pixpedia/admin/`), lien pour l'équipe seulement.
+  // Dashboard admin : application à part, lien pour l'équipe seulement.
   const staff = !!me && me.role !== 'player';
   return (
     <nav aria-label="Menu principal" className="sb-nav">
@@ -240,7 +244,7 @@ function Nav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () =>
       ))}
       {staff && (
         <a
-          href={`${import.meta.env.BASE_URL}admin/`}
+          href={ADMIN_URL}
           className="sb-link"
           draggable={false}
           title={collapsed ? 'Admin' : undefined}
