@@ -4,6 +4,11 @@
  * donnée de formulaire. 5 envois au plus par page, doublons ignorés, en production seulement.
  */
 const MAX = 5;
+
+function maskPath(p: string): string {
+  const segs = p.split('/').filter(Boolean);
+  return segs.length === 0 ? '/' : `/${segs[0]}${segs.length > 1 ? '/:…' : ''}`;
+}
 const seen = new Set<string>();
 
 function send(message: unknown, stack: unknown) {
@@ -17,7 +22,8 @@ function send(message: unknown, stack: unknown) {
     void fetch(`${import.meta.env.BASE_URL}api/client-errors`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message: m, stack: s, page: location.pathname }),
+      // Premier segment seulement (le reste peut être un pseudo ou un identifiant) ; le serveur refait ce masque.
+      body: JSON.stringify({ message: m, stack: s, page: maskPath(location.pathname) }),
       keepalive: true,
       credentials: 'omit',
     }).catch(() => undefined);

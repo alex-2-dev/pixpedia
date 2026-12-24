@@ -68,7 +68,7 @@ import { paymentRoutes } from './routes/payments';
 import { adminPaymentsRoutes } from './routes/admin-payments';
 import { adsEnvFrom, adsRoutes, type AdsEnv } from './routes/ads';
 import { ApiError } from './errors';
-import { clientErrorRoutes, createHubReporter, type HubReporter } from './hub-errors';
+import { clientErrorRoutes, createHubReporter, sanitizeError, type HubReporter } from './hub-errors';
 
 export interface AppDeps {
   /** Erreurs vers le tableau de bord Alex² (F27). Défaut : HUB_ERRORS_SECRET de l'environnement. */
@@ -128,7 +128,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
       return reply.send(error);
     req.log.error({ err: error }, 'erreur interne');
     // Route déclarée (`/cards/:id`), pas l'adresse réelle : aucun identifiant de joueur ne part.
-    hubErrors({ source: 'serveur', message: (error as Error).message, stack: (error as Error).stack ?? null, page: req.routeOptions?.url ?? null });
+    hubErrors({ source: 'serveur', ...sanitizeError(error), page: req.routeOptions?.url ?? null });
     return reply.code(500).send({ error: 'internal_error' });
   });
   const settings = deps.settings ?? createSettings(deps.db);
