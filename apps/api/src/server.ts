@@ -4,6 +4,8 @@ import { buildApp } from './app';
 import { seedHelpArticles } from './services/help';
 import { seedPixItems } from './services/pix';
 import { seedShopOffers } from './services/octets-shop';
+import { createHubReporter, sanitizeError } from './hub-errors';
+import { buildMetricsServer, createRequestStats } from './internal-metrics';
 
 const port = Number(process.env.API_PORT ?? 3014);
 const corsOrigins = (process.env.CORS_ORIGIN ?? '')
@@ -25,9 +27,12 @@ if (timeScale.scale > 1) {
     `[api] Temps accéléré ×${timeScale.scale} depuis ${new Date(timeScale.originMs).toISOString()}`,
   );
 }
+// F28b : compteurs en mémoire (5xx, p95, joueurs connectés), lus par le tableau de bord Alex².
+const requestStats = createRequestStats();
 const app = await buildApp(
   {
     db,
+    requestStats,
     corsOrigins,
     cookieSecure: process.env.COOKIE_SECURE !== 'false',
     cookiePath: process.env.COOKIE_PATH ?? '/',
@@ -60,11 +65,29 @@ await seedShopOffers(db).then(
   (err) => app.log.error(err, '[octets] amorçage impossible'),
 );
 
+// F28b : GET /internal/metrics sur un écouteur À PART (jamais derrière NGINX), seulement si
+// INTERNAL_METRICS_TOKEN est défini. Port non publié : joignable par le réseau alex2-hub-pixpedia-link.
+const metricsToken = process.env.INTERNAL_METRICS_TOKEN ?? '';
+const metricsServer = metricsToken.length >= 32 ? buildMetricsServer({ db, stats: requestStats, token: metricsToken }) : null;
+if (metricsServer) {
+  await metricsServer
+    .listen({ host: process.env.INTERNAL_METRICS_HOST ?? '0.0.0.0', port: Number(process.env.INTERNAL_METRICS_PORT ?? 3015) })
+    .then(() => app.log.info('[métriques] écouteur interne démarré'))
+    .catch((err) => app.log.error(err, '[métriques] écouteur interne indisponible'));
+}
+
 const shutdown = async () => {
+  await metricsServer?.close();
   await app.close();
   await pool.end();
   process.exit(0);
 };
+// F27 : promesse rejetée non traitée → tableau de bord Alex² (si HUB_ERRORS_SECRET est défini).
+const reportToHub = createHubReporter();
+process.on('unhandledRejection', (reason) => {
+  console.error('Promesse rejetée non traitée :', reason);
+  reportToHub({ source: 'serveur', ...sanitizeError(reason) });
+});
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
