@@ -2,6 +2,7 @@ import { PixLoading } from './pix/PixMoments';
 import { lazy, StrictMode, Suspense, useEffect, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
+import { installErrorReporting } from './report-errors';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { LaunchGate } from './components/LaunchGate';
@@ -136,6 +137,8 @@ function OpenPackRoute() {
 // Nouvelle version déployée : le service worker la prend tout de suite et la page se
 // recharge, au lieu de garder l'ancienne jusqu'au deuxième rechargement. Vérification au
 // chargement puis toutes les 30 minutes (un tirage en cours reprend via l’état de l’historique).
+installErrorReporting();
+
 registerSW({
   immediate: true,
   onRegisteredSW(_url, registration) {

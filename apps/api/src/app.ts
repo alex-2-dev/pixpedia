@@ -68,8 +68,11 @@ import { paymentRoutes } from './routes/payments';
 import { adminPaymentsRoutes } from './routes/admin-payments';
 import { adsEnvFrom, adsRoutes, type AdsEnv } from './routes/ads';
 import { ApiError } from './errors';
+import { clientErrorRoutes, createHubReporter, type HubReporter } from './hub-errors';
 
 export interface AppDeps {
+  /** Erreurs vers le tableau de bord Alex² (F27). Défaut : HUB_ERRORS_SECRET de l'environnement. */
+  hubErrors?: HubReporter;
   db: Db;
   corsOrigins?: string[];
   /**
@@ -114,6 +117,7 @@ export interface AppDeps {
 
 export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
+  const hubErrors = deps.hubErrors ?? createHubReporter();
   // Erreurs (05/12) : une erreur inattendue est journalisée, jamais décrite au client (le message
   // par défaut contenait la requête SQL et ses paramètres). Une ApiError non interceptée garde son
   // code ; les erreurs 4xx de Fastify (validation, corps trop gros…) passent telles quelles.
@@ -123,6 +127,8 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     if ((error as { validation?: unknown }).validation || (status && status < 500))
       return reply.send(error);
     req.log.error({ err: error }, 'erreur interne');
+    // Route déclarée (`/cards/:id`), pas l'adresse réelle : aucun identifiant de joueur ne part.
+    hubErrors({ source: 'serveur', message: (error as Error).message, stack: (error as Error).stack ?? null, page: req.routeOptions?.url ?? null });
     return reply.code(500).send({ error: 'internal_error' });
   });
   const settings = deps.settings ?? createSettings(deps.db);
@@ -164,6 +170,7 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     }
   });
 
+  await app.register(clientErrorRoutes, { report: hubErrors });
   await app.register(gamesRoutes(deps.db));
   await app.register(authRoutes, {
     db: deps.db,

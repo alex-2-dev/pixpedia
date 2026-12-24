@@ -4,6 +4,7 @@ import { buildApp } from './app';
 import { seedHelpArticles } from './services/help';
 import { seedPixItems } from './services/pix';
 import { seedShopOffers } from './services/octets-shop';
+import { createHubReporter } from './hub-errors';
 
 const port = Number(process.env.API_PORT ?? 3014);
 const corsOrigins = (process.env.CORS_ORIGIN ?? '')
@@ -65,6 +66,13 @@ const shutdown = async () => {
   await pool.end();
   process.exit(0);
 };
+// F27 : promesse rejetée non traitée → tableau de bord Alex² (si HUB_ERRORS_SECRET est défini).
+const reportToHub = createHubReporter();
+process.on('unhandledRejection', (reason) => {
+  console.error('Promesse rejetée non traitée :', reason);
+  const e = reason instanceof Error ? reason : new Error(String(reason));
+  reportToHub({ source: 'serveur', message: e.message, stack: e.stack ?? null });
+});
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
