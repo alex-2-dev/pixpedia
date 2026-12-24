@@ -49,6 +49,8 @@ services:
     environment:
       # Inscriptions ouvertes à tous depuis la S1 (20/12) ; `invite` = sur code d'invitation.
       REGISTRATION_MODE: open
+      # Pixpedia en direct : l'écouteur des métriques n'écoute que sur le réseau du hub (pas sur `internal`).
+      INTERNAL_METRICS_HOST: 10.210.48.19
       # Liens des emails et retours OAuth (Discord, Twitch). SMTP_* dans .env.prod. beta. renvoie
       # vers play. après le lancement de la S1 : les liens déjà envoyés restent bons.
       PUBLIC_URL: https://beta.pixpedia.fr
