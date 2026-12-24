@@ -57,6 +57,12 @@ services:
       COOKIE_PATH: /
       # API interne du bot : seulement depuis le réseau Docker interne (jamais exposée par Nginx).
       RENDERER_URL: http://renderer:3100
+    # Pixpedia en direct (F28b) : écouteur interne 3015 (INTERNAL_METRICS_TOKEN), lu par le hub Alex² (10.210.48.18)
+    # sur un réseau interne à part ; port jamais publié, jamais derrière NGINX.
+    networks:
+      internal: {}
+      hub-metrics:
+        ipv4_address: 10.210.48.19
     depends_on:
       migrate: { condition: service_completed_successfully }
     # Santé (lot 10) : l'API répond et voit la base ; le front attend qu'elle soit saine.
@@ -146,4 +152,8 @@ volumes:
 networks:
   internal:
   alex2-net:
+    external: true
+  # Créé par le hub Alex² (apps/hub/docker-compose.yml) : 10.210.48.16/28, interne.
+  hub-metrics:
+    name: alex2-hub-pixpedia-link
     external: true
