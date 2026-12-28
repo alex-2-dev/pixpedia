@@ -3639,7 +3639,8 @@ button.duel-tile:disabled {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 4px 10px;
   background: var(--stone);
   color: var(--parch);
@@ -3677,6 +3678,19 @@ button.duel-tile:disabled {
   overflow-y: auto;
   border-color: var(--rune);
   box-shadow: 4px 4px 0 var(--hard);
+}
+/* Petits écrans (320 px) : série, missions et packs tiennent sur une ligne. */
+@media (max-width: 379px) {
+  .home-quick,
+  .quick-btn {
+    gap: 6px;
+  }
+  .quick-btn {
+    padding: 4px 6px;
+  }
+  .quick-btn .px-label {
+    letter-spacing: 0;
+  }
 }
 /* Mobile : le menu monte du bas de l'écran, au-dessus de la barre d'onglets. */
 @media (max-width: 639px) {
@@ -6728,6 +6742,41 @@ button.duel-tile:disabled {
 }
 .streak-flame {
   font-size: 22px;
+}
+/* Mobile : un badge à gauche de « Missions » et « Packs » remplace le bloc. */
+.quick--streak {
+  display: none;
+  margin-right: auto;
+}
+.streak-menu {
+  position: relative;
+}
+.streak-menu h2 {
+  margin: 0 44px 8px 0;
+  font-size: 1.1rem;
+}
+.streak-menu p {
+  margin: 0;
+}
+.streak-menu__close {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 0;
+  color: var(--parch);
+  font-size: 24px;
+  cursor: pointer;
+}
+@media (max-width: 639px) {
+  .streak-bar {
+    display: none;
+  }
+  .quick--streak {
+    display: block;
+  }
 }
 .streak-toast {
   top: 64px;

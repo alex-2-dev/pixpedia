@@ -8,6 +8,7 @@ import { SeasonPackArt } from '../card/season';
 import { openPackState, resumeState } from '../pages/openPackState';
 import { useSession } from '../session';
 import { Missions, useMissions } from './economy/Missions';
+import { StreakText, daysLabel } from './economy/Streak';
 
 /** Stocks de packs autres que le pack standard (`GET /me/pack-stock`). */
 interface PackStock {
@@ -39,18 +40,25 @@ function QuickMenu({
   label,
   badge,
   testId,
+  name,
+  className,
   children,
 }: {
   label: ReactNode;
   badge?: ReactNode;
+  /** Nom lu par les lecteurs d'écran, quand le texte affiché ne suffit pas (« 🔥 5 »). */
+  name?: string;
+  className?: string;
   testId: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const id = useId();
   useEffect(() => {
     if (!open) return;
+    const opener = button.current;
     const onDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -60,13 +68,17 @@ function QuickMenu({
     return () => {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
+      // Le focus était dans le menu fermé : il revient sur le bouton qui l'a ouvert.
+      if (document.activeElement === document.body) opener?.focus();
     };
   }, [open]);
   return (
-    <div className="quick" ref={root}>
+    <div className={`quick${className ? ` ${className}` : ''}`} ref={root}>
       <button
+        ref={button}
         type="button"
         className={`quick-btn${open ? ' is-open' : ''}`}
+        aria-label={name}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -76,7 +88,13 @@ function QuickMenu({
         {badge}
       </button>
       {open && (
-        <div className="quick-menu panel" id={id} role="dialog" data-testid={`${testId}-menu`}>
+        <div
+          className="quick-menu panel"
+          id={id}
+          role="dialog"
+          aria-label={name}
+          data-testid={`${testId}-menu`}
+        >
           {children(() => setOpen(false))}
         </div>
       )}
@@ -120,7 +138,7 @@ function StockRow({
 }
 
 /**
- * Accueil, en haut à droite : « Missions 2/7 » et « Packs ×N », chacun avec son menu flottant.
+ * Accueil, en haut : la série « 🔥 5 » à gauche (mobile seulement), puis à droite « Missions 2/7 » et « Packs ×N », chacun avec son menu flottant.
  * « Packs » réunit tous les packs du compte (standard, saison, collection, combat) et les
  * tirages pas encore révélés.
  */
@@ -166,6 +184,33 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
 
   return (
     <div className="home-quick" data-testid="home-quick">
+      {economy && me.streak && me.streak.days > 0 && (
+        <QuickMenu
+          testId="quick-streak"
+          className="quick--streak"
+          name={`Série de ${daysLabel(me.streak.days)}`}
+          label={<span aria-hidden="true">🔥</span>}
+          badge={<span className="px-label">{me.streak.days}</span>}
+        >
+          {(close) => (
+            <div className="streak-menu">
+              <button
+                type="button"
+                className="streak-menu__close"
+                aria-label="Fermer"
+                autoFocus
+                onClick={close}
+              >
+                ×
+              </button>
+              <h2>Série · {daysLabel(me.streak!.days)}</h2>
+              <p>
+                <StreakText streak={me.streak!} />
+              </p>
+            </div>
+          )}
+        </QuickMenu>
+      )}
       {economy && (
         <QuickMenu
           testId="quick-missions"
