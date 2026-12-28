@@ -547,6 +547,11 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
     // Récupéré : l'accueil retire son bloc, prochain pack à minuit (Paris).
     const collected = await packOfDay();
     expect(collected).toMatchObject({ left: 0, total: 1, collected: true });
+    // Accueil : le pack reste listé à 0, avec l'heure du prochain ; le serveur refuse de l'ouvrir.
+    const slots = (await call(p.cookie, 'GET', '/me/pack-stock')).json().packs;
+    expect(slots).toContainEqual(
+      expect.objectContaining({ key: 'event:HALLO', count: 0, nextAt: collected.nextAt }),
+    );
     expect(new Date(collected.nextAt).getTime()).toBeGreaterThan(now.getTime());
     await call(p.cookie, 'POST', `/packs/openings/${res.json().openingId}/reveal-all`);
     const { rows } = await db.execute<{

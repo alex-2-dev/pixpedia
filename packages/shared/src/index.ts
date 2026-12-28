@@ -64,3 +64,4 @@ export * from './streak';
 export * from './deploy-env';
 export * from './pack-notices';
 export * from './discord-prompt';
+export * from './pack-slots';

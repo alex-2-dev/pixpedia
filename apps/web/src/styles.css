@@ -1128,15 +1128,11 @@ h2 {
 }
 
 /* ---------- Pack de l'accueil ---------- */
-.home-pack-wrap {
-  display: grid;
-  place-items: center;
-}
 .home-pack {
   position: relative;
   width: 180px;
   height: 280px;
-  margin: 8px 24px 28px;
+  margin: 0 auto 14px;
   padding: 0;
   border: 0;
   background: none;
@@ -1176,40 +1172,133 @@ h2 {
   place-items: center;
   box-shadow: 3px 3px 0 var(--hard);
 }
-.home-pack-timer {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 40;
-  transform: translate(-50%, -50%);
-  padding: 6px 10px;
-  background: var(--ink);
-  border: 2px solid var(--rune);
-  color: var(--rune);
-}
-/* Ce que fera le clic : sous le pack sur mobile, au survol sur desktop. */
-.home-pack-hint {
-  position: absolute;
-  left: 50%;
-  bottom: -26px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  color: var(--rune);
-  font-size: 11px;
-}
-@media (hover: hover) {
-  .home-pack-hint {
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-  .home-pack:hover .home-pack-hint,
-  .home-pack:focus-visible .home-pack-hint {
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .home-pack-tilt {
     transition: none;
+  }
+}
+
+/* Carousel de packs : défilement natif, pack centré, bords des voisins visibles. Il déborde sur
+   les marges de `.content` pour en montrer plus sur mobile. */
+.pack-carousel {
+  --slide: 210px;
+  position: relative;
+  width: calc(100% + 32px);
+  min-width: 0;
+}
+/* Desktop : trois packs entiers entre les deux flèches. */
+@media (min-width: 640px) {
+  .pack-carousel {
+    max-width: 772px;
+    padding-inline: 56px;
+  }
+}
+.pack-carousel--loading {
+  min-height: 520px;
+  padding-top: 24px;
+}
+.pack-carousel--loading .home-pack {
+  border: 2px solid var(--shadow);
+  border-radius: 12px;
+  background: var(--stone);
+}
+.pack-carousel__track {
+  display: flex;
+  gap: 12px;
+  padding: 24px calc(50% - var(--slide) / 2) 12px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.pack-carousel__track::-webkit-scrollbar {
+  display: none;
+}
+.pack-carousel__track:focus-visible {
+  outline: 3px solid var(--rune);
+  outline-offset: -3px;
+}
+.pack-slide {
+  flex: 0 0 var(--slide);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  scroll-snap-align: center;
+}
+.pack-slide p {
+  margin: 0;
+}
+.pack-slide__name {
+  overflow-wrap: anywhere;
+}
+.pack-slide .pack-buttons {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: auto;
+}
+/* Couleur du pack : événement en or, boutique en violet, bleu-vert par défaut. */
+.pack-slide[data-code='event'] {
+  --pack-accent: #f2c94c;
+}
+.pack-slide[data-code='shop'] {
+  --pack-accent: #c792ff;
+}
+.pack-carousel__arrow {
+  position: absolute;
+  top: 142px;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--stone);
+  color: var(--parch);
+  border: 2px solid var(--shadow);
+  box-shadow: 3px 3px 0 var(--hard);
+  cursor: pointer;
+}
+.pack-carousel__arrow.is-prev {
+  left: 0;
+}
+.pack-carousel__arrow.is-next {
+  right: 0;
+}
+.pack-carousel__arrow:hover:not(:disabled) {
+  border-color: var(--rune);
+}
+.pack-carousel__arrow:focus-visible {
+  outline: 3px solid var(--rune);
+  outline-offset: 3px;
+}
+.pack-carousel__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pack-carousel__dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pack-carousel__dots span {
+  width: 8px;
+  height: 8px;
+  background: var(--ash);
+  opacity: 0.5;
+}
+.pack-carousel__dots .is-current {
+  width: 20px;
+  background: var(--rune);
+  opacity: 1;
+}
+/* Mobile : on glisse du doigt, les flèches cacheraient les packs voisins. */
+@media (max-width: 639px) {
+  .pack-carousel__arrow {
+    display: none;
   }
 }
 .game-search ul {

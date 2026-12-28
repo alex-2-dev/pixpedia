@@ -1,36 +1,16 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, type OpenResult, type PacksResponse } from '../api';
+import type { PackSlot } from '@pixpedia/shared';
+import { api, type OpenResult } from '../api';
 import { CombatPackArt } from '../card/combat';
 import { VipPackArt } from '../card/vip';
 import { BookMark } from '../card/pixel';
 import { SeasonPackArt } from '../card/season';
-import { openPackState, resumeState } from '../pages/openPackState';
+import { resumeState } from '../pages/openPackState';
 import { useSession } from '../session';
+import { batchOf, packInfo } from './packInfo';
 import { Missions, useMissions } from './economy/Missions';
 import { StreakText, daysLabel } from './economy/Streak';
-
-/** Stocks de packs autres que le pack standard (`GET /me/pack-stock`). */
-interface PackStock {
-  season: {
-    packTypeId: number | null;
-    code: string;
-    name: string;
-    theme?: string;
-    available: number;
-    bonus: number;
-  } | null;
-  collection: { packTypeId: number | null; count: number } | null;
-  combat: { packTypeId: number | null; count: number } | null;
-  clan: { packTypeId: number | null; count: number } | null;
-  referral?: { packTypeId: number | null; count: number } | null;
-  welcome?: { packTypeId: number | null; count: number } | null;
-  /** Pack abonné Pixpedia+ du jour (8 cartes liées). */
-  subscriber?: { packTypeId: number | null; count: number } | null;
-}
-
-/** Au plus 10 packs par ouverture groupée (comme « Tout ouvrir »). */
-const MAX_BATCH = 10;
 
 /**
  * Menu flottant ancré sous son bouton (en bas de l'écran sur mobile), fermé par Échap, un clic
@@ -102,6 +82,14 @@ function QuickMenu({
   );
 }
 
+/** Petit visuel d'un pack dans la liste. */
+function StockArt({ slot }: { slot: PackSlot }) {
+  if (slot.season) return <SeasonPackArt season={slot.season} width={30} />;
+  if (slot.code === 'combat') return <CombatPackArt width={30} />;
+  if (slot.code === 'subscriber') return <VipPackArt width={30} />;
+  return <BookMark size={28} />;
+}
+
 /** Une ligne de « Tous les packs » : visuel, nom, nombre, bouton. */
 function StockRow({
   art,
@@ -142,19 +130,21 @@ function StockRow({
  * « Packs » réunit tous les packs du compte (standard, saison, collection, combat) et les
  * tirages pas encore révélés.
  */
-export function HomeQuickBar({ economy }: { economy: boolean }) {
+export function HomeQuickBar({
+  economy,
+  packs,
+  onOpen,
+}: {
+  economy: boolean;
+  /** Tous les packs du joueur (les mêmes que le carousel), le standard d'abord. */
+  packs: PackSlot[];
+  onOpen: (slot: PackSlot, count: number) => void;
+}) {
   const navigate = useNavigate();
   const { me } = useSession();
   const missions = useMissions();
-  const [stock, setStock] = useState<PackStock | null>(null);
-  const [standardId, setStandardId] = useState<number | null>(null);
   const [pending, setPending] = useState<OpenResult[]>([]);
   useEffect(() => {
-    api<PackStock>('/me/pack-stock').then(setStock, () => setStock(null));
-    api<PacksResponse>('/packs').then(
-      (r) => setStandardId(r.packs.find((p) => p.code === 'standard')?.id ?? null),
-      () => undefined,
-    );
     api<{ openings: OpenResult[] }>('/openings/pending').then(
       (r) => setPending(r.openings),
       () => setPending([]),
@@ -164,23 +154,10 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
 
   const done = missions.missions?.filter((m) => m.completed).length ?? 0;
   const total = missions.missions?.length ?? 0;
-  const seasonCount = stock?.season ? stock.season.available + stock.season.bonus : 0;
   const hidden = pending.reduce((n, o) => n + o.total - o.revealedCount, 0);
-  const packTotal =
-    me.packsAvailable +
-    seasonCount +
-    (stock?.collection?.count ?? 0) +
-    (stock?.combat?.count ?? 0) +
-    (stock?.clan?.count ?? 0) +
-    (stock?.referral?.count ?? 0) +
-    (stock?.welcome?.count ?? 0) +
-    (stock?.subscriber?.count ?? 0);
-  const open = (packTypeId: number | null, count: number) => {
-    if (!packTypeId || count < 1) return;
-    navigate('/ouverture', {
-      state: openPackState(packTypeId, { count: Math.min(MAX_BATCH, count) }),
-    });
-  };
+  const packTotal = packs.reduce((n, p) => n + p.count, 0);
+  // À 0, seuls les packs qui reviennent chaque jour restent dans la liste.
+  const listed = packs.filter((p) => p.count > 0 || p.code === 'standard' || p.code === 'season');
 
   return (
     <div className="home-quick" data-testid="home-quick">
@@ -233,112 +210,27 @@ export function HomeQuickBar({ economy }: { economy: boolean }) {
           <div className="stock-menu">
             <h2>Tous les packs</h2>
             <ul className="stock-list">
-              <StockRow
-                testId="stock-standard"
-                art={<BookMark size={28} />}
-                name="Pack standard"
-                detail={`${me.packsAvailable} / ${me.packsMax}`}
-                count={me.packsAvailable}
-                action={me.packsAvailable > 1 ? 'Tout ouvrir' : 'Ouvrir'}
-                onAction={() => (close(), open(standardId, me.packsAvailable))}
-              />
-              {stock?.season && (
-                <StockRow
-                  testId="stock-season"
-                  art={
-                    <SeasonPackArt
-                      season={{
-                        code: stock.season.code,
-                        number: 0,
-                        cards: 0,
-                        name: stock.season.name,
-                        theme: stock.season.theme,
-                      }}
-                      width={30}
-                    />
-                  }
-                  name={`Pack de saison ${stock.season.code}`}
-                  detail={`${stock.season.available} du jour${stock.season.bonus ? ` · ${stock.season.bonus} bonus` : ''}`}
-                  count={seasonCount}
-                  action="Ouvrir"
-                  onAction={() => (close(), open(stock.season!.packTypeId, seasonCount))}
-                />
-              )}
-              {stock?.collection && (
-                <StockRow
-                  testId="stock-collection"
-                  art={<BookMark size={28} />}
-                  name="Pack collection"
-                  detail="Une Combo ou mieux garantie"
-                  count={stock.collection.count}
-                  action="Ouvrir"
-                  onAction={() => (
-                    close(),
-                    open(stock.collection!.packTypeId, stock.collection!.count)
-                  )}
-                />
-              )}
-              {stock?.combat && (
-                <StockRow
-                  testId="stock-combat"
-                  art={<CombatPackArt width={30} />}
-                  name="Pack de combat"
-                  detail="Édition Combat, une Combo ou mieux"
-                  count={stock.combat.count}
-                  action="Ouvrir"
-                  onAction={() => (close(), open(stock.combat!.packTypeId, stock.combat!.count))}
-                />
-              )}
-              {stock?.subscriber && (
-                <StockRow
-                  testId="stock-subscriber"
-                  art={<VipPackArt width={30} />}
-                  name="Pack VIP Pixpedia+"
-                  detail="Un par jour, 8 cartes Variante VIP (liées)"
-                  count={stock.subscriber.count}
-                  action="Ouvrir"
-                  onAction={() => (
-                    close(),
-                    open(stock.subscriber!.packTypeId, stock.subscriber!.count)
-                  )}
-                />
-              )}
-              {stock?.welcome && (
-                <StockRow
-                  testId="stock-welcome"
-                  art={<BookMark size={28} />}
-                  name="Pack de bienvenue"
-                  detail="Offert par ton parrain, cartes liées 30 jours"
-                  count={stock.welcome.count}
-                  action="Ouvrir"
-                  onAction={() => (close(), open(stock.welcome!.packTypeId, stock.welcome!.count))}
-                />
-              )}
-              {stock?.referral && (
-                <StockRow
-                  testId="stock-referral"
-                  art={<BookMark size={28} />}
-                  name="Pack de parrainage"
-                  detail="Gagné grâce à tes filleuls"
-                  count={stock.referral.count}
-                  action="Ouvrir"
-                  onAction={() => (
-                    close(),
-                    open(stock.referral!.packTypeId, stock.referral!.count)
-                  )}
-                />
-              )}
-              {stock?.clan && (
-                <StockRow
-                  testId="stock-clan"
-                  art={<BookMark size={28} />}
-                  name="Pack de clan"
-                  detail="Gagné au coffre, cartes liées"
-                  count={stock.clan.count}
-                  action="Ouvrir"
-                  onAction={() => (close(), open(stock.clan!.packTypeId, stock.clan!.count))}
-                />
-              )}
+              {listed.map((p) => {
+                const { name, detail } = packInfo(p);
+                return (
+                  <StockRow
+                    key={p.key}
+                    testId={`stock-${p.key}`}
+                    art={<StockArt slot={p} />}
+                    name={name}
+                    detail={
+                      p.code === 'standard'
+                        ? `${me.packsAvailable} / ${me.packsMax}`
+                        : p.code === 'season'
+                          ? `${p.count - (p.bonus ?? 0)} du jour${p.bonus ? ` · ${p.bonus} bonus` : ''}`
+                          : detail
+                    }
+                    count={p.count}
+                    action={batchOf(p) > 1 ? 'Tout ouvrir' : 'Ouvrir'}
+                    onAction={() => (close(), onOpen(p, batchOf(p)))}
+                  />
+                );
+              })}
             </ul>
             {hidden > 0 && (
               <button

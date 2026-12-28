@@ -492,11 +492,17 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
     expect((await call(p.cookie, 'GET', '/subscription')).json().active).toBe(false);
   });
 
+  /** Pack abonné dans « Tous les packs » de l'accueil ; absent si le lot est fermé. */
+  const vipSlot = async (p: { cookie: string }) =>
+    (await call(p.cookie, 'GET', '/me/pack-stock'))
+      .json()
+      .packs.find((x: { code: string }) => x.code === 'subscriber');
+
   it('avantages : sans pub, badge, vitrine de 12, pack abonné de 8 cartes liées, 4 par jour toutes les 3 h', async () => {
     const p = await adult('Avantages');
     const before = (await call(p.cookie, 'GET', '/ads/config')).json();
     expect(before.adsFree).toBe(false);
-    expect((await call(p.cookie, 'GET', '/me/pack-stock')).json().subscriber).toBeNull();
+    expect(await vipSlot(p)).toMatchObject({ count: 0 });
 
     const { subId } = await subscribe(p);
     await invoice(subId, 1);
@@ -504,8 +510,11 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
     expect((await call(p.cookie, 'GET', '/profiles/Avantages')).json().subscriber).toBe(true);
     expect((await call(p.cookie, 'GET', '/me/profile')).json().showcaseSize).toBe(12);
 
-    const stock = (await call(p.cookie, 'GET', '/me/pack-stock')).json();
-    expect(stock.subscriber).toEqual({ packTypeId: subscriberTypeId, count: 1 });
+    expect(await vipSlot(p)).toMatchObject({
+      packTypeId: subscriberTypeId,
+      count: 1,
+      nextAt: null,
+    });
     // Fiche publique du pack (taux réellement tirés, audit A3) : 8 emplacements.
     const fiche = (await call(p.cookie, 'GET', `/packs/${subscriberTypeId}`)).json();
     expect(fiche.code).toBe('subscriber');
@@ -542,7 +551,10 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
     const tooSoon = await openSub();
     expect(tooSoon.statusCode).toBe(409);
     expect(tooSoon.json().error).toBe('subscriber_pack_wait');
-    expect((await call(p.cookie, 'GET', '/me/pack-stock')).json().subscriber).toBeNull();
+    expect(await vipSlot(p)).toMatchObject({
+      count: 0,
+      nextAt: fromParis(2026, 12, 12, 23).toISOString(),
+    });
     now = fromParis(2026, 12, 12, 23);
     expect((await openSub()).statusCode).toBe(200);
     // Le 13/12 : 4 packs (2 h, 5 h, 8 h, 11 h), pas un 5e le même jour.
@@ -555,11 +567,11 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
     const fifth = await openSub();
     expect(fifth.statusCode).toBe(409);
     expect(fifth.json().error).toBe('subscriber_pack_used');
-    expect((await call(p.cookie, 'GET', '/me/pack-stock')).json().subscriber).toBeNull();
+    expect(await vipSlot(p)).toMatchObject({ count: 0 });
 
     // Lendemain (heure de Paris) : de nouveaux packs.
     now = fromParis(2026, 12, 14, 0, 1);
-    expect((await call(p.cookie, 'GET', '/me/pack-stock')).json().subscriber).not.toBeNull();
+    expect(await vipSlot(p)).toMatchObject({ count: 1 });
   });
 
   it('vitrine : 7 cartes acceptées pour un abonné, refusées (6 au plus) sans abonnement', async () => {
@@ -607,7 +619,7 @@ describe.skipIf(!url)('Pixpedia+ : abonnement Stripe (intégration)', () => {
       sql`update feature_flags set enabled = false where key = 'FEATURE_SUBSCRIBER_PACK'`,
     );
     await new Promise((r) => setTimeout(r, 10));
-    expect((await call(q.cookie, 'GET', '/me/pack-stock')).json().subscriber).toBeNull();
+    expect(await vipSlot(q)).toBeUndefined();
   });
 
   it('lot Pixpedia+ fermé : 404 pour un joueur', async () => {

@@ -6,9 +6,9 @@ import { PushPrompt } from '../components/PushPrompt';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { RARITIES, RARITY_KEYS, sharedSlotOdds } from '@pixpedia/shared';
-import { api, type OpenResult, type PackType, type PacksResponse } from '../api';
-import { HomePack } from '../components/HomePack';
+import { RARITIES, RARITY_KEYS, sharedSlotOdds, type PackSlot } from '@pixpedia/shared';
+import { api, errorMessage, type OpenResult, type PackType, type PacksResponse } from '../api';
+import { PackCarousel, PackCarouselSkeleton, rememberPack } from '../components/PackCarousel';
 import { FirstWeek } from '../components/economy/FirstWeek';
 import { StreakBar, giftLabel } from '../components/economy/Streak';
 import { HomeQuickBar } from '../components/HomeQuickBar';
@@ -16,7 +16,8 @@ import { WishlistGauge } from '../components/economy/Wishlist';
 import { useFeature } from '../flags';
 import { useSession } from '../session';
 import { openPackState, resumeState } from './openPackState';
-import { formatRemaining, usePackClock } from '../packClock';
+import { usePackClock } from '../packClock';
+import { soonest, useLive } from '../useLive';
 import { AdSlot } from '../ads/AdSlot';
 import { RewardedOffers } from '../ads/RewardedOffers';
 
@@ -55,17 +56,6 @@ function DailyReward({ amount }: { amount: number | null }) {
     <div className="pack-toast" role="status" data-testid="daily-reward">
       +{amount} éclats de connexion
     </div>
-  );
-}
-
-/** Décompte du prochain pack, calé sur l'heure du serveur (voir PackClockProvider). */
-function Countdown() {
-  const { remaining } = usePackClock();
-  if (remaining === null) return null;
-  return (
-    <span className="px-label" data-testid="next-pack">
-      {remaining > 0 ? formatRemaining(remaining) : 'Arrivée…'}
-    </span>
   );
 }
 
@@ -158,37 +148,84 @@ function PackHome() {
     void refresh();
   }, [refresh]);
   const navigate = useNavigate();
-  const [packs, setPacks] = useState<PackType[]>([]);
+  // `null` pendant le chargement ; vide si la lecture a échoué.
+  const [types, setTypes] = useState<PackType[] | null>(null);
   const [extraCost, setExtraCost] = useState(50);
   const economy = useFeature('FEATURE_ECONOMY');
-  const shopMulti = useFeature('FEATURE_SHOP_MULTI');
-  const [opening, setOpening] = useState(false);
+  const multi = useFeature('FEATURE_SHOP_MULTI');
+  // Clé du pack en train de s'ouvrir.
+  const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
   const events = useHomeEvents();
-  useEffect(() => {
+  const stock = useLive<{ packs: PackSlot[] }>('/me/pack-stock', (d) =>
+    soonest(d.packs.map((p) => p.nextAt)),
+  );
+  const loadTypes = () =>
     api<PacksResponse>('/packs').then(
       (r) => {
-        setPacks(r.packs);
+        setTypes(r.packs);
         setExtraCost(r.extraStandardPackShards);
       },
-      () => setPacks([]),
+      () => setTypes((t) => t ?? []),
     );
+  useEffect(() => {
+    void loadTypes();
   }, []);
   if (!me) return null;
-  const standard = packs.find((p) => p.code === 'standard');
-  const multi = shopMulti;
-  const canOpen = me.packsAvailable > 0 && standard;
-  /** `paid` : pack payé en éclats, l'écran d'ouverture ne propose pas d'en rouvrir un. */
+  const standard = types?.find((p) => p.code === 'standard');
+  const packs: PackSlot[] = [
+    {
+      key: 'standard',
+      code: 'standard',
+      packTypeId: standard?.id ?? null,
+      name: 'Pack standard',
+      count: me.packsAvailable,
+      nextAt: me.nextPackAt,
+    },
+    ...(stock.data?.packs ?? []),
+  ];
+  const ready = types !== null && (stock.data !== null || stock.failed);
+  const failed = ready && (!standard || (stock.failed && !stock.data));
+
   // Une seule ouverture par clic : le pack et les boutons sont désactivés dès le premier
   // (les clés d'idempotence sont créées une fois, dans openPackState).
-  const go = (packTypeId: number, useShards = false, paid = useShards, count = 1) => {
+  /** Achat en éclats d'un pack standard : l'écran d'ouverture ne propose pas d'en rouvrir un. */
+  const buy = (packTypeId: number, count: number) => {
     if (opening) return;
-    setOpening(true);
-    navigate('/ouverture', { state: openPackState(packTypeId, { count, useShards, paid }) });
+    setOpening('standard');
+    rememberPack('standard');
+    navigate('/ouverture', { state: openPackState(packTypeId, { count, useShards: true }) });
+  };
+  /** Ouvre `count` packs d'un type ; le serveur vérifie toujours le stock. */
+  const open = (slot: PackSlot, count: number) => {
+    if (opening || slot.packTypeId === null || count < 1) return;
+    setOpening(slot.key);
+    setOpenError(null);
+    if (!slot.event) {
+      rememberPack(slot.key);
+      navigate('/ouverture', { state: openPackState(slot.packTypeId, { count }) });
+      return;
+    }
+    // Pack d'événement : ouvert par sa propre route, puis révélé comme une reprise.
+    api<{ openingId: number }>(`/events/${slot.event}/pack`, {
+      method: 'POST',
+      body: { idempotencyKey: crypto.randomUUID() },
+    }).then(
+      (r) => {
+        rememberPack(slot.key);
+        navigate('/ouverture', { state: resumeState([r.openingId]) });
+      },
+      (err) => {
+        setOpening(null);
+        setOpenError(errorMessage(err));
+        stock.reload();
+      },
+    );
   };
 
   return (
     <section className="pack-home">
-      <HomeQuickBar economy={economy} />
+      <HomeQuickBar economy={economy} packs={packs} onOpen={open} />
       <EmailVerificationBanner />
       <PixDay />
       {economy && <DailyReward amount={me.dailyReward ?? null} />}
@@ -202,69 +239,40 @@ function PackHome() {
       <PendingOpenings />
       {events.main && <EventBanner event={events.main} />}
       <PushPrompt />
-      {standard && (
-        <HomePack
-          count={me.packsAvailable}
-          disabled={!canOpen || opening}
-          onOpen={() => go(standard.id, false, false, me.packsAvailable)}
+      {ready ? (
+        <PackCarousel
+          slots={packs}
+          max={me.packsMax}
+          disabled={opening !== null}
+          opening={opening}
+          pulse={pulse}
+          multi={multi}
+          onOpen={open}
         />
+      ) : (
+        <PackCarouselSkeleton />
+      )}
+      {openError && (
+        <p className="error" role="alert">
+          {openError}
+        </p>
+      )}
+      {failed && (
+        <div className="pack-info" role="alert">
+          <p className="error">Certains packs n’ont pas pu être chargés.</p>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              void loadTypes();
+              stock.reload();
+            }}
+          >
+            Réessayer
+          </button>
+        </div>
       )}
       <div className="pack-info">
-        <p className="px-label">Pack standard · 5 cartes</p>
-        <p className="stock">
-          <strong key={pulse} className={pulse ? 'stock-pulse' : undefined} data-testid="stock">
-            {me.packsAvailable}
-          </strong>{' '}
-          / {me.packsMax} packs
-        </p>
-        <p className="muted small">
-          {me.nextPackAt ? (
-            <>
-              Prochain pack dans <Countdown />
-            </>
-          ) : (
-            'Stock plein'
-          )}
-        </p>
-        {me.packsAvailable > 0 || !standard ? (
-          <div className="pack-buttons">
-            <button
-              type="button"
-              className="btn"
-              disabled={!canOpen || opening}
-              onClick={() => go(standard!.id)}
-            >
-              Ouvrir 1
-            </button>
-            {/* Retour #13 : 5 ou 10 d'un coup (lot FEATURE_SHOP_MULTI), ou tout le stock. */}
-            {multi &&
-              standard &&
-              [5, 10]
-                .filter((n) => n < me.packsAvailable)
-                .map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className="btn btn-ghost"
-                    disabled={opening}
-                    onClick={() => go(standard.id, false, false, n)}
-                    data-testid={`open-${n}`}
-                  >
-                    Ouvrir {n}
-                  </button>
-                ))}
-            {me.packsAvailable > 1 && standard && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={opening}
-                onClick={() => go(standard.id, false, false, me.packsAvailable)}
-              >
-                Tout ouvrir ({me.packsAvailable})
-              </button>
-            )}
-          </div>
-        ) : null}
         {/* Options pour avoir plus (05/12) : l'achat en éclats et les pubs récompensées dans la
             même rangée, pour les comparer ; l'achat seulement stock vide, comme avant. */}
         <div className="pack-offers" data-testid="pack-offers">
@@ -281,8 +289,8 @@ function PackHome() {
                     key={n}
                     type="button"
                     className={n === 1 ? 'btn' : 'btn btn-ghost'}
-                    disabled={me.shards < extraCost * n || opening}
-                    onClick={() => go(standard.id, true, true, n)}
+                    disabled={me.shards < extraCost * n || opening !== null}
+                    onClick={() => buy(standard.id, n)}
                     data-testid={`buy-standard-${n}`}
                     aria-label={`Acheter ${n === 1 ? 'un pack' : `${n} packs`} pour ${(
                       extraCost * n

@@ -93,7 +93,7 @@ test('téléphone en avance de 30 s : le décompte suit l’heure du serveur', a
   const calls = await setup(page, 30_000);
   await page.goto('/');
   // Sans correction, le téléphone croirait le pack déjà arrivé (« Arrivée… »).
-  await expect(page.getByTestId('next-pack')).toHaveText(/0:0[45]/);
+  await expect(page.getByTestId('next-pack')).toHaveText(/^0:0[1-5]$/);
   await page.clock.runFor(6000);
   await expect(page.getByTestId('stock')).toHaveText('1');
   // Pas de rafale de requêtes : quelques lectures du stock seulement.

@@ -209,3 +209,167 @@ test.describe('Discord', () => {
     });
   }
 });
+
+test.describe('carousel de packs', () => {
+  const slot = (key: string, count: number, over: object = {}) => ({
+    key,
+    code: key.split(':')[0],
+    packTypeId: 999,
+    name: `Pack ${key}`,
+    count,
+    nextAt: null,
+    ...over,
+  });
+  const stock = (page: Page, packs: object[]) =>
+    page.route('**/api/me/pack-stock', (route) => route.fulfill({ json: { packs } }));
+  const current = (page: Page) => page.locator('.pack-slide.is-current');
+  const MIX = [
+    slot('season', 0, { nextAt: new Date(Date.now() + 3 * 3_600_000).toISOString() }),
+    slot('event:ESSAI', 2, { event: 'ESSAI', name: 'Événement d’essai' }),
+    slot('combat', 0),
+    slot('nouveau-type', 1),
+  ];
+
+  for (const width of [320, 390, 768, 1440]) {
+    test(`${width} px : ouvrables d’abord, les autres grisés, sans débordement`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await player(page, baseURL!, 0);
+      await stock(page, MIX);
+      await page.goto('/');
+      const slides = page.locator('.pack-slide');
+      await expect(slides).toHaveCount(6);
+      expect(
+        await slides.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.testid)),
+      ).toEqual(
+        ['event:ESSAI', 'nouveau-type', 'standard', 'season', 'combat', 'shop'].map(
+          (k) => `pack-slide-${k}`,
+        ),
+      );
+      // Placé sur le premier pack ouvrable.
+      await expect(current(page)).toHaveAttribute('data-testid', 'pack-slide-event:ESSAI');
+      const season = page.getByTestId('pack-slide-season');
+      await expect(season).toContainText(/Prochain pack dans [23]:\d\d:\d\d/);
+      await expect(season.getByRole('button', { name: /^Ouvrir/ })).toBeDisabled();
+      await expect(page.getByTestId('pack-slide-combat')).toContainText('Se gagne en duel classé');
+      await noOverflow(page);
+      // Bord du pack suivant visible, boutons d'au moins 44 px.
+      const next = (await page.getByTestId('home-pack-nouveau-type').boundingBox())!;
+      expect(next.x).toBeLessThan(width - 8);
+      for (const b of await current(page).locator('.btn').all())
+        expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    });
+  }
+
+  test('desktop : flèches désactivées aux bouts, clavier', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await player(page, baseURL!);
+    await stock(page, MIX);
+    await page.goto('/');
+    const prev = page.getByRole('button', { name: 'Pack précédent' });
+    const next = page.getByRole('button', { name: 'Pack suivant' });
+    await expect(prev).toBeDisabled();
+    await next.click();
+    await expect(current(page)).toHaveAttribute('data-testid', 'pack-slide-event:ESSAI');
+    await expect(prev).toBeEnabled();
+    await page.keyboard.press('ArrowRight');
+    await expect(current(page)).toHaveAttribute('data-testid', 'pack-slide-nouveau-type');
+    await page.keyboard.press('End');
+    await expect(current(page)).toHaveAttribute('data-testid', 'pack-slide-shop');
+    await expect(next).toBeDisabled();
+    await page.keyboard.press('Home');
+    await expect(current(page)).toHaveAttribute('data-testid', 'pack-slide-standard');
+    // Cliquer un pack voisin l'amène au centre, sans l'ouvrir.
+    await page.getByTestId('home-pack-event:ESSAI').click();
+    await expect(current(page)).toHaveAttribute('data-testid', 'pack-slide-event:ESSAI');
+    await expect(page).not.toHaveURL(/ouverture/);
+  });
+
+  test('mobile : glisser change de pack sans l’ouvrir ni faire défiler la page', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await player(page, baseURL!);
+    await stock(page, MIX);
+    await page.goto('/');
+    const pack = page.getByTestId('home-pack');
+    await pack.scrollIntoViewIfNeeded();
+    const box = (await pack.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + 60;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }],
+      });
+    await touch('touchStart');
+    for (let dx = -10; dx >= -160; dx -= 10) await touch('touchMove', dx);
+    await touch('touchEnd');
+    await expect(current(page)).toHaveAttribute('data-testid', 'pack-slide-event:ESSAI');
+    await expect(page).not.toHaveURL(/ouverture/);
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    expect((await (await page.request.get('/api/openings/pending')).json()).openings).toHaveLength(
+      0,
+    );
+  });
+
+  test('ouvrir, puis retour sur le même pack avec la quantité à jour', async ({
+    page,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await flags(page, ['FEATURE_DUEL']);
+    const id = await player(page, baseURL!);
+    await pool.query('update users set combat_packs = 2 where id = $1', [id]);
+    await page.goto('/');
+    const slide = page.getByTestId('pack-slide-combat');
+    await page.getByTestId('pack-carousel').getByRole('group').first().focus();
+    for (let i = 0; i < 9 && !(await slide.getAttribute('class'))!.includes('is-current'); i++) {
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(150);
+    }
+    await slide.getByRole('button', { name: 'Ouvrir 1 : Pack de combat' }).click();
+    await page.getByTestId('tear').click();
+    await page.getByTestId('reveal-all').click();
+    await expect(page.getByTestId('recap')).toBeVisible({ timeout: 20_000 });
+    await page.goto('/');
+    await expect(slide).toHaveClass(/is-current/);
+    await expect(slide).toContainText('1 pack');
+    // Au chargement suivant : de nouveau le premier pack ouvrable.
+    await page.reload();
+    await expect(page.getByTestId('pack-slide-standard')).toHaveClass(/is-current/);
+  });
+
+  test('chargement, puis erreur avec « Réessayer »', async ({ page, baseURL }) => {
+    await player(page, baseURL!);
+    let ok = false;
+    await page.route('**/api/me/pack-stock', async (route) => {
+      await new Promise((r) => setTimeout(r, 600));
+      return ok
+        ? route.fulfill({ json: { packs: MIX } })
+        : route.fulfill({ status: 500, json: {} });
+    });
+    await page.goto('/');
+    await expect(page.getByRole('status', { name: 'Chargement des packs' })).toBeVisible();
+    // Le pack standard reste ouvrable même si les autres n'ont pas répondu.
+    await expect(page.getByTestId('home-pack')).toBeEnabled();
+    ok = true;
+    await page.getByRole('button', { name: 'Réessayer' }).click();
+    await expect(page.locator('.pack-slide')).toHaveCount(6);
+    await expect(page.getByRole('button', { name: 'Réessayer' })).toHaveCount(0);
+  });
+
+  test('aucun pack ouvrable : standard grisé avec le délai', async ({ page, baseURL }) => {
+    await player(page, baseURL!, 0);
+    await stock(page, []);
+    await page.goto('/');
+    await expect(page.locator('.pack-slide')).toHaveCount(2);
+    await expect(page.getByTestId('home-pack')).toBeDisabled();
+    await expect(page.getByTestId('pack-slide-standard')).toContainText('Prochain pack dans');
+  });
+});

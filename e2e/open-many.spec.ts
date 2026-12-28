@@ -55,7 +55,7 @@ for (const vp of [
 
     await page.goto('/');
     const batch = page.waitForResponse((r) => r.url().endsWith('/api/packs/open-batch'));
-    await page.getByRole('button', { name: 'Tout ouvrir (3)' }).click();
+    await page.getByRole('button', { name: 'Tout ouvrir (3)', exact: true }).click();
     expect((await batch).status()).toBe(200);
     await expect(page.getByTestId('pack-opening')).toBeVisible();
     await page.getByTestId('tear').click();
