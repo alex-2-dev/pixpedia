@@ -1189,6 +1189,7 @@ h2 {
 /* Desktop : trois packs entiers entre les deux flèches. */
 @media (min-width: 640px) {
   .pack-carousel {
+    width: 100%;
     max-width: 772px;
     padding-inline: 56px;
   }

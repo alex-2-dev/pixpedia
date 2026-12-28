@@ -189,7 +189,7 @@ test.describe('Discord', () => {
     ['ni l’un ni l’autre', { linked: false, inGuild: false }, 'default', 'join-discord'],
     ['API en erreur', null, 'default', 'join-discord'],
   ] as const) {
-    test(name, async ({ page, baseURL }) => {
+    test(name, async ({ page, baseURL, browserName }) => {
       await player(page, baseURL!);
       const answered = page.waitForResponse('**/api/me/discord-status');
       await page.route('**/api/me/discord-status', (route) =>
@@ -200,7 +200,9 @@ test.describe('Discord', () => {
       const panel = page.getByTestId('app-links');
       if (!prompt) {
         await expect(page.getByRole('heading', { name: 'Boutique' })).toBeVisible();
-        await expect(panel).toHaveCount(0);
+        // Sur iPhone, le panneau garde le seul bouton « Installer l'appli ».
+        await expect(panel.getByRole('link')).toHaveCount(0);
+        if (browserName === 'chromium') await expect(panel).toHaveCount(0);
         return;
       }
       await expect(panel).toHaveAttribute('data-prompt', prompt);
@@ -287,10 +289,59 @@ test.describe('carousel de packs', () => {
     await expect(page).not.toHaveURL(/ouverture/);
   });
 
-  test('mobile : glisser change de pack sans l’ouvrir ni faire défiler la page', async ({
+  test('mouvement réduit, visuels lointains différés, zones de 44 px', async ({
     page,
     baseURL,
   }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await player(page, baseURL!);
+    await stock(page, MIX);
+    await page.goto('/');
+    // Visuels des packs lointains pas encore dessinés, place déjà réservée.
+    const shop = page.getByTestId('pack-slide-shop');
+    await expect(shop.locator('.home-pack')).toBeEmpty();
+    // Place du visuel dans sa diapositive (indépendante du défilement).
+    const place = () =>
+      shop.locator('.home-pack').evaluate((e: HTMLElement) => {
+        const slide = e.parentElement!.getBoundingClientRect();
+        const r = e.getBoundingClientRect();
+        return [r.width, r.height, r.top - slide.top, slide.height];
+      });
+    const before = await place();
+    // Aucune animation en cours dans le carousel, et déplacement immédiat.
+    expect(
+      await page
+        .getByTestId('pack-carousel')
+        .evaluate((e) => e.getAnimations({ subtree: true }).length),
+    ).toBe(0);
+    const track = page.locator('.pack-carousel__track');
+    await track.focus();
+    await page.keyboard.press('End');
+    const left = await track.evaluate((e) => e.scrollLeft);
+    expect(left).toBe(await track.evaluate((e) => e.scrollWidth - e.clientWidth));
+    await expect(shop.locator('.home-pack')).not.toBeEmpty();
+    expect(await place()).toEqual(before);
+    // Flèches entières à l'écran, 44 px au moins.
+    for (const name of ['Pack précédent', 'Pack suivant']) {
+      const box = (await page.getByRole('button', { name }).boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(768);
+      expect(
+        await page.evaluate(
+          ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('.pack-carousel__arrow'),
+          [box.x + 2, box.y + 22],
+        ),
+      ).toBe(true);
+    }
+  });
+
+  test('mobile : glisser change de pack sans l’ouvrir ni faire défiler la page', async ({
+    page,
+    baseURL,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'geste tactile envoyé par le protocole de Chromium');
     await page.setViewportSize({ width: 390, height: 844 });
     await player(page, baseURL!);
     await stock(page, MIX);
