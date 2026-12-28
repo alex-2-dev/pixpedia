@@ -1,5 +1,5 @@
-import { and, eq, sql } from 'drizzle-orm';
-import { packOpenings, packTypes, users, type Db } from '@pixpedia/db';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { events, packOpenings, packTypes, users, type Db } from '@pixpedia/db';
 import {
   PACK_SIZE,
   rarityFallbackOrder,
@@ -8,19 +8,79 @@ import {
   rollRarity,
   classicPackExpectation,
   distToSlotOdds,
+  eventPackSlot,
   slotDistribution,
   withFallback,
   startOfParisDay,
+  type EventPackSlot,
   type Rarity,
 } from '@pixpedia/shared';
 import { ApiError } from '../errors';
-import { configOf, findEvent } from './event-planner';
+import { configOf, findEvent, type EventRow } from './event-planner';
 import { joinEvent } from './events';
 import type { DrawnCard, OpenPackResult } from './open-pack';
 import { logDraw } from './draw-log';
 
 /** Type de pack des événements thématiques (une ligne `pack_types`, hors boutique). */
 export const EVENT_PACK_CODE = 'event';
+
+/** Packs de cet événement déjà ouverts aujourd'hui (jour de Paris) par le joueur. */
+async function eventPacksOpenedToday(
+  db: Pick<Db, 'execute'>,
+  userId: number,
+  eventId: number,
+  now: Date,
+): Promise<number> {
+  const { rows } = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from pack_openings o
+    join pack_types t on t.id = o.pack_type_id and t.code = ${EVENT_PACK_CODE}
+    where o.user_id = ${userId} and o.opened_at >= ${startOfParisDay(now)}
+      and exists (select 1 from jsonb_array_elements(o.cards) x where x ->> 'eventId' = ${String(eventId)})
+  `);
+  return rows[0]!.n;
+}
+
+/**
+ * Packs du jour des événements en cours, pour l'affichage (accueil, alertes). L'ouverture refait
+ * ses propres contrôles dans sa transaction (`openEventPack`).
+ */
+export async function eventPackSlots(
+  db: Db,
+  userId: number,
+  now: Date,
+): Promise<{ event: EventRow; slot: EventPackSlot }[]> {
+  const active = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.status, 'active'), eq(events.type, 'thematic')))
+    .orderBy(asc(events.startsAt));
+  if (!active.length) return [];
+  const [user] = await db
+    .select({ createdAt: users.createdAt })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!user) return [];
+  const out: { event: EventRow; slot: EventPackSlot }[] = [];
+  for (const event of active) {
+    const cfg = configOf(event);
+    if (!cfg.pool?.dailyPacks) continue;
+    const opened = await eventPacksOpenedToday(db, userId, event.id, now);
+    out.push({
+      event,
+      slot: eventPackSlot(
+        {
+          dailyPacks: cfg.pool.dailyPacks,
+          accountAgeDays: cfg.economy.accountAgeDays,
+          endsAt: event.endsAt,
+        },
+        user.createdAt,
+        opened,
+        now,
+      ),
+    });
+  }
+  return out;
+}
 
 /**
  * Pack thématique temporaire (lot 7, §18.10) : gratuit, `pool.dailyPacks` par jour et par
@@ -69,12 +129,8 @@ export async function openEventPack(
     if (now.getTime() - user.createdAt.getTime() < cfg.economy.accountAgeDays * 86_400_000) {
       throw new ApiError(409, 'event_account_too_new', { days: cfg.economy.accountAgeDays });
     }
-    const { rows: today } = await tx.execute<{ n: number }>(sql`
-      select count(*)::int as n from pack_openings
-      where user_id = ${userId} and pack_type_id = ${type.id} and opened_at >= ${startOfParisDay(now)}
-        and exists (select 1 from jsonb_array_elements(cards) x where x ->> 'eventId' = ${String(e.id)})
-    `);
-    if (today[0]!.n >= pool.dailyPacks) throw new ApiError(409, 'event_pack_daily');
+    if ((await eventPacksOpenedToday(tx, userId, e.id, now)) >= pool.dailyPacks)
+      throw new ApiError(409, 'event_pack_daily');
 
     // Pool du thème : cartes des sets demandés, jeux éligibles, comptées par rareté.
     const crit = (t: string, keys: string[]) =>

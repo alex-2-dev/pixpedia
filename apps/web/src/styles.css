@@ -5216,6 +5216,14 @@ button.duel-tile:disabled {
   border-color: #f2c94c;
   color: var(--parch);
 }
+.event-collected {
+  margin: 0;
+  text-align: center;
+}
+.event-collected a {
+  display: inline-block;
+  padding: 12px 4px;
+}
 .referral-code {
   font-size: 28px;
   letter-spacing: 0.2em;

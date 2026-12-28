@@ -4,6 +4,7 @@ import {
   eventAlerts,
   eventChecklist,
   eventConfigSchema,
+  eventPackSlot,
   nextEventStatus,
   type EventCheckInput,
 } from './events';
@@ -89,5 +90,41 @@ describe('événements', () => {
     expect(nextEventStatus({ ...e, status: 'scheduled' }, d('2026-11-08T12:00:00Z'))).toBe(
       'results',
     );
+  });
+});
+
+describe('pack du jour d’un événement', () => {
+  const e = { dailyPacks: 2, accountAgeDays: 3, endsAt: new Date('2027-01-03T23:00:00Z') };
+  const old = new Date('2026-01-01T00:00:00Z');
+  const now = new Date('2026-12-28T10:00:00Z');
+
+  it('reste ouvrable tant que tous les packs du jour ne sont pas ouverts', () => {
+    expect(eventPackSlot(e, old, 0, now)).toEqual({
+      left: 2,
+      total: 2,
+      collected: false,
+      nextAt: null,
+    });
+    expect(eventPackSlot(e, old, 1, now)).toMatchObject({ left: 1, collected: false });
+  });
+  it('tout ouvert : récupéré, prochain à minuit (Paris)', () => {
+    expect(eventPackSlot(e, old, 2, now)).toEqual({
+      left: 0,
+      total: 2,
+      collected: true,
+      nextAt: new Date('2026-12-28T23:00:00Z'),
+    });
+  });
+  it('dernier jour : aucun pack suivant', () => {
+    expect(eventPackSlot(e, old, 2, new Date('2027-01-03T10:00:00Z')).nextAt).toBeNull();
+  });
+  it('compte trop récent : rien à ouvrir, mais pas « récupéré »', () => {
+    const created = new Date('2026-12-27T10:00:00Z');
+    expect(eventPackSlot(e, created, 0, now)).toEqual({
+      left: 0,
+      total: 2,
+      collected: false,
+      nextAt: new Date('2026-12-30T10:00:00Z'),
+    });
   });
 });

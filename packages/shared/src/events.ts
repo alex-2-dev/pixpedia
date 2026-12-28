@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nextParisMidnight } from './gameclock';
 
 /**
  * Événements (lot 7, spec §18 et §18.10) : règles pures du planificateur (types, statuts,
@@ -395,3 +396,33 @@ export const eventExportSchema = z
   })
   .strict();
 export type EventExport = z.infer<typeof eventExportSchema>;
+
+export interface EventPackSlot {
+  /** Packs encore ouvrables aujourd'hui. */
+  left: number;
+  /** Packs offerts par jour. */
+  total: number;
+  /** Tous les packs du jour sont ouverts. */
+  collected: boolean;
+  /** Prochain pack si aucun n'est ouvrable, `null` si l'événement finit avant. */
+  nextAt: Date | null;
+}
+
+/**
+ * Pack du jour d'un événement (jour de Paris) : ce qu'il reste, et quand arrive le suivant.
+ * Compte trop récent : rien à ouvrir avant l'ancienneté demandée, mais rien de « récupéré ».
+ */
+export function eventPackSlot(
+  e: { dailyPacks: number; accountAgeDays: number; endsAt: Date },
+  accountCreatedAt: Date,
+  openedToday: number,
+  now: Date,
+): EventPackSlot {
+  const total = e.dailyPacks;
+  const collected = total > 0 && openedToday >= total;
+  const allowedAt = new Date(accountCreatedAt.getTime() + e.accountAgeDays * 86_400_000);
+  const tooNew = now < allowedAt;
+  const left = tooNew ? 0 : Math.max(0, total - openedToday);
+  const next = tooNew ? allowedAt : nextParisMidnight(now);
+  return { left, total, collected, nextAt: left === 0 && next < e.endsAt ? next : null };
+}

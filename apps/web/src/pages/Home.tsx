@@ -1,7 +1,7 @@
 import { AppLinksPanel } from '../components/AppLinks';
 import { PixDay } from '../pix/PixDirector';
 import { PixLoading } from '../pix/PixMoments';
-import { EventBanner } from '../components/EventBanner';
+import { EventBanner, EventCollectedLine, useHomeEvents } from '../components/EventBanner';
 import { PushPrompt } from '../components/PushPrompt';
 import { EmailVerificationBanner } from '../components/EmailVerification';
 import { useEffect, useState } from 'react';
@@ -192,6 +192,7 @@ function PackHome() {
   const economy = useFeature('FEATURE_ECONOMY');
   const shopMulti = useFeature('FEATURE_SHOP_MULTI');
   const [opening, setOpening] = useState(false);
+  const events = useHomeEvents();
   useEffect(() => {
     api<PacksResponse>('/packs').then(
       (r) => {
@@ -228,7 +229,7 @@ function PackHome() {
       {economy && me.streak && me.streak.days > 0 && <StreakBar streak={me.streak} />}
       {economy && <FirstWeek />}
       <PendingOpenings />
-      <EventBanner />
+      {events.main && <EventBanner event={events.main} />}
       <PushPrompt />
       {standard && (
         <HomePack
@@ -345,6 +346,9 @@ function PackHome() {
         </Link>
       </div>
       {standard && <DropRates pack={standard} />}
+      {events.collected.map((e) => (
+        <EventCollectedLine key={e.code} event={e} />
+      ))}
       <AdSlot place="home" />
     </section>
   );

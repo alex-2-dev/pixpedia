@@ -532,6 +532,8 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
     `);
     await liveThematic();
     const p = await player('Paul', [], 60);
+    const packOfDay = async () => (await call(p.cookie, 'GET', '/events')).json().current[0].pack;
+    expect(await packOfDay()).toEqual({ left: 1, total: 1, collected: false, nextAt: null });
     const res = await call(p.cookie, 'POST', '/events/HALLO/pack', {
       idempotencyKey: randomUUID(),
     });
@@ -542,6 +544,10 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
       (await call(p.cookie, 'POST', '/events/HALLO/pack', { idempotencyKey: randomUUID() })).json()
         .error,
     ).toBe('event_pack_daily');
+    // Récupéré : l'accueil retire son bloc, prochain pack à minuit (Paris).
+    const collected = await packOfDay();
+    expect(collected).toMatchObject({ left: 0, total: 1, collected: true });
+    expect(new Date(collected.nextAt).getTime()).toBeGreaterThan(now.getTime());
     await call(p.cookie, 'POST', `/packs/openings/${res.json().openingId}/reveal-all`);
     const { rows } = await db.execute<{
       card_id: number;
@@ -560,7 +566,8 @@ describe.skipIf(!url)('Événements (intégration, FEATURE_EVENTS)', () => {
       rows.filter((r) => r.finish !== 'arena').every((r) => !r.is_bound && r.event === null),
     ).toBe(true);
     // Lendemain : un nouveau pack.
-    now = new Date(now.getTime() + 86_400_000);
+    now = new Date(collected.nextAt);
+    expect(await packOfDay()).toMatchObject({ left: 1, collected: false });
     expect(
       (await call(p.cookie, 'POST', '/events/HALLO/pack', { idempotencyKey: randomUUID() }))
         .statusCode,

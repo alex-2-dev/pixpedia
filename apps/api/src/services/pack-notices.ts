@@ -1,7 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import {
   enqueueBotEvent,
-  events,
   packNoticeState,
   pushSubscriptions,
   seasonPacksDaily,
@@ -17,12 +16,10 @@ import {
   parisDayKey,
   seasonDailyStock,
   shouldSendPackNotice,
-  startOfParisDay,
   type PackNoticeItem,
 } from '@pixpedia/shared';
 import { economyRules } from './economy';
-import { EVENT_PACK_CODE } from './event-pack';
-import { configOf } from './event-planner';
+import { eventPackSlots } from './event-pack';
 import { featureFor } from './feature-access';
 import type { PackConfig } from './open-pack';
 import { pushToUser, type PushGateway } from './push';
@@ -115,28 +112,12 @@ export async function waitingPacks(
   }
 
   if (await featureFor(db, settings, userId, 'FEATURE_EVENTS')) {
-    const active = await db
-      .select()
-      .from(events)
-      .where(and(eq(events.status, 'active'), eq(events.type, 'thematic')));
-    for (const e of active) {
-      const cfg = configOf(e);
-      // Mêmes conditions que l'ouverture (`openEventPack`).
-      if (!cfg.pool) continue;
-      if (now.getTime() - user.createdAt.getTime() < cfg.economy.accountAgeDays * 86_400_000)
-        continue;
-      const { rows } = await db.execute<{ n: number }>(sql`
-        select count(*)::int as n from pack_openings o
-        join pack_types t on t.id = o.pack_type_id and t.code = ${EVENT_PACK_CODE}
-        where o.user_id = ${userId} and o.opened_at >= ${startOfParisDay(now).toISOString()}::timestamptz
-          and exists (select 1 from jsonb_array_elements(o.cards) x where x ->> 'eventId' = ${String(e.id)})
-      `);
-      const left = cfg.pool.dailyPacks - rows[0]!.n;
-      if (left > 0) {
+    for (const { event: e, slot } of await eventPackSlots(db, userId, now)) {
+      if (slot.left > 0) {
         out.push({
           kind: 'event',
           key: `event:${e.code}:${day}`,
-          count: left,
+          count: slot.left,
           name: e.name,
           path: `/evenements/${encodeURIComponent(e.code)}`,
         });

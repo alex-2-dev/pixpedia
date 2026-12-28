@@ -4,7 +4,7 @@ import type { Db, Settings } from '@pixpedia/db';
 import { requireUser } from '../auth/plugin';
 import { ApiError, sendInvalid } from '../errors';
 import { eventPage, listEvents, predict } from '../services/events';
-import { openEventPack } from '../services/event-pack';
+import { eventPackSlots, openEventPack } from '../services/event-pack';
 import { randomInt } from 'node:crypto';
 import { requireFlag } from './settings';
 
@@ -24,7 +24,18 @@ export const eventRoutes: FastifyPluginAsync<{
     throw err;
   };
 
-  app.get('/events', { preHandler: guard }, async () => listEvents(db));
+  /** `pack` : pack du jour du joueur pour les événements en cours qui en offrent un. */
+  app.get('/events', { preHandler: guard }, async (req) => {
+    const list = await listEvents(db);
+    const slots = await eventPackSlots(db, req.user!.id, now());
+    return {
+      ...list,
+      current: list.current.map((e) => ({
+        ...e,
+        pack: slots.find((s) => s.event.code === e.code)?.slot ?? null,
+      })),
+    };
+  });
 
   app.get('/events/:code', { preHandler: guard }, async (req, reply) => {
     const p = codeParams.safeParse(req.params);
