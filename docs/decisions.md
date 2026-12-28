@@ -2,6 +2,16 @@
 
 Décisions prises en cours de développement, en complément de la spec (`spec.md`). Les plus récentes en premier.
 
+## 2026-12-28 — Accueil allégé et carousel de packs
+
+- **Tous les packs dans un carousel** (défilement natif, sans bibliothèque) : ouvrables d'abord, puis les autres grisés
+  avec le délai ou la façon de les obtenir. « Bienvenue » n'apparaît que s'il y en a un ; les packs thématiques de la
+  boutique tiennent en une seule carte de fin. Taux, récompenses et règles d'obtention inchangés.
+- **Événement** : le bloc reste tant qu'un pack du jour est à ouvrir, puis devient une ligne en bas jusqu'à minuit
+  (Paris). Un événement sans pack quotidien garde son bloc jusqu'à la fin.
+- **Discord** : la présence sur le serveur vient du bot existant, sans nouvelle autorisation OAuth. Sans compte associé
+  on ne peut pas la connaître : message complet. Le bot se déploie donc avec l'API (sinon : message complet, sans erreur).
+
 ## 2026-12-12 — Octets transférables par le marché (décision d'Alexis)
 
 - La règle « Octets jamais transférés » change : le marché entre joueurs passe des coins aux Octets (lot

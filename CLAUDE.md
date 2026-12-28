@@ -110,6 +110,12 @@ Avancement : `docs/roadmap.md` (lots avant la bêta, un à la fois : plan, valid
   événement ; une clé par pack, jamais signalée deux fois (`pack_notice_state`). Pop-up `PackNotice` ; hors du jeu, job `pack-notices` →
   `/internal/pack-notices/run` → Web Push (`VAPID_*`, `push_subscriptions`, `public/push-sw.js`) et MP Discord (`pack_notice`,
   option des rappels). Réglage `packNotices`. Tout nouveau type de pack gratuit s'ajoute dans `waitingPacks`.
+- **Accueil allégé** (28/12) : carousel `PackCarousel` de tous les packs (`GET /me/pack-stock` → `PackSlot[]`, triés par
+  `sortPackSlots`), même à 0 si leur lot est ouvert ; textes par type dans `components/packInfo.ts` (un code inconnu
+  s'affiche quand même). Tout nouveau type de pack s'ajoute dans `routes/stock.ts`. Bloc d'événement réduit à une ligne
+  quand les packs du jour sont ouverts (`eventPackSlot`), série en badge sur mobile, message Discord selon
+  `discordPrompt` (présence demandée au bot par `GET /control/member/:id`, en cache ; inconnue = message complet).
+  L'affichage ne donne jamais le droit d'ouvrir. Test `e2e/home-lighter.spec.ts`.
 - **Emails** : `createMailer` (SMTP_*), liens construits sur `PUBLIC_URL`. Vérification d'email derrière
   `FEATURE_EMAIL_VERIFICATION` (`users.email_verified_at`).
 - **Saisons** (lot 3a, `FEATURE_SEASONS`) : `seasons`, `season_cards`, `user_seasons` ; contexte via `seasonContext`
