@@ -5,10 +5,12 @@ import {
   ButtonStyle,
   ChannelType,
   Client,
+  DiscordAPIError,
   EmbedBuilder,
   Events,
   GatewayIntentBits,
   Partials,
+  RESTJSONErrorCodes,
   type AnyThreadChannel,
   type Guild,
   type GuildMember,
@@ -656,6 +658,24 @@ export class PixpediaBot {
     await this.log(
       `${a.test ? '🧪 test d’annonce' : '📣 annonce'} « ${a.title} » par ${a.by} → #${m.channel} (message ${msg.id})`,
     );
+  }
+
+  /**
+   * Ce Discord est-il sur le serveur ? Seul « membre ou compte inconnu » veut dire non : une
+   * panne de Discord remonte en erreur, jamais en « pas membre ».
+   */
+  async isMember(discordId: string): Promise<boolean> {
+    try {
+      await this.requireGuild().members.fetch(discordId);
+      return true;
+    } catch (e) {
+      if (
+        e instanceof DiscordAPIError &&
+        (e.code === RESTJSONErrorCodes.UnknownMember || e.code === RESTJSONErrorCodes.UnknownUser)
+      )
+        return false;
+      throw e;
+    }
   }
 
   /**

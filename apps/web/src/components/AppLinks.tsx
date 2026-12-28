@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { discordPrompt, type DiscordPrompt, type DiscordStatus } from '@pixpedia/shared';
+import { api } from '../api';
 import { useInstall } from '../install';
 import { ConfirmDialog } from './ConfirmDialog';
-import { useOAuthProviders } from './community/oauth';
+import { oauthStartUrl, useOAuthProviders } from './community/oauth';
 
 /**
  * Installer l'appli et rejoindre le Discord officiel (06/12) : panneau de l'accueil et liens du
@@ -60,20 +62,62 @@ export function DiscordButton({ className = 'btn btn-discord' }: { className?: s
   );
 }
 
-/** Panneau de l'accueil : les deux boutons côte à côte. */
+const PANEL: Record<Exclude<DiscordPrompt, 'none'>, { title: string; text: string }> = {
+  default: {
+    title: 'Pixpedia partout',
+    text: 'Installe l’appli sur ton téléphone ou ton ordinateur, et retrouve les autres joueurs sur le Discord : annonces, échanges, entraide.',
+  },
+  join: {
+    title: 'Rejoins le Discord',
+    text: 'Ton compte est déjà associé : il ne te reste qu’à rejoindre le serveur pour les annonces, les échanges et l’entraide.',
+  },
+  link: {
+    title: 'Associe ton compte Discord',
+    text: 'Tu es déjà sur le serveur : associe ton compte pour tes rôles, les commandes du bot et les quêtes Discord.',
+  },
+};
+
+/**
+ * Panneau de l'accueil : message Discord selon la situation du joueur (`discordPrompt`), avec le
+ * bouton d'installation. Serveur rejoint et compte associé : il ne reste que l'installation, si
+ * le navigateur la propose. Situation inconnue (API en erreur) : message complet.
+ */
 export function AppLinksPanel() {
+  const { mode } = useInstall();
+  const [prompt, setPrompt] = useState<DiscordPrompt | null>(null);
+  useEffect(() => {
+    api<DiscordStatus>('/me/discord-status').then(
+      (s) => setPrompt(discordPrompt(s)),
+      () => setPrompt('default'),
+    );
+  }, []);
+  if (!prompt || (prompt === 'none' && !mode)) return null;
+  const { title, text } =
+    prompt === 'none'
+      ? {
+          title: 'Installe l’appli',
+          text: 'Retrouve Pixpedia sur ton téléphone ou ton ordinateur, en plein écran.',
+        }
+      : PANEL[prompt];
   return (
-    <div className="panel app-links" data-testid="app-links">
+    <div className="panel app-links" data-testid="app-links" data-prompt={prompt}>
       <div>
-        <h2>Pixpedia partout</h2>
-        <p className="muted small">
-          Installe l’appli sur ton téléphone ou ton ordinateur, et retrouve les autres joueurs sur
-          le Discord : annonces, échanges, entraide.
-        </p>
+        <h2>{title}</h2>
+        <p className="muted small">{text}</p>
       </div>
       <div className="app-links__actions">
         <InstallButton />
-        <DiscordButton />
+        {prompt === 'link' ? (
+          <a
+            className="btn btn-discord"
+            href={oauthStartUrl('discord', 'link')}
+            data-testid="link-discord"
+          >
+            Associer mon compte
+          </a>
+        ) : (
+          prompt !== 'none' && <DiscordButton />
+        )}
       </div>
     </div>
   );

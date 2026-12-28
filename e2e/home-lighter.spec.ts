@@ -170,3 +170,42 @@ test.describe('événement', () => {
     await expect(line).toHaveCount(0);
   });
 });
+
+test.describe('Discord', () => {
+  for (const [name, status, prompt, button] of [
+    ['serveur rejoint et compte associé', { linked: true, inGuild: true }, null, null],
+    [
+      'compte associé, serveur non rejoint',
+      { linked: true, inGuild: false },
+      'join',
+      'join-discord',
+    ],
+    [
+      'serveur rejoint, compte non associé',
+      { linked: false, inGuild: true },
+      'link',
+      'link-discord',
+    ],
+    ['ni l’un ni l’autre', { linked: false, inGuild: false }, 'default', 'join-discord'],
+    ['API en erreur', null, 'default', 'join-discord'],
+  ] as const) {
+    test(name, async ({ page, baseURL }) => {
+      await player(page, baseURL!);
+      const answered = page.waitForResponse('**/api/me/discord-status');
+      await page.route('**/api/me/discord-status', (route) =>
+        status ? route.fulfill({ json: status }) : route.fulfill({ status: 500, json: {} }),
+      );
+      await page.goto('/');
+      await answered;
+      const panel = page.getByTestId('app-links');
+      if (!prompt) {
+        await expect(page.getByRole('heading', { name: 'Boutique' })).toBeVisible();
+        await expect(panel).toHaveCount(0);
+        return;
+      }
+      await expect(panel).toHaveAttribute('data-prompt', prompt);
+      await expect(panel.getByTestId(button)).toBeVisible();
+      await expect(panel.getByRole('link')).toHaveCount(1);
+    });
+  }
+});

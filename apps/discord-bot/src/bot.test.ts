@@ -409,6 +409,7 @@ describe('serveur HTTP du bot', () => {
       latencyMs: () => 40,
       guildName: () => 'Pixpedia',
       setup: vi.fn(async () => ({ changes: [], summary: '0 à créer' })),
+      isMember: vi.fn(async (id: string) => id === '42'),
       syncRoles: vi.fn(async () => true),
       syncAllRoles: vi.fn(async () => 12),
       feedbackBackfill: vi.fn(async () => ({ feedback: 2, messages: 5, channels: ['#bugs'] })),
@@ -470,6 +471,11 @@ describe('serveur HTTP du bot', () => {
         body: '{}',
       });
       expect(await sync.json()).toEqual({ synced: 12 });
+      expect((await fetch(`${base}/control/member/42`)).status).toBe(401);
+      const member = async (id: string) =>
+        (await fetch(`${base}/control/member/${id}`, { headers: auth })).json();
+      expect(await member('42')).toEqual({ member: true });
+      expect(await member('43')).toEqual({ member: false });
     } finally {
       server.close();
     }

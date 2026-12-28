@@ -56,6 +56,7 @@ describe.skipIf(!url)('Dashboard admin : Discord (intégration)', () => {
           ],
         });
       }
+      if (path === '/control/member/4242') return Response.json({ member: true });
       if (path === '/control/roles-sync') return Response.json({ synced: body.discordId ? 1 : 12 });
       return new Response('{}', { status: 404 });
     }) as unknown as typeof fetch;
@@ -295,5 +296,38 @@ describe.skipIf(!url)('Dashboard admin : Discord (intégration)', () => {
     const again = (await app.inject({ url: '/admin/discord/rules', headers: { cookie } })).json();
     expect(again.current).toMatchObject({ version: 1 });
     expect(again.current.fr[10]).toBe('Règle 11 changée.');
+  });
+
+  it('accueil : présence sur le serveur demandée au bot, inconnue s’il est hors ligne', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        username: 'Presence',
+        email: 'presence@test.fr',
+        password: 'mot-de-passe-solide',
+        countryCode: 'FR',
+        ageConfirmed: true,
+        termsAccepted: true,
+      },
+    });
+    const c = res.cookies.find((x) => x.name === 'pixpedia_session')!;
+    const get = async (from: typeof app) =>
+      (
+        await from.inject({
+          url: '/me/discord-status',
+          headers: { cookie: `${c.name}=${c.value}` },
+        })
+      ).json();
+    expect(await get(app)).toEqual({ linked: false, inGuild: null });
+    await db.execute(
+      sql`insert into discord_accounts (discord_id, username) values ('4242', 'presence')`,
+    );
+    await db.execute(
+      sql`insert into discord_links (discord_id, user_id, is_primary) values ('4242', ${res.json().user.id}, true)`,
+    );
+    expect(await get(app)).toEqual({ linked: true, inGuild: true });
+    expect(await get(offline)).toEqual({ linked: true, inGuild: null });
+    expect((await app.inject({ url: '/me/discord-status' })).statusCode).toBe(401);
   });
 });

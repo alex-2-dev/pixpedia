@@ -70,6 +70,7 @@ const server = createHttpServer(
     latencyMs: () => bot.latencyMs,
     guildName: () => bot.requireGuild().name,
     setup: (mode, prune) => bot.setup(mode, prune),
+    isMember: (id) => bot.isMember(id),
     syncRoles: (id) => bot.syncRoles(id),
     syncAllRoles: () => bot.syncAllRoles(),
     feedbackBackfill: () => bot.feedbackBackfill(),

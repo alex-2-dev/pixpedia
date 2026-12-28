@@ -47,6 +47,7 @@ import {
   type InternalConfig,
 } from './routes/internal-discord';
 import { linkedAccountsRoutes } from './routes/linked-accounts';
+import { discordStatusRoutes } from './routes/discord-status';
 import { referralRoutes } from './routes/referral';
 import { achievementRoutes } from './routes/achievements';
 import { questRoutes } from './routes/quests';
@@ -71,7 +72,12 @@ import { adminPaymentsRoutes } from './routes/admin-payments';
 import { adsEnvFrom, adsRoutes, type AdsEnv } from './routes/ads';
 import { ApiError } from './errors';
 import type { RequestStats } from './internal-metrics';
-import { clientErrorRoutes, createHubReporter, sanitizeError, type HubReporter } from './hub-errors';
+import {
+  clientErrorRoutes,
+  createHubReporter,
+  sanitizeError,
+  type HubReporter,
+} from './hub-errors';
 
 export interface AppDeps {
   /** Compteurs du tableau de bord Alex² (F28b) : statut, durée, joueur connecté de chaque réponse. */
@@ -128,7 +134,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   if (deps.requestStats) {
     const stats = deps.requestStats;
     app.addHook('onResponse', async (req, reply) => {
-      stats.record(reply.statusCode, reply.elapsedTime, (req as { user?: { id?: number } | null }).user?.id ?? null);
+      stats.record(
+        reply.statusCode,
+        reply.elapsedTime,
+        (req as { user?: { id?: number } | null }).user?.id ?? null,
+      );
     });
   }
   // Erreurs (05/12) : une erreur inattendue est journalisée, jamais décrite au client (le message
@@ -326,6 +336,11 @@ export async function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     settings,
     cookieSecure: deps.cookieSecure ?? true,
     cookiePath: deps.cookiePath ?? '/',
+    now: deps.now ?? (() => new Date()),
+  });
+  await app.register(discordStatusRoutes, {
+    db: deps.db,
+    bot: deps.botControl ?? botControlFromEnv(process.env),
     now: deps.now ?? (() => new Date()),
   });
   await app.register(referralRoutes, {

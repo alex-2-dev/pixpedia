@@ -17,6 +17,8 @@ export interface ControlTarget {
     mode: 'preview' | 'apply',
     prune: boolean,
   ): Promise<{ changes: unknown[]; summary: string }>;
+  /** Ce Discord est-il membre du serveur (message de l'accueil) ? */
+  isMember(discordId: string): Promise<boolean>;
   syncRoles(discordId: string): Promise<boolean>;
   syncAllRoles(): Promise<number>;
   /** Historique des salons de retours renvoyé au jeu (bouton du dashboard, 31/10). */
@@ -104,6 +106,10 @@ export function createHttpServer(
               lastErrors: health.lastErrors.slice(0, 10),
               recentCommands: health.recentCommands.slice(0, 20),
             });
+          }
+          const member = /^\/control\/member\/(\d{1,20})$/.exec(path);
+          if (req.method === 'GET' && member) {
+            return json(res, 200, { member: await control.isMember(member[1]!) });
           }
           const body = req.method === 'POST' ? JSON.parse((await readBody(req)) || '{}') : {};
           if (req.method === 'POST' && path === '/control/setup') {
